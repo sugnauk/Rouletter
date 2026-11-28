@@ -1033,7 +1033,7 @@ func _draw_history(c: Control) -> void:
 	var y := 13.0
 	for i in range(history.size() - 1, -1, -1):
 		var p: int = history[i]
-		var col: Color = P.GREEN if p <= 0 else (P.RED if run.felt.board.is_red(p) else P.BLACK)
+		var col: Color = P.pocket_of(run.felt.board, p)
 		var r := Rect2(x, y, 20, 12)
 		Art.rbox(c, r, col, P.GOLD if i == history.size() - 1 else P.LINE.darkened(0.5), 2)
 		Art.text(c, font, Vector2(r.get_center().x, y + 9), run.felt.board.label(p), 8, P.CREAM, true)
@@ -1081,7 +1081,7 @@ func _draw_score(c: Control) -> void:
 	for pk in [last_pocket, last_pocket2]:
 		if pk == -99:
 			continue
-		var col: Color = P.GREEN if pk <= 0 else (P.RED if B.is_red(pk) else Color("#1a1a1a"))
+		var col: Color = P.GREEN if pk <= 0 else (Color("#1a1a1a") if B.is_black(pk) else P.pocket_of(B, pk))
 		c.draw_circle(Vector2(x, 24), 15, P.GOLD, true, -1.0, false)
 		c.draw_circle(Vector2(x, 24), 13, col, true, -1.0, false)
 		Art.text(c, tfont, Vector2(x, 29), B.label(pk), 8, P.CREAM, true)

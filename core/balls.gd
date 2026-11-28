@@ -93,7 +93,7 @@ static func _nearest(B, p: int, red: bool) -> int:
 	for k in range(1, half):
 		for d in [k, -k]:
 			var q := _at(B, p, d)
-			if not B.is_zero(q) and B.is_red(q) == red:
+			if B.colour_of(q) == ("red" if red else "black"):
 				return q
 	return p
 
@@ -162,8 +162,8 @@ static func extras(ball: Dictionary, p: int, B, draw: Callable, rnd: Callable, s
 				if scores.call(q):
 					due += 1
 		"firework":
-			var doz: int = B.dozen_of(p) if p > 0 else int(rnd.call(3))
-			var per: int = B.numbers / 3
+			var doz: int = B.dozen_of(p) if p > 0 else int(rnd.call(B.dozens))
+			var per: int = B.numbers / B.dozens
 			var pool := []
 			for n in range(doz * per + 1, doz * per + per + 1):
 				if n != p:
@@ -318,10 +318,10 @@ static func expected_take(felt, plain_spins: Dictionary = {}, ball_spins: Dictio
 					v += x * avg * (1.0 + hit + hit * hit)
 			"firework":
 				var doz: int = B.dozen_of(p)
-				var per: int = B.numbers / 3
+				var per: int = B.numbers / B.dozens
 				var sum := 0.0
 				var cnt := 0
-				for dz in ([doz] if p > 0 else [0, 1, 2]):
+				for dz in ([doz] if p > 0 else range(B.dozens)):
 					for n in range(dz * per + 1, dz * per + per + 1):
 						if n != p:
 							sum += T[n]

@@ -12,6 +12,7 @@ var t := 0.0
 var step := 0
 var main
 var portrait := false   ## `-- portrait`: a short tour of the portrait layouts (run at a tall window)
+var gallery := false    ## `-- gallery`: every wheel's table, one screenshot each
 
 
 func _process(delta: float) -> void:
@@ -22,6 +23,9 @@ func _process(delta: float) -> void:
 	var run = main.run
 	if portrait:
 		_run_plan(_portrait_plan())
+		return
+	if gallery:
+		_run_plan(_gallery_plan())
 		return
 	var plan := [
 		[0.6, func():
@@ -805,6 +809,32 @@ func _check_motion() -> void:
 				wrong.append([rnd, ph, want, got])
 	print("BALL POCKET: ", "OK" if wrong.is_empty() else "FAIL %s" % [wrong.slice(0, 4)])
 	print("RAKE SMOOTH: ", "OK" if worst_rake < 4.0 else "FAIL", " (worst step %.2f)" % worst_rake)
+
+
+## One table per wheel, a few bets down, so each wheel's colours, cloth and trim can be seen.
+func _gallery_plan() -> Array:
+	var plan := []
+	var ids: Array = ["european", "french", "american", "mini", "twin", "crooked", "carousel", "no_zero"]
+	for i in range(ids.size()):
+		var id: String = ids[i]
+		var t0: float = 0.6 + i * 1.6
+		plan.append([t0, func():
+			main.profile.best_grade = 2
+			main.profile.unlocked.append(id)
+			main.start_run(id)])
+		plan.append([t0 + 0.9, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			for k in r.felt.board.colour_keys():
+				r.place_bet(k, 1)
+			r.place_bet("DOZ2", 2)
+			main.screens.table.refresh()])
+		plan.append([t0 + 1.3, func():
+			print("GALLERY: ", id, " ", "OK" if main.run.felt.board.wheel_id == id else "FAIL")
+			shot("g%d_%s" % [i + 1, id])])
+	plan.append([0.6 + ids.size() * 1.6, func(): get_tree().quit()])
+	return plan
 
 
 func _portrait_plan() -> Array:

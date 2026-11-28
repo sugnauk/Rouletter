@@ -3,6 +3,23 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.81
+- **The novel wheels get their own colours.** European, French and American stay classic red and black. The others lay their colours round the wheel in their own patterns:
+
+  | Wheel | Colours | Pattern |
+  | --- | --- | --- |
+  | Mini | red, black, gold | thirds (three arcs of 4) |
+  | Twin Ball | red, black, blue | one after another round the wheel |
+  | Crooked | red, black | quarters |
+  | Carousel | red, black, blue, gold | eighths |
+  | Cheater's Wheel | red, black | pairs |
+
+- **A colour box for every colour**, paying fair odds. For example, the Carousel's RED covers 9 numbers and pays 3:1, and the Twin Ball's BLUE pays 2:1. Box chips (Hedge, Amplifier and the even-money chips) can go on any of them.
+- **Colour chips mean their colour.** Black Cat, Black Tie, Ace of Spades and Black Lacquer only count black, so a blue or gold number isn't "black". True Colours counts any single colour. Colour Coded pays on any colour box.
+- **The Mini is a true grid:** three 2:1 rows of 4, and four dozens of 3, one under each grid column (paying 3:1). Old saves load fine.
+- **Every table has its own cloth and trim.** The printed lines are the wheel's trim (gold, silver, brass or copper). The zero and outside boxes carry a clean woven pattern: French pinstripe, American diamonds, Mini dots, Twin double pinstripe, Crooked checks, Carousel art-deco fans, Cheater's chevrons. European stays plain.
+- Colour box labels read in their colour; the wheel, history and score discs show blue and gold pockets.
+
 ## 0.0.80
 - **A clean, pristine felt.**
   - The dithered "nap" that made the cloth look grubby is gone, and so are the faint dots on every line crossing. Split and corner spots still light up when you hover or can place there.

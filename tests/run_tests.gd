@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -72,10 +72,10 @@ func test_wheels_shape() -> void:
 		for k in ["VOI", "TIE", "ORP"]:
 			sec += b.bet(k).numbers.size()
 		check(sec == b.pockets.size() - maxi(0, b.zeros.size() - 1), "%s call bets cover the wheel" % id)
-		check(b.bet("RED").numbers.size() == b.numbers / 2, "%s half red" % id)
+		check(b.bet("RED").numbers.size() == b.numbers / b.palette.size(), "%s: red is its share of the palette" % id)
 	check(Wheels.label(-1) == "00" and Wheels.label(-2) == "000", "zero labels")
 	var m = Board.new("mini")
-	check(m.cols == 4 and m.bet("DOZ1").numbers == [1, 2, 3, 4], "mini felt is 3x4 with thirds of 4")
+	check(m.cols == 4 and m.bet("DOZ1").numbers == [1, 2, 3] and m.has_bet("DOZ4"), "mini felt is a 4x3 grid: four dozens of 3")
 	check(m.neighbours(5).size() == 4, "mini adjacency")
 
 
@@ -1510,7 +1510,7 @@ func test_concise_text() -> void:
 			if str(table[id].desc).length() > 60:
 				too_long.append(id)
 	check(too_long.is_empty(), "every item description is 60 characters or fewer %s" % [too_long])
-	check(Content.place_hint("hedge").contains("even-money"), "place hint: Hedge on an even-money box")
+	check(Content.place_hint("hedge").contains("colour box"), "place hint: Hedge on an even-money box")
 	check(Content.place_hint("sentinel").contains("zero"), "place hint: zero chips")
 	check(Content.place_hint("ace").contains("black"), "place hint: Ace on black")
 	check(Content.place_hint("crown").contains("column"), "place hint: Crown on a column")
@@ -1589,17 +1589,17 @@ func test_box_chips() -> void:
 
 func test_novel_wheels() -> void:
 	# Twin Ball: a bet wins if either ball hits it; stakes are charged once.
-	var tf = felt("twin", [["bet", "S7", 2], ["bet", "RED", 4]])
+	var tf = felt("twin", [["bet", "S7", 2], ["bet", "ODD", 4]])
 	var r := Resolver.resolve_twin(tf, 7, 20)
 	check(r.pocket == 7 and r.pocket2 == 20, "twin: both pockets recorded")
-	near(r.take, 2 * 35.0 + 4.0, "twin: 7 hits straight and red on ball 1; ball 2 misses but nothing's charged")
+	near(r.take, 2 * 35.0 + 4.0, "twin: 7 hits straight and odd on ball 1; ball 2 misses but nothing's charged")
 	check(r.stack == 6, "twin: each winning stake comes back once")
 	var r2 := Resolver.resolve_twin(tf, 20, 22)
 	near(r2.take, 0.0, "twin: both balls miss everything")
 	check(r2.lost == 6, "twin: a stake lost on both balls is charged once")
 	var r3 := Resolver.resolve_twin(tf, 3, 9)
-	near(r3.gross, 8.0, "twin: red wins on both balls, paying twice")
-	check(r3.stack == 4 + 0, "twin: red's stake comes back once; the straight's is lost")
+	near(r3.gross, 8.0, "twin: odd wins on both balls, paying twice")
+	check(r3.stack == 4 + 0, "twin: odd's stake comes back once; the straight's is lost")
 	near(r3.take, 8.0 - 2.0, "twin: ...minus the straight's stake, once")
 	var r4 := Resolver.resolve_twin(tf, 7, 7)
 	near(r4.take, (2 * 35.0 + 4.0) * 2 * Content.TWIN_MULT, "twin: both balls in 7 is x3 on top")
@@ -1780,10 +1780,10 @@ func test_balance_content() -> void:
 	var eu = new_run("european")
 	check(not eu.enforcer_order.any(func(k): return Content.ENFORCERS[k].has("wheel")), "the European wheel meets no wheel Enforcers")
 	# The Twins: only the better ball counts.
-	var tw = felt("twin", [["bet", "S7", 1], ["bet", "RED", 2]])
+	var tw = felt("twin", [["bet", "S7", 1], ["bet", "ODD", 2]])
 	tw.boss_rule = "one_ball"
 	var r1 := Resolver.resolve_twin(tw, 7, 9)
-	near(r1.take, 35.0 + 2.0, "The Twins: the better ball (7, straight + red) counts alone")
+	near(r1.take, 35.0 + 2.0, "The Twins: the better ball (7, straight + odd) counts alone")
 	check(r1.pocket2 == 9, "...both balls still recorded")
 	# The Ringmaster: the arc runs backwards 2 a spin.
 	var rc = new_run("carousel")
@@ -2818,3 +2818,68 @@ func test_pays_on_own() -> void:
 
 func B_neighbours_of(n: int) -> int:
 	return felt("european", []).board.neighbours(n).size()
+
+
+func test_wheel_colours() -> void:
+	# The classic wheels stay real roulette.
+	for id in ["european", "french", "american"]:
+		var b = Board.new(id)
+		check(b.bet("RED").numbers == Wheels.RED_36 and b.colour_keys() == ["RED", "BLACK"], "%s keeps its red / black" % id)
+		check(not b.has_bet("BLUE") and not b.has_bet("GOLD") and not b.has_bet("DOZ4"), "%s: no new boxes" % id)
+		for n in range(1, 37):
+			check(b.is_red(n) != b.is_black(n), "%s %d is red or black" % [id, n])
+	# Every novel wheel: one colour per number from its palette; each colour box covers exactly it, fairly.
+	for id in ["mini", "twin", "crooked", "carousel", "no_zero"]:
+		var b = Board.new(id)
+		var pal: Array = Wheels.WHEELS[id].palette
+		check(b.palette == pal and b.colour_keys().size() == pal.size(), "%s palette" % id)
+		for n in range(1, b.numbers + 1):
+			check(b.colour_of(n) in pal, "%s %d has a palette colour" % [id, n])
+		for c in pal:
+			var nums: Array = []
+			for n in range(1, b.numbers + 1):
+				if b.colour_of(n) == c:
+					nums.append(n)
+			var bd: Dictionary = b.bet(c.to_upper())
+			check(bd.numbers == nums and not nums.is_empty(), "%s %s box covers its colour" % [id, c])
+			near(bd.payout, float(b.numbers) / nums.size() - 1.0, "%s %s pays fair odds" % [id, c])
+			check(Content.even_keys(b).has(c.to_upper()), "%s %s takes box chips" % [id, c])
+		check(b.colour_of(b.zeros[0]) == "green" if not b.zeros.is_empty() else true, "%s zero green" % id)
+	# Patterns: arcs are contiguous round the wheel.
+	for pair in [["carousel", 8], ["crooked", 4], ["mini", 3]]:
+		var b = Board.new(pair[0])
+		var ring: Array = b.order.filter(func(p): return p > 0)
+		var runs := 1
+		for i in range(1, ring.size()):
+			if b.colour_of(ring[i]) != b.colour_of(ring[i - 1]):
+				runs += 1
+		check(runs == pair[1], "%s colours sit in %d arcs (got %d)" % [pair[0], pair[1], runs])
+	var tw = Board.new("twin")
+	check(tw.bet("BLUE").numbers.size() == 12 and is_equal_approx(tw.bet("BLUE").payout, 2.0), "twin: blue is a third, pays 2:1")
+	var ca = Board.new("carousel")
+	check(ca.bet("RED").numbers.size() == 9 and is_equal_approx(ca.bet("RED").payout, 3.0), "carousel: red is a quarter, pays 3:1")
+	# The Mini is a grid: four dozens = its four grid columns, three 2:1 rows of 4.
+	var m = Board.new("mini")
+	for d in range(4):
+		var nums: Array = m.bet("DOZ%d" % (d + 1)).numbers
+		check(nums.size() == 3 and is_equal_approx(m.bet("DOZ%d" % (d + 1)).payout, 3.0), "mini DOZ%d: 3 numbers, 3:1" % (d + 1))
+		for n in nums:
+			check(Board.grid_col(n) == d and m.dozen_of(n) == d, "mini %d sits in grid column %d" % [n, d])
+	for r in range(3):
+		check(m.bet("COL%d" % (r + 1)).numbers.size() == 4, "mini row %d has 4" % (r + 1))
+	# Colour chips mean their colour: a blue number is not black.
+	var blue_n: int = tw.bet("BLUE").numbers[0]
+	var black_n: int = tw.bet("BLACK").numbers[0]
+	var red_n: int = tw.bet("RED").numbers[0]
+	var cat = felt("twin", [["black_cat", Board.straight_key(blue_n), 1], ["black_cat", Board.straight_key(black_n), 1]])
+	cat.wheel_rules = []
+	var rb := Resolver.resolve_spin(cat, blue_n)
+	var rk := Resolver.resolve_spin(cat, black_n)
+	check(not rb.events.any(func(e): return e.get("label", "") == "black cat"), "Black Cat ignores blue")
+	check(rk.events.any(func(e): return e.get("label", "") == "black cat"), "Black Cat pays on black")
+	var her = felt("twin", [["red_herring", Board.straight_key(blue_n), 1]])
+	her.wheel_rules = []
+	check(not Resolver.resolve_spin(her, blue_n).events.any(func(e): return e.get("label", "") == "red herring"), "Red Herring ignores blue")
+	check(Resolver.resolve_spin(her, red_n).events.any(func(e): return e.get("label", "") == "red herring"), "Red Herring pays on red")
+	# Old saves: a Mini chip on DOZ3 still has a home.
+	check(m.has_bet("DOZ3"), "mini DOZ3 still exists for old saves")

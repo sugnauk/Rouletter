@@ -214,7 +214,7 @@ static func rep_key(felt, kind: String) -> String:
 		return "COL1"
 	if spec.get("black_only", false):
 		for n in range(1, B.numbers + 1):
-			if not B.is_red(n):
+			if B.is_black(n):
 				return Board.straight_key(n)
 	var targets := Content.target_numbers(kind, B)
 	if not targets.is_empty():

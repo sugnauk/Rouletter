@@ -641,15 +641,15 @@ func can_place_chip(kind: String, key: String) -> bool:
 	if Content.CHIPS.get(kind, {}).get("zero_only", false):
 		return straight and Board.straight_number(key) <= 0
 	if Content.CHIPS.get(kind, {}).get("even_only", false):
-		return key in Content.EVEN_KEYS and can_bet_on(key)
+		return key in Content.even_keys(felt.board) and can_bet_on(key)
 	if Content.CHIPS.get(kind, {}).get("black_only", false):
-		return straight and Board.straight_number(key) > 0 and not felt.board.is_red(Board.straight_number(key))
+		return straight and felt.board.is_black(Board.straight_number(key))
 	if Content.CHIPS.get(kind, {}).get("column_only", false):
 		return key.begins_with("COL") and can_bet_on(key)
 	if Content.CHIPS.get(kind, {}).get("coldoz_only", false):
 		return (key.begins_with("COL") or key.begins_with("DOZ")) and can_bet_on(key)
 	if Content.CHIPS.get(kind, {}).get("box_only", false):
-		return (key.begins_with("COL") or key.begins_with("DOZ") or key in Content.EVEN_KEYS) and can_bet_on(key)
+		return (key.begins_with("COL") or key.begins_with("DOZ") or key in Content.even_keys(felt.board)) and can_bet_on(key)
 	if kind == "perm":
 		return can_bet_on(key) or (straight and not felt.boss_is("no_outside"))
 	if Content.CHIPS.get(kind, {}).get("line_only", false):

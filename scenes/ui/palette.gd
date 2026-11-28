@@ -16,6 +16,8 @@ const RED := Color("#b8262d")
 const BLACK := Color("#1a1a22")
 const GREEN := Color("#1e8a46")
 const GOLD := Color("#f2c14e")
+const POCKET_BLUE := Color("#2b59c3")
+const POCKET_GOLD := Color("#c9a227")
 const CREAM := Color("#f4ead5")
 const DIM := Color("#7f9688")
 const VIOLET := Color("#a061e8")
@@ -220,3 +222,22 @@ static func place(c: Control, pos: Vector2, size: Vector2 = Vector2.ZERO) -> Con
 		c.custom_minimum_size = size   # first, so a control can also shrink (portrait re-layouts)
 		c.size = size
 	return c
+
+
+## A pocket's colour from its name ("red", "black", "blue", "gold", "green"; see Board.colour_of).
+static func pocket(name: String) -> Color:
+	match name:
+		"red":
+			return RED
+		"blue":
+			return POCKET_BLUE
+		"gold":
+			return POCKET_GOLD
+		"green":
+			return GREEN
+	return BLACK
+
+
+## A pocket number's colour on a board (zeros green).
+static func pocket_of(B, p: int) -> Color:
+	return pocket(B.colour_of(p))

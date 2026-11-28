@@ -445,7 +445,7 @@ const CHIPS := {
 		"more": "Counts your chips on numbers near the ball on the wheel. Levels compound: the bonus applies once per level.",
 		"price": 7, "unlock": 0, "note": "A whole street of neighbours on the wheel, throwing a party when the ball drops in."},
 	"true_colours": {"name": "True Colours", "desc": "All your number chips one colour: Take x1.5 per level.",
-		"more": "Needs two or more chips on red or black numbers, all the same colour (zeros don't count). Levels compound.",
+		"more": "Needs two or more chips on numbers, all the same colour (zeros don't count). Levels compound.",
 		"price": 7, "unlock": 0, "note": "Commit to a colour and the colour commits to you."},
 	"amplifier": {"name": "Amplifier", "desc": "Your other box chips pay their bonuses double.", "per": "stack",
 		"more": "Bonuses and cash from chips on columns, dozens and even-money boxes, Hedge included.",
@@ -506,6 +506,12 @@ const SPOKE_CHIP_BONUS := 4.0
 const TIP_JAR_CAP := 5
 const SIGNPOST_CASH := 2
 const EVEN_KEYS := ["RED", "BLACK", "ODD", "EVEN", "LOW", "HIGH"]
+
+
+## The even-money style boxes on this board: its colour boxes plus odd / even / low / high.
+static func even_keys(B) -> Array:
+	var out: Array = B.colour_keys() if B != null else ["RED", "BLACK"]
+	return out + ["ODD", "EVEN", "LOW", "HIGH"]
 const COMPED_CASH := 3
 const KING_STEP := 0.5                   ## Kingmaker: +0.5x per level past the first
 const ODDS_STEP := 0.25                  ## Odds Maker: +payout per level on its box
@@ -803,7 +809,7 @@ const HOUSE_RULES := {
 		"price": 6, "unlock": 0, "note": "Bridges outside bets and number chips."},
 	"inside_track": {"name": "Inside Track", "desc": "Inside bet wins: the chip on the number levels up.", "more": "Up to level 5.",
 		"price": 7, "unlock": 0, "note": "Bridges inside bets and number chips."},
-	"colour_coded": {"name": "Colour Coded", "desc": "Red/black wins: +1 Take per chip level on it.",
+	"colour_coded": {"name": "Colour Coded", "desc": "Colour box wins: +1 Take per chip level on it.",
 		"price": 6, "unlock": 0, "note": "Bridges even-money bets and number chips."},
 	# Trophies: only from an Enforcer's stash, never sold in the Cage.
 	"sals_whistle": {"name": "Sal's Whistle", "desc": "Every 3rd spin at a table scores x1.5.", "price": 0, "unlock": 0, "trophy": true,
@@ -998,7 +1004,7 @@ static func place_hint(kind: String) -> String:
 		if spec.get("zero_only", false):
 			return "Goes on a zero."
 		if spec.get("even_only", false):
-			return "Goes on an even-money box: red, black, odd, even, high or low."
+			return "Goes on a colour box, odd, even, high or low."
 		if spec.get("black_only", false):
 			return "Goes on a black number."
 		if spec.get("column_only", false):
@@ -1006,7 +1012,7 @@ static func place_hint(kind: String) -> String:
 		if spec.get("coldoz_only", false):
 			return "Goes on a column or a dozen."
 		if spec.get("box_only", false):
-			return "Goes on an outside box: a column, dozen, red, black, odd, even, high or low."
+			return "Goes on an outside box: a column, dozen, colour, odd, even, high or low."
 		if spec.get("line_only", false):
 			return "Goes on a line: a split, street, corner or six-line."
 		if spec.get("any_bet", false):

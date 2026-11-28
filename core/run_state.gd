@@ -696,11 +696,11 @@ func _targets_for(up: String) -> Array:
 		return []
 	var out := []
 	if Content.UPGRADES[up].target == "outside":
-		for k in ["COL1", "COL2", "COL3", "DOZ1", "DOZ2", "DOZ3"]:
-			if not felt.bet_upgrades.has(k):
+		for k in felt.board.bets:
+			if felt.board.bets[k].type in ["column", "dozen"] and not felt.bet_upgrades.has(k):
 				out.append(k)
 	elif Content.UPGRADES[up].target == "even":
-		for k in Content.EVEN_KEYS:
+		for k in Content.even_keys(felt.board):
 			if not felt.bet_upgrades.has(k):
 				out.append(k)
 	else:

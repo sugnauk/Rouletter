@@ -241,7 +241,7 @@ func place_inventory(run) -> void:
 				key = "RED"
 			elif Content.CHIPS[item.kind].get("black_only", false):
 				for n in range(1, B.numbers + 1):
-					if not B.is_red(n) and run.felt.chips_on(Board.straight_key(n)).is_empty():
+					if B.is_black(n) and run.felt.chips_on(Board.straight_key(n)).is_empty():
 						key = Board.straight_key(n)
 						break
 			elif Content.CHIPS[item.kind].get("box_only", false):
