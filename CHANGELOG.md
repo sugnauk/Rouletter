@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.78
+- **A chip's "Pays on N of 37" counts only the pockets where that chip itself pays.**
+  - It used to count every pocket where the felt did better with the chip than without it, which included what other chips did because it was there. A level 2 Permanent on 25-36 read "24 of 37" because an Ivory Tower pays half your tallest chip's odds whenever any bet wins.
+  - Now a pocket counts when the chip itself acts: its own win, bonus, cash or multiplier, or when it grows or moves.
+  - Effects that go through other chips count for those chips: Ivory Tower counts its own pockets, and a Relay's half-pays count for the chips it pays through.
+  - The Cage's "pays on" preview for a chip you haven't bought uses the same rule.
+- **Faster hovers:** every chip on the felt now reads the same single pass over the wheel, instead of one extra pass per chip.
+
 ## 0.0.77
 - **Scaling that keeps going.** Act I is unchanged (a good Act I still scores a couple of thousand in all). From there payments keep doubling every night through Act II: 165, 330, 660 and 1,320 for each night's first table, and the Owner asks about 2,600. Endless mode keeps doubling too.
 - **Levels compound on the chips that multiply.**

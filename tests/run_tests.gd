@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_breakdown_adds_up", "test_chip_descriptions",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2789,3 +2789,32 @@ func test_chip_descriptions() -> void:
 	check(missing.is_empty(), "every chip has a behaviour check %s" % [missing])
 	for k in d:
 		check(d[k], "%s does what it says: %s" % [k, Content.CHIPS[k].desc])
+
+
+## "Pays on N of 37" counts only the pockets where the chip itself pays.
+func test_pays_on_own() -> void:
+	# The screenshot: a level 2 Permanent on 25-36, an Ivory Tower (it pays half your tallest
+	# chip's odds whenever any bet wins) and a bet on BLACK. The Permanent pays on its dozen only.
+	var f = felt("european", [["perm", "DOZ3", 2], ["ivory_tower", "S5", 1], ["bet", "BLACK", 2]])
+	var perm = f.chips.filter(func(c): return c.kind == "perm")[0]
+	var ps: Array = Preview.chip_pays_on(f, perm.id)
+	ps.sort()
+	check(ps == range(25, 37), "a Permanent on 25-36 pays on its 12 numbers (%s)" % [ps])
+	check(InfoCard.hit_chance(f, perm) == "Pays on 12 of 37 spins (32%).", "...and its card says 12 of 37 (%s)" % InfoCard.hit_chance(f, perm))
+	# Chips that act through others still count their own effects.
+	var it = f.chips.filter(func(c): return c.kind == "ivory_tower")[0]
+	check(Preview.chip_pays_on(f, it.id).size() > 12, "Ivory Tower counts every pocket where it pays (any bet winning)")
+	var cf = felt("european", [["compounding", "S5", 1]])
+	check(Preview.chip_pays_on(cf, cf.chips[0].id).size() == 37, "Compounding grows on every spin")
+	var cr = felt("european", [["crescendo", "S17", 1], ["perm", "RED", 1]])
+	var cc = cr.chips.filter(func(c): return c.kind == "crescendo")[0]
+	check(Preview.chip_pays_on(cr, cc.id).size() >= 18, "Crescendo counts the spins its multiplier fires")
+	var mg = felt("european", [["magnet", "S17", 1]])
+	check(Preview.chip_pays_on(mg, mg.chips[0].id).size() == 1 + B_neighbours_of(17), "a Magnet counts its number and the squares it slides from")
+	# A chip you haven't placed yet: the Cage's preview uses the same rule.
+	var pv: Array = Preview.pays_on(felt("european", [["ivory_tower", "S5", 1], ["bet", "BLACK", 2]]), "perm", "DOZ3", 2)
+	check(pv.size() == 12, "the Cage preview for a Permanent on 25-36: 12 pockets (%d)" % pv.size())
+
+
+func B_neighbours_of(n: int) -> int:
+	return felt("european", []).board.neighbours(n).size()
