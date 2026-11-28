@@ -3,6 +3,8 @@ extends SceneTree
 ##   all    -> bot plays with every unlock (default: starting pool only)
 ##   act=2  -> Act II runs (8 nights, ending at the Owner)
 ##   grade=N -> marker grade N (1-9, difficulty ladder)
+##   bot=smart -> a bot that builds for combos: levels chips it owns, buys what completes or
+##               joins a combo, skips chips that don't fit (default: the greedy bot)
 ##   report  -> also print item, Enforcer, condition and "where runs end" tables (docs/balance_report.md)
 ## Prints clear rates per table for each wheel, using a simple greedy bot.
 
@@ -18,6 +20,9 @@ const Wheels := preload("res://core/wheels.gd")
 const Resolver := preload("res://core/resolver.gd")
 const RunState := preload("res://core/run_state.gd")
 const Profile := preload("res://core/profile.gd")
+const Synergy := preload("res://core/synergy.gd")
+
+var smart := false
 
 
 func _initialize() -> void:
@@ -34,6 +39,8 @@ func _initialize() -> void:
 			runs = int(a.substr(5))
 		elif a == "all":
 			all = true
+		elif a == "bot=smart":
+			smart = true
 		elif a.begins_with("act="):
 			acts = int(a.substr(4))
 		elif a.begins_with("wheel="):
@@ -49,7 +56,7 @@ func _initialize() -> void:
 		var f = preload("res://core/felt_state.gd").new(id)
 		f.add_chip("bet", "RED", 2)
 		print("  %-12s pockets %2d  even-money EV/unit %+.4f" % [id, f.board.pockets.size(), Resolver.expected_value(f).net / 2.0])
-	print("== Bot runs (%d per wheel, %s pool) ==" % [runs, "full" if all else "starting"])
+	print("== Bot runs (%d per wheel, %s pool, %s bot) ==" % [runs, "full" if all else "starting", "smart" if smart else "greedy"])
 	for id in Wheels.ORDER:
 		if only == "" or id == only:
 			sim_wheel(id, runs, unlocks, acts, grade)
@@ -111,7 +118,12 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 					else:
 						_bump(cond, run.table.get("condition", ""), 0)
 				if not run.table_offer.is_empty():
-					run.take_table_offer(0)
+					var best := 0
+					if smart:
+						for i in range(run.table_offer.size()):
+							if synergy_score(run, run.table_offer[i].id) > synergy_score(run, run.table_offer[best].id):
+								best = i
+					run.take_table_offer(best)
 				bot_bet(run)
 				var boss_now: String = run.table.enforcer if run.table.boss else ""
 				var cond_now: String = run.table.get("condition", "")
@@ -255,6 +267,22 @@ func place_inventory(run) -> void:
 			run.inventory.remove_at(0)
 
 
+## How well an item fits the build: levels a chip you own (3), completes a combo (5 each),
+## belongs to a combo you already half own (2).
+func synergy_score(run, id: String) -> int:
+	var sc := 0
+	if Content.CHIPS.has(id) and run.owns_kind(id):
+		sc += 3
+	sc += 5 * Synergy.completes(run.felt, id).size()
+	var have := Synergy.owned(run.felt)
+	for c in Synergy.COMBOS:
+		var mine: bool = c.parts.any(func(part): return part.any(func(x): return have.has(x)))
+		var fits: bool = c.parts.any(func(part): return id in part)
+		if mine and fits:
+			sc += 2
+	return sc
+
+
 ## Where the bot puts a new ball (over an Ivory one, else the plainest) or an engraving (on
 ## the fanciest ball without one).
 func bot_bag_slot(run) -> int:
@@ -281,9 +309,15 @@ func bot_shop(run) -> void:
 		for i in range(run.shop.stock.size()):
 			if run.shop.stock[i].type == t:
 				order.append(i)
+	if smart:   # best fit for the build first
+		order.sort_custom(func(a, b): return synergy_score(run, run.shop.stock[a].id) > synergy_score(run, run.shop.stock[b].id))
 	for i in order:
 		var item: Dictionary = run.shop.stock[i]
-		if item.sold or not run.can_afford(item):
+		if item.sold or not run.can_afford(item) or run.buy_block(i) != "":
+			continue
+		# The smart bot keeps its felt for a build: once it has a few chips, it only buys chips
+		# and rules that level what it owns or complete / join a combo.
+		if smart and item.type in ["chip", "rule", "upgrade"] and run.slots_used() >= 3 and synergy_score(run, item.id) <= 0:
 			continue
 		if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 6:
 			continue

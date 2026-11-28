@@ -14,9 +14,8 @@ func _open_shop(info: Dictionary = {}) -> void:
 	# Roll the next table's twist and side job now, so the Cage can show them.
 	shop.next_condition = _roll_condition() if not table_is_boss(table_idx) else ""
 	shop.next_objective = _roll_objective()
-	# Before the High Roller table: pick a route (from night 2, or always for veterans).
-	if table_idx == 1 and feature_on("route") and not table_is_boss(1):
-		shop.routes = Content.ROUTES.keys()
+	# (Routes, a choice of a shorter or longer High Roller table, are retired: every table has a
+	# fixed number of balls, and only purchases add more.)
 	# Before the Enforcer: sometimes someone in the Cage has an offer.
 	if table_idx == 2 and feature_on("event") and rng.chance(Content.EVENT_CHANCE):
 		shop.event = rng.pick(Content.EVENTS.keys())
@@ -579,6 +578,8 @@ func buy_block(i: int) -> String:
 		return "Not enough cash."
 	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
 		return "Your House Rule slots are full."
+	if item.type == "chip" and felt_full() and not owns_kind(item.id, item.get("flaw", "")):
+		return "Your felt is full (%d/%d chips). Sell one, or buy a chip you own to level it." % [slots_used(), chip_slots()]
 	if item.type == "upgrade" and _targets_for(item.id).is_empty():
 		return "There's no room left on the felt for that."   # (buying it would leave nowhere to lay it)
 	return ""
@@ -615,6 +616,8 @@ func buy(i: int) -> bool:
 	if item.sold or not can_afford(item):
 		return false
 	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
+		return false
+	if item.type == "chip" and felt_full() and not owns_kind(item.id, item.get("flaw", "")):
 		return false
 	match item.get("currency", "cash"):
 		"stack":
@@ -744,6 +747,19 @@ func buy_stack() -> bool:
 	cash -= stack_price()
 	stack_buys += 1
 	stack_size += Content.STACK_UPGRADE
+	changed.emit()
+	return true
+
+
+## Sell a chip waiting in the rack (half its price, like one on the felt).
+func sell_rack(index: int) -> bool:
+	if phase != Phase.SHOP or index < 0 or index >= inventory.size():
+		return false
+	var it: Dictionary = inventory[index]
+	var got := int(Content.CHIPS[it.kind].price * int(it.get("copies", 1)) * Content.SELL_SHARE * (Content.FENCE_SHARE if it.get("flaw", "") != "" else 1.0))
+	cash += got
+	log_cash("Sold chips", got)
+	inventory.remove_at(index)
 	changed.emit()
 	return true
 

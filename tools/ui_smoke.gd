@@ -964,6 +964,8 @@ func _portrait_plan() -> Array:
 			print("TOUCH CARD: ", "OK" if touch_open and not main.card.visible and main.touch_mode else "FAIL open=%s after=%s touch=%s" % [touch_open, main.card.visible, main.touch_mode])],
 		[19.95, func():   # after a rule's card, tap a rack chip then a number: it still places
 			main.hide_card(true)
+			for pc in main.run.felt.perm_chips():   # the chip gallery filled the felt: make room
+				main.run.felt.remove(pc.id)
 			main.run.inventory.append({"kind": "magnet", "value": 1})
 			main.screens.table.refresh()
 			var tok: Control = main.screens.table.rules_flow.get_child(main.screens.table.rules_flow.get_child_count() - 1)

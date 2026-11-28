@@ -29,8 +29,9 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_combos", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_combo_scaling",
 	]:
+		load("res://core/synergy.gd").enabled = true
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -414,6 +415,7 @@ func test_loan_shark_and_fence() -> void:
 
 
 func test_inside_content() -> void:
+	load("res://core/synergy.gd").enabled = false   # one chip at a time: no combos
 	var f = felt("european", [["bridge", "CO1", 1]])
 	near(Resolver.resolve_spin(f, 5).take, 8.0 + 4.0, "Bridge: corner pays 8 plus 1 per covered number")
 	var k = felt("european", [["kingmaker", "S7", 1], ["perm", "RED", 2]])
@@ -612,6 +614,7 @@ func test_feats() -> void:
 
 
 func test_rarity_and_levels() -> void:
+	load("res://core/synergy.gd").enabled = false   # one chip at a time: no combos
 	# Rarity weighting: commons show up far more often than legendaries.
 	var run = new_run()
 	var counts := {"perm": 0, "kingmaker": 0}
@@ -799,6 +802,7 @@ func test_almanac_categories() -> void:
 
 
 func test_big_content_batch() -> void:
+	load("res://core/synergy.gd").enabled = false   # one chip at a time: no combos
 	var sl = felt("european", [["street_light", "S4", 1]])
 	near(Resolver.resolve_spin(sl, 5).take, 3.0, "Street Light: another number in its street")
 	near(Resolver.resolve_spin(sl, 7).take, 0.0, "...not the next street")
@@ -1081,12 +1085,11 @@ func test_table_variety() -> void:
 	var c6: int = r6.cash
 	r6.spin(17)
 	check(r6.last_result.size() > 0 and r6.phase == RunState.Phase.SHOP, "cleared")
-	# Routes.
-	check(r6.shop.get("routes", []).size() == 2, "a route choice before the High Roller")
-	check(r6.pick_route("back_room") and r6.shop.routes.is_empty(), "pick a route")
+	# No route choice: every table has a fixed number of balls (only purchases add more).
+	check(r6.shop.get("routes", []).is_empty(), "no route choice before the High Roller")
 	r6.inventory = []
 	r6.leave_shop()
-	check(r6.table.spins_left <= 5 and r6.table.route == "back_room", "the Back Room is a short table")
+	check(r6.table.spins_left == Content.SPINS and r6.table.route == "", "the High Roller table has the usual balls")
 	# Events.
 	var r7 = new_run()
 	r7.place_bet("S17", 1)
@@ -1278,7 +1281,7 @@ func test_onboarding() -> void:
 	run.night = 1
 	check(run.feature_on("objective") and not run.feature_on("condition"), "side jobs arrive on night 2")
 	run.night = 2
-	check(run.feature_on("condition") and run.feature_on("route") and not run.feature_on("event"), "conditions and routes on night 3")
+	check(run.feature_on("condition") and not run.feature_on("event"), "conditions on night 3")
 	run.night = 3
 	check(run.feature_on("event"), "Cage events on night 4")
 	var vet = RunState.new()
@@ -1289,6 +1292,7 @@ func test_onboarding() -> void:
 
 
 func test_explosive() -> void:
+	load("res://core/synergy.gd").enabled = false   # one chip at a time: no combos
 	# Conductor: the Kingmaker on 5 fires when the Conductor on 17 hits.
 	var c = felt("european", [["bet", "S17", 1], ["conductor", "S17", 1], ["kingmaker", "S5", 1]])
 	var base = felt("european", [["bet", "S17", 1], ["perm", "S17", 1]])
@@ -1795,6 +1799,7 @@ func test_combos() -> void:
 
 
 func test_balance_content() -> void:
+	load("res://core/synergy.gd").enabled = false   # one chip at a time: no combos
 	# Each novel wheel always meets its own Enforcer in Act I; other wheels never do.
 	for w in [["twin", "twins"], ["crooked", "mechanic"], ["carousel", "ringmaster"]]:
 		var r = new_run(w[0])
@@ -2623,3 +2628,61 @@ func test_square_card() -> void:
 		pass
 	check(InfoCard.for_chip(c, f2, true).odds.begins_with("Pays on"), "...and has them once the job is done")
 	check(Preview.chip_pays_on(f2.felt, c.id) == Preview.chip_pays_cached(f2.felt, c.id), "the stepped job matches the full answer")
+
+
+func test_felt_slots() -> void:
+	var run = new_run()
+	run.inventory = []
+	for c in run.felt.perm_chips():
+		run.felt.remove(c.id)
+	var kinds := ["magnet", "mint", "porch_light", "black_cat", "keystone", "heart_of_gold"]
+	for i in range(kinds.size()):
+		run.inventory.append({"kind": kinds[i], "value": 1})
+		check(run.place_chip(run.inventory.size() - 1, "S%d" % (i + 1)), "chip %d of %d goes down" % [i + 1, Content.CHIP_SLOTS])
+	check(run.felt_full() and run.slots_used() == Content.CHIP_SLOTS, "six different chips fill the felt")
+	run.inventory.append({"kind": "night_owl", "value": 1})
+	check(not run.place_chip(run.inventory.size() - 1, "S20") and not run.has_unplaced_chips(), "a seventh kind can't go down")
+	run.inventory.append({"kind": "magnet", "value": 1})
+	check(run.place_chip(run.inventory.size() - 1, "S1") and run.felt.chips_on("S1")[0].value == 2, "...but a twin stacks: levelling takes no slot")
+	run.phase = RunState.Phase.SHOP
+	run.shop = {"stock": [{"type": "chip", "id": "clover", "price": 6, "currency": "cash", "vendor": "cashier", "sold": false},
+		{"type": "chip", "id": "keystone", "price": 6, "currency": "cash", "vendor": "cashier", "sold": false}], "pending_upgrade": "", "pending_ball": {}}
+	run.cash = 99
+	check(run.buy_block(0).contains("felt is full") and not run.buy(0), "a new kind can't be bought onto a full felt")
+	check(run.buy_block(1) == "" and run.buy(1), "a chip you own can (to level it)")
+	var c0: int = run.cash
+	var ni: int = run.inventory.find(run.inventory.filter(func(it): return it.kind == "night_owl")[0])
+	check(run.sell_rack(ni) and run.cash > c0, "a stuck rack chip can be sold")
+	run.vouchers.append("wide_felt")
+	check(run.chip_slots() == Content.CHIP_SLOTS + 1 and not run.felt_full(), "Wide Felt adds a slot")
+	run.night = Content.NIGHTS
+	check(run.chip_slots() == Content.CHIP_SLOTS + 2, "Act II adds one more")
+
+
+func test_combo_scaling() -> void:
+	var Syn = load("res://core/synergy.gd")
+	# Every chip belongs to at least one combo: every build has somewhere to grow.
+	var inc := {}
+	for c in Syn.COMBOS:
+		for part in c.parts:
+			for id in part:
+				inc[id] = true
+	var lonely := Content.CHIPS.keys().filter(func(k): return not inc.has(k))
+	check(lonely.is_empty(), "every chip is in a combo %s" % [lonely])
+	# Royal Flush: a Kingmaker on the same number as a Permanent multiplies the spin again.
+	var plain = felt("european", [["kingmaker", "S7", 1]])
+	var royal = felt("european", [["kingmaker", "S7", 1], ["perm", "S7", 1]])
+	var rp := Resolver.resolve_spin(royal, 7)
+	check("royal_flush" in rp.combos, "Kingmaker + Permanent on 7: Royal Flush fires")
+	near(rp.take, (35.0 + 35.0) * 1.5 * Syn.BASE_MULT, "...and the spin is x1.5 again", 1e-6)
+	check(Resolver.resolve_spin(royal, 8).combos.is_empty(), "nothing fires on a miss")
+	check(Resolver.resolve_spin(plain, 7).combos.is_empty(), "a lone Kingmaker is just a Kingmaker")
+	# Levels grow the combo.
+	var tall = felt("european", [["kingmaker", "S7", 1], ["perm", "S7", 5]])
+	check(is_equal_approx(Syn.mult_of(tall, Syn.COMBOS.filter(func(c): return c.id == "royal_flush")[0]), Syn.BASE_MULT + 4 * Syn.LEVEL_STEP), "+0.1 per level grown")
+	# Cash Cow: two kinds of cash chips paying together multiply the cash.
+	var cow = felt("european", [["mint", "S3", 1], ["golden_goose", "S3", 1]])
+	var cr := Resolver.resolve_spin(cow, 3)
+	check("cash_cow" in cr.combos and cr.cash == int(round((1 + 5) * Syn.BASE_MULT)), "Cash Cow multiplies the spin's cash (%d)" % cr.cash)
+	# The odds include combos.
+	check(Resolver.expected_value(royal).take > Resolver.expected_value(plain).take * 1.5, "a combo build's odds show the combo")

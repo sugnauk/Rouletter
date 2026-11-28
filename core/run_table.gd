@@ -381,6 +381,29 @@ func relic_slots() -> int:
 	return Content.RELIC_SLOTS + (1 if "vip_rack" in vouchers else 0)
 
 
+## Felt slots: how many different permanent chips the felt holds (stacking doesn't use one).
+func chip_slots() -> int:
+	return Content.CHIP_SLOTS + (Content.CHIP_SLOTS_UPSTAIRS if night >= Content.NIGHTS else 0) + (1 if "wide_felt" in vouchers else 0)
+
+
+func slots_used() -> int:
+	return felt.perm_chips().size()
+
+
+func felt_full() -> bool:
+	return slots_used() >= chip_slots()
+
+
+## Is there a chip of `kind` on `key` that a new one would stack onto (level up)?
+func twin_on(kind: String, key: String, flaw: String = "") -> bool:
+	return felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind and c.flaw == flaw)
+
+
+## Do you own a chip of `kind` anywhere on the felt (so a new one could level it)?
+func owns_kind(kind: String, flaw: String = "") -> bool:
+	return felt.perm_chips().any(func(c): return c.kind == kind and c.flaw == flaw)
+
+
 ## Act II nights (5-8) are upstairs.
 func upstairs() -> bool:
 	return night >= Content.NIGHTS
@@ -613,6 +636,9 @@ func take_back(key: String) -> bool:
 func can_place_chip(kind: String, key: String) -> bool:
 	if not felt.board.has_bet(key):
 		return false
+	# A full felt only takes chips that stack onto their twin.
+	if felt_full() and not felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind):
+		return false
 	var straight := Board.is_straight(key)
 	if Content.CHIPS.get(kind, {}).get("zero_only", false):
 		return straight and Board.straight_number(key) <= 0
@@ -645,6 +671,8 @@ func place_chip(index: int, key: String) -> bool:
 		return false
 	var item: Dictionary = inventory[index]
 	if not can_place_chip(item.kind, key):
+		return false
+	if felt_full() and not twin_on(item.kind, key, item.get("flaw", "")):
 		return false
 	inventory.remove_at(index)
 	for c in felt.chips_on(key):
@@ -919,6 +947,8 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		var kind := "straight" if Board.is_straight(k) else ("inside" if felt.board.is_line_bet(k) else "outside")
 		mix[kind] = mix.get(kind, 0) + 1
 	table.mix = mix
+	for cid in res.get("combos", []):
+		combos_fired[cid] = combos_fired.get(cid, 0) + 1
 	if res.take > best_spin:
 		best_spin_info = spin_breakdown(res)
 	best_spin = maxf(best_spin, res.take)
@@ -1232,7 +1262,7 @@ func _opening_offer(chips_only: bool = false) -> Array:
 		for k in Content.CHIPS:
 			if chips_only and (k == "perm" or (Content.CHIPS[k].get("zero_only", false) and felt.board.zeros.is_empty())):
 				continue
-			if (k in unlocked or k == "perm") and d in Content.tags_of(k):
+			if (k in unlocked or k == "perm") and d in Content.tags_of(k) and (not chips_only or not felt_full() or owns_kind(k)):
 				pool.append(k)
 		if not chips_only:
 			for k in Content.HOUSE_RULES:

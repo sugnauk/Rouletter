@@ -3,6 +3,25 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.74
+- **Builds need synergy to reach the late nights.** Buying more chips no longer scales on its own; chips that work together do.
+  - **Felt slots.** The felt holds 6 different permanent chips (7 from Act II, +1 with the Dealer's new **Wide Felt** voucher). Stacking a chip on its twin levels it up and never takes a slot.
+    - A full felt only takes chips you already own. The Cage says so, and its rack shows FELT n/6.
+    - A chip stuck in your rack can be sold in SELL mode.
+    - The free pick only offers chips you own once your felt is full.
+  - **Combos multiply the spin.** When every part of a combo acts on a spin, that spin's Take is **x2**.
+    - +0.15 for every level the combo's chips have grown, up to x3.5.
+    - Two combos firing together multiply together.
+    - Cash Cow multiplies the spin's cash instead.
+    - Odds, previews and the count all include combos.
+    - The COMBOS card at the table shows each active combo's multiplier.
+  - **21 combos, and every chip belongs to at least one.** New: Black Magic, Seeing Red, By the Numbers, Sector Play, The Block, Cash Cow, Inside Job, Outside Money, Silver Lining, Royal Flush, Looking Glass, Clockwork, Fuse Box, High Column and Ivory Keep.
+  - Combos now detect what acted from the spin's own events, instead of by searching its log text, so they fire reliably.
+- **No more choosing your table.** The Back Room / Long Table pick before the High Roller is gone. Every table has its fixed number of balls; only purchases (favours, vouchers, chips and rules) add more.
+- **Payments rebalanced:** Act I 8, 17, 38, 82; Act II 105, 140, 185, 240.
+- **Balance sim** (wins, Act I / Act II): a greedy bot that buys whatever it can afford 4–23% / 0–6%; a bot that builds for combos 9–40% / 2–26%. About half to two-thirds of runs reach night 3 with either bot. The European wheel is the friendliest; American and Twin Ball are the hardest.
+- The sim has a new `bot=smart` mode for testing synergy builds.
+
 ## 0.0.73
 - **Slower, steadier progression.** Every chip is permanent, so the old pace let you blanket the felt by the middle of a run. Now chips are scarcer, and a wide spread costs more than a tall one.
   - **One free pick a night.** The house slips you a chip (pick 1 of 3) only at each night's first table, not at every table.

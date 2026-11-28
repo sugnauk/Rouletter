@@ -15,6 +15,7 @@ extends RefCounted
 
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
+const Synergy := preload("res://core/synergy.gd")
 
 const STAGES := ["base", "upgrades", "chips", "rules"]
 
@@ -133,7 +134,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					pl *= 0.5
 				take += pl
 				res.log.chips.append("Porch Light on %s: neighbour %s, +%s" % [B.label(pn), B.label(pocket), _fmt(pl)])
-				_event(res, "bonus", c.bet, pl, "porch light")
+				_event(res, "bonus", c.bet, pl, "porch light", c.kind)
 	if lost > 0:
 		res.log.base.append("%d betting chips lost" % lost)
 
@@ -165,7 +166,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				var nb: float = Content.BRIDGE_PER_NUMBER * B.bet(c.bet).numbers.size() * c.value
 				take += nb
 				res.log.chips.append("Bridge: +%d for %d numbers" % [int(nb), B.bet(c.bet).numbers.size()])
-				_event(res, "bonus", c.bet, nb, "bridge")
+				_event(res, "bonus", c.bet, nb, "bridge", c.kind)
 			"kingmaker":
 				kings.append([c.value, c.copies])
 			"crown":
@@ -173,7 +174,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			"penny":
 				res.cash += Content.PENNY_CASH * c.value
 				res.log.chips.append("Lucky Penny: +$%d" % (Content.PENNY_CASH * c.value))
-				_event(res, "cash", c.bet, Content.PENNY_CASH * c.value, "penny")
+				_event(res, "cash", c.bet, Content.PENNY_CASH * c.value, "penny", c.kind)
 			"snowball":
 				_value(res, c, 2 * c.copies)
 				res.log.chips.append("Snowball on %s grows to %d" % [c.bet, c.value])
@@ -191,12 +192,12 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			"signpost":
 				res.cash += Content.SIGNPOST_CASH * c.value
 				res.log.chips.append("Signpost: +$%d" % (Content.SIGNPOST_CASH * c.value))
-				_event(res, "cash", c.bet, Content.SIGNPOST_CASH * c.value, "signpost")
+				_event(res, "cash", c.bet, Content.SIGNPOST_CASH * c.value, "signpost", c.kind)
 			"croupier":
 				if lost > 0:
 					take += lost * c.value
 					res.log.chips.append("Croupier rakes %d losing chips: +%d" % [lost, lost * c.value])
-					_event(res, "bonus", c.bet, lost * c.value, "rake")
+					_event(res, "bonus", c.bet, lost * c.value, "rake", c.kind)
 			"ledger":
 				for m in B.neighbours(pocket):
 					for pc in w.chips_on(Board.straight_key(m)):
@@ -215,7 +216,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				if bonus > 0:
 					take += bonus
 					res.log.chips.append("Collector: +%d for crowding" % bonus)
-					_event(res, "bonus", c.bet, bonus, "collector")
+					_event(res, "bonus", c.bet, bonus, "collector", c.kind)
 	# Ivory Tower: when anything hits, your tallest chip scores half its own pay too.
 	if res.events.any(func(e): return e.kind == "win"):
 		for it in w.perm_chips():
@@ -250,7 +251,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.chips.append("Wildcard Zero: +%d" % int(Content.WILDCARD_BONUS * wildcards))
 		for c in w.chips:
 			if c.kind == "wildcard_zero":
-				_event(res, "bonus", c.bet, Content.WILDCARD_BONUS * c.copies, "wildcard")
+				_event(res, "bonus", c.bet, Content.WILDCARD_BONUS * c.copies, "wildcard", c.kind)
 	for c in w.perm_chips():
 		if c.id == w.frozen_id:
 			continue
@@ -299,7 +300,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				var tips: int = mini(Content.TIP_JAR_CAP, lost_chips) * c.value
 				if tips > 0:
 					res.cash += tips
-					_event(res, "cash", c.bet, tips, "tip jar")
+					_event(res, "cash", c.bet, tips, "tip jar", c.kind)
 		# Felt upgrades that let a square's chips catch nearby balls.
 		if own > 0 and own != pocket:
 			var sq: String = w.square_upgrades.get(own, "")
@@ -322,7 +323,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			var tc: int = int(trig.get("cash", 0)) * c.value
 			if tc > 0:
 				res.cash += tc
-				_event(res, "cash", c.bet, tc, Content.CHIPS[c.kind].name.to_lower())
+				_event(res, "cash", c.bet, tc, Content.CHIPS[c.kind].name.to_lower(), c.kind)
 			var cap: int = int(trig.get("cap", 99)) * c.copies
 			if trig.has("grow") and c.value < cap:
 				_value(res, c, mini(int(trig.grow) * c.copies, cap - c.value))
@@ -330,12 +331,12 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			var bc: float = Content.BLACK_CAT_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0)
 			take += bc
 			res.log.chips.append("Black Cat: black %s, +%s" % [B.label(pocket), _fmt(bc)])
-			_event(res, "bonus", c.bet, bc, "black cat")
+			_event(res, "bonus", c.bet, bc, "black cat", c.kind)
 		elif c.kind == "sentinel" and zero_hit:
 			var sb: float = Content.SENTINEL_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0)
 			take += sb
 			res.log.chips.append("Sentinel: +%s on the zero" % _fmt(sb))
-			_event(res, "bonus", c.bet, sb, "sentinel")
+			_event(res, "bonus", c.bet, sb, "sentinel", c.kind)
 	if w.square_upgrades.get(pocket, "") == "spoke":
 		var idx: int = B.order.find(pocket)
 		for d in [-1, 1]:
@@ -364,7 +365,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		if c.kind == "mint":
 			res.cash += c.value
 			res.log.chips.append("Mint: +$%d" % c.value)
-			_event(res, "cash", c.bet, c.value, "mint")
+			_event(res, "cash", c.bet, c.value, "mint", c.kind)
 		elif c.kind == "compounding":
 			_value(res, c, c.copies)
 			res.log.chips.append("Compounding on %s grows to %d" % [c.bet, c.value])
@@ -579,6 +580,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	if w.has_rule("insurance") and biggest_loss > 0:
 		lost -= biggest_loss
 		res.log.rules.append("Insurance: the %d-chip loss doesn't count" % biggest_loss)
+	take = _combos(res, felt, take)
 	lost = _ball_after(res, w, take, lost)
 	res.gross = take
 	res.lost = lost
@@ -586,6 +588,26 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	if lost > 0 and take > 0.0:
 		res.log.base.append("Net of %d lost: %s" % [lost, _fmt(res.take)])
 	return res
+
+
+## Combos (core/synergy.gd): every part acted this spin, so the spin's Take is multiplied (cash
+## combos multiply its cash). This is how a build that works together outgrows a pile of chips.
+static func _combos(res: Dictionary, felt, take: float) -> float:
+	var fired: Array = Synergy.fired(felt, res)
+	res.combos = fired.map(func(c): return c.id)
+	for c in fired:
+		var m: float = Synergy.mult_of(felt, c)
+		if c.get("cash", false):
+			if res.cash > 0:
+				var extra: int = int(round(res.cash * m)) - res.cash
+				res.cash += extra
+				res.log.rules.append("%s: cash x%s (+$%d)" % [c.name.capitalize(), _fmt(m), extra])
+				_event(res, "cash", "", extra, c.name.to_lower())
+		elif take > 0.0:
+			take *= m
+			res.log.rules.append("%s: x%s" % [c.name.capitalize(), _fmt(m)])
+			_mult(res, m, c.name.capitalize())
+	return take
 
 
 ## The ball being thrown (felt.ball, see core/balls.gd): payout balls and engravings change

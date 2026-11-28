@@ -169,10 +169,10 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		t.score_rows.append({"kind": "push", "text": "%s %s - nothing on it" % [B.label(res.pocket), B.colour_name(res.pocket).to_upper()], "amount": "0", "icon": ""})
 	t.receipt = receipt(res)
 	# Named combos: every part of a combo acted in this spin.
-	var combos: Array = Synergy.fired(run.felt, res)
+	var ids: Array = res.get("combos", [])
+	var combos: Array = Synergy.COMBOS.filter(func(c): return c.id in ids)
 	for i in range(combos.size()):
 		fx.banner(combos[i].name + "!", P.GOLD, 1.2, 70 + i * 22, 16)
-		run.combos_fired[combos[i].id] = run.combos_fired.get(combos[i].id, 0) + 1
 	if not combos.is_empty():
 		Sfx.play("sting")
 		main.buzz("big")

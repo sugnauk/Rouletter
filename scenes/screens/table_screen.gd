@@ -226,7 +226,8 @@ func setup() -> void:
 		var list: Array = Synergy.active(main.run.felt)
 		if not list.is_empty():
 			main.card_near(combos_lbl, InfoCard.for_text("COMBOS", "%d ACTIVE" % list.size(),
-				"\n".join(list.map(func(c): return "%s: %s" % [c.name, c.desc])), "", "")))
+				"\n".join(list.map(func(c): return "%s x%s: %s" % [c.name, str(snappedf(Synergy.mult_of(main.run.felt, c), 0.1)), c.desc])), "",
+				"When every part of a combo acts on a spin, that spin's Take is multiplied (cash combos multiply its cash). Levelling its chips raises the multiplier.")))
 	combos_lbl.mouse_exited.connect(main.hide_card)
 	# The strip over the felt: the Enforcer (portrait, name, twist) or the table's condition and
 	# side job. One line each; hover (or tap) it for the full text.
@@ -781,6 +782,7 @@ func _refresh_tokens() -> void:
 	# Your build's combos (core/synergy.gd): a count; hover it for the list.
 	var nc: int = Synergy.active(run.felt).size()
 	combos_lbl.text = "COMBOS %d" % nc if nc > 0 else ""
+	rack_lbl.text = "RACK   FELT %d/%d" % [run.slots_used(), run.chip_slots()]
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.
@@ -838,7 +840,10 @@ func _place_selected(key: String) -> void:
 		_status("Placed. Next: %s." % Content.CHIPS[run.inventory[0].kind].name if selected_item >= 0 else "Placed.", true)
 		_refresh_tokens()
 	else:
-		_refuse(key, "%s can't go there: try a lit spot." % Content.CHIPS[kind].name)
+		if main.run.felt_full() and not main.run.twin_on(kind, key):
+			_refuse(key, "Your felt is full (%d/%d). Stack it on a %s you own, or sell a chip in the Cage." % [main.run.slots_used(), main.run.chip_slots(), Content.CHIPS[kind].name])
+		else:
+			_refuse(key, "%s can't go there: try a lit spot." % Content.CHIPS[kind].name)
 
 
 ## The felt said no: say why right where you clicked, and keep the reason on the status line a
