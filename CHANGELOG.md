@@ -3,6 +3,18 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.72
+- **Every chip's description checked against what it really does.** No chip's behaviour changed; only the words.
+  - **Last Digit:** "Another number ending in its digit hits: +4 Take." (On 17: 7 or 27 pays.)
+  - **Collector:** counts your chips on numbers in its dozen *or* column.
+  - **Porch Light:** "Ball lands next to it on the wheel: pays half its odds."
+  - **Four-Leaf Clover:** "within 3 pockets of it on the wheel."
+  - **Jackpot Jar:** grows a level each miss; a hit pays at that level, then resets.
+  - **Ivory Tower:** any bet winning makes your highest-level chip pay half too.
+  - **Tall Stack:** pays every spin.
+  - **Tip Jar:** its $5 cap rises with its level.
+  - **Croupier, Mint, Bridge and Fuse** now say they scale with their level (they always did).
+
 ## 0.0.71
 - **Stacked squares show a short line per chip.**
   - Hovering a square with several of your chips opens a compact list: each chip's name, its level (with stacked copies, refine or flaw), and its one-line summary.

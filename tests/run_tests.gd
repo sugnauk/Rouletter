@@ -1506,7 +1506,10 @@ func test_concise_text() -> void:
 	check(Content.place_hint("magnet") == "Goes on any number.", "place hint: plain number chips")
 	check(Content.place_hint("lucky_colour").contains("even-money") and Content.place_hint("gold_trim").contains("column"), "place hint: upgrades")
 	check(Content.place_hint("la_partage") == "", "no place hint for House Rules")
-	check(Content.scale_hint("black_cat") != "" and Content.scale_hint("mint") == "", "scale hints come from data")
+	check(Content.scale_hint("black_cat") != "" and Content.scale_hint("magnet") == "", "scale hints come from data")
+	# Chips whose effect grows with their level say so.
+	for k in ["croupier", "mint", "bridge", "fuse"]:
+		check(Content.scale_hint(k) == "Scales with its level.", "%s says it scales with its level" % k)
 
 
 func test_drag_buy() -> void:
