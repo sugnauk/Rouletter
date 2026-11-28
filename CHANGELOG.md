@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.70
+- **A busy felt is smooth again.** Hovering a square on a felt full of chips used to stall the game for up to a third of a second each time.
+  - Working out where a chip pays now happens a few pockets per frame, in the background. The card opens at once and its odds fill in a moment later ("Working out how often it pays...").
+  - Every chip on the felt now compares against one shared spin of each pocket, which halves the work per chip.
+  - Placing a bet used to spin the whole wheel three times over (odds, Take/spin, the "could clear" rings). It now does it once and shares the result.
+  - The felt's shimmer (glowing spots, new chips, rings, legendary chips) redraws about 20 times a second instead of every frame.
+  - With about 80 chips, a hover no longer stalls a frame, and a bet's refresh is about a third of what it was.
+- **A stacked square's card shows every chip in full.** Each chip on the square gets the same section the top one does: its level and facts, what it does, its refine or flaw, how often it pays, where it goes, and its fine print. If a crowded square won't fit on screen, only the fine print is trimmed.
+- **Fixed:** previews weren't counting the ball you're about to throw. A Gold Ball or an engraving now shows in the hover numbers.
+
 ## 0.0.69
 - **The throw.** A flash of light runs round the rim when the ball is thrown. You hear it tick over every fret, fast and bright, then slower and lower as it runs out of pace (the old canned spin sound is gone). It clatters as it bounces into the pockets, with a tap on phones for each bounce. It leaves a trail in its own colours: gold sparkles, a comet's blue streak, glass glints, a ghost's wisps, embers off the Firework and the Bomb.
 - **Edge of the pocket.** On a near miss, or on a throw that pays the table, the ball stops on the fret just short of its pocket, trembles, and tips in. The result is decided before the throw; this is only how it's shown.

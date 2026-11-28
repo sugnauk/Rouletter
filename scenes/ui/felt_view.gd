@@ -46,6 +46,9 @@ var flashes: Dictionary = {}     ## key -> seconds left
 var pops: Dictionary = {}        ## key -> seconds left (chip placed)
 var nears: Dictionary = {}       ## key -> seconds left (near miss shudder)
 var floaters: Array = []         ## {text, pos, t, col}
+var _ambient_t := 0.0
+var _legend_sig := -1
+var _legend := false
 var lit: Dictionary = {}         ## multi-ball throws: straight key -> {n, share, t} (numbered rings)
 var cell_w: float = 24.0
 var preview: Dictionary = {}     ## key -> Color: squares lit by a hover preview (what fires / where a chip pays)
@@ -223,6 +226,15 @@ func rect_of(k: String) -> Rect2:
 	return rects.get(k, Rect2(size / 2.0, Vector2.ZERO))
 
 
+## Any legendary chip on the felt (rechecked only when the chips change).
+func _has_legendary() -> bool:
+	var n: int = run.felt.chips.size() * 1000 + run.felt.next_id
+	if n != _legend_sig:
+		_legend_sig = n
+		_legend = run.felt.perm_chips().any(func(c): return Content.rarity_of(c.kind) == "legendary")
+	return _legend
+
+
 func flash(key: String, t: float = 0.8) -> void:
 	flashes[key] = t
 
@@ -253,10 +265,15 @@ func float_text(key: String, text: String, col: Color = P.GOLD) -> void:
 
 
 func _process(delta: float) -> void:
-	if (ghost != "" and hover_key != "") or not legal.is_empty() or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
-		queue_redraw()
-	if run != null and (not ring_keys.is_empty() or run.felt.perm_chips().any(func(c): return Content.rarity_of(c.kind) == "legendary")):
-		queue_redraw()
+	# Ambient shimmer (glowing legal spots, fresh chips, gold rings, legendary chips) only needs
+	# about 20 redraws a second; a busy felt is costly to draw every frame.
+	_ambient_t -= delta
+	if _ambient_t <= 0.0:
+		_ambient_t = 0.05
+		if (ghost != "" and hover_key != "") or not legal.is_empty() or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
+			queue_redraw()
+		elif run != null and (not ring_keys.is_empty() or _has_legendary()):
+			queue_redraw()
 	if press_key != "":
 		press_t += delta
 		if press_t >= HOLD_TIME:

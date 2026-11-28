@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_combos", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2574,3 +2574,32 @@ func test_juice_core() -> void:
 	check(d.would_clear(17) and not d.would_clear(18), "a straight on 17 would clear a 30 payment, 18 wouldn't")
 	d.table.take = 40.0
 	check(not d.would_clear(17), "a table already paid has no decisive throw")
+
+
+func test_square_card() -> void:
+	# A stacked square: every chip gets the same depth (facts, description, odds, fine print).
+	var run = new_run()
+	for k in ["magnet", "porch_light", "black_cat"]:
+		run.inventory.append({"kind": k, "value": 1})
+		run.place_chip(run.inventory.size() - 1, "S17")
+	var perms: Array = run.felt.chips_on("S17").filter(func(c): return not c.is_bet())
+	check(perms.size() >= 2, "a stacked square (%d chips)" % perms.size())
+	var d: Dictionary = InfoCard.for_square(perms, run, false)
+	check(d.get("odds", "").begins_with("Pays on"), "the top chip shows its odds")
+	var all_full: bool = d.get("others", []).size() == perms.size() - 1
+	for o in d.get("others", []):
+		if not (o.sub.begins_with("LEVEL") and o.odds.begins_with("Pays on") and o.detail != "" and o.body != ""):
+			all_full = false
+	check(all_full, "every other chip has its level, odds and fine print too")
+	# Live (on a hover): nothing is worked out on the spot; the odds come in once known.
+	var f2 = new_run()
+	f2.inventory = [{"kind": "magnet", "value": 1}]
+	check(f2.place_chip(0, "S5"), "a magnet on 5")
+	var c = f2.felt.chips_on("S5")[0]
+	var live: Dictionary = InfoCard.for_chip(c, f2, true)
+	check(live.odds.begins_with("Working out") or live.odds.begins_with("Pays on"), "a hover card doesn't stall for its odds")
+	var jobs := Preview.jobs_for(f2.felt, [c.id])
+	while not Preview.step_jobs(jobs, 2000):
+		pass
+	check(InfoCard.for_chip(c, f2, true).odds.begins_with("Pays on"), "...and has them once the job is done")
+	check(Preview.chip_pays_on(f2.felt, c.id) == Preview.chip_pays_cached(f2.felt, c.id), "the stepped job matches the full answer")

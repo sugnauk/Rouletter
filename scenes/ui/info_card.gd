@@ -11,6 +11,7 @@ const Preview := preload("res://core/preview.gd")
 const Synergy := preload("res://core/synergy.gd")
 
 const W := 190.0
+const ODDS := Color("#9fd8c0")   ## how often a chip pays: its own colour, kept when the card is trimmed
 const PAD := 6.0
 
 var data: Dictionary = {}
@@ -34,6 +35,8 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 	_lines = []
 	for para in str(d.get("body", "")).split("\n"):
 		_wrap(para, font, P.CREAM)
+	if str(d.get("odds", "")) != "":
+		_wrap(str(d.odds), font, ODDS)
 	for para in str(d.get("detail", "")).split("\n"):
 		if para != "":
 			_wrap(para, font, P.DIM)
@@ -42,10 +45,25 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 	# The other chips on the same square: a row each (icon, name, level), then what it does.
 	for o in d.get("others", []):
 		_lines.append(["", P.CREAM, o])
-		_wrap(str(o.body), font, P.CREAM)
-	_h = PAD * 2 + 26
-	for l in _lines:
-		_h += 18 if l.size() > 2 else 10
+		for para in str(o.body).split("\n"):
+			_wrap(para, font, P.CREAM)
+		if str(o.get("odds", "")) != "":
+			_wrap(str(o.odds), font, ODDS)
+		for para in str(o.get("detail", "")).split("\n"):
+			if para != "":
+				_wrap(para, font, P.DIM)
+		if str(o.get("foot", "")) != "":
+			_wrap(str(o.foot), font, o.get("foot_col", P.GOLD))
+	_h = _measure()
+	# Too tall for the screen (a crowded square): drop the fine print, keeping every chip's
+	# name, facts, description and odds.
+	if _h > P.H - 8:
+		var keep := []
+		for l in _lines:
+			if l.size() > 2 or l[1] != P.DIM:
+				keep.append(l)
+		_lines = keep
+		_h = _measure()
 	size = Vector2(W, _h)
 	var pos := at + Vector2(14, 10)
 	if pos.x + W > P.W - 4:
@@ -55,6 +73,13 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 	position = pos.floor()
 	visible = true
 	queue_redraw()
+
+
+func _measure() -> float:
+	var h := PAD * 2 + 26
+	for l in _lines:
+		h += 18 if l.size() > 2 else 10
+	return h
 
 
 func hide_card() -> void:
@@ -125,7 +150,9 @@ static func chip_detail(kind: String) -> String:
 
 
 ## A permanent chip on the felt.
-static func for_chip(c, run = null) -> Dictionary:
+## `live`: on a hover, don't stop to work out how often it pays; use it once it's known
+## (the screen works it out a few pockets a frame and shows the card again).
+static func for_chip(c, run = null, live: bool = false) -> Dictionary:
 	var spec: Dictionary = Content.CHIPS[c.kind]
 	var facts := ["LEVEL %d" % c.value]
 	if c.copies > 1:
@@ -142,9 +169,10 @@ static func for_chip(c, run = null) -> Dictionary:
 	var d := {"icon": c.kind, "title": spec.name, "sub": "  ".join(facts), "body": body, "col": _rar_col(c.kind),
 		"detail": chip_detail(c.kind)}
 	if run != null:
-		var hc := hit_chance(run.felt, c)
-		if hc != "":
-			d.detail = hc + ("\n" + d.detail if d.detail != "" else "")
+		var hc := hit_chance(run.felt, c, not live)
+		if hc == "" and live and Preview.chip_pays_cached(run.felt, c.id) == null:
+			hc = "Working out how often it pays..."
+		d.odds = hc
 	if run != null and c.id == run.felt.frozen_id:
 		d.foot = "Frozen by the Enforcer: pays nothing this table."
 		d.foot_col = P.DANGER
@@ -156,19 +184,27 @@ static func for_chip(c, run = null) -> Dictionary:
 	return d
 
 
-## Every chip you own on one square: the first in full, the rest as rows under it.
-static func for_square(perms: Array, run = null) -> Dictionary:
-	var d := for_chip(perms[0], run)
+## Every chip you own on one square, each in full: the first as the card, the rest in sections
+## under it with the same facts, description, odds and fine print.
+static func for_square(perms: Array, run = null, live: bool = true) -> Dictionary:
+	var d := for_chip(perms[0], run, live)
 	if perms.size() > 1:
 		d.title = "%s  (+%d here)" % [d.title, perms.size() - 1]
-		d.others = perms.slice(1).map(func(c): return {"icon": c.kind, "title": Content.CHIPS[c.kind].name,
-			"sub": "LV %d" % c.value + ("  x%d" % c.copies if c.copies > 1 else ""), "body": Content.CHIPS[c.kind].desc, "col": _rar_col(c.kind)})
+		var others := []
+		for c in perms.slice(1):
+			var o := for_chip(c, run, live)
+			others.append({"icon": c.kind, "title": o.title, "sub": o.sub, "body": o.body, "odds": o.get("odds", ""), "detail": o.get("detail", ""),
+				"foot": o.get("foot", ""), "foot_col": o.get("foot_col", P.GOLD), "col": o.col})
+		d.others = others
 	return d
 
 
 ## "Pays on 18 of 37 spins (49%)": how often a chip on the felt scores anything.
-static func hit_chance(felt, c) -> String:
-	var ps: Array = Preview.chip_pays_on(felt, c.id)
+static func hit_chance(felt, c, wait: bool = true) -> String:
+	var known = Preview.chip_pays_cached(felt, c.id)
+	if known == null and not wait:
+		return ""
+	var ps: Array = known if known != null else Preview.chip_pays_on(felt, c.id)
 	if ps.is_empty():
 		return ""
 	var q := 0.0

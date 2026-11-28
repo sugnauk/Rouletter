@@ -254,7 +254,9 @@ static func _share_text(s: float) -> String:
 ## The expected Take of one throw of `felt.ball` on `felt` (payout effects, engravings and
 ## extra pockets included; random extra pockets averaged; once-a-table effects counted as if
 ## still to come).
-static func expected_take(felt) -> float:
+## `plain_spins` / `ball_spins`: optional pocket -> {take} tables already worked out for the felt
+## without and with its ball (Preview.spins), so the odds don't resolve the wheel again.
+static func expected_take(felt, plain_spins: Dictionary = {}, ball_spins: Dictionary = {}) -> float:
 	var ball: Dictionary = felt.ball
 	if ball.is_empty() or is_plain(ball):
 		return Resolver.expected_value(felt).take
@@ -264,7 +266,7 @@ static func expected_take(felt) -> float:
 	var avg := 0.0
 	var hit := 0.0
 	for p in B.pockets:
-		T[p] = Resolver.resolve_spin(plain, p).take
+		T[p] = plain_spins[p].take if plain_spins.has(p) else Resolver.resolve_spin(plain, p).take
 		avg += T[p] * felt.pocket_chance(p)
 		if T[p] > 0.0:
 			hit += felt.pocket_chance(p)
@@ -274,7 +276,7 @@ static func expected_take(felt) -> float:
 	var j: float = Content.JUGGLE_SHARE if felt.boss_is("juggle") else 1.0
 	var total := 0.0
 	for p in B.pockets:
-		var m: float = Resolver.resolve_spin(felt, p).take * sp.get("share", 1.0)
+		var m: float = (ball_spins[p].take if ball_spins.has(p) else Resolver.resolve_spin(felt, p).take) * sp.get("share", 1.0)
 		var v: float = m
 		match k:
 			"bouncing":

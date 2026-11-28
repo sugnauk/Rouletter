@@ -45,6 +45,8 @@ var rosa_k := 0.0         ## Rosa at the corner on the last ball (0 hidden .. 1 
 var shown_score := 0.0    ## the spin's Take as the counter shows it, rolling up to spin_score
 var last_rake := 0        ## how many losing spots the rake swept last spin (the smoke run checks it)
 var force_pocket := -99   ## screenshot runs only: where the next ball lands
+var _jobs: Array = []     ## where the hovered square's chips pay, worked out a few pockets a frame
+var _jobs_key := ""
 var portrait := false     ## laid out for a phone held upright (see relayout)
 var felt_home := Vector2(MID_X, 32)
 var bet_lbl: Label
@@ -472,10 +474,17 @@ func _on_hover(k: String) -> void:
 		else:
 			txt = "%s can't go here" % Content.CHIPS[item.kind].name
 	else:
+		var need := []
 		for c in run.felt.chips_on(k):
 			if not c.is_bet():
-				for p in Preview.chip_pays_on(run.felt, c.id):
+				var ps = Preview.chip_pays_cached(run.felt, c.id)
+				if ps == null:
+					need.append(c.id)
+					continue
+				for p in ps:
 					felt_view.preview[Board.straight_key(p)] = P.CYAN
+		_jobs = Preview.jobs_for(run.felt, need)
+		_jobs_key = k
 		if Board.is_straight(k):
 			var f := Preview.fires_at(run.felt, Board.straight_number(k))
 			for fk in f.keys:
@@ -582,6 +591,13 @@ func _process(delta: float) -> void:
 	hud.queue_redraw()
 	stack_view.queue_redraw()
 	balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
+	# The hovered square's chips: where they pay, a few pockets a frame; then the card fills in.
+	if not _jobs.is_empty():
+		if felt_view.hover_key != _jobs_key or spinning:
+			_jobs = []
+		elif Preview.step_jobs(_jobs, 4000):
+			_jobs = []
+			_on_hover(_jobs_key)
 	# Streaks warm the room; a cold run cools it.
 	if main.run.phase == RunState.Phase.TABLE and not tb.is_empty() and main.backdrop != null and main.big_fx():
 		main.backdrop.tint(clampf(int(tb.get("streak", 0)) / 5.0, 0.0, 1.0), clampf((int(tb.get("cold", 0)) - 1) / 4.0, 0.0, 1.0))

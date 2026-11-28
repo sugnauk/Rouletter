@@ -20,6 +20,7 @@ const Resolver := preload("res://core/resolver.gd")
 const Profile := preload("res://core/profile.gd")
 const GameRng := preload("res://core/rng.gd")
 const Balls := preload("res://core/balls.gd")
+const Preview := preload("res://core/preview.gd")
 
 enum Phase { TABLE, SHOP, GAME_OVER, VICTORY }
 
@@ -700,9 +701,11 @@ func unplace(chip_id: int) -> bool:
 
 
 func expected_value() -> Dictionary:
-	var ev := Resolver.expected_value(felt)
+	var ev: Dictionary = Preview.expected_value(felt)
 	if not felt.ball.is_empty() and not Balls.is_plain(felt.ball):
-		ev.take = Balls.expected_take(felt)
+		var plain = felt.copy()
+		plain.ball = {}
+		ev.take = Balls.expected_take(felt, Preview.spins(plain), Preview.spins(felt))
 	return ev
 
 

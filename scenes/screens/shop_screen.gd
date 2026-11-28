@@ -19,6 +19,8 @@ const Balls := preload("res://core/balls.gd")
 
 var CAGE := Rect2(8, 28, 470, 100)   ## the vendor windows: a counter across the top
 var CHOICE := Rect2(8, 28, 470, 150)  ## the pick-one panel (bonus, refine, events) over the counter
+var _jobs: Array = []    ## where the hovered square's chips pay, worked out a few pockets a frame
+var _jobs_key := ""
 var shop_rules: Label                ## your House Rules and perks, beside the counter
 
 var main
@@ -333,6 +335,13 @@ func _process(delta: float) -> void:
 	if visible:
 		t += delta
 		cage_view.queue_redraw()
+		# The hovered square's chips: how often they pay, worked out a few pockets a frame.
+		if not _jobs.is_empty():
+			if felt_view.hover_key != _jobs_key:
+				_jobs = []
+			elif Preview.step_jobs(_jobs, 4000):
+				_jobs = []
+				_on_felt_hover(_jobs_key)
 
 
 func _draw_cage() -> void:
@@ -1022,6 +1031,8 @@ func _on_felt_hover(k: String) -> void:
 		return
 	var d := InfoCard.for_square(perms, main.run)
 	main.card_at_felt(felt_view, k, d)
+	_jobs = Preview.jobs_for(main.run.felt, perms.map(func(c): return c.id))
+	_jobs_key = k
 
 
 ## Place the selected rack chip; the next one in the rack is picked up straight after.

@@ -121,6 +121,10 @@ func _process(delta: float) -> void:
 			var keep: int = main.run.cash
 			main.run.skip_offer()
 			main.run.shop.bonus = []
+			var keep_routes = main.run.shop.get("routes", [])
+			var keep_event = main.run.shop.get("event", "")
+			main.run.shop.routes = []
+			main.run.shop.event = ""
 			main.run.inventory.clear()
 			main.run.cash = 0
 			main.run.shop.free_rerolls = 0
@@ -129,6 +133,8 @@ func _process(delta: float) -> void:
 			main.run.cash = 99
 			sh.refresh()
 			print("NEXT LIT: ", "OK" if lit and not sh.nb.marquee else "FAIL lit=%s rich=%s" % [lit, sh.nb.marquee])
+			main.run.shop.routes = keep_routes
+			main.run.shop.event = keep_event
 			main.run.cash = keep
 			sh.refresh()],
 		[10.1, func():
@@ -922,6 +928,8 @@ func _portrait_plan() -> Array:
 			main.screens.table._on_hover("S5")],
 		[19.4, func():
 			shot("p17_stacked_square")
+			var cd: Dictionary = main.card.data
+			print("STACKED CARD: ", "OK" if cd.get("others", []).all(func(o): return o.has("odds") and o.has("detail")) else "FAIL")
 			# Touch: a tapped card ignores hover-off, and the next press anywhere closes it.
 			var t := InputEventScreenTouch.new()
 			t.pressed = false
