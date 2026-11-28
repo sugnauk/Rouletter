@@ -3,6 +3,20 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.77
+- **Scaling that keeps going.** Act I is unchanged (a good Act I still scores a couple of thousand in all). From there payments keep doubling every night through Act II: 165, 330, 660 and 1,320 for each night's first table, and the Owner asks about 2,600. Endless mode keeps doubling too.
+- **Levels compound on the chips that multiply.**
+  - Kingmaker is x1.5 per level (level 4 is x5.1). Ace of Spades is x2, then x1.75 per level. Column Crown is x1.25 per level.
+  - Crescendo, Block Party and True Colours apply their bonus once per level.
+  - A build that levels its multipliers snowballs; a pile of unrelated chips doesn't.
+- **What that means** (`tools/team_check.gd`, six chips with a small bet, Take per spin):
+  - random sets: 32 at level 3, 93 at level 5, 270 at level 7;
+  - teams that play off each other: 50–67 at level 3, 200–770 at level 5, 570–3,800 at level 7;
+  - everything piled on one number under a Spotlight: about 250,000 average at level 7, from rare million-size hits.
+  - The Owner's table needs about 370 a spin, so late Act II is for builds that work together.
+- **Big numbers read well.** Takes and payments show as 12,400, 45.3K, 1.25M and 2.1B on the meter, the spin counter, the pills, the felt and the tallies.
+- **Balance sim:** the greedy bot is unchanged in Act I (2–13%) and no longer finishes Act II (it never builds anything that compounds).
+
 ## 0.0.76
 - **No more named combos.** The x2 combo bonuses, their banners, the COMBOS list and the Cage's "completes a combo" hints are gone. Synergy now comes from what the chips themselves do to each other.
 - **Five new chips that read the rest of your felt.**

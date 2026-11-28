@@ -627,7 +627,7 @@ func test_rarity_and_levels() -> void:
 	check(m.size() == 1 and m[0].value == 2, "twins merge into a level 2 chip")
 	# Levels matter for the specials.
 	var k2 = felt("european", [["kingmaker", "S7", 2], ["perm", "RED", 2]])
-	near(Resolver.resolve_spin(k2, 7).take, (70.0 + 2.0) * 2.0, "level 2 Kingmaker: x2")
+	near(Resolver.resolve_spin(k2, 7).take, (70.0 + 2.0) * 2.25, "level 2 Kingmaker: x1.5 x1.5")
 	var mi = felt("european", [["mint", "S3", 3]])
 	check(Resolver.resolve_spin(mi, 20).cash == 3, "level 3 Mint: +$3")
 	# New content.
@@ -1175,7 +1175,7 @@ func test_stacking_twins() -> void:
 	var apart = felt("european", [["bet", "S17", 1], ["kingmaker", "S17", 1], ["kingmaker", "S17", 1]])
 	near(Resolver.resolve_spin(f, 17).take, Resolver.resolve_spin(apart, 17).take, "stacked Kingmakers multiply like two apart (x2.25)")
 	var grown = felt("european", [["bet", "S17", 1], ["kingmaker", "S17", 2]])
-	near(Resolver.resolve_spin(grown, 17).take, (35.0 + 70.0) * 2.0, "a level grown (not stacked) still adds +0.5")
+	near(Resolver.resolve_spin(grown, 17).take, (35.0 + 70.0) * 2.25, "a level grown (not stacked) compounds the same way")
 	# Fixed effects count every stacked chip.
 	var r = felt("european", [["respin", "S5", 2]])
 	r.chips[0].copies = 2

@@ -903,7 +903,7 @@ func _draw_hud(c: Control) -> void:
 		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
 		c.draw_rect(mr.grow(1), Color(P.GOLD, 0.5 + 0.5 * g), false, 2.0)
 		c.draw_rect(mr.grow(3), Color(P.GOLD, 0.25 * g), false, 1.0)
-	var mtxt: String = ("PAID!  %d / %d" % [int(shown_take), t.target]) if shown_take >= t.target else ("TAKE %d / %d   NEED %d" % [int(shown_take), t.target, int(ceil(t.target - shown_take))])
+	var mtxt: String = ("PAID!  %s / %s" % [P.num(shown_take), P.num(t.target)]) if shown_take >= t.target else ("TAKE %s / %s   NEED %s" % [P.num(floor(shown_take)), P.num(t.target), P.num(ceil(t.target - shown_take))])
 	# Past the payment: the spare Take spills into a little jar at the meter's end.
 	var spare: float = shown_take - t.target
 	if spare > 0.0:
@@ -914,7 +914,7 @@ func _draw_hud(c: Control) -> void:
 		c.draw_rect(Rect2(jar.position.x, jar.end.y - jar.size.y * jk, jar.size.x, jar.size.y * jk), Color(P.VIOLET.lightened(0.2), 0.95))
 		c.draw_rect(Rect2(jar.position.x - 1, jar.position.y - 2, jar.size.x + 2, 2), P.GOLD)
 		c.draw_rect(Rect2(jar.position.x + 1, jar.position.y + 1, 1, jar.size.y - 2), Color(1, 1, 1, 0.5))
-		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size("+%d" % int(spare), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x, jar.end.y - 1), "+%d" % int(spare), P.FONT_SMALL, P.VIOLET.lightened(0.4))
+		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size("+" + P.num(spare), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x, jar.end.y - 1), "+" + P.num(spare), P.FONT_SMALL, P.VIOLET.lightened(0.4))
 	Art.text(c, font, Vector2(mr.get_center().x, mr.position.y + 13), mtxt, 8, P.CREAM if k < 0.55 else P.WOOD_DARK, true)
 	# Cash.
 	Art.text(c, font, Vector2(212, 16) if portrait else Vector2(RIGHT_X + 2, 16), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
@@ -1013,7 +1013,7 @@ func _draw_gauges(c: Control) -> void:
 	c.draw_rect(Rect2(5, 13, floor(166 * chance), 6), col)
 	Art.text(c, font, Vector2(168 - font.get_string_size("%d%%" % int(round(chance * 100)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 8), "%d%%" % int(round(chance * 100)), 8, col)
 	Art.text(c, font, Vector2(4, 32), "TAKE/SPIN", 8, P.DIM)
-	Art.text(c, font, Vector2(84, 32), "%.1f" % take_per_spin, 8, P.CREAM)
+	Art.text(c, font, Vector2(84, 32), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num(take_per_spin), 8, P.CREAM)
 	# Tonight's marker: what's still owed to Mr. Vance across the whole run.
 	var mt: int = run.marker_total()
 	var mp: int = run.marker_paid()
@@ -1087,7 +1087,7 @@ func _draw_score(c: Control) -> void:
 		Art.text(c, tfont, Vector2(x, 29), B.label(pk), 8, P.CREAM, true)
 		x += 34.0
 	# The Take, big, popping as it grows: digits rolling up like a casino counter.
-	var big := "+%d" % int(round(shown_score))
+	var big := "+" + P.num(round(shown_score))
 	var sz := 24 if score_pop > 0.3 else 16
 	Art.text(c, tfont, Vector2(x + 4, 33 if sz == 24 else 29), big, sz, P.GOLD if spin_score > 0 else P.DIM)
 	var bw := tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
@@ -1417,6 +1417,8 @@ func _chip_icon(key: String) -> String:
 
 
 func _fmt(x: float) -> String:
+	if absf(x) >= 1000.0:
+		return P.num(x)
 	return str(int(x)) if is_equal_approx(x, round(x)) else "%.1f" % x
 
 

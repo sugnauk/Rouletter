@@ -10,7 +10,9 @@ const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
 ## Take target of each night's first table (nights 5-8 are Act II only).
-const NIGHT_BASE := [8, 17, 38, 82, 105, 140, 185, 240]
+## Payments climb about x2 a night, all run (a good Act I scores a couple of thousand in all; the
+## Owner asks ~2,600). Builds that compound (levelled multipliers, growth chips) outgrow them.
+const NIGHT_BASE := [8, 17, 38, 82, 165, 330, 660, 1320]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
@@ -88,7 +90,7 @@ const VOUCHERS := {
 const FAT_STACK := 8
 const HEAD_START := 0.2
 const COMP_CARD_CASH := 2
-const ENDLESS_GROWTH := 1.3               ## endless mode: each night past 8 asks this much more
+const ENDLESS_GROWTH := 2.0               ## endless mode: each night past 8 asks this much more
 const LOANS := [{"cash": 5, "pct": 0.15}, {"cash": 10, "pct": 0.35}]
 ## Flaws on the Fence's chips (`short` is the badge on the token).
 const FLAWS := {
@@ -219,7 +221,9 @@ const SIGNATURE_RANGE := 3
 const SIGNATURE_BONUS := 0.5
 const ZERO_TAX := 0.10
 const BRIDGE_PER_NUMBER := 1.0            ## Bridge: +Take per number its bet covers
-const KINGMAKER_MULT := 1.5               ## Kingmaker: the spin's Take x1.5 when it hits
+const KINGMAKER_MULT := 1.5               ## Kingmaker: the spin's Take x1.5 when it hits, x1.5 more per level
+const ACE_MULT := 2.0                     ## Ace of Spades: x2 when it hits...
+const ACE_PER_LEVEL := 1.75               ## ...and x1.75 more per level
 const MOMENTUM_STEP := 0.25               ## Momentum: +25% per scoring spin in a row
 
 # --- Meta ------------------------------------------------------------------------------
@@ -310,7 +314,7 @@ const CHIPS := {
 	"echo": {"name": "Echo", "desc": "Hit: all your other chips gain a level.", "per": "stack",
 		"price": 9, "unlock": 3,
 		"note": "One hit that ripples across the whole felt."},
-	"ace": {"name": "Ace of Spades", "desc": "Hit: the spin's Take x2.", "more": "Each chip stacked multiplies again; other levels add +0.5.",
+	"ace": {"name": "Ace of Spades", "desc": "Hit: the spin's Take x2, x1.75 more per level.", "more": "Levels compound: level 3 is x2 x1.75 x1.75 = x6.1.",
 		"price": 9, "unlock": 3, "black_only": true,
 		"note": "The death card of the deck, dealt onto roulette's black squares."},
 	"tip_jar": {"name": "Tip Jar", "desc": "+$1 per betting chip you lose (max $5 a spin).", "more": "The cap rises by $5 per level.",
@@ -325,7 +329,7 @@ const CHIPS := {
 	"sentinel": {"name": "Sentinel", "desc": "Any zero hits: +8 Take.", "per": "level",
 		"price": 5, "unlock": 0, "zero_only": true,
 		"note": "Guards the green pockets, where the house edge lives."},
-	"crown": {"name": "Column Crown", "desc": "Its column hits: the spin's Take x1.25.", "more": "Each chip stacked multiplies again; other levels add +0.25.",
+	"crown": {"name": "Column Crown", "desc": "Its column hits: Take x1.25 per level.", "more": "Levels compound: level 4 is x1.25^4 = x2.4.",
 		"price": 7, "unlock": 2, "column_only": true,
 		"note": "Turns one of the long 2:1 boxes into a multiplier."},
 	# Box chips: sit on the outside boxes, hit about half the time (or a third), pay small. The
@@ -435,18 +439,18 @@ const CHIPS := {
 	"spotlight": {"name": "Spotlight", "desc": "Hit: other chips on its square pay half their odds again.", "per": "stack",
 		"price": 7, "unlock": 0, "note": "Puts the whole square on stage: pile your best chips under it."},
 	"crescendo": {"name": "Crescendo", "desc": "+10% Take per chip of yours that scored this spin.", "per": "level",
-		"more": "Counts each kind of chip once, betting chips not included.",
+		"more": "Counts each kind of chip once, betting chips not included. Levels compound: the bonus applies once per level.",
 		"price": 8, "unlock": 0, "note": "The band gets louder with every instrument that comes in."},
-	"block_party": {"name": "Block Party", "desc": "+20% Take per chip of yours within 2 wheel pockets.",
-		"more": "Counts your chips on numbers near the ball on the wheel. Each level past one adds +5% per chip.",
+	"block_party": {"name": "Block Party", "desc": "+20% Take per chip of yours within 2 wheel pockets.", "per": "level",
+		"more": "Counts your chips on numbers near the ball on the wheel. Levels compound: the bonus applies once per level.",
 		"price": 7, "unlock": 0, "note": "A whole street of neighbours on the wheel, throwing a party when the ball drops in."},
-	"true_colours": {"name": "True Colours", "desc": "All your number chips one colour: Take x1.5.",
-		"more": "Needs two or more chips on red or black numbers, all the same colour (zeros don't count). +0.25 per level past one.",
+	"true_colours": {"name": "True Colours", "desc": "All your number chips one colour: Take x1.5 per level.",
+		"more": "Needs two or more chips on red or black numbers, all the same colour (zeros don't count). Levels compound.",
 		"price": 7, "unlock": 0, "note": "Commit to a colour and the colour commits to you."},
 	"amplifier": {"name": "Amplifier", "desc": "Your other box chips pay their bonuses double.", "per": "stack",
 		"more": "Bonuses and cash from chips on columns, dozens and even-money boxes, Hedge included.",
 		"price": 6, "unlock": 0, "box_only": true, "note": "Turns up the volume on the outside boxes."},
-	"kingmaker": {"name": "Kingmaker", "desc": "Hit: the whole spin's Take x1.5.", "more": "Each chip stacked multiplies again; other levels add +0.5.",
+	"kingmaker": {"name": "Kingmaker", "desc": "Hit: the whole spin's Take x1.5 per level.", "more": "Levels compound: level 4 is x1.5^4 = x5.1.",
 		"price": 7, "unlock": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
 }

@@ -11,7 +11,7 @@ func ev(spec: Array) -> float:
 	f.add_chip("bet", "DOZ2", 2)
 	return Resolver.expected_value(f).take
 func _initialize():
-	var L := 3
+	var L := int(OS.get_environment("LV")) if OS.get_environment("LV") != "" else 3
 	var teams := {
 		"Box band (Amplifier, Even Stevens, Box Office, Odds Maker, Crescendo, Coin Purse)": [["amplifier","ODD",L],["even_stevens","RED",L],["box_office","DOZ2",L],["odds_maker","RED",L],["crescendo","S19",L],["coin_purse","DOZ1",L]],
 		"Spotlight square (Spotlight, Kingmaker, Heart of Gold, Keystone, Perm, Block Party on 17)": [["spotlight","S17",L],["kingmaker","S17",L],["heart_of_gold","S17",L],["keystone","S17",L],["perm","S17",L],["block_party","S17",L]],

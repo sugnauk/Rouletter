@@ -462,13 +462,13 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		_mult(res, 1.0 + Content.SIGNATURE_BONUS, "Signature")
 	for av in aces:
 		if take > 0.0:
-			var am: float = _stack_mult(2.0, 0.5, av)
+			var am: float = _level_mult(Content.ACE_MULT, Content.ACE_PER_LEVEL, av)
 			take *= am
 			res.log.chips.append("Ace of Spades x%.1f" % am)
 			_mult(res, am, "Ace of Spades")
 	for cv in crowns:
 		if take > 0.0:
-			var cm: float = _stack_mult(Content.CROWN_MULT, 0.25, cv)
+			var cm: float = _level_mult(Content.CROWN_MULT, Content.CROWN_MULT, cv)
 			take *= cm
 			res.log.chips.append("Column Crown x%.2f" % cm)
 			_mult(res, cm, "Column Crown")
@@ -528,7 +528,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		_mult(res, Content.ARC_MULT, "Carousel")
 	for kv in kings:
 		if take > 0.0:
-			var km: float = _stack_mult(Content.KINGMAKER_MULT, Content.KING_STEP, kv)
+			var km: float = _level_mult(Content.KINGMAKER_MULT, Content.KINGMAKER_MULT, kv)
 			take *= km
 			res.log.chips.append("Kingmaker x%.1f" % km)
 			_mult(res, km, "Kingmaker")
@@ -625,7 +625,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 					if e.kind in ["win", "bonus"] and Content.CHIPS.has(e.get("chip", "")):
 						kinds[e.chip] = true
 				if not kinds.is_empty():
-					m = 1.0 + Content.CRESCENDO_STEP * sc.value * kinds.size()
+					m = pow(1.0 + Content.CRESCENDO_STEP * kinds.size(), sc.value)
 					why = "Crescendo"
 			"block_party":
 				var near := 0
@@ -633,7 +633,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 					if Board.is_straight(oc.bet) and B.wheel_distance(Board.straight_number(oc.bet), pocket) <= Content.BLOCK_RANGE:
 						near += 1
 				if near > 0:
-					m = 1.0 + (Content.BLOCK_STEP + Content.BLOCK_LEVEL * (sc.value - 1)) * near
+					m = pow(1.0 + Content.BLOCK_STEP * near, sc.value)
 					why = "Block Party"
 			"true_colours":
 				var reds := 0
@@ -645,7 +645,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 						else:
 							blacks += 1
 				if reds + blacks >= 2 and (reds == 0 or blacks == 0):
-					m = Content.TRUE_COLOURS_MULT + Content.TRUE_COLOURS_STEP * (sc.value - 1)
+					m = pow(Content.TRUE_COLOURS_MULT, sc.value)
 					why = "True Colours"
 		if m > 1.0:
 			if sc.flaw == "cracked":
@@ -1051,12 +1051,11 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	return amount
 
 
-## A multiplier chip's factor. Each stacked chip multiplies in full (two Kingmakers stacked are
-## x1.5 x1.5, the same as two apart); levels gained any other way add `step` each on top.
+## A multiplier chip's factor: `first` at level 1, and every level after multiplies by `per`
+## (a level 4 Kingmaker is x1.5^4 = x5.06). Levels compound, so a levelled multiplier snowballs.
 ## vc = [value, copies].
-static func _stack_mult(base: float, step: float, vc: Array) -> float:
-	var copies: int = maxi(1, vc[1])
-	return pow(base, copies) + step * maxi(0, vc[0] - copies)
+static func _level_mult(first: float, per: float, vc: Array) -> float:
+	return first * pow(per, maxi(0, int(vc[0]) - 1))
 
 
 static func _collector_bonus(w, chip) -> int:

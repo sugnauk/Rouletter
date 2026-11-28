@@ -128,7 +128,7 @@ func refresh() -> void:
 		main.run.felt.board.def.name,
 		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else "%d / %d" % [s.get("nights", 0), main.run.nights_total()],
 		str(int(s.get("take", 0.0))),
-		"+%d" % int(s.get("best_spin", 0.0)),
+		"+" + P.num(s.get("best_spin", 0.0)),
 		"$%s of $%s" % [P.money(s.get("paid", 0)), P.money(s.get("marker", 0))],
 		"$" + P.money(maxi(0, s.get("marker", 0) - s.get("paid", 0))),
 		_names(s.get("beaten", []), func(e): return Content.ENFORCERS[e].name),

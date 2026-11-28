@@ -95,6 +95,19 @@ static func _pixel(path: String) -> FontFile:
 	return f
 
 
+## A Take for display, short enough for the meter and the pills: 950, 12,400, 45.3K, 1.25M, 2.1B.
+static func num(x: float) -> String:
+	var n: float = absf(x)
+	var sg := "-" if x < 0.0 else ""
+	if n < 100000.0:
+		return sg + money(int(round(n)))
+	if n < 1000000.0:
+		return sg + "%.1fK" % (n / 1000.0) if n < 999950.0 else sg + "1.00M"
+	if n < 1000000000.0:
+		return sg + "%.2fM" % (n / 1000000.0)
+	return sg + "%.2fB" % (n / 1000000000.0)
+
+
 static func money(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""

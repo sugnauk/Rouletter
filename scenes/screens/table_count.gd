@@ -112,7 +112,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 					gross += e.amount
 				felt_view.flash(key, 0.6)
 				felt_view.pop(key)
-				felt_view.float_text(key, "+%d" % int(e.amount), P.GOLD)
+				felt_view.float_text(key, "+" + P.num(e.amount), P.GOLD)
 				fx.burst(at, 6 + mini(20, int(e.amount / 4.0)), [P.GOLD, P.CREAM])
 				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(e.amount / 6.0)))
 				fx.chip_drop(at, 1 + int(e.amount / 6.0), P.GOLD)   # the payout lands on the square
@@ -252,7 +252,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		fx.banner("MISSED A BEAT  -%d" % int(res.tempo_cut), P.DANGER, 1.0, 140, 8)
 		Sfx.play("lose")
 	if run.phase == RunState.Phase.TABLE and run.table.target > target:
-		fx.pop_text(meter_at + Vector2(0, 14), "PAYMENT +%d" % (run.table.target - target), P.DANGER, 1.0)
+		fx.pop_text(meter_at + Vector2(0, 14), "PAYMENT +" + P.num(run.table.target - target), P.DANGER, 1.0)
 	await _wait(0.6 if exceptional else 0.25)
 
 
@@ -379,7 +379,7 @@ func show_tally() -> void:
 	if info.is_empty():
 		return
 	var rows := [
-		["PAYMENT", "%d / %d" % [int(info.take), info.target], P.CREAM],
+		["PAYMENT", "%s / %s" % [P.num(info.take), P.num(info.target)], P.CREAM],
 		["BASE PAY", "+$%d" % Content.CLEAR_CASH[info.table], P.GOLD],
 	]
 	if info.get("bonus_pick", false):

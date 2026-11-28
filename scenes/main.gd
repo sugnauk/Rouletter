@@ -289,10 +289,10 @@ func table_card() -> Array:
 		var e: Dictionary = Content.ENFORCERS[run.table.enforcer]
 		return ["NIGHT %d" % (run.night + 1), "%s  -  %s" % [e.name, e.desc], P.DANGER if not e.get("final", false) else P.GOLD, e.name]
 	if run.upstairs() and run.table_idx == 0:
-		return ["NIGHT %d" % (run.night + 1), "The Floor Above  -  %s  -  pay %d" % [run.table_name(), run.table.target], P.VIOLET]
+		return ["NIGHT %d" % (run.night + 1), "The Floor Above  -  %s  -  pay %s" % [run.table_name(), P.num(run.table.target)], P.VIOLET]
 	if run.table_idx == 0:
-		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %d  -  marker $%s left" % [run.table_name(), run.table.target, P.money(run.marker_left())], P.GOLD]
-	return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %d" % [run.table_name(), run.table.target], P.GOLD]
+		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s  -  marker $%s left" % [run.table_name(), P.num(run.table.target), P.money(run.marker_left())], P.GOLD]
+	return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s" % [run.table_name(), P.num(run.table.target)], P.GOLD]
 
 
 ## Go wherever the run's phase says, then play any queued story lines.
