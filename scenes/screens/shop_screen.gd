@@ -72,7 +72,7 @@ func setup() -> void:
 	P.place(service_box, Vector2(8, 184))
 	add_child(service_box)
 	dp = Panel.new()
-	dp.add_theme_stylebox_override("panel", P.cosy(Color("#141018")))
+	Art.card_panel(dp, P.LINE.darkened(0.2), false)
 	P.place(dp, Vector2(8, 234), Vector2(288, 82))
 	add_child(dp)
 	desc_title = P.label(dp, "", P.FONT_SMALL, P.GOLD)
@@ -360,35 +360,21 @@ func _draw_cage() -> void:
 		_draw_window(c, win.rect, win.vendor)
 
 
-## One vendor's window: wood frame, dark interior, a lamp, brass bars, velvet counter, name.
+## One vendor's window: the house card in the vendor's colour, a lamp glow at the top, the name
+## and how they take payment, and a clean felt counter for the stock.
 func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	var accent: Color = {"cash": P.GOLD, "stack": P.RED.lightened(0.2), "loan": P.CYAN, "take": P.VIOLET}.get(Content.VENDORS[vendor].currency, P.GOLD)
-	Art.rbox(c, w.grow(4), Color("#0e0b12"), Color(0, 0, 0, 0), 5)
-	Art.rbox(c, w.grow(2), Color("#0e0b12"), Color("#a07c42"), 4)
-	c.draw_rect(w, Color("#0d0907"))
+	if vendor == "ballmaker":
+		accent = P.CYAN.lightened(0.2)
+	Art.card(c, w, accent)
 	for i in range(4):
-		c.draw_circle(Vector2(w.get_center().x, w.position.y + 6), 50.0 - i * 12.0, Color(1, 0.8, 0.4, 0.03 + i * 0.01), true, -1.0, false)
-	c.draw_rect(Rect2(w.get_center().x - 1, w.position.y, 2, 6), P.GOLD.darkened(0.3))
-	var counter_r := Rect2(w.position.x, w.position.y + 30, w.size.x, w.size.y - 30)
-	c.draw_rect(counter_r, Color("#5c1020") if vendor == "cashier" else Color("#123a24"))
-	for x in range(int(counter_r.position.x), int(counter_r.end.x), 3):
-		c.draw_rect(Rect2(x, counter_r.position.y, 1, counter_r.size.y), Color("#4a0c19") if vendor == "cashier" else Color("#0d2c1b"))
-	c.draw_rect(Rect2(counter_r.position, Vector2(counter_r.size.x, 2)), Color("#a07c42"))
-	# Bars stop at the counter so the tokens sit in front of them.
-	for x in range(int(w.position.x) + 8, int(w.end.x), 18):
-		c.draw_rect(Rect2(x, w.position.y, 2, 30), P.GOLD.darkened(0.35))
-		c.draw_rect(Rect2(x, w.position.y, 1, 30), P.GOLD.lightened(0.1))
-	# Name plate over the bars.
-	_plate(c, w, 3, Content.VENDORS[vendor].name.to_upper(), accent)
-	_plate(c, w, 16, {"cash": "CASH", "stack": "PAY IN CHIPS", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), accent.darkened(0.25))
-
-
-func _plate(c: Control, w: Rect2, y: float, text: String, col: Color) -> void:
-	var tw := P.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var plate := Rect2(floor(w.get_center().x - tw / 2.0 - 4), w.position.y + y, tw + 8, 11)
-	c.draw_rect(plate, Color("#0d0907"))
-	c.draw_rect(plate, col.darkened(0.3), false, 1.0)
-	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + y + 9), text, 8, col, true)
+		c.draw_circle(Vector2(w.get_center().x, w.position.y + 4), 46.0 - i * 11.0, Color(1, 0.85, 0.5, 0.02 + i * 0.008), true, -1.0, false)
+	Art.text(c, P.title_font(), Vector2(w.get_center().x, w.position.y + 14), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
+	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25), {"cash": "CASH", "stack": "PAY IN CHIPS", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
+	# The counter: a clean felt inset the stock sits on.
+	var counter_r := Rect2(w.position.x + 5, w.position.y + 31, w.size.x - 10, w.size.y - 36)
+	Art.rbox(c, counter_r, Color("#0f3a28"), Color(accent, 0.3), 4)
+	c.draw_rect(Rect2(counter_r.position.x + 4, counter_r.position.y + 1, counter_r.size.x - 8, 1), Color(1, 1, 1, 0.06))
 
 
 ## The bag in a line: "Gold Ball, Ivory x5".
@@ -599,7 +585,7 @@ func _refresh_choice(run) -> void:
 	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty() and pb.is_empty():
 		return
 	choice = Panel.new()
-	choice.add_theme_stylebox_override("panel", P.box(Color(0.05, 0.03, 0.02, 0.96), P.GOLD, 1))
+	Art.card_panel(choice, P.GOLD)
 	P.place(choice, CHOICE.position, CHOICE.size)
 	add_child(choice)
 	var title := P.label(choice, "", P.FONT, P.GOLD)

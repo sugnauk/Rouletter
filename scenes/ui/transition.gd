@@ -161,16 +161,7 @@ func _draw() -> void:
 	# The card: a rounded panel with a gold frame and a soft glow, like a felt-backed plaque.
 	var w := minf(344.0, W - 12.0)
 	var card := Rect2(c.x - w / 2.0, c.y - 58, w, 104)
-	for g in range(3):
-		Art.rbox(self, card.grow(6 - g * 2), Color(accent, 0.05 * a), Color(0, 0, 0, 0), 8)
-	Art.rbox(self, card, Color(0.05, 0.03, 0.04, 0.9 * a), Color(accent, 0.9 * a), 6)
-	Art.rbox(self, card.grow(-3), Color(0, 0, 0, 0), Color(accent, 0.25 * a), 4)
-	# Corner pips, a suit in each.
-	var suits := ["S", "H", "D", "C"]
-	var pips := [card.position + Vector2(8, 8), Vector2(card.end.x - 8, card.position.y + 8), Vector2(card.position.x + 8, card.end.y - 8), card.end - Vector2(8, 8)]
-	for k in range(4):
-		var pc: Color = P.RED if suits[k] in ["H", "D"] else P.CREAM
-		draw_rect(Rect2(pips[k] - Vector2(1, 1), Vector2(3, 3)), Color(pc, 0.7 * a))
+	Art.card(self, card, accent, a)
 	Art.neon(self, Vector2(c.x, c.y - 26), title, 16, accent, a)
 	if subtitle != "":
 		Art.text(self, P.font(), Vector2(c.x, c.y + 4), subtitle.to_upper(), 8, Color(P.CREAM, a), true)

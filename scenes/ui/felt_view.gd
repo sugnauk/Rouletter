@@ -391,16 +391,12 @@ func _draw() -> void:
 			r.position.x += round(sin(nears[k] * 60.0) * 1.5)
 		var inner := r.grow(-1.0)
 		var rc: Vector4 = round_corners.get(k, Vector4.ZERO)
+		# Clean cloth: one flat colour, a faint sheen along the top edge and a soft shade along the
+		# bottom, then the felt's printed lines in gold.
 		_cell(inner, k, bg)
-		# Felt nap: a sparse dither so the cloth doesn't read as flat UI (kept off rounded corners).
-		var seed := hash(k)
-		for d in range(int(r.size.x * r.size.y / 40.0)):
-			var px := r.position + Vector2(1 + (seed >> (d % 13)) % int(max(1.0, r.size.x - 2)), 1 + (seed * (d + 3) >> 4) % int(max(1.0, r.size.y - 2)))
-			if rc != Vector4.ZERO and _in_round_corner(px, r, rc):
-				continue
-			draw_rect(Rect2(px, Vector2(1, 1)), bg.darkened(0.12))
-		draw_rect(Rect2(inner.position + Vector2(rc.x, 0), Vector2(inner.size.x - rc.x - rc.y, 1)), bg.lightened(0.12))
-		_cell(r, k, Color(0, 0, 0, 0), P.LINE.darkened(0.25))
+		draw_rect(Rect2(inner.position + Vector2(rc.x, 0), Vector2(inner.size.x - rc.x - rc.y, 1)), bg.lightened(0.1))
+		draw_rect(Rect2(inner.position.x + rc.w, inner.end.y - 1, inner.size.x - rc.w - rc.z, 1), bg.darkened(0.12))
+		_cell(r, k, Color(0, 0, 0, 0), Color(P.GOLD, 0.55))
 		if marks and Board.is_straight(k) and B.is_red(Board.straight_number(k)):
 			var m := (r.position + Vector2(3, r.size.y - 4)).floor()
 			draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.CREAM)
@@ -527,8 +523,6 @@ func _draw_line_zones(font: Font) -> void:
 			draw_rect(r, P.GOLD, false, 1.0)
 		elif preview.has(k):
 			draw_rect(r, Color(preview[k], 0.85))
-		elif run.felt.chips_on(k).is_empty() and legal.is_empty() and twins.is_empty():
-			draw_rect(Rect2(r.get_center().floor() - Vector2(1, 1), Vector2(2, 2)), Color(P.CREAM, 0.3))
 		if flashes.has(k):
 			draw_rect(r, Color(P.GOLD, clampf(flashes[k], 0.0, 0.7)))
 	for k in line_rects:

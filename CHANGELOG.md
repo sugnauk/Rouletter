@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.80
+- **A clean, pristine felt.**
+  - The dithered "nap" that made the cloth look grubby is gone, and so are the faint dots on every line crossing. Split and corner spots still light up when you hover or can place there.
+  - Each square is one clean colour, with a faint sheen along its top edge and a soft shade along its bottom.
+  - The felt's printed lines are crisp gold, matching the rest of the game's trim.
+- **One house card style.** The loading card, the Cage's windows, the item cards and the pick-one panels now share the same look: a rounded dark plaque with a soft glow, a frame in its colour, a fine inner rule and a suit pip in each corner.
+  - **Cage windows** drop the wooden frame, brass bars and striped velvet. Each is a card in its vendor's colour, with a lamp glow, the vendor's name and how they take payment, and a clean felt counter for the stock. The Ballmaker's window is cyan.
+  - **Item cards** get a tinted header band behind the icon, name and facts, and a framed icon tile.
+  - The Cage's description panel, the free-chip offer and the table's pick panels use the same card.
+
 ## 0.0.79
 - **No more opening title card.** The game opens straight on the home screen's live table, behind a ROULETTER loading card that lifts away. (The old street-and-neon card now only draws the web build's boot splash.)
 - **A new loading card**, shown between screens, in the same night room as the home screen:
