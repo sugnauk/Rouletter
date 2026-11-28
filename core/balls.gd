@@ -213,6 +213,7 @@ static func apply(res: Dictionary, before, ball: Dictionary, draw: Callable, rnd
 	if main_share < 1.0 and res.take > 0.0:
 		res.take *= main_share
 		res.log.rules.append("%s: the landing pocket scores %d%%" % [name, int(round(main_share * 100))])
+		res.events.append({"kind": "mult", "key": "", "amount": main_share, "label": "%s share" % name, "chip": "ball", "post": true})
 	res.lit[0].share = main_share
 	res.lit[0].take = res.take
 	var plain = _plain(before)
@@ -232,7 +233,7 @@ static func apply(res: Dictionary, before, ball: Dictionary, draw: Callable, rnd
 		var who: String = name if e.why not in ["oiled", "seam"] else Content.ENGRAVINGS[ball.eng].name
 		res.log.rules.append("%s: %s scores at %s, +%s" % [who, B.label(e.pocket), _share_text(share), Resolver._fmt(add)])
 		if add > 0.0:
-			res.events.append({"kind": "bonus", "key": Board.straight_key(e.pocket), "amount": add, "label": e.why, "chip": "ball"})
+			res.events.append({"kind": "bonus", "key": Board.straight_key(e.pocket), "amount": add, "label": e.why, "chip": "ball", "post": true})
 
 
 static func _share_text(s: float) -> String:

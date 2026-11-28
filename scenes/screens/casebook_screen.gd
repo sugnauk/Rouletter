@@ -27,7 +27,6 @@ const GUIDE := [
 	["Side jobs and conditions", "Tables can carry a side job (an optional goal that pays cash when you clear) and, from night 2, a condition: a twist like Tight Felt or Spread Out. Both show in the panel on the right of the table.", ["job", "condition"]],
 	["Cage events", "Before the Enforcer, someone in the Cage may offer a deal. Every table has a fixed number of balls; only purchases add more.", ["event"]],
 	["Enforcers and stashes", "The third table each night belongs to an Enforcer, who bends one rule. Beat them and raid their stash: their trophy (a House Rule sold nowhere else) or one of two rare chips.", []],
-	["Refine and trade", "At the Cashier, REFINE gives a number chip at level 2+ a second act (Focused or Steady), and TRADE swaps a placed chip for a related one.", ["refine"]],
 	["Flaws, rarity and spare Take", "Fence chips are cheap because they're flawed: cracked, hot or sticky. Blue frames are rare, gold legendary. Take you score past a payment is spare Take, the Dealer's currency.", ["flaw", "rarity", "spare"]],
 	["Speed and controls", "The > button by MENU (or F) cycles Normal, Fast and Fastest. Right-click takes a bet back; Shift takes back one chip; Ctrl clears an area; Alt pins a bet so Clear keeps it. On a touch screen, hold a bet for the same options.", []],
 ]

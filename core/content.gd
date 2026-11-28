@@ -44,7 +44,7 @@ const SELL_SHARE := 0.5
 ##   "stack" - betting chips docked from your stack at the next table
 const VENDORS := {
 	"cashier": {"job": "deepen your build", "name": "Cashier", "currency": "cash", "unlock": 0,
-		"blurb": "Chips and felt work. Cash only, fair prices. Trades in a placed chip for a related one ($3).", "desc": "Chips and felt work for cash.",
+		"blurb": "Chips and felt work. Cash only, fair prices.", "desc": "Chips and felt work for cash.",
 		"note": "The casino cage: the one window that deals in money."},
 	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "stack", "unlock": 0,
 		"blurb": "Sells House Rules for chips off your next stack. Every rule you own raises his price.", "desc": "House Rules, paid in chips off your next stack.",

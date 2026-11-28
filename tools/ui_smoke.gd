@@ -143,20 +143,6 @@ func _process(delta: float) -> void:
 				run.shop.bonus = [{"type": "cash", "amount": 5}, {"type": "favour", "id": "fat_stack"}, {"type": "reroll", "amount": 2}]
 			main.screens.shop.refresh()],
 		[10.2, func(): shot("06g_shop_bonus")],
-		[10.3, func():
-			run.shop.bonus = []
-			var pc = run.felt.perm_chips()
-			if not pc.is_empty():
-				pc[0].value = 2
-				main.screens.shop.refine_id = pc[0].id
-			main.screens.shop.refresh()],
-		[10.45, func(): shot("06h_shop_refine")],
-		[10.55, func():
-			main.screens.shop.refine_id = -1
-			var pc = run.felt.perm_chips()
-			if not pc.is_empty():
-				pc[0].mod = "focused"
-			main.screens.shop.refresh()],
 		[10.75, func(): _staff(["cashier"])],
 		[10.85, func(): shot("06e_shop_cashier_only")],
 		[10.9, func():

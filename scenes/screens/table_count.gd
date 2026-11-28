@@ -85,23 +85,32 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	# --- Beat 2: light up the build --------------------------------------------------
 	t.spin_score_vis = true
 	t.score_view.visible = true
+	# The breakdown follows the spin exactly as it was scored (Resolver.replay): wins and bonuses
+	# add, multipliers multiply what's built so far, losses come off, a Twin Ball's second ball
+	# builds on its own, and a split ball's share and extra pockets act on the finished Take.
 	var gross := 0.0
+	var g1 := 0.0
 	var lost := 0.0
+	var post := -1.0   # once the "post" steps start: the running Take they act on
 	var delay := 0.24
 	var combo := 0
 	t.hits = 0
-	var order := {"win": 0, "bonus": 1, "cash": 2, "push": 3, "mult": 4, "loss": 5}
-	var events: Array = res.events.duplicate()
-	events.sort_custom(func(a, b): return order[a.kind] < order[b.kind])
+	var events: Array = res.events
 	var raked := []   # the losing spots, swept off by the magic rake once the build is lit
 	var streak_pitch: float = 0.04 * mini(6, maxi(0, streak - 1))
 	for e in events:
 		var key: String = e.key
 		var at: Vector2 = fx.local(felt_view.key_global(key)) if key != "" else Vector2(353, 120)
-		var name: String = t._bet_name(key)
+		var who: Array = _who(e, res)   # [icon, "Magnet on 17"]
+		var is_post: bool = e.get("post", false)
+		if is_post and post < 0.0:
+			post = maxf(0.0, g1 + gross - maxf(0.0, lost))
 		match e.kind:
 			"win":
-				gross += e.amount
+				if is_post:
+					post += e.amount
+				else:
+					gross += e.amount
 				felt_view.flash(key, 0.6)
 				felt_view.pop(key)
 				felt_view.float_text(key, "+%d" % int(e.amount), P.GOLD)
@@ -109,18 +118,21 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(e.amount / 6.0)))
 				fx.chip_drop(at, 1 + int(e.amount / 6.0), P.GOLD)   # the payout lands on the square
 				t.hits += 1
-				t.score_rows.append({"kind": "win", "text": "%s  %s" % [name, e.label.to_upper()], "amount": "+%d" % int(e.amount), "icon": t._chip_icon(key)})
+				t.score_rows.append({"kind": "win", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(e.amount), "icon": who[0]})
 				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
 				main.buzz("win")
 				combo += 1
 			"bonus":
-				gross += e.amount
+				if is_post:
+					post += e.amount
+				else:
+					gross += e.amount
 				felt_view.flash(key, 0.4)
-				felt_view.float_text(key, "+%d" % int(e.amount), P.CYAN)
+				felt_view.float_text(key, "+%s" % t._fmt(e.amount), P.CYAN)
 				fx.burst(at, 8, [P.CYAN, P.CREAM])
 				fx.fly(at, meter_at, P.CYAN, 2)
 				t.hits += 1
-				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [name, e.label.to_upper()], "amount": "+%d" % int(e.amount), "icon": t._chip_icon(key)})
+				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(e.amount), "icon": who[0]})
 				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
 				combo += 1
 			"loss":
@@ -128,22 +140,32 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				felt_view.float_text(key, "%d" % int(e.amount), P.DANGER)
 				if key != "":
 					raked.append(at)
-				t.score_rows.append({"kind": "loss", "text": "%s  LOST%s" % [name, (" (" + e.label + ")") if e.label != "" else ""], "amount": "%d" % int(e.amount), "icon": ""})
+				t.score_rows.append({"kind": "loss", "text": "%s  LOST%s" % [who[1], (" (" + e.label + ")") if e.label != "" else ""], "amount": "%d" % int(e.amount), "icon": who[0]})
 				Sfx.play("lose")
+			"refund":
+				lost -= e.amount
+				t.score_rows.append({"kind": "push", "text": e.label.to_upper(), "amount": "+%d BACK" % int(e.amount), "icon": "insurance" if e.label == "insurance" else ""})
+			"ball2":
+				g1 += gross
+				gross = 0.0
+				t.score_rows.append({"kind": "push", "text": "SECOND BALL", "amount": "", "icon": ""})
 			"mult":
-				gross *= e.amount
+				if is_post:
+					post *= e.amount
+				else:
+					gross *= e.amount
 				fx.banner("x%s %s" % [t._fmt(e.amount), e.label.to_upper()], P.VIOLET, 0.9, 140, 8)
-				t.score_rows.append({"kind": "mult", "text": e.label.to_upper(), "amount": "x" + t._fmt(e.amount), "icon": "red_streak" if e.label == "Red Streak" else ("hot_hand" if e.label == "Hot Hand" else "dealer_signature")})
+				t.score_rows.append({"kind": "mult", "text": e.label.to_upper(), "amount": "x" + t._fmt(e.amount), "icon": who[0]})
 				main.shake(2.0, 0.15)
 				Sfx.play("mult")
 			"cash":
 				felt_view.float_text(key, "+$%d" % int(e.amount), P.GOOD)
-				t.score_rows.append({"kind": "cash", "text": "%s  %s" % [name, e.label.to_upper()], "amount": "+$%d" % int(e.amount), "icon": "cash"})
+				t.score_rows.append({"kind": "cash", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+$%d" % int(e.amount), "icon": who[0] if who[0] != "bet" else "cash"})
 				Sfx.play("cash")
 			"push":
 				felt_view.float_text(key, e.label.to_upper(), P.DIM)
-				t.score_rows.append({"kind": "push", "text": "%s  %s" % [name, e.label.to_upper()], "amount": "0", "icon": ""})
-		t.spin_score = maxf(0.0, gross - lost)
+				t.score_rows.append({"kind": "push", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "0", "icon": who[0]})
+		t.spin_score = post if post >= 0.0 else maxf(0.0, g1 + gross - maxf(0.0, lost))
 		t.score_pop = 1.0
 		t.score_view.queue_redraw()
 		_pour(before + t.spin_score, e.kind == "mult")
@@ -250,6 +272,32 @@ func _coins(ratio: float) -> void:
 		Sfx.play("cash", 1.0 + 0.07 * i + randf() * 0.05)
 		if i < n - 1:
 			await t.get_tree().create_timer(0.045).timeout
+
+
+## Who a scoring step belongs to, for its pill: [icon, "Magnet on 17"]. Chips by their own kind
+## (not just the top chip on the square), betting chips as bets, the ball by its kind, rules and
+## combos by name.
+func _who(e: Dictionary, res: Dictionary) -> Array:
+	var key: String = e.get("key", "")
+	var where: String = t._bet_name(key)
+	var chip: String = e.get("chip", "")
+	if Content.CHIPS.has(chip):
+		var nm: String = Content.CHIPS[chip].name.to_upper()
+		return [chip, nm + (" ON " + where if where != "" else "")]
+	if chip == "bet":
+		return ["bet", "BET ON " + where]
+	if chip == "ball":
+		var bk: String = res.get("ball", {}).get("kind", "ivory")
+		return ["ball:" + bk, Content.BALLS.get(bk, {}).get("name", "Ball").to_upper() + (" " + where if where != "" else "")]
+	if e.kind == "mult":
+		for k in ["kingmaker", "ace", "crown"]:
+			if e.label == Content.CHIPS[k].name:
+				return [k, e.label.to_upper()]
+		for r in Content.HOUSE_RULES:
+			if Content.HOUSE_RULES[r].name == e.label:
+				return [r, e.label.to_upper()]
+		return ["dealer_signature", e.label.to_upper()]
+	return [t._chip_icon(key) if key != "" else "", where]
 
 
 ## Pour the payment meter towards `to` as the build lights up: each win fills a little more,

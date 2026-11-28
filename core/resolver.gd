@@ -580,6 +580,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	if w.has_rule("insurance") and biggest_loss > 0:
 		lost -= biggest_loss
 		res.log.rules.append("Insurance: the %d-chip loss doesn't count" % biggest_loss)
+		_event(res, "refund", "", biggest_loss, "insurance")
 	take = _combos(res, felt, take)
 	lost = _ball_after(res, w, take, lost)
 	res.gross = take
@@ -692,6 +693,7 @@ static func _ball_after(res: Dictionary, w, take: float, lost: int) -> int:
 	var kind: String = ball.get("kind", "ivory")
 	if kind == "bomb" and lost > 0:
 		res.log.rules.append("Bomb Ball: losing bets lose double (-%d)" % lost)
+		_event(res, "loss", "", -lost, "bomb ball", "ball")
 		lost *= 2
 	if kind == "lucky":
 		res.cash += Content.LUCKY_BALL_CASH
@@ -710,6 +712,41 @@ static func _ball_after(res: Dictionary, w, take: float, lost: int) -> int:
 			res.log.rules.append("House Crest: +$%d" % wins)
 			_event(res, "cash", "", wins, "house crest")
 	return lost
+
+
+## Rebuild a spin's Take from its events alone, in the order they happened: wins and bonuses add,
+## multipliers multiply what's built so far, losses come off at the end (refunds give some back),
+## a Twin Ball wheel's second ball builds separately, and "post" steps (a split ball's share,
+## its extra pockets, the Twin x3) act on the finished Take. The table's count follows exactly
+## this, so what it shows always adds up to the Take.
+static func replay(res: Dictionary) -> float:
+	var g := 0.0
+	var g1 := 0.0
+	var lost := 0.0
+	var post := []
+	for e in res.get("events", []):
+		if e.get("post", false):
+			post.append(e)
+			continue
+		match e.kind:
+			"win", "bonus":
+				g += e.amount
+			"mult":
+				g *= e.amount
+			"loss":
+				lost += -e.amount
+			"refund":
+				lost -= e.amount
+			"ball2":
+				g1 += g
+				g = 0.0
+	var take: float = maxf(0.0, g1 + g - maxf(0.0, lost))
+	for e in post:
+		if e.kind == "mult":
+			take *= e.amount
+		elif e.kind in ["win", "bonus"]:
+			take += e.amount
+	return take
 
 
 ## Scoring events in resolution order, for the UI's count-up.
@@ -829,7 +866,9 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 	var res: Dictionary = r2.duplicate()
 	res.pocket = r1.pocket
 	res.pocket2 = r2.pocket
-	res.events = r1.events + r2.events
+	res.events = r1.events + [{"kind": "ball2", "key": "", "amount": 0.0, "label": "second ball", "chip": ""}] + r2.events
+	if refund > 0:
+		res.events.append({"kind": "refund", "key": "", "amount": refund, "label": "charged once", "chip": ""})
 	res.effects = r1.effects + r2.effects
 	res.log = {}
 	for st in STAGES:
@@ -845,6 +884,7 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 		take *= Content.TWIN_MULT
 		res.log.rules.append("TWIN! Both balls in %s: x%s" % [felt.board.label(r1.pocket), _fmt(Content.TWIN_MULT)])
 		_mult(res, Content.TWIN_MULT, "Twin")
+		res.events[-1].post = true
 	res.take = take
 	return res
 

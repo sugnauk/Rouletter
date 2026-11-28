@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_combos", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_combo_scaling",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_combo_scaling", "test_breakdown_adds_up", "test_chip_descriptions",
 	]:
 		load("res://core/synergy.gd").enabled = true
 		call(t)
@@ -2686,3 +2686,160 @@ func test_combo_scaling() -> void:
 	check("cash_cow" in cr.combos and cr.cash == int(round((1 + 5) * Syn.BASE_MULT)), "Cash Cow multiplies the spin's cash (%d)" % cr.cash)
 	# The odds include combos.
 	check(Resolver.expected_value(royal).take > Resolver.expected_value(plain).take * 1.5, "a combo build's odds show the combo")
+
+
+## The table's breakdown (the spin's events, replayed in order) always adds up to the Take, for
+## random felts with every chip, House Rule, upgrade and ball in play.
+func test_breakdown_adds_up() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var kinds: Array = Content.CHIPS.keys()
+	var rules: Array = Content.HOUSE_RULES.keys()
+	var ups: Array = Content.UPGRADES.keys()
+	var balls: Array = Content.BALLS.keys()
+	var bad := []
+	var checked := 0
+	for trial in range(160):
+		var wheel: String = ["european", "american", "french", "twin", "mini"][trial % 5]
+		var run = RunState.new()
+		run.start_run(1000 + trial, wheel, Profile.default_unlocks())
+		run.table_offer = []
+		run.inventory = []
+		var B = run.felt.board
+		var keys: Array = B.all_bet_keys()
+		for i in range(rng.randi_range(2, 9)):
+			var k: String = kinds[rng.randi() % kinds.size()]
+			for tries in range(30):
+				var key: String = keys[rng.randi() % keys.size()]
+				if run.can_place_chip(k, key):
+					run.felt.add_chip(k, key, rng.randi_range(1, 4))
+					break
+		for i in range(rng.randi_range(0, 3)):
+			run.felt.house_rules.append(rules[rng.randi() % rules.size()])
+		for i in range(rng.randi_range(0, 3)):
+			var u: String = ups[rng.randi() % ups.size()]
+			var tg: Array = run._targets_for(u)
+			if not tg.is_empty():
+				run.shop = {"pending_upgrade": u}
+				run.phase = RunState.Phase.SHOP
+				run.apply_upgrade(tg[rng.randi() % tg.size()])
+				run.phase = RunState.Phase.TABLE
+		for i in range(rng.randi_range(1, 5)):
+			run.place_bet(keys[rng.randi() % keys.size()], rng.randi_range(1, 4))
+		run.balls[0] = Balls.make(balls[rng.randi() % balls.size()])
+		run.balls[0].eng = ["", "seven", "rabbit", "kiss", "red_lacquer", "number", "seam", "oiled", "crest"][rng.randi() % 9]
+		run.balls[0].num = rng.randi_range(1, 12)
+		run.table.ball_order = [0, 1, 2, 3, 4, 5]
+		run.table.thrown = 0
+		run.table.target = 999999
+		run._ready_ball()
+		# Every pocket straight through the resolver...
+		for p in B.pockets:
+			var r := Resolver.resolve_spin(run.felt, p)
+			checked += 1
+			if absf(Resolver.replay(r) - r.take) > 0.001:
+				bad.append("%s/%d: replay %.2f take %.2f" % [wheel, p, Resolver.replay(r), r.take])
+		# ...and one real throw (ball effects, Twin Ball wheel).
+		var res: Dictionary = run.spin(B.pockets[rng.randi() % B.pockets.size()])
+		if not res.is_empty():
+			checked += 1
+			if absf(Resolver.replay(res) - res.take) > 0.001:
+				bad.append("spin %s %s: replay %.2f take %.2f" % [wheel, res.ball.kind, Resolver.replay(res), res.take])
+	check(bad.is_empty(), "the breakdown adds up to the Take on %d spins %s" % [checked, bad.slice(0, 6)])
+
+
+## Every chip does what its description says (one chip at a time, combos off).
+func _wheel(B, p: int, k: int) -> int:
+	return B.order[posmod(B.order.find(p) + k, B.order.size())]
+
+
+func _grew(r: Dictionary, f, kind: String) -> int:
+	var n := 0
+	for ef in r.effects:
+		if ef.type == "value":
+			var c = f.find(ef.id)
+			if c != null and c.kind == kind:
+				n += ef.delta
+	return n
+
+
+func test_chip_descriptions() -> void:
+	load("res://core/synergy.gd").enabled = false
+	var E := "european"
+	var B = felt(E, []).board
+	var R := func(spec: Array, p: int) -> Dictionary: return Resolver.resolve_spin(felt(E, spec), p)
+	var T := func(spec: Array, p: int) -> float: return Resolver.resolve_spin(felt(E, spec), p).take
+	var C := func(spec: Array, p: int) -> int: return Resolver.resolve_spin(felt(E, spec), p).cash
+	var G := func(spec: Array, p: int, kind: String) -> int:
+		var f = felt(E, spec)
+		return _grew(Resolver.resolve_spin(f, p), f, kind)
+	var d := {}   # kind -> passed
+	d.perm = T.call([["perm", "S17", 1]], 17) == 35.0 and T.call([["perm", "S17", 1]], 18) == 0.0
+	d.magnet = T.call([["magnet", "S17", 1]], 14) == 35.0 and T.call([["magnet", "S17", 1]], 19) == 0.0
+	d.compounding = G.call([["compounding", "S17", 1]], 30, "compounding") == 1
+	d.croupier = is_equal_approx(T.call([["croupier", "S17", 1], ["bet", "S5", 2]], 17), 35.0 + 2.0 - 2.0)
+	var wz: Dictionary = R.call([["wildcard_zero", "S0", 1], ["bet", "RED", 2]], 0)
+	d.wildcard_zero = wz.take == 35.0 + 6.0 and wz.stack == 2
+	d.mint = C.call([["mint", "S17", 2]], 5) == 2
+	d.respin = R.call([["respin", "S17", 1]], 17).respins == 1
+	d.ledger = G.call([["ledger", "S17", 1], ["perm", "S14", 1]], 17, "perm") == 1
+	d.collector = T.call([["collector", "S1", 1], ["perm", "S4", 2], ["perm", "S2", 1]], 1) == 35.0 + 3.0
+	d.bridge = T.call([["bridge", "SP1_2", 1]], 1) == 17.0 + 2.0
+	d.mirror = T.call([["mirror", "S1", 1]], 36) == 35.0
+	d.porch_light = is_equal_approx(T.call([["porch_light", "S17", 1]], _wheel(B, 17, 1)), 17.5)
+	d.black_cat = T.call([["black_cat", "S17", 1]], 2) == 2.0 and T.call([["black_cat", "S17", 1]], 1) == 0.0
+	d.penny = C.call([["penny", "S17", 1]], 17) == 2
+	d.snowball = G.call([["snowball", "S17", 1]], 17, "snowball") == 2
+	d.street_light = T.call([["street_light", "S17", 1]], 16) == 3.0 and T.call([["street_light", "S17", 1]], 20) == 0.0
+	d.red_herring = T.call([["red_herring", "S17", 1]], 1) == 2.0
+	var jf = felt(E, [["jar", "S17", 3]])
+	var jr := Resolver.resolve_spin(jf, 17)
+	d.jar = G.call([["jar", "S17", 1]], 18, "jar") == 1 and jr.take == 105.0 and _grew(jr, jf, "jar") == -2
+	d.hedge = T.call([["hedge", "RED", 1]], 2) == 2.0 and T.call([["hedge", "RED", 1]], 1) == 0.0
+	d.wheel_spoke = T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 2)) == 4.0 and T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 3)) == 0.0
+	d.echo = G.call([["echo", "S17", 1], ["perm", "S5", 1]], 17, "perm") == 1
+	d.ace = T.call([["ace", "S2", 1]], 2) == 70.0
+	d.tip_jar = C.call([["tip_jar", "S17", 1], ["bet", "S5", 3]], 6) == 3 and C.call([["tip_jar", "S17", 1], ["bet", "S5", 9]], 6) == 5
+	d.green_thumb = G.call([["green_thumb", "S0", 1]], 0, "green_thumb") == 1
+	d.signpost = C.call([["signpost", "SP1_2", 1]], 1) == 2
+	d.sentinel = T.call([["sentinel", "S0", 1]], 0) == 35.0 + 8.0
+	d.crown = is_equal_approx(T.call([["crown", "COL1", 1]], 1), 2.0 * 1.25)
+	d.even_stevens = T.call([["even_stevens", "RED", 1]], 1) == 1.0 + 2.0
+	d.box_office = T.call([["box_office", "DOZ1", 1]], 1) == 2.0 + 3.0
+	d.coin_purse = C.call([["coin_purse", "RED", 1]], 1) == 1 and C.call([["coin_purse", "RED", 1]], 2) == 0
+	d.streak_rider = G.call([["streak_rider", "RED", 1]], 1, "streak_rider") == 1
+	d.odds_maker = T.call([["odds_maker", "RED", 4], ["bet", "RED", 1]], 1) == 4.0 * 2.0 + 1.0 * 2.0
+	d.keystone = T.call([["keystone", "S17", 1]], 17) == 35.0 + 4.0
+	d.tall_stack = T.call([["tall_stack", "S17", 1], ["perm", "S5", 3]], 20) == 3.0
+	d.wind_up = G.call([["respin", "S17", 1], ["wind_up", "S5", 1]], 17, "wind_up") == 1
+	d.ivory_tower = is_equal_approx(T.call([["ivory_tower", "S17", 1], ["perm", "S5", 3], ["bet", "RED", 1]], 1), 1.0 + 3.0 * 35.0 * 0.5)
+	d.odd_fellow = T.call([["odd_fellow", "S1", 1]], 3) == 2.0
+	d.even_keel = T.call([["even_keel", "S2", 1]], 4) == 2.0
+	d.low_roller = T.call([["low_roller", "S1", 1]], 5) == 2.0 and T.call([["low_roller", "S1", 1]], 20) == 0.0
+	d.penthouse = T.call([["penthouse", "S19", 1]], 20) == 2.0 and T.call([["penthouse", "S19", 1]], 5) == 0.0
+	d.dozen_watch = T.call([["dozen_watch", "S1", 1]], 5) == 2.0 and T.call([["dozen_watch", "S1", 1]], 1) == 35.0
+	d.pillar = T.call([["pillar", "S1", 1]], 4) == 2.0 and T.call([["pillar", "S1", 1]], 2) == 0.0
+	d.night_owl = T.call([["night_owl", "S17", 1]], 30) == 1.0
+	d.piggy_bank = C.call([["piggy_bank", "S17", 1]], 5) == 1 and C.call([["piggy_bank", "S17", 1]], 17) == 0
+	d.clover = T.call([["clover", "S17", 1]], _wheel(B, 17, 3)) == 2.0 and T.call([["clover", "S17", 1]], _wheel(B, 17, 4)) == 0.0
+	d.doorbell = T.call([["doorbell", "S17", 1]], 14) == 3.0
+	d.prime_time = T.call([["prime_time", "S17", 1]], 2) == 3.0
+	d.square_deal = T.call([["square_deal", "S1", 1]], 4) == 5.0
+	d.teen_idol = T.call([["teen_idol", "S13", 1]], 15) == 3.0
+	d.fibonacci = T.call([["fibonacci", "S1", 1]], 8) == 4.0
+	d.nickel = T.call([["nickel", "S5", 1]], 10) == 3.0
+	d.seventh_heaven = T.call([["seventh_heaven", "S7", 1]], 27) == 4.0
+	d.last_digit = T.call([["last_digit", "S17", 1]], 7) == 4.0 and T.call([["last_digit", "S17", 1]], 27) == 4.0 and T.call([["last_digit", "S17", 1]], 17) == 35.0
+	d.far_side = T.call([["far_side", "S17", 1]], _wheel(B, 17, B.order.size() / 2)) == 10.0
+	d.seedling = G.call([["seedling", "S17", 1]], 5, "seedling") == 1 and G.call([["seedling", "S17", 5]], 5, "seedling") == 0
+	d.golden_goose = C.call([["golden_goose", "S17", 1]], 17) == 5
+	d.heart_of_gold = T.call([["heart_of_gold", "S17", 1]], 17) == 35.0 + 10.0
+	d.spare_key = C.call([["spare_key", "S17", 1]], 0) == 4
+	d.conductor = is_equal_approx(T.call([["conductor", "S17", 1], ["kingmaker", "S5", 1]], 17), 35.0 * 1.5)
+	d.relay = is_equal_approx(T.call([["relay", "S17", 1], ["perm", "S5", 1]], 17), 35.0 + 17.5)
+	d.fuse = T.call([["fuse", "S17", 1], ["compounding", "S5", 1]], 30) == 2.0
+	d.kingmaker = is_equal_approx(T.call([["kingmaker", "S17", 1]], 17), 35.0 * 1.5)
+	var missing := Content.CHIPS.keys().filter(func(k): return not d.has(k))
+	check(missing.is_empty(), "every chip has a behaviour check %s" % [missing])
+	for k in d:
+		check(d[k], "%s does what it says: %s" % [k, Content.CHIPS[k].desc])

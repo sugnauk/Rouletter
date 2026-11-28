@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.75
+- **Trade and Refine are gone from the Cage.** The Cashier sells chips and felt work. Chips already refined in a saved run keep their path.
+- **The spin breakdown now adds up, step by step.**
+  - The count used to sort a spin's steps (all wins, then multipliers, then losses), so the running total didn't match how the spin was scored, and some steps never appeared at all: Insurance, the Bomb Ball's doubled losses, a split ball's share, and a Twin Ball's "charged once" refund.
+  - It now replays the spin exactly as it was scored. Wins and bonuses add, each multiplier multiplies what's been built so far, losses come off at the end, refunds give some back, a Twin Ball's second ball builds on its own, and a split ball's share and extra pockets act on the finished Take.
+  - Each pill now shows the chip that earned it, by its own icon, even when several chips share a square. Betting chips show as bets, and the ball as itself.
+  - A new test replays over 5,000 random spins (every chip, rule, upgrade and ball, five wheels) and checks the breakdown always equals the Take.
+- **Every chip's description is checked against what it does.** A new test spins each of the 62 chips and confirms its description: what triggers it, how much it pays, whom it grows. All 62 match.
+
 ## 0.0.74
 - **Builds need synergy to reach the late nights.** Buying more chips no longer scales on its own; chips that work together do.
   - **Felt slots.** The felt holds 6 different permanent chips (7 from Act II, +1 with the Dealer's new **Wide Felt** voucher). Stacking a chip on its twin levels it up and never takes a slot.

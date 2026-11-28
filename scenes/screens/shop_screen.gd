@@ -129,7 +129,7 @@ func setup() -> void:
 	mode_box.add_theme_constant_override("v_separation", 4)
 	P.place(mode_box, Vector2(304, 164), Vector2(330, 0))
 	add_child(mode_box)
-	for m in [["place", "PLACE"], ["move", "MOVE $%d" % Content.RELOCATE_PRICE], ["sell", "SELL"], ["trade", "TRADE $%d" % Content.CONVERT_PRICE], ["refine", "REFINE $%d" % Content.REFINE_PRICE]]:
+	for m in [["place", "PLACE"], ["move", "MOVE $%d" % Content.RELOCATE_PRICE], ["sell", "SELL"]]:
 		var b := P.button(mode_box, m[1], _set_mode.bind(m[0]), Vector2(62, 16), P.FONT_SMALL)
 		b.toggle_mode = true
 		b.set_meta("mode", m[0])
@@ -577,8 +577,7 @@ func _light_next(run) -> void:
 func _first_time_tips(run) -> void:
 	if main.dialogue.is_open() or main.tutorial_on():
 		return
-	var refinable: bool = "cashier" in run.shop.get("vendors", []) and run.felt.perm_chips().any(func(c): return Board.is_straight(c.bet) and c.value >= Content.REFINE_LEVEL)
-	for pair in [["route", not run.shop.get("routes", []).is_empty()], ["event", run.shop.get("event", "") != ""], ["refine", refinable]]:
+	for pair in [["event", run.shop.get("event", "") != ""]]:
 		if pair[1] and Story.TIPS[pair[0]].id not in main.profile.seen_beats:
 			main.tip(pair[0], true)
 			return
