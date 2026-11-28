@@ -3,6 +3,20 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.76
+- **No more named combos.** The x2 combo bonuses, their banners, the COMBOS list and the Cage's "completes a combo" hints are gone. Synergy now comes from what the chips themselves do to each other.
+- **Five new chips that read the rest of your felt.**
+  - **Spotlight:** when it hits, the other chips on its square pay half their odds again. Pile your best chips under it.
+  - **Crescendo:** +10% Take for each kind of your chips that scored this spin (per level). Builds where many chips fire together swell.
+  - **Block Party:** +20% Take for each of your chips within 2 wheel pockets of the ball. Cluster a sector of the wheel.
+  - **True Colours:** x1.5 Take while all your number chips sit on one colour (needs two or more).
+  - **Amplifier:** goes on an outside box; your other box chips pay their bonuses and cash double.
+- **Synergy check** (new `tools/team_check.gd`). Six chips at level 3, with a small red-and-dozen bet:
+  - random sets average 32 Take a spin;
+  - a box band reaches 54, a wheel block 50, an all-red True Colours build 67;
+  - piling chips on one number under a Spotlight averages 178, but only lands about 1 spin in 37.
+- **Sim:** the smart bot now judges chips by the expected Take they'd add on their best square.
+
 ## 0.0.75
 - **Trade and Refine are gone from the Cage.** The Cashier sells chips and felt work. Chips already refined in a saved run keep their path.
 - **The spin breakdown now adds up, step by step.**

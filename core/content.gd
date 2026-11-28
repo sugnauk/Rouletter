@@ -431,6 +431,21 @@ const CHIPS := {
 		"price": 8, "unlock": 0, "note": "Passes the win down the line."},
 	"fuse": {"name": "Fuse", "desc": "+2 Take for each level your other chips gain.", "per": "level",
 		"price": 7, "unlock": 0, "note": "Growth chips light it; it turns growing into scoring."},
+	# Chips that read the rest of your felt: how strong they are depends on what's around them.
+	"spotlight": {"name": "Spotlight", "desc": "Hit: other chips on its square pay half their odds again.", "per": "stack",
+		"price": 7, "unlock": 0, "note": "Puts the whole square on stage: pile your best chips under it."},
+	"crescendo": {"name": "Crescendo", "desc": "+10% Take per chip of yours that scored this spin.", "per": "level",
+		"more": "Counts each kind of chip once, betting chips not included.",
+		"price": 8, "unlock": 0, "note": "The band gets louder with every instrument that comes in."},
+	"block_party": {"name": "Block Party", "desc": "+20% Take per chip of yours within 2 wheel pockets.",
+		"more": "Counts your chips on numbers near the ball on the wheel. Each level past one adds +5% per chip.",
+		"price": 7, "unlock": 0, "note": "A whole street of neighbours on the wheel, throwing a party when the ball drops in."},
+	"true_colours": {"name": "True Colours", "desc": "All your number chips one colour: Take x1.5.",
+		"more": "Needs two or more chips on red or black numbers, all the same colour (zeros don't count). +0.25 per level past one.",
+		"price": 7, "unlock": 0, "note": "Commit to a colour and the colour commits to you."},
+	"amplifier": {"name": "Amplifier", "desc": "Your other box chips pay their bonuses double.", "per": "stack",
+		"more": "Bonuses and cash from chips on columns, dozens and even-money boxes, Hedge included.",
+		"price": 6, "unlock": 0, "box_only": true, "note": "Turns up the volume on the outside boxes."},
 	"kingmaker": {"name": "Kingmaker", "desc": "Hit: the whole spin's Take x1.5.", "more": "Each chip stacked multiplies again; other levels add +0.5.",
 		"price": 7, "unlock": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
@@ -440,7 +455,8 @@ const SPECIAL_ON_STRAIGHT := ["magnet", "compounding", "croupier", "wildcard_zer
 ## Rarity: how often something shows up in the Cage (common unless listed) and the frame it gets.
 const RARITY := {
 	"sals_whistle": "legendary", "oros_coin": "legendary", "accountants_book": "legendary", "velvet_rope": "legendary", "klines_watch": "legendary",
-	"conductor": "legendary", "relay": "rare", "fuse": "rare", "crowd_pleaser": "rare", "purist": "rare",
+	"conductor": "legendary", "relay": "rare", "fuse": "rare", "spotlight": "rare", "crescendo": "rare",
+	"block_party": "rare", "true_colours": "rare", "amplifier": "common", "crowd_pleaser": "rare", "purist": "rare",
 	"compounding": "rare", "wildcard_zero": "rare", "respin": "rare", "ledger": "rare", "collector": "rare",
 	"night_owl": "rare", "far_side": "rare", "heart_of_gold": "rare", "golden_goose": "rare", "square_deal": "rare",
 	"ivory_tower": "legendary", "standing_ovation": "legendary", "house_odds": "legendary",
@@ -490,6 +506,12 @@ const COMPED_CASH := 3
 const KING_STEP := 0.5                   ## Kingmaker: +0.5x per level past the first
 const ODDS_STEP := 0.25                  ## Odds Maker: +payout per level on its box
 const KEYSTONE_BONUS := 4.0              ## Keystone: +Take per chip stacked, on a hit
+const CRESCENDO_STEP := 0.1              ## Crescendo: +10% per kind of chip that scored, per level
+const BLOCK_RANGE := 2                   ## Block Party: chips within this many wheel pockets of the ball...
+const BLOCK_STEP := 0.2                  ## ...add +20% each...
+const BLOCK_LEVEL := 0.05                ## ...and +5% more each per level past one
+const TRUE_COLOURS_MULT := 1.5           ## True Colours: all number chips on one colour
+const TRUE_COLOURS_STEP := 0.25
 const TALL_STACK_STEP := 1.0             ## Tall Stack: +Take per level of your tallest chip
 const HIGH_RISE_LEVEL := 5
 
@@ -529,6 +551,8 @@ const TAGS := {
 	"velvet_rope": ["spins"], "klines_watch": ["spins"],
 	"crowd_pleaser": ["multiplier", "numbers"], "purist": ["multiplier", "numbers"], "high_stakes": ["multiplier"],
 	"conductor": ["multiplier"], "relay": ["numbers"], "fuse": ["numbers", "multiplier"],
+	"spotlight": ["numbers", "multiplier"], "crescendo": ["multiplier"], "block_party": ["wheel", "neighbours", "multiplier"],
+	"true_colours": ["numbers", "multiplier"], "amplifier": ["box", "outside", "even"],
 	"outside_connection": ["outside", "numbers"], "inside_track": ["inside", "numbers"],
 	"colour_coded": ["even", "numbers"], "rainy_day": ["cash", "even"],
 	"gold_trim": ["outside", "cash"], "fat_box": ["outside"], "repeat_box": ["outside", "multiplier"], "lucky_colour": ["even"],
@@ -637,7 +661,7 @@ const ALMANAC := [
 	["SCORING CHIPS", "CHIPS", ["perm", "magnet", "mirror", "porch_light", "black_cat", "red_herring", "street_light", "wheel_spoke", "hedge", "croupier", "collector", "ledger"]],
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
-	["CHAIN CHIPS", "CHIPS", ["conductor", "relay", "fuse"]],
+	["CHAIN CHIPS", "CHIPS", ["conductor", "relay", "fuse", "spotlight", "crescendo", "block_party", "true_colours", "amplifier"]],
 	["ZERO CHIPS", "CHIPS", ["wildcard_zero", "sentinel", "green_thumb"]],
 	["PATTERN CHIPS", "CHIPS", ["odd_fellow", "even_keel", "low_roller", "penthouse", "prime_time", "square_deal", "teen_idol", "fibonacci", "nickel", "seventh_heaven", "last_digit"]],
 	["WATCH CHIPS", "CHIPS", ["dozen_watch", "pillar", "doorbell", "clover", "far_side", "night_owl", "heart_of_gold"]],

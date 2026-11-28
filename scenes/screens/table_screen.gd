@@ -21,7 +21,6 @@ const Story := preload("res://core/story.gd")
 const Profile := preload("res://core/profile.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Placing := preload("res://scenes/ui/placing.gd")
-const Synergy := preload("res://core/synergy.gd")
 const Balls := preload("res://core/balls.gd")
 
 const LEFT_W := 180
@@ -63,7 +62,6 @@ var status_lbl: Label
 var denom_box: HBoxContainer
 var rack_grid: GridContainer
 var rules_flow: GridContainer   ## House Rules and vouchers, as icons in the tray
-var combos_lbl: Label            ## "COMBOS 2": hover for the list
 var tray_view: Control           ## the wooden tray under the felt: bet chips, rack, rules
 var last_pocket := -99
 var last_pocket2 := -99
@@ -219,16 +217,6 @@ func setup() -> void:
 	rules_flow.add_theme_constant_override("v_separation", 4)
 	P.place(rules_flow, Vector2(RIGHT_X, 156))
 	add_child(rules_flow)
-	combos_lbl = P.label(self, "", P.FONT_SMALL, P.GOLD)
-	combos_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	combos_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
-	combos_lbl.mouse_entered.connect(func():
-		var list: Array = Synergy.active(main.run.felt)
-		if not list.is_empty():
-			main.card_near(combos_lbl, InfoCard.for_text("COMBOS", "%d ACTIVE" % list.size(),
-				"\n".join(list.map(func(c): return "%s x%s: %s" % [c.name, str(snappedf(Synergy.mult_of(main.run.felt, c), 0.1)), c.desc])), "",
-				"When every part of a combo acts on a spin, that spin's Take is multiplied (cash combos multiply its cash). Levelling its chips raises the multiplier.")))
-	combos_lbl.mouse_exited.connect(main.hide_card)
 	# The strip over the felt: the Enforcer (portrait, name, twist) or the table's condition and
 	# side job. One line each; hover (or tap) it for the full text.
 	boss_panel = Panel.new()
@@ -317,7 +305,6 @@ func relayout(tall: bool) -> void:
 		P.place(rack_grid, Vector2(314, 262))
 		rack_grid.columns = 5
 		P.place(rules_lbl, Vector2(480, 252))
-		P.place(combos_lbl, Vector2(560, 252), Vector2(72, 10))
 		P.place(rules_flow, Vector2(478, 262))
 		rules_flow.columns = 6
 		P.place(menu_btn, Vector2(RIGHT_X + 72, 6))
@@ -348,7 +335,6 @@ func relayout(tall: bool) -> void:
 		P.place(rack_grid, Vector2(126, 520))
 		rack_grid.columns = 4
 		P.place(rules_lbl, Vector2(252, 510))
-		P.place(combos_lbl, Vector2(252, 620), Vector2(104, 10))
 		P.place(rules_flow, Vector2(250, 520))
 		rules_flow.columns = 4
 		P.place(menu_btn, Vector2(316, 4))
@@ -779,9 +765,6 @@ func _refresh_tokens() -> void:
 		rules_flow.add_child(vt)
 	if run.felt.wheel_rules.is_empty() and run.felt.house_rules.is_empty() and run.vouchers.is_empty():
 		P.label(rules_flow, "none yet", P.FONT_SMALL, P.DIM)
-	# Your build's combos (core/synergy.gd): a count; hover it for the list.
-	var nc: int = Synergy.active(run.felt).size()
-	combos_lbl.text = "COMBOS %d" % nc if nc > 0 else ""
 	rack_lbl.text = "RACK   FELT %d/%d" % [run.slots_used(), run.chip_slots()]
 
 

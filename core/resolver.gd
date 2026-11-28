@@ -15,7 +15,6 @@ extends RefCounted
 
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
-const Synergy := preload("res://core/synergy.gd")
 
 const STAGES := ["base", "upgrades", "chips", "rules"]
 
@@ -204,6 +203,15 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 						if not pc.is_bet():
 							_value(res, pc, c.copies)
 							res.log.chips.append("Ledger: chip on %s grows to %d" % [B.label(m), pc.value])
+			"spotlight":   # the other chips on its square pay their odds again
+				var sl := 0.0
+				for oc in w.perm_chips():
+					if oc.id != c.id and oc.bet == c.bet and oc.id != w.frozen_id and Content.CHIPS[oc.kind].get("pays_odds", true):
+						sl += oc.value * w.payout_of(oc.bet) * 0.5 * (0.5 if oc.flaw == "cracked" else 1.0)
+				if sl > 0.0:
+					sl *= c.copies
+					take += sl
+					_bonus(res, c, sl, "spotlight")
 			"keystone":
 				var kb: float = Content.KEYSTONE_BONUS * c.copies * (0.5 if c.flaw == "cracked" else 1.0)
 				take += kb
@@ -252,10 +260,17 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		for c in w.chips:
 			if c.kind == "wildcard_zero":
 				_event(res, "bonus", c.bet, Content.WILDCARD_BONUS * c.copies, "wildcard", c.kind)
+	# Amplifier: other box chips' bonuses and cash, doubled (once more per Amplifier stacked).
+	var amps := 0
+	for ac in w.perm_chips():
+		if ac.kind == "amplifier" and ac.id != w.frozen_id:
+			amps += ac.copies
 	for c in w.perm_chips():
 		if c.id == w.frozen_id:
 			continue
 		var crack: float = 0.5 if c.flaw == "cracked" else 1.0
+		var amp: int = (1 + amps) if amps > 0 and c.kind != "amplifier" and B.is_outside(c.bet) else 1
+		crack *= amp
 		var own: int = Board.straight_number(c.bet) if Board.is_straight(c.bet) else -99
 		if c.mod == "steady" and own != pocket:
 			var st: float = Content.STEADY_BONUS * c.value * crack
@@ -320,7 +335,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			if tk > 0.0:
 				take += tk
 				_bonus(res, c, tk, Content.CHIPS[c.kind].name.to_lower())
-			var tc: int = int(trig.get("cash", 0)) * c.value
+			var tc: int = int(trig.get("cash", 0)) * c.value * amp
 			if tc > 0:
 				res.cash += tc
 				_event(res, "cash", c.bet, tc, Content.CHIPS[c.kind].name.to_lower(), c.kind)
@@ -517,6 +532,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			take *= km
 			res.log.chips.append("Kingmaker x%.1f" % km)
 			_mult(res, km, "Kingmaker")
+	take = _felt_readers(res, w, pocket, take)
 	res.hit_streak = felt.hit_streak
 	if w.has_rule("momentum"):
 		if take > lost:
@@ -581,7 +597,6 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		lost -= biggest_loss
 		res.log.rules.append("Insurance: the %d-chip loss doesn't count" % biggest_loss)
 		_event(res, "refund", "", biggest_loss, "insurance")
-	take = _combos(res, felt, take)
 	lost = _ball_after(res, w, take, lost)
 	res.gross = take
 	res.lost = lost
@@ -591,23 +606,54 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	return res
 
 
-## Combos (core/synergy.gd): every part acted this spin, so the spin's Take is multiplied (cash
-## combos multiply its cash). This is how a build that works together outgrows a pile of chips.
-static func _combos(res: Dictionary, felt, take: float) -> float:
-	var fired: Array = Synergy.fired(felt, res)
-	res.combos = fired.map(func(c): return c.id)
-	for c in fired:
-		var m: float = Synergy.mult_of(felt, c)
-		if c.get("cash", false):
-			if res.cash > 0:
-				var extra: int = int(round(res.cash * m)) - res.cash
-				res.cash += extra
-				res.log.rules.append("%s: cash x%s (+$%d)" % [c.name.capitalize(), _fmt(m), extra])
-				_event(res, "cash", "", extra, c.name.to_lower())
-		elif take > 0.0:
+## Chips that read the rest of your felt and multiply the spin: Crescendo (how many of your
+## chips scored), Block Party (how many sit near the ball on the wheel), True Colours (all your
+## number chips on one colour).
+static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float:
+	if take <= 0.0:
+		return take
+	var B = w.board
+	for sc in w.perm_chips():
+		if sc.id == w.frozen_id:
+			continue
+		var m := 1.0
+		var why := ""
+		match sc.kind:
+			"crescendo":
+				var kinds := {}
+				for e in res.events:
+					if e.kind in ["win", "bonus"] and Content.CHIPS.has(e.get("chip", "")):
+						kinds[e.chip] = true
+				if not kinds.is_empty():
+					m = 1.0 + Content.CRESCENDO_STEP * sc.value * kinds.size()
+					why = "Crescendo"
+			"block_party":
+				var near := 0
+				for oc in w.perm_chips():
+					if Board.is_straight(oc.bet) and B.wheel_distance(Board.straight_number(oc.bet), pocket) <= Content.BLOCK_RANGE:
+						near += 1
+				if near > 0:
+					m = 1.0 + (Content.BLOCK_STEP + Content.BLOCK_LEVEL * (sc.value - 1)) * near
+					why = "Block Party"
+			"true_colours":
+				var reds := 0
+				var blacks := 0
+				for oc in w.perm_chips():
+					if Board.is_straight(oc.bet) and Board.straight_number(oc.bet) > 0:
+						if B.is_red(Board.straight_number(oc.bet)):
+							reds += 1
+						else:
+							blacks += 1
+				if reds + blacks >= 2 and (reds == 0 or blacks == 0):
+					m = Content.TRUE_COLOURS_MULT + Content.TRUE_COLOURS_STEP * (sc.value - 1)
+					why = "True Colours"
+		if m > 1.0:
+			if sc.flaw == "cracked":
+				m = 1.0 + (m - 1.0) * 0.5
 			take *= m
-			res.log.rules.append("%s: x%s" % [c.name.capitalize(), _fmt(m)])
-			_mult(res, m, c.name.capitalize())
+			res.log.chips.append("%s: x%s" % [why, _fmt(m)])
+			_mult(res, m, why)
+			res.events[-1].chip = sc.kind
 	return take
 
 

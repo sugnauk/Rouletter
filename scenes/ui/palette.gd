@@ -47,6 +47,8 @@ const CHIP_COLORS := {
 	"streak_rider": Color("#06d6a0"), "odds_maker": Color("#ffb703"), "keystone": Color("#8d99ae"),
 	"tall_stack": Color("#7209b7"), "wind_up": Color("#c9a227"), "ivory_tower": Color("#d4a5ff"),
 	"conductor": Color("#3a0ca3"), "relay": Color("#00b4d8"), "fuse": Color("#6d597a"),
+	"spotlight": Color("#ffe066"), "crescendo": Color("#9d4edd"), "block_party": Color("#ff7b00"),
+	"true_colours": Color("#d00000"), "amplifier": Color("#7b2cbf"),
 }
 
 ## Felt upgrades: the strip along a square's top edge, one colour each (the badge shows its picture).

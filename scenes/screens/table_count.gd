@@ -11,7 +11,6 @@ const P := preload("res://scenes/ui/palette.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const RunState := preload("res://core/run_state.gd")
-const Synergy := preload("res://core/synergy.gd")
 
 var t   ## the table screen
 var _pour_tw: Tween = null   ## the meter filling towards the running score
@@ -190,14 +189,6 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	if res.events.is_empty():
 		t.score_rows.append({"kind": "push", "text": "%s %s - nothing on it" % [B.label(res.pocket), B.colour_name(res.pocket).to_upper()], "amount": "0", "icon": ""})
 	t.receipt = receipt(res)
-	# Named combos: every part of a combo acted in this spin.
-	var ids: Array = res.get("combos", [])
-	var combos: Array = Synergy.COMBOS.filter(func(c): return c.id in ids)
-	for i in range(combos.size()):
-		fx.banner(combos[i].name + "!", P.GOLD, 1.2, 70 + i * 22, 16)
-	if not combos.is_empty():
-		Sfx.play("sting")
-		main.buzz("big")
 	t.score_view.queue_redraw()
 
 	# --- Beat 3: count the Take into the payment -------------------------------------
@@ -275,8 +266,7 @@ func _coins(ratio: float) -> void:
 
 
 ## Who a scoring step belongs to, for its pill: [icon, "Magnet on 17"]. Chips by their own kind
-## (not just the top chip on the square), betting chips as bets, the ball by its kind, rules and
-## combos by name.
+## (not just the top chip on the square), betting chips as bets, the ball by its kind, rules by name.
 func _who(e: Dictionary, res: Dictionary) -> Array:
 	var key: String = e.get("key", "")
 	var where: String = t._bet_name(key)

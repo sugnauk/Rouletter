@@ -8,7 +8,6 @@ const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Content := preload("res://core/content.gd")
 const Preview := preload("res://core/preview.gd")
-const Synergy := preload("res://core/synergy.gd")
 
 const W := 190.0
 const ODDS := Color("#9fd8c0")   ## how often a chip pays: its own colour, kept when the card is trimmed
@@ -293,8 +292,6 @@ static func for_stock(run, i: int) -> Dictionary:
 	var hints: Array = run.item_hints(item) if item.type not in ["ball", "engraving"] else []
 	if item.type in ["chip", "rule", "upgrade"] and not item.get("sold", false):
 		hints += Preview.cage_hints(run, item).lines   # what it adds to your build, per spin
-		for cb in Synergy.completes(run.felt, item.id):
-			hints.append("Completes the %s combo (x1.5 when it fires): %s" % [cb.name, cb.desc])
 	if not hints.is_empty():
 		detail += ("\n" if detail != "" else "") + "\n".join(hints)
 	var mk: int = run.price_markup(item)
