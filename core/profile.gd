@@ -53,7 +53,7 @@ func _init() -> void:
 ## Everything with unlock cost 0.
 static func default_unlocks() -> Array:
 	var out := []
-	for table in [Wheels.WHEELS, Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES, Content.FEATURES, Content.VENDORS]:
+	for table in [Wheels.WHEELS, Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES, Content.FEATURES, Content.VENDORS, Content.BALLS]:
 		for id in table:
 			if table[id].get("unlock", 0) == 0:
 				out.append(id)
@@ -64,7 +64,7 @@ static func default_unlocks() -> Array:
 static func catalogue() -> Array:
 	var out := []
 	var cats := {"wheel": Wheels.WHEELS, "chip": Content.CHIPS, "upgrade": Content.UPGRADES,
-		"rule": Content.HOUSE_RULES, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS}
+		"rule": Content.HOUSE_RULES, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS, "ball": Content.BALLS}
 	for cat in cats:
 		var table: Dictionary = cats[cat]
 		for id in table:
@@ -80,14 +80,14 @@ static func catalogue() -> Array:
 static func tree() -> Array:
 	var by := {}
 	for e in catalogue():
-		var cat: String = e.category if e.category in ["wheel", "chip", "upgrade", "rule"] else "extra"
+		var cat: String = e.category if e.category in ["wheel", "chip", "upgrade", "rule", "ball"] else "extra"
 		by[cat] = by.get(cat, []) + [e.id]
 	var lanes := []
-	for cat in ["wheel", "chip", "upgrade", "rule", "extra"]:
+	for cat in ["wheel", "chip", "upgrade", "rule", "ball", "extra"]:
 		var ids: Array = by.get(cat, [])
 		if ids.is_empty():
 			continue
-		var title: String = {"wheel": "WHEELS", "chip": "CHIPS", "upgrade": "FELT", "rule": "RULES", "extra": "EXTRAS"}[cat]
+		var title: String = {"wheel": "WHEELS", "chip": "CHIPS", "upgrade": "FELT", "rule": "RULES", "ball": "BALLS", "extra": "EXTRAS"}[cat]
 		if ids.size() > 6:
 			var a: Array = []
 			var b: Array = []

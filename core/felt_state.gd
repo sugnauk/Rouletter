@@ -26,6 +26,7 @@ var extra_ball := false               ## this spin is past the table's usual cou
 var second_wind_used := false          ## Second Wind already paid out at this table
 var ovation_used := false              ## Standing Ovation already paid out at this table
 var arc_start: int = -1                ## Carousel: index into the wheel order where the hot arc begins (-1 = none)
+var ball: Dictionary = {}              ## the ball about to be thrown (run.next_ball()); {} = a plain ball
 
 
 func _init(wheel_id: String = "european", shared_board = null) -> void:
@@ -55,6 +56,7 @@ func copy():
 	f.extra_ball = extra_ball
 	f.second_wind_used = second_wind_used
 	f.ovation_used = ovation_used
+	f.ball = ball.duplicate()
 	return f
 
 

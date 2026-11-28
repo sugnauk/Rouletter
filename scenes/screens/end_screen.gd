@@ -162,8 +162,8 @@ func _draw_build() -> void:
 	var most: float = maxf(1.0, top[0][1]) if not top.is_empty() else 1.0
 	for i in range(top.size()):
 		var y := 14 + i * 14
-		Art.icon(c, top[i][0], Vector2(6, y + 5), 1)
-		Art.text(c, font, Vector2(16, y + 9), Content.CHIPS[top[i][0]].name, 8, P.CREAM)
+		Art.icon(c, top[i][0] if Content.CHIPS.has(top[i][0]) else "ball:" + top[i][0], Vector2(6, y + 5), 1)
+		Art.text(c, font, Vector2(16, y + 9), run.item_title(top[i][0]), 8, P.CREAM)
 		var w: float = 50.0 * top[i][1] / most
 		c.draw_rect(Rect2(76, y + 3, w, 5), P.GOLD.darkened(0.2))
 		Art.text(c, font, Vector2(130, y + 9), "+%d" % top[i][1], 8, P.GOLD)

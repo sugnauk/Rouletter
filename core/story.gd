@@ -185,6 +185,10 @@ const VENDOR_INTROS := {
 	"dealer": {"id": "meet_dealer", "title": "The Dealer", "lines": [
 		{"speaker": "Dealer", "text": "Off shift, I deal in favours. A spin here, a stack there. I don't take money. Money's loud."},
 		{"speaker": "Dealer", "text": "Pay me in what you won past the payment. The spare Take. Vance never counts that."}]},
+	"ballmaker": {"id": "meet_ballmaker", "title": "The Ballmaker", "lines": [
+		{"speaker": "Rosa", "text": "Six balls, all yours. You throw them in a shuffled order, one a spin. Treat them right and they'll treat you right."},
+		{"speaker": "Ballmaker", "text": "Ivory's honest. Honest is dull. I make balls that split, bounce and burst, so one throw lights two pockets, or five."},
+		{"speaker": "Ballmaker", "text": "Pick the one it replaces in your bag, or let it join. And I engrave. A number, a lacquer, a lucky seven. Superstition pays."}]},
 	"fence": {"id": "meet_fence", "title": "The Fence", "lines": [
 		{"speaker": "Fence", "text": "Half price. Don't ask where they're from. Some are cracked, some are hot, some won't come off the felt."},
 		{"speaker": "Fence", "text": "If the house finds a hot one, it was never mine. I was never here. Neither were you."}]},

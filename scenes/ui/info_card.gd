@@ -229,7 +229,15 @@ static func for_stock(run, i: int) -> Dictionary:
 		"loan":
 			icon = "loan"
 			sub = "LOAN"
-	var hints: Array = run.item_hints(item)
+		"ball":
+			icon = item.icon
+			sub = Content.BALLS[item.id].rarity.to_upper() + "  BALL"
+			detail = "Goes in your bag: it replaces a ball, or joins (up to %d)." % Content.BAG_MAX
+		"engraving":
+			icon = item.icon
+			sub = "ENGRAVING"
+			detail = "Goes on a ball in your bag (one engraving per ball)."
+	var hints: Array = run.item_hints(item) if item.type not in ["ball", "engraving"] else []
 	if item.type in ["chip", "rule", "upgrade"] and not item.get("sold", false):
 		hints += Preview.cage_hints(run, item).lines   # what it adds to your build, per spin
 		for cb in Synergy.completes(run.felt, item.id):
@@ -244,10 +252,12 @@ static func for_stock(run, i: int) -> Dictionary:
 		fcol = P.DANGER if block != "Sold." else P.DIM
 	elif item.type == "chip" or item.type == "upgrade":
 		foot = "%s  Drag it onto the felt to buy and place." % run.price_text(item)
+	elif item.type in ["ball", "engraving"]:
+		foot = "%s  Buy it, then pick its ball in your bag." % run.price_text(item)
 	else:
 		foot = "%s  Drag it to your rack to buy." % run.price_text(item)
 	return {"icon": icon, "title": run.item_name(item), "sub": sub.strip_edges(), "body": run.item_desc(item),
-		"col": _rar_col(item.id) if item.type in ["chip", "rule", "upgrade"] else P.VIOLET,
+		"col": _rar_col(item.id) if item.type in ["chip", "rule", "upgrade"] else (P.CYAN if item.type in ["ball", "engraving"] else P.VIOLET),
 		"detail": detail, "foot": foot, "foot_col": fcol}
 
 
@@ -270,6 +280,10 @@ static func for_id(id: String, sub: String = "") -> Dictionary:
 			"body": Content.UPGRADES[id].desc, "col": _rar_col(id), "detail": chip_detail(id)}
 	if Content.VOUCHERS.has(id):
 		return for_voucher(id)
+	if Content.BALLS.has(id):
+		var b: Dictionary = Content.BALLS[id]
+		return {"icon": "ball:" + id, "title": b.name, "sub": sub if sub != "" else b.rarity.to_upper() + "  BALL",
+			"body": b.desc, "col": P.CYAN, "detail": "Goes in your bag at the Ballmaker's window."}
 	return {}
 
 

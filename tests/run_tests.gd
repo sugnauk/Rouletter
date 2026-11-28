@@ -14,6 +14,7 @@ const Profile := preload("res://core/profile.gd")
 const Story := preload("res://core/story.gd")
 const Feats := preload("res://core/feats.gd")
 const Preview := preload("res://core/preview.gd")
+const Balls := preload("res://core/balls.gd")
 
 var passed := 0
 var failed := 0
@@ -28,6 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_combos", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -1021,7 +1023,7 @@ func test_refine() -> void:
 func test_table_variety() -> void:
 	# Eight Act I Enforcers, four per run, all different.
 	var act1 := Content.ENFORCERS.keys().filter(func(k): return Content.ENFORCERS[k].get("act", 1) == 1 and not Content.ENFORCERS[k].has("wheel"))
-	check(act1.size() == 8, "eight Act I Enforcers (%d)" % act1.size())
+	check(act1.size() == 10, "ten Act I Enforcers (%d)" % act1.size())
 	var run = new_run()
 	var first4: Array = run.enforcer_order.slice(0, 4)
 	check(first4.all(func(k): return k in act1), "a run meets four Act I Enforcers")
@@ -2210,3 +2212,339 @@ func test_pending_upgrade() -> void:
 	run.inventory.append({"kind": "magnet", "value": 1})
 	check(run.place_chip(run.inventory.size() - 1, "S9"), "a rack chip still goes down while an upgrade waits")
 	check(run.apply_upgrade("DOZ3") and run.shop.pending_upgrade == "", "then the upgrade is laid")
+
+
+# --- The Ball Bag -------------------------------------------------------------------------------
+
+## A fresh run whose bag throws slot 0 first (then 1, 2...), with `kind`/`eng` in slot 0.
+func ball_run(kind: String, eng := "", num := -1):
+	var run = new_run()
+	run.balls[0] = Balls.make(kind)
+	run.balls[0].eng = eng
+	run.balls[0].num = num
+	run.table.ball_order = range(run.balls.size())
+	run.table.thrown = 0
+	run.table.target = 99999
+	run.table.base_target = 99999
+	run._ready_ball()
+	return run
+
+
+func _wheel_at(B, p: int, k: int) -> int:
+	return B.order[posmod(B.order.find(p) + k, B.order.size())]
+
+
+func test_ball_bag() -> void:
+	var run = new_run()
+	check(run.balls.size() == Content.BAG_SIZE and run.balls.all(func(b): return b.kind == "ivory"), "a new bag holds six Ivory balls")
+	check(run.table.ball_order.size() == Content.BAG_SIZE, "the bag is dealt for the table")
+	check(run.next_ball().kind == "ivory" and run.felt.ball.is_empty(), "an Ivory ball leaves the felt plain")
+	check(run.upcoming_balls().size() == run.table.spins_left, "the BALLS row has one ball per spin left")
+	# The same seed deals the same order.
+	var a = new_run("european", 9)
+	var b = new_run("european", 9)
+	check(a.table.ball_order == b.table.ball_order, "the bag shuffle is seeded")
+	# Balls never change where the wheel's ball lands.
+	var iv = new_run("european", 5)
+	var bm = new_run("european", 5)
+	for i in range(bm.balls.size()):
+		bm.balls[i] = Balls.make("scatter")
+	bm._ready_ball()
+	var same := true
+	for i in range(5):
+		iv.place_bet("RED", 1)
+		bm.place_bet("RED", 1)
+		var r1: Dictionary = iv.spin()
+		var r2: Dictionary = bm.spin()
+		if r1.is_empty() or r2.is_empty() or r1.pocket != r2.pocket:
+			same = false
+	check(same, "a bag of special balls lands in exactly the pockets a plain bag would")
+	# Every multi ball's landing pocket is the wheel's fair draw: its extra pockets come from a
+	# separate stream, so 5000 landings are uniform.
+	var counts := {}
+	var fr = new_run("european", 77)
+	for i in range(5000):
+		var p: int = fr._draw_pocket()
+		counts[p] = counts.get(p, 0) + 1
+	var lo := 99999
+	var hi := 0
+	for p in counts:
+		lo = mini(lo, counts[p])
+		hi = maxi(hi, counts[p])
+	check(counts.size() == 37 and lo > 80 and hi < 200, "landings stay fair (%d..%d)" % [lo, hi])
+	# Saves keep the bag; old saves get an Ivory bag.
+	var sv = ball_run("gold", "chalk")
+	var d: Dictionary = sv.to_dict()
+	var ld = RunState.new()
+	check(ld.from_dict(d) and ld.balls[0].kind == "gold" and ld.balls[0].eng == "chalk", "a save keeps the bag")
+	var old: Dictionary = d.duplicate(true)
+	old.version = 3
+	old.erase("balls")
+	var lo2 = RunState.new()
+	check(lo2.from_dict(old) and lo2.balls.size() == Content.BAG_SIZE and lo2.balls[0].kind == "ivory", "an old save gets a bag of Ivory balls")
+	for k in Content.BALLS:
+		check(Content.BALLS[k].desc.length() <= 60, "ball %s is concise" % k)
+	for k in Content.ENGRAVINGS:
+		check(Content.ENGRAVINGS[k].desc.length() <= 60, "engraving %s is concise" % k)
+
+
+func test_payout_balls() -> void:
+	# Gold: x1.5. A 10-chip red bet on red 1 pays 10 plain, 15 with gold.
+	var g = ball_run("gold")
+	g.place_bet("RED", 10)
+	check(g.spin(1).take == 15.0, "Gold Ball: Take x1.5")
+	# Glass: x3, shatters after its third hit into Ivory, +$5.
+	var gl = ball_run("glass")
+	var cash0: int = gl.cash
+	for i in range(3):
+		gl.table.ball_order = [0, 1, 2, 3, 4, 5]
+		gl.table.thrown = 0
+		gl.table.spins_left = 5
+		gl.place_bet("RED", 2)
+		var r: Dictionary = gl.spin(1)
+		check(r.take == 6.0, "Glass Ball: Take x3 (throw %d)" % (i + 1))
+	check(gl.balls[0].kind == "ivory" and gl.cash == cash0 + Content.GLASS_SHARDS, "the Glass Ball shatters after 3 hits: Ivory, +$5")
+	# Avalanche: +25% per throw already made at this table.
+	var av = ball_run("avalanche")
+	av.table.ball_order = [1, 0, 2, 3, 4, 5]
+	av.place_bet("RED", 4)
+	av.spin(1)
+	av.place_bet("RED", 4)
+	check(av.spin(1).take == 5.0, "Avalanche on the 2nd throw: x1.25")
+	# Piggy: a miss saves $2; the next hit pays it out.
+	var pg = ball_run("piggy")
+	pg.place_bet("RED", 1)
+	pg.spin(2)
+	check(pg.balls[0].piggy == Content.PIGGY_SAVE, "Piggy Ball saves $2 on a miss")
+	pg.table.ball_order = [0, 1, 2, 3, 4, 5]
+	pg.table.thrown = 0
+	pg._ready_ball()
+	var c1: int = pg.cash
+	pg.place_bet("RED", 1)
+	pg.spin(1)
+	check(pg.cash == c1 + Content.PIGGY_SAVE and pg.balls[0].piggy == 0, "...and breaks open on a hit")
+	# Lucky: +$2 hit or miss.
+	var lk = ball_run("lucky")
+	var c2: int = lk.cash
+	lk.place_bet("RED", 1)
+	lk.spin(2)
+	check(lk.cash == c2 + Content.LUCKY_BALL_CASH, "Lucky Ball: +$2 even on a miss")
+	# Thief: slips past the Enforcer (Silk Montague's skim).
+	var th = ball_run("thief")
+	th.felt.boss_rule = "skim"
+	th.table.enforcer = "montague"
+	th.place_bet("RED", 10)
+	check(th.spin(1).take == 10.0 and th.felt.boss_rule == "skim", "Thief Ball: no skim on its throw, and the rule stays")
+	# The odds include the ball.
+	var ev = ball_run("gold")
+	ev.place_bet("RED", 1)
+	ev._ready_ball()
+	near(ev.expected_value().take, 1.5 * 18.0 / 37.0, "Gold Ball's odds: x1.5", 1e-6)
+
+
+func test_multi_balls() -> void:
+	var B = new_run().felt.board
+	# Bouncing: a neighbour scores at half. Bets on both neighbours: whichever side it hops,
+	# that straight pays 35, minus the other straight's lost chip, at half.
+	var bo = ball_run("bouncing")
+	var p := 17
+	bo.place_bet(Board.straight_key(_wheel_at(B, p, 1)), 1)
+	bo.place_bet(Board.straight_key(_wheel_at(B, p, -1)), 1)
+	var r: Dictionary = bo.spin(p)
+	check(r.lit.size() == 2 and is_equal_approx(r.take, 34.0 / 3.0), "Bouncing Ball: the hop scores a third (%s)" % r.take)
+	# Comet: the two pockets it rolled through score a quarter.
+	var co = ball_run("comet")
+	co.place_bet(Board.straight_key(_wheel_at(B, p, 1)), 1)
+	r = co.spin(p)
+	check(r.lit.size() == 3 and r.lit[1].pocket == _wheel_at(B, p, 1) and r.lit[2].pocket == _wheel_at(B, p, 2), "Comet: its tail is the next two pockets")
+	near(r.take, 35.0 * 0.25, "Comet: the tail scores a quarter", 1e-6)
+	# Mirror: 37 minus the number at half.
+	var mi = ball_run("mirror_ball")
+	mi.place_bet("S27", 1)
+	r = mi.spin(10)
+	near(r.take, 17.5, "Mirror Ball: 10 lights 27 at half", 1e-6)
+	# Cue: straight across the wheel.
+	var cu = ball_run("cue")
+	var opp: int = _wheel_at(B, p, B.order.size() / 2)
+	cu.place_bet(Board.straight_key(opp), 2)
+	r = cu.spin(p)
+	near(r.take, 35.0, "Cue Ball: the pocket across scores at half", 1e-6)
+	# Twin Balls: two pockets at 60%.
+	var tw = ball_run("twin_balls")
+	tw.place_bet("RED", 10)
+	r = tw.spin(1)
+	check(r.lit.size() == 2 and r.lit[0].share == 0.6, "Twin Balls: two pockets at 60%")
+	check(r.take >= 6.0 - 1e-6 and r.take <= 12.0 + 1e-6, "Twin Balls: the take is the sum of both")
+	var sc = ball_run("scatter")
+	sc.place_bet("RED", 4)
+	check(sc.spin(1).lit.size() == 5, "Scatter: five pellets")
+	# Ripple: neighbours a quarter, next out an eighth.
+	var rp = ball_run("ripple")
+	r = rp.spin(p)
+	check(r.lit.size() == 5 and is_equal_approx(r.lit[1].share, 0.25) and is_equal_approx(r.lit[3].share, 0.125), "Ripple: 2 at a quarter, 2 at an eighth")
+	# Prism: the nearest red and black pockets.
+	var pr = ball_run("prism")
+	r = pr.spin(p)
+	var cols := []
+	for l in r.lit.slice(1):
+		cols.append(B.is_red(l.pocket))
+	check(r.lit.size() == 3 and true in cols and false in cols, "Prism: one red and one black pocket light")
+	# Chain: a hit runs on clockwise until a pocket misses.
+	var ch = ball_run("chain")
+	ch.place_bet("RED", 1)
+	r = ch.spin(p)   # 17 is black: the landing pocket misses, no chain
+	check(r.lit.size() == 1, "Chain: no chain off a miss")
+	ch.table.ball_order = [0, 1, 2, 3, 4, 5]
+	ch.table.thrown = 0
+	ch.place_bet("BLACK", 1)
+	r = ch.spin(p)
+	check(r.lit.size() >= 2 and r.lit[1].pocket == _wheel_at(B, p, 1), "Chain: a hit lights the next pocket")
+	# Bomb: both neighbours in full, losing bets lose double.
+	var bm = ball_run("bomb")
+	bm.place_bet(Board.straight_key(_wheel_at(B, p, 1)), 1)
+	bm.place_bet("S0", 1) if p != 0 else null
+	r = bm.spin(p)
+	check(r.lit.size() == 3, "Bomb: both neighbours light")
+	near(r.take, (35.0 - 1.0) * 0.5, "Bomb: the neighbour pays half (net of the other lost chip)", 1e-6)
+	# Ghost: a miss rolls again once a table, in full.
+	var gh = ball_run("ghost")
+	gh.place_bet("S5", 1)
+	r = gh.spin(p)
+	check(r.lit.size() == 2 and r.lit[1].why == "ghost", "Ghost: a miss rolls again")
+	gh.table.ball_order = [0, 1, 2, 3, 4, 5]
+	gh.table.thrown = 0
+	gh.place_bet("S5", 1)
+	r = gh.spin(p)
+	check(r.lit.size() == 1 or r.take > 0.0, "Ghost: only once a table")
+	# Firework: 3 more in its dozen.
+	var fw = ball_run("firework")
+	r = fw.spin(p)
+	check(r.lit.size() == 4 and r.lit.slice(1).all(func(l): return B.dozen_of(l.pocket) == B.dozen_of(p) and l.pocket != p), "Firework: 3 more in the dozen")
+	# Popcorn: a hit pops a mini ball, at most 3.
+	var po = ball_run("popcorn")
+	po.place_bet("BLACK", 1)
+	r = po.spin(p)
+	check(r.lit.size() >= 2 and r.lit.size() <= 1 + Content.POPCORN_MAX, "Popcorn: pops 1 to 3 mini balls")
+	# The Juggler halves extra pockets.
+	var ju = ball_run("cue")
+	ju.felt.boss_rule = "juggle"
+	ju.place_bet(Board.straight_key(opp), 2)
+	near(ju.spin(p).take, 17.5, "The Juggler: extra pockets score half", 1e-6)
+	# Odds: multi balls are counted exactly.
+	var ev = ball_run("bomb")
+	ev.place_bet("RED", 1)
+	ev._ready_ball()
+	check(ev.expected_value().take > Resolver.expected_value(ev.felt).take, "Bomb's odds include its extra pockets")
+
+
+func test_engravings() -> void:
+	var nb = ball_run("ivory", "number", 5)
+	nb.place_bet("S5", 1)
+	check(nb.spin(5).take == 105.0, "Engraved Number: x3 on its number")
+	var sv = ball_run("ivory", "seven")
+	sv.place_bet("S1", 1)
+	check(sv.spin(17).take == Content.SEVEN_BONUS - 1.0, "Lucky Seven: +15 on 17")
+	var rl = ball_run("ivory", "red_lacquer")
+	rl.place_bet("RED", 4)
+	check(rl.spin(1).take == 6.0, "Red Lacquer: x1.5 on red")
+	var bl = ball_run("ivory", "red_lacquer")
+	bl.place_bet("BLACK", 4)
+	check(bl.spin(2).take == 3.0, "Red Lacquer: x0.75 on black")
+	var ki = ball_run("ivory", "kiss")
+	ki.place_bet("RED", 4)
+	check(ki.spin(1).take == 6.0, "Kissed for Luck: x1.5 on the first throw")
+	# Chalk: marks the landing pocket; a later throw within 2 pockets gets +8.
+	var ck = ball_run("ivory", "chalk")
+	var B = ck.felt.board
+	ck.place_bet("RED", 1)
+	ck.spin(17)
+	check(ck.table.chalk == 17, "Chalk Mark: the croupier chalks 17")
+	ck.place_bet("RED", 1)
+	var r: Dictionary = ck.spin(_wheel_at(B, 17, 1))
+	check(r.get("chalk_hit", false) and ck.table.chalk == -99, "a later throw near the chalk scores +8, once")
+	# Rabbit's Foot: a wheel neighbour of a straight bet pays half a hit.
+	var rb = ball_run("ivory", "rabbit")
+	rb.place_bet(Board.straight_key(_wheel_at(B, 17, 1)), 1)
+	near(rb.spin(17).take, 17.5 - 1.0, "Rabbit's Foot: a near miss pays half", 1e-6)
+	# Horseshoe: the first miss earns a ball.
+	var hs = ball_run("ivory", "horseshoe")
+	var left: int = hs.table.spins_left
+	hs.place_bet("S5", 1)
+	hs.spin(17)
+	check(hs.table.spins_left == left, "Horseshoe: a miss earns a ball back")
+	# House Crest: +$1 a winning bet.
+	var cr = ball_run("ivory", "crest")
+	var c0: int = cr.cash
+	cr.place_bet("RED", 1)
+	cr.place_bet("ODD", 1)
+	cr.spin(1)
+	check(cr.cash == c0 + 2, "House Crest: +$1 for each winning bet")
+	# Oiled: on a miss, a neighbour scores in full, once.
+	var oi = ball_run("ivory", "oiled")
+	oi.place_bet(Board.straight_key(_wheel_at(B, 17, 1)), 1)
+	oi.place_bet(Board.straight_key(_wheel_at(B, 17, -1)), 1)
+	r = oi.spin(17)
+	check(r.lit.size() == 2 and r.take == 34.0, "Oiled: a miss rolls on into a neighbour in full")
+	# Split Seam: once a table, a random pocket at half.
+	var se = ball_run("ivory", "seam")
+	r = se.spin(17)
+	check(r.lit.size() == 2 and r.lit[1].share == 0.5, "Split Seam: splits once")
+	se.table.ball_order = [0, 1, 2, 3, 4, 5]
+	se.table.thrown = 0
+	check(se.spin(17).lit.size() == 1, "Split Seam: only once a table")
+
+
+func test_ballmaker() -> void:
+	var run = new_run()
+	run.phase = RunState.Phase.SHOP
+	run.night = 1
+	run.table_idx = 1
+	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["cashier", "ballmaker"], "reserved": -1}
+	run._restock()
+	var bm: Array = run.shop.stock.filter(func(it): return it.vendor == "ballmaker")
+	check(bm.size() == Content.BALLMAKER_BALLS + Content.BALLMAKER_ENGRAVINGS, "the Ballmaker sells 1 ball and 2 engravings")
+	check(bm[0].type == "ball" and bm[1].type == "engraving", "...a ball first")
+	check(run.leave_shop() or true, "")
+	run.phase = RunState.Phase.SHOP
+	run.cash = 99
+	var i: int = run.shop.stock.find(bm[0])
+	check(run.buy(i), "buy a ball")
+	check(not run.pending_ball().is_empty() and run.pending_ball_slots().size() == Content.BAG_SIZE + 1, "it waits for a slot: replace one of six, or join")
+	check(run.buy_block(run.shop.stock.find(bm[1])) != "" and not run.leave_shop(), "nothing else until it's in the bag")
+	check(run.apply_ball(Content.BAG_SIZE) and run.balls.size() == Content.BAG_SIZE + 1 and run.balls[-1].kind == bm[0].id, "it joins the bag")
+	var j: int = run.shop.stock.find(bm[1])
+	check(run.buy(j) and run.pending_ball_slots().size() == run.balls.size(), "an engraving goes on any ball")
+	check(run.apply_ball(2) and run.balls[2].eng == bm[1].id, "the ball is engraved")
+	# Vendors: the Ballmaker takes the window after the Floor table.
+	var v = new_run()
+	v.night = 1
+	v.table_idx = 1
+	check("ballmaker" in v._pick_vendors(), "the Ballmaker works the Cage after the Floor")
+	check(Profile.tree().any(func(l): return l.title.begins_with("BALLS")), "the Pawn Shop has a BALLS lane")
+
+
+func test_bag_enforcers() -> void:
+	var run = new_run()
+	run.balls[0] = Balls.make("bomb")
+	run.balls[1] = Balls.make("gold")
+	run.balls[2] = Balls.make("lucky")
+	run.balls[3] = Balls.make("popcorn")
+	run.balls[3].eng = "weighted"
+	run.felt.boss_rule = "deposit"
+	run._deal_balls(true, "collector")
+	check(run.table.benched == [0, 1], "the Collector holds the two fanciest balls (Weighted is safe) %s" % [run.table.benched])
+	run.felt.boss_rule = "no_inside"
+	run._deal_balls(true, "inspector")
+	check(run.table.benched == [0], "the Inspector checks the fanciest ball")
+	var held := 0
+	for i in range(run.table.ball_order.size()):
+		if run.ball_at(i).get("benched", -1) == 0:
+			held += 1
+	check(held == 1, "a benched ball throws as Ivory")
+	# The Juggler reshuffles what's left after every throw.
+	var j = new_run()
+	j.felt.boss_rule = "juggle"
+	var before: Array = j.table.ball_order.duplicate()
+	j.place_bet("RED", 1)
+	j.spin(1)
+	check(j.table.ball_order.slice(0, 1) == before.slice(0, 1) and j.table.ball_order.size() == before.size(), "the Juggler keeps thrown balls, reshuffles the rest")

@@ -9,6 +9,7 @@ extends RefCounted
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Resolver := preload("res://core/resolver.gd")
+const Balls := preload("res://core/balls.gd")
 
 
 ## Results are cached by the felt's state, so hovering back and forth (and the per-refresh
@@ -177,6 +178,15 @@ static func cage_hints(run, item: Dictionary) -> Dictionary:
 	var f = with_layout(run.felt, run.last_bets)
 	var have_layout: bool = not run.last_bets.is_empty()
 	match item.type:
+		"ball":
+			if have_layout:
+				var fb = f.copy()
+				fb.ball = {}
+				var plain: float = Resolver.expected_value(fb).take
+				fb.ball = Balls.make(item.id)
+				var with_ball: float = Balls.expected_take(fb)
+				if plain > 0.05:
+					out.lines.append("With your last layout: a throw of it averages %.1f Take (Ivory %.1f)." % [with_ball, plain])
 		"rule":
 			if not have_layout:
 				return out

@@ -527,6 +527,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.hit_streak = felt.hit_streak + 1
 		else:
 			res.hit_streak = 0
+	# The ball you threw (the Ball Bag): payout balls and engravings.
+	take = _ball_payout(res, w, felt, pocket, take)
 	if w.boss_is("skim") and take > 0.0:
 		take *= 1.0 - Content.SKIM_CUT
 		res.log.rules.append("Silk Montague skims 15%")
@@ -577,12 +579,115 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	if w.has_rule("insurance") and biggest_loss > 0:
 		lost -= biggest_loss
 		res.log.rules.append("Insurance: the %d-chip loss doesn't count" % biggest_loss)
+	lost = _ball_after(res, w, take, lost)
 	res.gross = take
 	res.lost = lost
 	res.take = maxf(0.0, take - lost)
 	if lost > 0 and take > 0.0:
 		res.log.base.append("Net of %d lost: %s" % [lost, _fmt(res.take)])
 	return res
+
+
+## The ball being thrown (felt.ball, see core/balls.gd): payout balls and engravings change
+## what this pocket pays. Flat bonuses first, then multipliers. Multi balls' extra pockets are
+## scored afterwards by Balls.apply().
+static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> float:
+	var ball: Dictionary = w.ball
+	if ball.is_empty():
+		return take
+	var B = w.board
+	var kind: String = ball.get("kind", "ivory")
+	var eng: String = ball.get("eng", "")
+	# Flat bonuses.
+	if eng == "seven" and pocket in Content.SEVENS:
+		take += Content.SEVEN_BONUS
+		res.log.rules.append("Lucky Seven: %s, +%s" % [B.label(pocket), _fmt(Content.SEVEN_BONUS)])
+		_event(res, "bonus", Board.straight_key(pocket), Content.SEVEN_BONUS, "lucky seven", "ball")
+	if eng == "rabbit":
+		for c in felt.chips:
+			if c.is_bet() and Board.is_straight(c.bet):
+				var n := Board.straight_number(c.bet)
+				if n != pocket and B.wheel_distance(n, pocket) == 1:
+					var rb: float = c.value * w.payout_of(c.bet) * Content.RABBIT_SHARE
+					take += rb
+					res.log.rules.append("Rabbit's Foot: %s just missed, +%s" % [B.label(n), _fmt(rb)])
+					_event(res, "bonus", c.bet, rb, "rabbit's foot", "ball")
+	var chalk: int = int(ball.get("chalk_at", -99))
+	if chalk != -99 and B.wheel_distance(chalk, pocket) <= Content.CHALK_RANGE:
+		take += Content.CHALK_BONUS
+		res.chalk_hit = true
+		res.log.rules.append("Chalk Mark: near the chalk on %s, +%s" % [B.label(chalk), _fmt(Content.CHALK_BONUS)])
+		_event(res, "bonus", "", Content.CHALK_BONUS, "chalk mark", "ball")
+	if take <= 0.0:
+		return take
+	# Multipliers.
+	var m := 1.0
+	var why := ""
+	match kind:
+		"gold":
+			m = 1.5
+			why = "Gold Ball"
+		"glass":
+			m = 3.0
+			why = "Glass Ball"
+		"avalanche":
+			var k: int = maxi(0, w.spin_no - 1)
+			if k > 0:
+				m = 1.0 + Content.SNOWBALL_STEP * k
+				why = "Avalanche (%d throws in)" % k
+	if m != 1.0:
+		take *= m
+		res.log.rules.append("%s: x%s" % [why, _fmt(m)])
+		_mult(res, m, why)
+	var em := 1.0
+	var ewhy := ""
+	match eng:
+		"number":
+			if pocket == int(ball.get("num", -1)):
+				em = Content.NUMBER_MULT
+				ewhy = "Engraved %s" % B.label(pocket)
+		"red_lacquer", "black_lacquer":
+			if not B.is_zero(pocket):
+				var want_red: bool = eng == "red_lacquer"
+				em = Content.LACQUER_UP if B.is_red(pocket) == want_red else Content.LACQUER_DOWN
+				ewhy = "Red Lacquer" if want_red else "Black Lacquer"
+		"kiss":
+			em = Content.KISS_FIRST if w.spin_no == 1 else Content.KISS_MULT
+			ewhy = "Kissed for Luck"
+	if em != 1.0:
+		take *= em
+		res.log.rules.append("%s: x%s" % [ewhy, _fmt(em)])
+		_mult(res, em, ewhy)
+	return take
+
+
+## The ball's effects once the losses are known: the Bomb Ball doubles them; Lucky, Piggy and
+## House Crest pay cash. Returns the (possibly doubled) loss.
+static func _ball_after(res: Dictionary, w, take: float, lost: int) -> int:
+	var ball: Dictionary = w.ball
+	if ball.is_empty():
+		return lost
+	var kind: String = ball.get("kind", "ivory")
+	if kind == "bomb" and lost > 0:
+		res.log.rules.append("Bomb Ball: losing bets lose double (-%d)" % lost)
+		lost *= 2
+	if kind == "lucky":
+		res.cash += Content.LUCKY_BALL_CASH
+		res.log.rules.append("Lucky Ball: +$%d" % Content.LUCKY_BALL_CASH)
+		_event(res, "cash", "", Content.LUCKY_BALL_CASH, "lucky ball")
+	if kind == "piggy" and take - lost > 0.0 and int(ball.get("piggy", 0)) > 0:
+		var pg: int = int(ball.piggy)
+		res.cash += pg
+		res.piggy_paid = pg
+		res.log.rules.append("Piggy Ball breaks open: +$%d" % pg)
+		_event(res, "cash", "", pg, "piggy ball")
+	if ball.get("eng", "") == "crest":
+		var wins: int = res.events.filter(func(e): return e.kind == "win" and e.get("chip", "") == "bet").size()
+		if wins > 0:
+			res.cash += wins
+			res.log.rules.append("House Crest: +$%d" % wins)
+			_event(res, "cash", "", wins, "house crest")
+	return lost
 
 
 ## Scoring events in resolution order, for the UI's count-up.
@@ -664,6 +769,7 @@ static func expected_value(felt) -> Dictionary:
 static func resolve_twin(felt, p1: int, p2: int) -> Dictionary:
 	var r1 := resolve_spin(felt, p1)
 	var f2 = r1.felt_after.copy()
+	f2.ball = {}   # the bag's ball is ball 1; ball 2 is plain
 	for c in felt.bet_chips():
 		if f2.find(c.id) == null:
 			f2.chips.append(c.copy())

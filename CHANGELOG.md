@@ -3,6 +3,34 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.68
+- **The Ball Bag.** You now own the balls you throw: a bag of six, all plain Ivory at the start.
+  - Each table the bag is shuffled, and one ball is thrown per spin.
+  - The BALLS row under the wheel shows every ball still to come, in its own look; the next one has a breathing ring. Tap or hover the row for the next ball's card and what follows.
+  - The wheel, the felt, the payouts and the odds of every pocket are untouched: every ball lands with a fair roll. Balls only change what a throw pays, or how many pockets it lights.
+- **Multi balls light several pockets in one throw.**
+  - Each extra pocket scores the whole felt again, at the share on the card, and the Take is the sum. Stakes are only charged once.
+  - On the wheel, extra balls split off and roll into their pockets. On the felt, every pocket a ball lit gets a numbered ring (1 is where it landed).
+  - The balls: Twin Balls, Triplets, Scatter, Bouncing, Rubber, Comet, Ripple, Cue, Mirror, Prism, Chain, Popcorn, Firework, Bomb and Ghost.
+- **Payout balls:** Gold (x1.5); Glass (x3, shatters after 3 hits into Ivory and pays $5 for the shards, with a cracks counter on its card); Avalanche (+25% per throw already made at the table); Piggy (each miss saves $2 inside it, the next hit pays it out); Lucky (+$2 a throw); Thief (slips past the Enforcer's twist).
+- **Engravings**, one per ball: Engraved Number, Lucky Seven, Red and Black Lacquer, Chalk Mark, Rabbit's Foot, Horseshoe, House Crest, Kissed for Luck, Oiled, Split Seam and Weighted. Each has its own mark on the ball.
+- **The Ballmaker**, a new Cage window.
+  - He works the Cage after every night's Floor table, from night 2.
+  - He sells 1 ball and 2 engravings. Buy one and your bag opens: pick the ball it replaces, or JOIN to add it (up to 8).
+  - His card shows what a throw of the ball averages with your last layout.
+  - Rosa and the Ballmaker introduce the bag the first time.
+- **Enforcers and your bag.**
+  - **The Juggler** (new) hides your bag's order and reshuffles it every throw; extra pockets score half.
+  - **The Collector** (new) holds your two fanciest balls as a deposit; they throw as Ivory at his table.
+  - **The Inspector** now also checks your fanciest ball.
+  - Weighted balls can't be touched.
+- **Elsewhere.**
+  - New portraits for the Ballmaker (with a jeweller's loupe), the Juggler and the Collector.
+  - A BALLS section in the Casebook collection, and a BALLS lane in the Pawn Shop for the rarer balls.
+  - The bag shows in the Cage's House Rules panel.
+  - Balls appear in the run summary's top scorers.
+- **Saves.** Saves are version 4. Older runs pick up with a bag of six Ivory balls.
+
 ## 0.0.67
 - **A magic rake on the home table.** The croupier is gone. The rake works by itself, glowing faintly gold with a twinkle at the end of its handle, and leaves a trail of sparkles as it moves. It floats beside the wheel, drifts down to the losers' lane, sweeps them in and floats back. It still never touches the winning stack.
 - **The number is back over the wheel.** The box floats over the centre of the wheel again, with no line, and the winning pocket still glows gold so you can see which one it means.

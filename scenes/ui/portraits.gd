@@ -64,6 +64,12 @@ const CAST := {
 		"extras": ["twins", "lips", "pearls"], "bg": "#2a0f1e", "face": "sly", "hair2": "#1a1010"},
 	"The Mechanic": {"suit": "#3a4a5a", "shirt": "#3a4a5a", "skin": 2, "hair": "#2a1a10", "hat": "cap", "hat_col": "#8a2a1a",
 		"extras": ["grease", "wrench", "collar", "stubble"], "bg": "#1a2026", "face": "grin"},
+	"Ballmaker": {"suit": "#5a3a26", "shirt": "#e9dcc0", "skin": 2, "hair": "#cfcfcf", "hair_style": "thin",
+		"extras": ["vest", "armband", "loupe", "moustache"], "bg": "#26180e", "face": "warm"},
+	"The Juggler": {"suit": "#1f6a5a", "shirt": "#f4d03f", "skin": 1, "hair": "#7a2a14", "hair_style": "short",
+		"extras": ["juggle", "bowtie", "lapels"], "bg": "#0e2420", "face": "grin"},
+	"The Collector": {"suit": "#2a2236", "shirt": "#e9e3d3", "skin": 4, "hair": "#e8e8f0", "hair_style": "slick",
+		"extras": ["loupe", "pearls", "lapels", "tie"], "bg": "#1a1424", "face": "sly"},
 	"The Ringmaster": {"suit": "#a01c24", "shirt": "#f4ead5", "skin": 4, "hair": "#3a2a1a", "hat": "top_hat", "hat_col": "#141418",
 		"extras": ["moustache", "bowtie", "lapels", "braid"], "bg": "#2a0e10", "face": "grin"},
 }
@@ -245,6 +251,11 @@ static func _body(cx: float, dy: float, suit: Array, shirt: Array, ex: Array, d:
 	if "armband" in ex:
 		_px(cx - 21, 42 + dy, 5, 3, Color("#b8262d"))
 		_px(cx + 16, 42 + dy, 5, 3, Color("#b8262d"))
+	if "juggle" in ex:   # three balls in the air over the shoulders
+		for bp in [Vector2(cx - 15, 8 + dy), Vector2(cx + 13, 6 + dy), Vector2(cx - 1, 1 + dy)]:
+			_px(bp.x, bp.y, 3, 3, Color("#f4ead5"))
+			_px(bp.x, bp.y, 1, 1, Color.WHITE)
+			_px(bp.x + 2, bp.y + 2, 1, 1, Color("#9a8f80"))
 	if "wrench" in ex:
 		_px(cx + 14, 36 + dy, 2, 12, Color("#9aa0aa"))
 		_px(cx + 12, 34 + dy, 6, 3, Color("#c0c6d0"))
@@ -287,6 +298,10 @@ static func _face(cx: float, dy: float, st: Array, hair: Array, face: String, ex
 		_:
 			_px(cx - 7, eye_y - 3, 5, 1, brow)
 			_px(cx + 2, eye_y - 3, 5, 1, brow)
+	if "loupe" in ex:   # a jeweller's loupe screwed into the right eye
+		_px(cx + 1, eye_y - 2, 6, 6, Color("#2a2a30"))
+		_px(cx + 2, eye_y - 1, 4, 4, Color("#9ad0e8"))
+		_px(cx + 2, eye_y - 1, 1, 1, Color.WHITE)
 	if "glasses" in ex:
 		var g := Color("#d6c38a")
 		for side in [-1, 1]:

@@ -5,6 +5,7 @@
 signal spin_done
 
 const P := preload("res://scenes/ui/palette.gd")
+const Art := preload("res://scenes/ui/art.gd")
 
 var board = null
 var result: int = -99
@@ -20,6 +21,9 @@ var twin := false                 ## Twin Ball: a second ball
 var result2: int = -99
 var ball2_angle: float = PI / 2.0
 var ball2_radius_k: float = 0.95
+var ball_kind := "ivory"          ## the Ball Bag: the thrown ball's look (core/balls.gd)
+var ball_eng := ""
+var lit: Array = []               ## a multi ball's extra pockets: {pocket, k (0..1 split-off)}
 
 
 func _process(delta: float) -> void:
@@ -63,9 +67,23 @@ func _ball_end(pocket: int, end_rot: float, from: float, laps: float) -> float:
 	return e
 
 
+## A multi ball splits after landing: extra balls roll off into `pockets`, one after another.
+func split_to(pockets: Array, duration: float = 0.6) -> void:
+	lit = []
+	for i in range(pockets.size()):
+		var l := {"pocket": pockets[i], "k": 0.0}
+		lit.append(l)
+		var tw := create_tween()
+		tw.tween_interval(i * duration * 0.35)
+		tw.tween_method(func(v: float):
+			l.k = v
+			queue_redraw(), 0.0, 1.0, duration).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
 func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99) -> void:
 	result = -99
 	result2 = -99
+	lit = []
 	var end_rot := wheel_rot + TAU * 1.5 + randf() * TAU
 	var end_ball := _ball_end(pocket, end_rot, ball_angle, 5.0)
 	var tw := create_tween().set_parallel(true)
@@ -138,8 +156,23 @@ func _draw() -> void:
 		draw_rect(box, P.GOLD, false, 1.0)
 		draw_string(font, (c + Vector2(-w / 2.0, 4)).floor(), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
 	var bp := (c + Vector2(cos(ball_angle), sin(ball_angle)) * r * ball_radius_k).floor()
+	# A multi ball's extra balls: they split off the landing ball and roll into their pockets.
+	for l in lit:
+		var li: int = board.order.find(l.pocket)
+		if li < 0:
+			continue
+		var la: float = pocket_angle(li)
+		var a: float = lerp_angle(ball_angle, la, l.k)
+		var lp := (c + Vector2(cos(a), sin(a)) * r * lerpf(ball_radius_k, 0.75, l.k)).floor()
+		var seg := _seg(li)
+		_wedge(c, r * 0.93, r * 1.0, la - seg / 2.0, la + seg / 2.0, Color(P.CYAN, 0.8 * l.k))
+		draw_circle(lp + Vector2(1, 1), 2.5, Color(0, 0, 0, 0.5), true, -1.0, false)
+		Art.ball(self, lp, 2.5, ball_kind if ball_kind in ["twin_balls", "triplets", "scatter"] else "ivory")
 	draw_circle(bp + Vector2(1, 1), 3.0, Color(0, 0, 0, 0.5), true, -1.0, false)
-	draw_circle(bp, 3.0, P.CREAM, true, -1.0, false)
+	if ball_kind == "ivory" and ball_eng == "":
+		draw_circle(bp, 3.0, P.CREAM, true, -1.0, false)
+	else:
+		Art.ball(self, bp, 3.0, ball_kind if ball_kind not in ["twin_balls", "triplets", "scatter"] else "ivory", ball_eng, Time.get_ticks_msec() / 1000.0)
 	if twin:   # the second ball is gold, so you can tell them apart
 		var bp2 := (c + Vector2(cos(ball2_angle), sin(ball2_angle)) * r * ball2_radius_k).floor()
 		draw_circle(bp2 + Vector2(1, 1), 3.0, Color(0, 0, 0, 0.5), true, -1.0, false)

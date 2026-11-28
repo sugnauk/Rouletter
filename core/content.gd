@@ -55,6 +55,9 @@ const VENDORS := {
 	"dealer": {"job": "invest in the run", "name": "Dealer", "currency": "take", "unlock": 0,
 		"blurb": "Trades favours for spare Take: whatever you scored past the payment.", "desc": "Favours and vouchers, paid in spare Take.",
 		"note": "Croupiers trade in tokes and favours; here the currency is your surplus."},
+	"ballmaker": {"job": "the balls you throw", "name": "Ballmaker", "currency": "cash", "unlock": 0,
+		"blurb": "Sells balls for your bag and engraves the ones you have.", "desc": "Balls for your bag, and engravings for them.",
+		"note": "A croupier's balls are matched and weighed; his are made to misbehave."},
 	"fence": {"job": "cheap gambles", "name": "Fence", "currency": "cash", "unlock": 2,
 		"blurb": "Chips at half price. They fell off a truck, and every one has a flaw.", "desc": "A Cage window selling chips at half price. Every one is cracked, hot or sticky.",
 		"note": "Stolen or doctored chips: cheap, but never quite right."},
@@ -96,6 +99,113 @@ const ALWAYS_VENDOR := "cashier"
 const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one who rotates
 const PIT_BOSS_STEP := 2                  ## +chips per House Rule already owned
 const MIN_STACK := 10                     ## the Pit Boss never leaves you fewer betting chips than this
+
+# --- The Ball Bag ----------------------------------------------------------------------------
+## You own a bag of balls (run.balls). Each table the bag is shuffled and thrown in order, one
+## ball per spin. Every ball lands with a fair roll: no ball steers where it goes. A ball either
+## changes what its throw pays ("payout") or lights more pockets ("multi"): each extra pocket
+## scores the whole felt again, as if it were its own throw, at a share. See core/balls.gd.
+## `share`: the landing pocket's share (multi balls that split); `extra`: the extra pockets' share.
+## `unlock`: Marker cost in the Pawn Shop (0 = from the first run).
+const BALLS := {
+	"ivory": {"icon": "ball:ivory", "name": "Ivory Ball", "family": "plain", "price": 0, "rarity": "common", "unlock": 0,
+		"desc": "A plain ball. Pays the felt as it lies."},
+	"lucky": {"icon": "ball:lucky", "name": "Lucky Ball", "family": "payout", "price": 4, "rarity": "common", "unlock": 0,
+		"desc": "+$2 on every throw, hit or miss."},
+	"bouncing": {"icon": "ball:bouncing", "name": "Bouncing Ball", "family": "multi", "price": 5, "rarity": "common", "unlock": 0, "extra": 1.0 / 3.0,
+		"desc": "Hops into a wheel neighbour, which scores a third."},
+	"comet": {"icon": "ball:comet", "name": "Comet Ball", "family": "multi", "price": 5, "rarity": "common", "unlock": 0, "extra": 0.25,
+		"desc": "Its tail: the 2 pockets it rolled through score a quarter."},
+	"twin_balls": {"icon": "ball:twin_balls", "name": "Twin Balls", "family": "multi", "price": 6, "rarity": "uncommon", "unlock": 0, "share": 0.6, "extra": 0.6,
+		"desc": "Two balls at once: two random pockets, each scores 60%."},
+	"cue": {"icon": "ball:cue", "name": "Cue Ball", "family": "multi", "price": 6, "rarity": "uncommon", "unlock": 0, "extra": 0.5,
+		"desc": "The pocket straight across the wheel scores at half."},
+	"mirror_ball": {"icon": "ball:mirror_ball", "name": "Mirror Ball", "family": "multi", "price": 6, "rarity": "uncommon", "unlock": 0, "extra": 0.5,
+		"desc": "Its mirror number (37 minus it) scores at half."},
+	"piggy": {"icon": "ball:piggy", "name": "Piggy Ball", "family": "payout", "price": 6, "rarity": "uncommon", "unlock": 0,
+		"desc": "Each miss saves $2 in it. Its next hit pays it all out."},
+	"triplets": {"icon": "ball:triplets", "name": "Triplets", "family": "multi", "price": 7, "rarity": "uncommon", "unlock": 2, "share": 0.4, "extra": 0.4,
+		"desc": "Three balls at once: three random pockets, 40% each."},
+	"gold": {"icon": "ball:gold", "name": "Gold Ball", "family": "payout", "price": 9, "rarity": "rare", "unlock": 0,
+		"desc": "Its throw's Take x1.5."},
+	"glass": {"icon": "ball:glass", "name": "Glass Ball", "family": "payout", "price": 9, "rarity": "rare", "unlock": 0,
+		"desc": "Take x3. Shatters after 3 hits (then Ivory, +$5)."},
+	"avalanche": {"icon": "ball:avalanche", "name": "Avalanche Ball", "family": "payout", "price": 8, "rarity": "rare", "unlock": 2,
+		"desc": "+25% Take for each throw already made at this table."},
+	"rubber": {"icon": "ball:rubber", "name": "Rubber Ball", "family": "multi", "price": 9, "rarity": "rare", "unlock": 2, "extra": 0.25,
+		"desc": "Bounces twice: the 2 pockets it hits score a quarter."},
+	"ripple": {"icon": "ball:ripple", "name": "Ripple Ball", "family": "multi", "price": 8, "rarity": "rare", "unlock": 2, "extra": 0.25,
+		"desc": "Neighbours score a quarter, the next two out an eighth."},
+	"prism": {"icon": "ball:prism", "name": "Prism Ball", "family": "multi", "price": 9, "rarity": "rare", "unlock": 3, "extra": 0.25,
+		"desc": "The nearest red and black pockets score a quarter."},
+	"chain": {"icon": "ball:chain", "name": "Chain Ball", "family": "multi", "price": 8, "rarity": "rare", "unlock": 3, "extra": 0.5,
+		"desc": "A hit lights the next pocket at half, then a quarter..."},
+	"scatter": {"icon": "ball:scatter", "name": "Scatter Ball", "family": "multi", "price": 8, "rarity": "rare", "unlock": 3, "share": 0.25, "extra": 0.25,
+		"desc": "Bursts into 5 pellets: 5 random pockets, 25% each."},
+	"thief": {"icon": "ball:thief", "name": "Thief Ball", "family": "payout", "price": 8, "rarity": "rare", "unlock": 3,
+		"desc": "Its throw slips past the Enforcer's twist."},
+	"ghost": {"icon": "ball:ghost", "name": "Ghost Ball", "family": "multi", "price": 8, "rarity": "rare", "unlock": 4, "extra": 1.0,
+		"desc": "On a miss, it rolls again once a table, in full."},
+	"popcorn": {"icon": "ball:popcorn", "name": "Popcorn Ball", "family": "multi", "price": 11, "rarity": "legendary", "unlock": 4, "extra": 0.5,
+		"desc": "Every hit pops a mini ball (at half), up to 3 pops."},
+	"firework": {"icon": "ball:firework", "name": "Firework Ball", "family": "multi", "price": 11, "rarity": "legendary", "unlock": 5, "extra": 0.25,
+		"desc": "Bursts: 3 more numbers in its dozen score a quarter."},
+	"bomb": {"icon": "ball:bomb", "name": "Bomb Ball", "family": "multi", "price": 11, "rarity": "legendary", "unlock": 5, "extra": 0.5,
+		"desc": "Both neighbours score half; losing bets lose double."},
+}
+const BAG_SIZE := 6                     ## balls in a new bag (all Ivory)
+const BAG_MAX := 8                      ## a bag holds up to this many
+const BALL_RARITY_WEIGHT := {"common": 6, "uncommon": 4, "rare": 2, "legendary": 1}
+const GLASS_HITS := 3
+const GLASS_SHARDS := 5
+const PIGGY_SAVE := 2
+const LUCKY_BALL_CASH := 2
+const CHAIN_MAX := 5
+const POPCORN_MAX := 3
+const FIREWORK_COUNT := 3
+const SNOWBALL_STEP := 0.25
+## Engravings: the croupier's craft and gamblers' superstition. One per ball.
+const ENGRAVINGS := {
+	"number": {"name": "Engraved Number", "price": 5,
+		"desc": "A number is cut into it: landing there, Take x3."},
+	"seven": {"name": "Lucky Seven", "price": 4,
+		"desc": "Landing on 7, 17 or 27: +15 Take."},
+	"red_lacquer": {"name": "Red Lacquer", "price": 4,
+		"desc": "On red: Take x1.5. On black: x0.75."},
+	"black_lacquer": {"name": "Black Lacquer", "price": 4,
+		"desc": "On black: Take x1.5. On red: x0.75."},
+	"chalk": {"name": "Chalk Mark", "price": 4,
+		"desc": "Chalks where it lands: a later throw near it, +8 Take."},
+	"rabbit": {"name": "Rabbit's Foot", "price": 5,
+		"desc": "A wheel neighbour of your straight bet pays half."},
+	"horseshoe": {"name": "Horseshoe", "price": 5,
+		"desc": "Its first miss at each table: +1 ball."},
+	"crest": {"name": "House Crest", "price": 4,
+		"desc": "+$1 for each bet its throw wins."},
+	"kiss": {"name": "Kissed for Luck", "price": 5,
+		"desc": "Take x1.25 (x1.5 if it's the table's first throw)."},
+	"oiled": {"name": "Oiled", "price": 5,
+		"desc": "On a miss it rolls on into a neighbour (once a table)."},
+	"seam": {"name": "Split Seam", "price": 6,
+		"desc": "Splits once a table: a random pocket scores at half."},
+	"weighted": {"name": "Weighted", "price": 3,
+		"desc": "The Enforcers can't touch it."},
+}
+const SEVENS := [7, 17, 27]
+const SEVEN_BONUS := 15.0
+const NUMBER_MULT := 3.0
+const LACQUER_UP := 1.5
+const LACQUER_DOWN := 0.75
+const CHALK_BONUS := 8.0
+const CHALK_RANGE := 2
+const RABBIT_SHARE := 0.5
+const KISS_MULT := 1.25
+const KISS_FIRST := 1.5
+const SEAM_SHARE := 0.5
+const BALLMAKER_BALLS := 1
+const BALLMAKER_ENGRAVINGS := 2
+const JUGGLE_SHARE := 0.5               ## The Juggler: extra pockets score half
+const COLLECTOR_TAKES := 2              ## The Collector holds your best balls as a deposit
 
 # --- Effect numbers -------------------------------------------------------------------
 const LINK_SHARE := 0.25
@@ -442,6 +552,8 @@ const COUNTERS := {
 	"tempo": {"good": ["even", "outside"], "bad": []},
 	"clock": {"good": ["multiplier", "numbers"], "bad": ["spins"]},
 	"no_repeat": {"good": ["wheel", "neighbours", "numbers"], "bad": []},
+	"juggle": {"good": ["numbers", "multiplier"], "bad": []},
+	"deposit": {"good": ["numbers", "outside", "multiplier"], "bad": []},
 }
 
 ## Table conditions: a twist on ordinary tables from night 2 on, each with visible counterplay.
@@ -519,6 +631,7 @@ const ALMANAC := [
 	["PATTERN CHIPS", "CHIPS", ["odd_fellow", "even_keel", "low_roller", "penthouse", "prime_time", "square_deal", "teen_idol", "fibonacci", "nickel", "seventh_heaven", "last_digit"]],
 	["WATCH CHIPS", "CHIPS", ["dozen_watch", "pillar", "doorbell", "clover", "far_side", "night_owl", "heart_of_gold"]],
 	["CASH & TIME CHIPS", "CHIPS", ["mint", "penny", "tip_jar", "signpost", "piggy_bank", "golden_goose", "spare_key", "respin"]],
+	["BALLS", "BALLS", ["lucky", "bouncing", "comet", "twin_balls", "cue", "mirror_ball", "piggy", "triplets", "gold", "glass", "avalanche", "rubber", "ripple", "prism", "chain", "scatter", "thief", "ghost", "popcorn", "firework", "bomb"]],
 	["NUMBER UPGRADES", "UPGRADES", ["gilded", "double_felt", "diamond", "magnetized", "twin_square", "link", "spoke", "sweet_spot", "lamp", "cornerstone", "pinned"]],
 	["OUTSIDE UPGRADES", "UPGRADES", ["hot", "silk", "gold_trim", "fat_box", "repeat_box", "lucky_colour"]],
 	["PAYOUT RULES", "HOUSE_RULES", ["split_decision", "corner_office", "sevens", "satin_gloves", "high_society", "black_tie", "thirteen", "veterans"]],
@@ -543,6 +656,8 @@ static func almanac_table(name: String) -> Dictionary:
 			return HOUSE_RULES
 		"FAVOURS":
 			return FAVOURS
+		"BALLS":
+			return BALLS
 	return VOUCHERS
 
 
@@ -551,7 +666,7 @@ static func tags_of(id: String) -> Array:
 
 
 static func rarity_of(id: String) -> String:
-	return RARITY.get(id, "common")
+	return RARITY.get(id, BALLS.get(id, {}).get("rarity", "common"))
 
 # --- Felt upgrades -------------------------------------------------------------------
 ## target: "number" (any pocket) or "outside" (column/dozen)
@@ -737,9 +852,17 @@ const ENFORCERS := {
 		"desc": "No encores: you can't bet on a spot you bet on last spin.",
 		"intro": "The same bet twice? How dreadfully dull. I won't allow it.",
 		"defeat": "At least you were never boring."},
+	"juggler": {"name": "The Juggler", "rule": "juggle", "trophy": "klines_watch",
+		"desc": "Juggles your bag: the order is hidden, reshuffled every throw, and extra pockets score half.",
+		"intro": "Watch the balls, friend. No, the other ones. Keep watching.",
+		"defeat": "You kept your eye on them. Nobody does that."},
+	"collector": {"name": "The Collector", "rule": "deposit", "trophy": "oros_coin",
+		"desc": "Holds your two best balls as a deposit: they're Ivory at this table.",
+		"intro": "Such lovely balls. I'll mind them for you. You'll get them back. Probably.",
+		"defeat": "A deal's a deal. Here. Polish them, they're filthy."},
 	# Act II: the Floor Above (nights 5-7), then the Owner on night 8.
-	"inspector": {"name": "The Inspector", "rule": "no_inside", "trophy": "accountants_book", "act": 2,
-		"desc": "Inside bets are under review: no splits, streets, corners or lines, and those chips don't pay.",
+	"inspector": {"name": "The Inspector", "rule": "no_inside", "trophy": "accountants_book", "act": 2, "bag": "check",
+		"desc": "Inside bets are under review, and so is your fanciest ball: it throws as Ivory.",
 		"intro": "Gaming commission. Routine check. Keep your chips in the middle of the squares, please.",
 		"defeat": "Everything appears to be... in order. How irritating."},
 	"velvet": {"name": "Velvet", "rule": "drain", "trophy": "velvet_rope", "act": 2,

@@ -173,95 +173,158 @@ func _process(delta: float) -> void:
 			main.run.overflow = 14
 			_staff(["cashier", "dealer"])],
 		[11.95, func(): shot("06d_shop_dealer")],
-		[12, func(): _staff(["cashier", "pit_boss"])],
+		[11.97, func(): _staff(["cashier", "ballmaker"])],
 		[12.1, func():
+			var sh = main.screens.shop
+			var bi: int = -1
+			for i in range(run.shop.stock.size()):
+				if run.shop.stock[i].type == "ball":
+					bi = i
+			if bi >= 0:
+				sh._describe_stock(bi)
+				main.card_near(sh.counter, preload("res://scenes/ui/info_card.gd").for_stock(run, bi))],
+		[12.25, func(): shot("06i_shop_ballmaker")],
+		[12.35, func():
+			main.hide_card(true)
+			run.cash = 60
+			for i in range(run.shop.stock.size()):
+				if run.shop.stock[i].type == "ball":
+					run.buy(i)
+			main.screens.shop.refresh()],
+		[12.5, func():
+			shot("06j_bag_picker")
+			var slots: Array = run.pending_ball_slots()
+			run.apply_ball(slots[-1] if not slots.is_empty() else 0)
+			for i in range(run.shop.stock.size()):
+				if run.shop.stock[i].type == "engraving" and not run.shop.stock[i].sold:
+					run.buy(i)
+					break
+			main.screens.shop.refresh()
+			print("BAG PICKER: ", "OK" if main.screens.shop.choice != null and not run.pending_ball().is_empty() else "FAIL")],
+		[12.65, func():
+			shot("06k_bag_engrave")
+			run.apply_ball(0)
+			main.screens.shop.refresh()
+			print("BAG DONE: ", "OK" if run.pending_ball().is_empty() and run.balls[0].eng != "" else "FAIL")],
+		[12.8, func(): _staff(["cashier", "pit_boss"])],
+		[12.9, func():
 			for i in range(run.shop.stock.size()):
 				if run.shop.stock[i].type == "upgrade":
 					run.buy(i)
 			main.screens.shop.refresh()],
-		[12.4, func(): shot("07_shop_upgrade_target")],
-		[12.5, func():
+		[13.2, func(): shot("07_shop_upgrade_target")],
+		[13.3, func():
 			if run.shop.pending_upgrade != "":
 				run.apply_upgrade(run.upgrade_targets()[0])
 			run.table_idx = 2
 			run.leave_shop()
 			main.route()],
-		[13.3, func(): shot("08_enforcer")],
-		[13.4, func():
+		[14.1, func(): shot("08_enforcer")],
+		[14.15, func():
+			_close_dialogue()
+			var B = load("res://core/balls.gd")
+			var kinds := ["bomb", "gold", "glass", "comet", "scatter", "ghost", "prism"]
+			run.balls = []
+			for k in kinds:
+				run.balls.append(B.make(k))
+			run.balls[1].eng = "chalk"
+			run.skip_table_offer()
+			run.table.ball_order = range(run.balls.size())
+			run.table.thrown = 0
+			run.table.benched = []
+			run.felt.boss_rule = ""
+			run.table.spins_left = 4
+			run.table.target = 99999
+			run._ready_ball()
+			main.screens.table.refresh()],
+		[14.35, func():
+			shot("08b_bag_row")
+			main.card_near(main.screens.table.balls_view, main.screens.table._bag_card())],
+		[14.55, func():
+			shot("08c_bag_card")
+			main.hide_card(true)
+			var t = main.screens.table
+			for k in ["RED", "DOZ1", "DOZ2", "S17"]:
+				run.place_bet(k, 2)
+			t.refresh()
+			t._on_spin()],
+		[16.9, func(): shot("08d_bomb_ball")],
+		[18.2, func():
+			print("MULTI BALL: ", "OK" if run.last_result.get("lit", []).size() >= 3 else "FAIL %s" % [run.last_result.get("lit", [])])
 			_close_dialogue()
 			run.table.spins_left = 1
 			run.spin(_empty_pocket(run))
 			main.route()],
-		[16.8, func(): shot("09_game_over")],
-		[16.9, func(): main.screens.end.tab_btn.emit_signal("pressed")],
-		[17.05, func(): shot("09b_money")],
-		[17.2, func(): main.show_screen("pawn")],
-		[17.5, func(): shot("10_pawn")],
-		[17.7, func():
+		[21.6, func(): shot("09_game_over")],
+		[21.7, func(): main.screens.end.tab_btn.emit_signal("pressed")],
+		[21.85, func(): shot("09b_money")],
+		[22, func(): main.show_screen("pawn")],
+		[22.3, func(): shot("10_pawn")],
+		[22.5, func():
 			main.screens.casebook.tab = "story"
 			main.show_screen("casebook")],
-		[17.9, func(): shot("10b_casebook_story")],
-		[18, func(): main.show_screen("options")],
-		[18.2, func(): shot("10c_options")],
-		[18.4, func():
+		[22.7, func(): shot("10b_casebook_story")],
+		[22.8, func(): main.show_screen("options")],
+		[23, func(): shot("10c_options")],
+		[23.2, func():
 			main.fast_ui = false
 			main.show_screen("card")],
-		[21.1, func(): shot("11_title_card")],
-		[21.2, func():
+		[25.9, func(): shot("11_title_card")],
+		[26, func():
 			main.screens.card.done = true
 			main.go("title", "NIGHT 2", "High Roller table  -  pay 28")],
-		[21.8, func(): shot("12_loading_card")],
-		[23.1, func():
+		[26.6, func(): shot("12_loading_card")],
+		[27.9, func():
 			main.profile.feats = ["straight_up", "jackpot", "beat_sal"]
 			main.profile.markers = 1
 			main.screens.pawn.tab = "goals"
 			main.show_screen("pawn")
 			main.fx.toast("FEAT: STRAIGHT UP", "+1 Marker")],
-		[23.5, func(): shot("13_pawn_goals")],
-		[23.7, func():
+		[28.3, func(): shot("13_pawn_goals")],
+		[28.5, func():
 			main.profile.seen_items = ["perm", "magnet", "gilded", "la_partage", "patience"]
 			main.profile.used_items = ["perm"]
 			main.screens.casebook.tab = "collection"
 			main.show_screen("casebook")],
-		[24, func(): shot("14_casebook_collection")],
-		[24.2, func():
+		[28.8, func(): shot("14_casebook_collection")],
+		[29, func():
 			main.show_screen("title")
 			main.say([{"speaker": "Mr. Vance", "text": "Portrait check."}])],
-		[24.5, func(): shot("15_portrait_vance")],
-		[24.6, func():
+		[29.3, func(): shot("15_portrait_vance")],
+		[29.4, func():
 			main.dialogue.lines = [{"speaker": "Rosa", "text": "Portrait check."}]
 			main.dialogue.idx = 0
 			main.dialogue._show_line()],
-		[24.9, func(): shot("16_portrait_rosa")],
-		[25, func():
+		[29.7, func(): shot("16_portrait_rosa")],
+		[29.8, func():
 			main.dialogue.lines = [{"speaker": "Madame Oro", "text": "Portrait check."}]
 			main.dialogue._show_line()],
-		[25.3, func(): shot("17_portrait_oro")],
-		[25.5, func():
+		[30.1, func(): shot("17_portrait_oro")],
+		[30.3, func():
 			main.dialogue.visible = false
 			main.show_screen("credits")],
-		[25.8, func(): shot("18_credits")],
-		[25.9, func():
+		[30.6, func(): shot("18_credits")],
+		[30.7, func():
 			main.profile.add_history({"wheel": "european", "acts": 1, "nights": 2, "take": 140, "best_spin": 60, "won": false})
 			main.profile.add_history({"wheel": "french", "acts": 1, "nights": 4, "take": 520, "best_spin": 210, "won": true})
 			main.screens.casebook.tab = "runs"
 			main.show_screen("casebook")],
-		[26.2, func(): shot("19_casebook_runs")],
-		[26.3, func(): main.pause.open()],
-		[26.5, func(): shot("20_pause")],
-		[26.7, func():
+		[31, func(): shot("19_casebook_runs")],
+		[31.1, func(): main.pause.open()],
+		[31.3, func(): shot("20_pause")],
+		[31.5, func():
 			main.pause.close()
 			main.profile.seen_items = Content.CHIPS.keys() + Content.UPGRADES.keys() + Content.HOUSE_RULES.keys()
 			main.screens.casebook.tab = "collection"
 			main.show_screen("casebook")],
-		[27, func(): main.screens.casebook.scroll.scroll_vertical = 330],
-		[27.25, func(): shot("21_casebook_collection_scrolled")],
-		[27.35, func():
+		[31.8, func(): main.screens.casebook.scroll.scroll_vertical = 330],
+		[32.05, func(): shot("21_casebook_collection_scrolled")],
+		[32.15, func():
 			main.screens.casebook.tab = "guide"
 			main.screens.casebook.refresh()],
-		[27.6, func(): shot("22_casebook_guide")],
-		[27.8, func(): main.start_run("european")],
-		[28.9, func():
+		[32.4, func(): shot("22_casebook_guide")],
+		[32.6, func(): main.start_run("european")],
+		[33.7, func():
 			_close_dialogue()
 			var r = main.run
 			r.night = 1
@@ -272,17 +335,17 @@ func _process(delta: float) -> void:
 			r.place_bet("S17", 3)
 			r.place_bet("RED", 2)
 			main.screens.table.refresh()],
-		[29.2, func(): shot("23_table_job")],
-		[29.3, func():
+		[34, func(): shot("23_table_job")],
+		[34.1, func():
 			for k in preload("res://core/story.gd").TIPS:
 				main.profile.seen_beats.append(preload("res://core/story.gd").TIPS[k].id)
 			_close_dialogue()
 			main.run.table_offer = []
 			main.screens.table.refresh()
 			main.screens.table.overlays.on_bet_held("RED")],
-		[29.5, func(): shot("23m_touch_menu")],
-		[29.55, func(): main.screens.table.overlays.close_bet_menu()],
-		[29.6, func():
+		[34.3, func(): shot("23m_touch_menu")],
+		[34.35, func(): main.screens.table.overlays.close_bet_menu()],
+		[34.4, func():
 			var r = main.run
 			var guard := 0
 			while r.phase == 0 and guard < 20:
@@ -293,65 +356,65 @@ func _process(delta: float) -> void:
 			r.shop.bonus = []
 			r.shop.event = "lou_bet"
 			main.route()],
-		[31, func():
+		[35.8, func():
 			_close_dialogue()
 			main.screens.shop.refresh()],
-		[31.2, func(): shot("24_shop_event")],
-		[31.3, func():
+		[36, func(): shot("24_shop_event")],
+		[36.1, func():
 			main.run.shop.event = ""
 			main.run.shop.routes = Content.ROUTES.keys()
 			main.screens.shop.refresh()],
-		[31.5, func(): shot("25_shop_routes")],
-		[31.6, func():
+		[36.3, func(): shot("25_shop_routes")],
+		[36.4, func():
 			main.run.shop.routes = []
 			main.run.shop.stash = main.run._enforcer_stash("sal")
 			main.screens.shop.refresh()],
-		[31.8, func(): shot("25b_shop_stash")],
-		[31.85, func():
+		[36.6, func(): shot("25b_shop_stash")],
+		[36.65, func():
 			main.run.shop.stash = []
 			main.screens.shop.refresh()],
-		[32, func(): main.say([{"speaker": "The Duchess", "text": "Darling, nobody needs that many chips in one place."}])],
-		[32.3, func(): shot("26_portrait_duchess")],
-		[32.5, func():
+		[36.8, func(): main.say([{"speaker": "The Duchess", "text": "Darling, nobody needs that many chips in one place."}])],
+		[37.1, func(): shot("26_portrait_duchess")],
+		[37.3, func():
 			main.dialogue.visible = false
 			main.show_screen("select")
 			main.screens.select.mode = "weekly"
 			main.screens.select._cycle_mode(0)],
-		[32.8, func(): shot("27_select_weekly")],
-		[32.9, func():
+		[37.6, func(): shot("27_select_weekly")],
+		[37.7, func():
 			main.screens.select.mode = "gauntlet"
 			main.screens.select._cycle_mode(0)],
-		[33.1, func(): shot("28_select_challenge")],
-		[33.2, func():
+		[37.9, func(): shot("28_select_challenge")],
+		[38, func():
 			main.run.run_seed = 424242
 			main.save_run()
 			main.show_screen("title")],
-		[33.5, func(): shot("29_title_continue")],
-		[33.7, func():
+		[38.3, func(): shot("29_title_continue")],
+		[38.5, func():
 			main.transition.play("NIGHT 3", "Big Sal  -  Every 3rd spin is called.", func(): pass, Color("#e05252"), "Big Sal")],
-		[34.6, func(): shot("30_enforcer_card")],
-		[36.3, func():
+		[39.4, func(): shot("30_enforcer_card")],
+		[41.1, func():
 			main.run.start_run(5, "french", main.profile.unlocked)
 			main.run.table_offer = []
 			main.show_screen("table")],
-		[36.7, func(): shot("31_french_felt")],
-		[36.9, func():
+		[41.5, func(): shot("31_french_felt")],
+		[41.7, func():
 			# A phone browser hiding the bottom 25% of the page: the play area must fit what's visible.
 			main.visible_frac = {"top": 0.08, "height": 0.75, "width": 1.0}
 			main._recenter()
 			var bottom: float = main.frame.position.y + 360.0 * main.frame.scale.y
 			var vis_bottom: float = main.size.y * (0.08 + 0.75)
 			print("FIT CHECK ", "OK" if bottom <= vis_bottom + 1.0 and main.frame.position.y >= main.size.y * 0.08 - 1.0 else "FAIL", " ", bottom, " <= ", vis_bottom)],
-		[37.1, func(): shot("32_clipped_screen_fit")],
-		[37.2, func():
+		[41.9, func(): shot("32_clipped_screen_fit")],
+		[42, func():
 			main.visible_frac = {"top": 0.0, "height": 1.0, "width": 1.0}
 			main.set_option("fit", 0.85)
 			main.show_screen("options")],
-		[37.5, func(): shot("33_options_screen_fit")],
-		[37.7, func():
+		[42.3, func(): shot("33_options_screen_fit")],
+		[42.5, func():
 			main.set_option("fit", 1.0)
 			main.start_run("european")],
-		[38.9, func():
+		[43.7, func():
 			_close_dialogue()
 			main.run.table_offer = []
 			var ts = main.screens.table
@@ -359,16 +422,16 @@ func _process(delta: float) -> void:
 			ts._select_item(0)
 			ts.felt_view.hover_key = "S17"
 			ts._on_hover("S17")],
-		[39.2, func(): shot("34_placing_ghost")],
-		[39.3, func():
+		[44, func(): shot("34_placing_ghost")],
+		[44.1, func():
 			var ts = main.screens.table
 			ts._place_selected("S17")
 			ts.selected_item = -1
 			ts.refresh()
 			ts.felt_view.hover_key = "S17"
 			ts._on_hover("S17")],
-		[39.6, func(): shot("35_chip_card")],
-		[39.7, func():
+		[44.4, func(): shot("35_chip_card")],
+		[44.5, func():
 			main.hide_card()
 			var r = main.run
 			r.inventory = []
@@ -382,11 +445,11 @@ func _process(delta: float) -> void:
 			r.shop.event = ""
 			r.cash = 30
 			main.route()],
-		[41.1, func():
+		[45.9, func():
 			_close_dialogue()
 			main.screens.shop._pick(0)],
-		[41.4, func(): shot("36_cage_pick")],
-		[41.6, func():
+		[46.2, func(): shot("36_cage_pick")],
+		[46.4, func():
 			main.hide_card()
 			main.run.start_run(9, "mini", main.profile.unlocked)
 			main.run.table_offer = []
@@ -394,8 +457,8 @@ func _process(delta: float) -> void:
 			main.run.place_bet("SP1_2", 2)
 			main.run.place_bet("DOZ1", 1)
 			main.show_screen("table")],
-		[42, func(): shot("37_mini_felt")],
-		[42.1, func():
+		[46.8, func(): shot("37_mini_felt")],
+		[46.9, func():
 			var r = main.run
 			r.inventory = []
 			r.table.take = r.table.target
@@ -404,19 +467,19 @@ func _process(delta: float) -> void:
 			r.shop.routes = []
 			r.shop.event = ""
 			main.show_screen("shop")],
-		[42.5, func(): shot("38_mini_cage")],
-		[42.6, func():
+		[47.3, func(): shot("38_mini_cage")],
+		[47.4, func():
 			main.run.start_run(10, "european", main.profile.unlocked)
 			main.show_screen("table")],
-		[43.6, func():
+		[48.4, func():
 			_close_dialogue()
 			var ts = main.screens.table
 			ts.refresh()
 			var toks := _tokens(ts.overlays.offer_panel) if ts.overlays.offer_panel != null else []
 			if not toks.is_empty():
 				toks[0].hover_target.call("")],
-		[43.9, func(): shot("39_free_chip_card")],
-		[44.0, func():
+		[48.7, func(): shot("39_free_chip_card")],
+		[48.8, func():
 			main.hide_card()
 			var r = main.run
 			r.table_offer = []
@@ -435,55 +498,55 @@ func _process(delta: float) -> void:
 				{"type": "upgrade", "id": "lucky_colour", "price": 5, "vendor": "cashier", "currency": "cash", "sold": false},
 				{"type": "rule", "id": "momentum", "price": 7, "vendor": "cashier", "currency": "cash", "sold": false}]
 			main.show_screen("shop")],
-		[44.6, func():
+		[49.4, func():
 			_close_dialogue()
 			var toks := _tokens(main.screens.shop.counter)
 			toks[0].hover_target.call("")],
-		[44.9, func(): shot("40_cage_card")],
-		[45.0, func():
+		[49.7, func(): shot("40_cage_card")],
+		[49.8, func():
 			main.hide_card()
 			main.screens.shop._start_stock_drag(0)
 			main.screens.shop.felt_view.hover_key = "RED"],
-		[45.3, func(): shot("41_drag_hedge")],
-		[45.4, func():
+		[50.1, func(): shot("41_drag_hedge")],
+		[50.2, func():
 			var sh = main.screens.shop
 			sh._on_stock_dropped(0, "RED")
 			sh._start_stock_drag(2)],
-		[45.7, func(): shot("42_drag_upgrade")],
-		[45.8, func():
+		[50.5, func(): shot("42_drag_upgrade")],
+		[50.6, func():
 			var sh = main.screens.shop
 			sh._end_stock_drag()
 			main.run.inventory = [{"kind": "ace", "value": 1}]
 			sh.selected_item = 0
 			sh.mode = "place"
 			sh.refresh()],
-		[46.1, func(): shot("43_holding_ace")],
-		[46.2, func():
+		[50.9, func(): shot("43_holding_ace")],
+		[51, func():
 			var r = main.run
 			r.inventory = []
 			main.screens.shop.selected_item = -1
 			r.cash = 40
 			r.shop.stock = [{"type": "chip", "id": "black_cat", "price": 5, "vendor": "cashier", "currency": "cash", "sold": false}]
 			main.screens.shop.refresh()],
-		[46.4, func():
+		[51.2, func():
 			var tok = _tokens(main.screens.shop.counter)[0]
 			_mouse(tok.global_position + tok.size / 2.0, true)],
-		[46.45, func():
+		[51.25, func():
 			var tok = _tokens(main.screens.shop.counter)[0]
 			_mouse(tok.global_position + tok.size / 2.0 + Vector2(12, 4), null)],
-		[46.5, func(): _mouse(main.screens.shop.felt_view.key_global("S20") + Vector2(-20, 0), null)],
-		[46.55, func(): _mouse(main.screens.shop.felt_view.key_global("S20"), null)],
-		[46.6, func(): shot("44_real_drag")],
-		[46.7, func(): _mouse(main.screens.shop.felt_view.key_global("S20"), false)],
-		[46.9, func():
+		[51.3, func(): _mouse(main.screens.shop.felt_view.key_global("S20") + Vector2(-20, 0), null)],
+		[51.35, func(): _mouse(main.screens.shop.felt_view.key_global("S20"), null)],
+		[51.4, func(): shot("44_real_drag")],
+		[51.5, func(): _mouse(main.screens.shop.felt_view.key_global("S20"), false)],
+		[51.7, func():
 			var on: Array = main.run.felt.chips_on("S20").filter(func(c): return c.kind == "black_cat")
 			print("DRAG-TO-BUY: ", ("OK placed on 20, cash %d" % main.run.cash) if not on.is_empty() else "FAILED")
 			shot("45_after_drag")],
-		[47.2, func():
+		[52, func():
 			main.run.start_run(11, "european", main.profile.unlocked)
 			main.run.table_offer = []
 			main.show_screen("table")],
-		[48.0, func():
+		[52.8, func():
 			_close_dialogue()
 			var ts = main.screens.table
 			ts.refresh()
@@ -491,24 +554,24 @@ func _process(delta: float) -> void:
 			ts.refresh()
 			ts.felt_view.hover_key = "COL2"
 			ts._on_hover("COL2")],
-		[48.3, func(): shot("46_box_office_card")],
-		[48.4, func():
+		[53.1, func(): shot("46_box_office_card")],
+		[53.2, func():
 			main.hide_card()
 			var r = main.run
 			r.night = 4
 			r.table_idx = 0
 			r._start_table()
 			main.screens.table.refresh()],
-		[48.8, func():
+		[53.6, func():
 			_close_dialogue()
 			shot("47_upstairs_balls")],
-		[49.0, func():
+		[53.8, func():
 			main.profile.unlocked.append_array(["twin", "crooked", "carousel"])
 			main.show_screen("select")
 			main.screens.select.selected = "twin"
 			main.screens.select.refresh()],
-		[49.4, func(): shot("48_select_twin")],
-		[49.5, func():
+		[54.2, func(): shot("48_select_twin")],
+		[54.3, func():
 			main.run.start_run(12, "twin", main.profile.unlocked)
 			main.run.table_offer = []
 			main.run.inventory = []
@@ -516,33 +579,33 @@ func _process(delta: float) -> void:
 			main.run.place_bet("S17", 2)
 			main.run.place_bet("DOZ2", 2)
 			main.show_screen("table")],
-		[50.3, func():
+		[55.1, func():
 			_close_dialogue()
 			main.screens.table._on_spin()],
-		[52.6, func(): shot("49_twin_count")],
-		[54.5, func():
+		[57.4, func(): shot("49_twin_count")],
+		[59.3, func():
 			main.run.start_run(13, "crooked", main.profile.unlocked)
 			main.run.table_offer = []
 			main.run.inventory = []
 			main.show_screen("table")],
-		[55.3, func():
+		[60.1, func():
 			_close_dialogue()
 			var fat: Array = main.run.felt.weights.keys()
 			main.run.place_bet("S%d" % fat[0], 3)
 			main.screens.table.refresh()
 			main.screens.table.felt_view.hover_key = "S%d" % fat[0]
 			main.screens.table._on_hover("S%d" % fat[0])],
-		[55.6, func(): shot("50_crooked_table")],
-		[55.7, func():
+		[60.4, func(): shot("50_crooked_table")],
+		[60.5, func():
 			main.run.start_run(14, "carousel", main.profile.unlocked)
 			main.run.table_offer = []
 			main.run.inventory = []
 			main.show_screen("table")],
-		[56.5, func():
+		[61.3, func():
 			_close_dialogue()
 			main.screens.table.refresh()],
-		[56.8, func(): shot("51_carousel_table")],
-		[57.0, func():
+		[61.6, func(): shot("51_carousel_table")],
+		[61.8, func():
 			main.run.start_run(16, "european", main.profile.unlocked)
 			main.run.table_offer = []
 			main.run.inventory = [{"kind": "odds_maker", "value": 1}]
@@ -552,18 +615,18 @@ func _process(delta: float) -> void:
 			main.run.table.spins_left += 1   # a respin: the last ball is an extra one
 			main.run.place_bet("RED", 3)
 			main.show_screen("table")],
-		[57.8, func():
+		[62.6, func():
 			_close_dialogue()
 			var ts = main.screens.table
 			ts.refresh()
 			ts.felt_view.hover_key = "RED"
 			ts._on_hover("RED")],
-		[58.1, func(): shot("52_odds_maker")],
-		[58.2, func():
+		[62.9, func(): shot("52_odds_maker")],
+		[63, func():
 			while "tutorial_done" in main.profile.seen_beats:
 				main.profile.seen_beats.erase("tutorial_done")
 			main.start_run("european")],
-		[59.0, func():
+		[63.8, func():
 			_close_dialogue()
 			shot("53_tutorial_start")
 			var ts = main.screens.table
@@ -574,23 +637,23 @@ func _process(delta: float) -> void:
 			ts._place_selected("S7")
 			_close_dialogue()
 			ts.refresh()],
-		[59.4, func(): shot("54_tutorial_bet_red")],
-		[59.5, func():
+		[64.2, func(): shot("54_tutorial_bet_red")],
+		[64.3, func():
 			_close_dialogue()   # Rosa explains the bet step first
 			var ts = main.screens.table
 			ts._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)
 			_close_dialogue()
 			ts._on_spin()],
-		[62.5, func():
+		[67.3, func():
 			print("TUTORIAL: step ", main.tutorial.idx if main.tutorial != null else -1, " take ", main.run.table.take)
 			shot("55_tutorial_after_spin")],
-		[63.0, func(): _gallery()],
-		[65.0, func():
+		[67.8, func(): _gallery()],
+		[69.8, func():
 			_close_dialogue()
 			shot("56_chip_gallery")
 			main.screens.table._on_hover("S5")],
-		[65.2, func(): shot("57_stacked_square")],
-		[65.5, func(): get_tree().quit()],
+		[70, func(): shot("57_stacked_square")],
+		[70.3, func(): get_tree().quit()],
 	]
 	while step < plan.size() and t >= plan[step][0]:
 		plan[step][1].call()

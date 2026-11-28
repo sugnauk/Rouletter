@@ -15,6 +15,7 @@ const Token := preload("res://scenes/ui/token_button.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Placing := preload("res://scenes/ui/placing.gd")
+const Balls := preload("res://core/balls.gd")
 
 var CAGE := Rect2(8, 28, 470, 100)   ## the vendor windows: a counter across the top
 var CHOICE := Rect2(8, 28, 470, 150)  ## the pick-one panel (bonus, refine, events) over the counter
@@ -381,7 +382,22 @@ func _plate(c: Control, w: Rect2, y: float, text: String, col: Color) -> void:
 	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + y + 9), text, 8, col, true)
 
 
+## The bag in a line: "Gold Ball, Ivory x5".
+func _bag_text(run) -> String:
+	var counts := {}
+	var order := []
+	for b in run.balls:
+		var n: String = Balls.ball_name(b)
+		if not counts.has(n):
+			order.append(n)
+		counts[n] = counts.get(n, 0) + 1
+	return ", ".join(order.map(func(n): return n + (" x%d" % counts[n] if counts[n] > 1 else "")))
+
+
 func _hint() -> String:
+	var pb: Dictionary = main.run.pending_ball()
+	if not pb.is_empty():
+		return "Pick the ball it replaces, or JOIN to add it." if pb.type == "ball" else "Pick the ball to engrave."
 	if main.run.shop.get("pending_upgrade", "") != "":
 		return "Click a glowing spot on the felt to lay your %s." % Content.UPGRADES[main.run.shop.pending_upgrade].name
 	if mode == "place" and selected_item >= 0 and selected_item < main.run.inventory.size():
@@ -445,6 +461,9 @@ func _next() -> void:
 	elif main.run.shop.get("pending_upgrade", "") != "":
 		status_lbl.text = "Lay your %s first: click a glowing spot on the felt." % Content.UPGRADES[main.run.shop.pending_upgrade].name
 		Sfx.play("click")
+	elif not main.run.pending_ball().is_empty():
+		status_lbl.text = "Put your new ball in the bag first."
+		Sfx.play("click")
 
 
 func refresh() -> void:
@@ -494,6 +513,8 @@ func refresh() -> void:
 	for r in run.felt.house_rules:
 		rl.append(Content.HOUSE_RULES[r].name)
 	rules.text = "HOUSE RULES %d/%d\n%s" % [rl.size(), run.relic_slots(), ", ".join(rl) if not rl.is_empty() else "none yet"]
+	if run.balls.any(func(b): return not Balls.is_plain(b)):
+		rules.text += "\nBAG: " + _bag_text(run)
 	if not run.vouchers.is_empty() or not run.favours.is_empty():
 		var vn := []
 		for v in run.vouchers:
@@ -566,7 +587,8 @@ func _refresh_choice(run) -> void:
 	var event: String = run.shop.get("event", "")
 	var routes: Array = run.shop.get("routes", [])
 	var stash: Array = run.shop.get("stash", [])
-	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty():
+	var pb: Dictionary = run.pending_ball()
+	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty() and pb.is_empty():
 		return
 	choice = Panel.new()
 	choice.add_theme_stylebox_override("panel", P.box(Color(0.05, 0.03, 0.02, 0.96), P.GOLD, 1))
@@ -580,7 +602,30 @@ func _refresh_choice(run) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	P.place(row, Vector2(0, 26), Vector2(CHOICE.size.x, 90))
 	choice.add_child(row)
-	if refine_id >= 0:
+	if not pb.is_empty():
+		var is_ball: bool = pb.type == "ball"
+		var what: String = Content.BALLS[pb.id].name if is_ball else Balls.engraving_name(pb.id, int(pb.get("num", -1)))
+		title.text = ("YOUR BAG: PICK THE BALL YOUR %s REPLACES" if is_ball else "YOUR BAG: PICK A BALL FOR %s") % what.to_upper()
+		row.add_theme_constant_override("separation", 4)
+		for slot in run.pending_ball_slots():
+			var joins: bool = slot >= run.balls.size()
+			var cur: Dictionary = Balls.ivory() if joins else run.balls[slot]
+			var icon: String = "ball:" + (pb.id if joins else cur.kind)
+			var head: String = "JOIN" if joins else ("BALL %d" % (slot + 1))
+			var nm: String = "Add to bag" if joins else Balls.ball_name(cur)
+			var body: String = ("%s joins the bag (%d of %d)." % [what, run.balls.size() + 1, Content.BAG_MAX]) if joins else Balls.ball_desc(cur)
+			if not joins:
+				body = ("Replaced by the %s.\n" % what if is_ball else "Gets %s.\n" % what) + body
+			_choice_option(row, icon, head, nm, body, func():
+				if run.apply_ball(slot):
+					Sfx.play("buy")
+					main.buzz("place")
+					main.fx.burst(CHOICE.get_center(), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
+					main.fx.pop_text(CHOICE.get_center() - Vector2(0, 30), ("IN THE BAG!" if is_ball else "ENGRAVED!"), P.GOLD)
+					refresh(), InfoCard.for_text(nm, head, body, icon), 46.0)
+		var sub := P.label(choice, "Your bag is shuffled at every table and thrown one ball a spin.", P.FONT_SMALL, P.DIM)
+		P.place(sub, Vector2(8, CHOICE.size.y - 20))
+	elif refine_id >= 0:
 		var rc = run.felt.find(refine_id)
 		title.text = "REFINE %s (LV %d): PICK A PATH  $%d" % [Content.CHIPS[rc.kind].name.to_upper(), rc.value, Content.REFINE_PRICE]
 		for path in Content.REFINES:
@@ -694,16 +739,16 @@ func _refresh_choice(run) -> void:
 					refresh())
 
 
-func _choice_option(row: Control, icon: String, head: String, name: String, body: String, pick: Callable, card: Dictionary = {}) -> void:
+func _choice_option(row: Control, icon: String, head: String, name: String, body: String, pick: Callable, card: Dictionary = {}, wide: float = 82.0) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
-	col.custom_minimum_size = Vector2(82, 0)
+	col.custom_minimum_size = Vector2(wide, 0)
 	row.add_child(col)
 	var h := P.label(col, head, P.FONT_SMALL, P.CYAN)
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var tok = Token.new(icon, Vector2(46, 46))
+	var tok = Token.new(icon, Vector2(minf(46.0, wide), minf(46.0, wide)))
 	tok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tok.rarity = Content.rarity_of(icon)
+	tok.rarity = Content.rarity_of(icon) if not icon.begins_with("ball:") else Content.BALLS.get(icon.substr(5), {}).get("rarity", "common")
 	var cd: Dictionary = card if not card.is_empty() else InfoCard.for_text(name, head, body, icon)
 	tok.hover_target = func(_s):
 		_describe(name, body)
@@ -716,7 +761,7 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 	var n := P.label(col, name, P.FONT_SMALL, P.CREAM)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	n.custom_minimum_size = Vector2(82, 0)
+	n.custom_minimum_size = Vector2(wide, 0)
 
 
 ## Lay the vendor windows side by side across the cage area, each sized to its stock.
@@ -768,6 +813,8 @@ func _build_windows(run) -> void:
 				tok.price = tok.price.replace(" DUE", "").replace(" CHIPS", " CH").replace(" TAKE", " TK")
 			if item.type in ["chip", "upgrade", "rule"]:
 				tok.rarity = Content.rarity_of(item.id)
+			elif item.type == "ball":
+				tok.rarity = Content.BALLS[item.id].rarity
 			if item.get("flaw", "") != "":
 				tok.badge = Content.FLAWS[item.flaw].short
 			elif item.type == "loan":
@@ -775,7 +822,7 @@ func _build_windows(run) -> void:
 			tok.dim = item.sold or not run.can_afford(item)
 			tok.disabled = item.sold
 			var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
-				"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)"}[item.type]
+				"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)", "ball": "BALL", "engraving": "ENGRAVING"}[item.type]
 			var vname: String = Content.VENDORS[v].name
 			tok.hover_target = func(_s):
 				_describe_stock(i)
@@ -809,7 +856,7 @@ func _describe_stock(i: int) -> void:
 	var item: Dictionary = run.shop.stock[i]
 	var v: String = item.vendor
 	var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
-		"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)"}[item.type]
+		"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)", "ball": "BALL", "engraving": "ENGRAVING"}[item.type]
 	var vname: String = Content.VENDORS[v].name
 	var body: String = run.item_desc(item)
 	if v != "cashier" and v != "pit_boss" and item.type != "loan":
@@ -819,6 +866,10 @@ func _describe_stock(i: int) -> void:
 	var rar: String = Content.rarity_of(item.id)
 	if item.type in ["chip", "upgrade", "rule"] and rar != "common":
 		tag = rar.to_upper() + " " + tag
+	if item.type == "ball":
+		tag = Content.BALLS[item.id].rarity.to_upper() + " " + tag
+	if item.type in ["ball", "engraving"]:
+		body += "\nYour bag: %s." % _bag_text(run)
 	if item.type == "chip" and run.felt.perm_chips().any(func(c): return c.kind == item.id and c.flaw == item.get("flaw", "")):
 		body += "\nYou own one: stack this on it to level it up."
 	for h in run.item_hints(item):

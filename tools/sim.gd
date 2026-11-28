@@ -255,11 +255,29 @@ func place_inventory(run) -> void:
 			run.inventory.remove_at(0)
 
 
+## Where the bot puts a new ball (over an Ivory one, else the plainest) or an engraving (on
+## the fanciest ball without one).
+func bot_bag_slot(run) -> int:
+	var Balls = load("res://core/balls.gd")
+	var pb: Dictionary = run.pending_ball()
+	var best := 0
+	if pb.type == "ball":
+		for i in range(run.balls.size()):
+			if Balls.fanciness(run.balls[i]) < Balls.fanciness(run.balls[best]):
+				best = i
+		return best
+	best = -1
+	for i in range(run.balls.size()):
+		if run.balls[i].get("eng", "") == "" and (best < 0 or Balls.fanciness(run.balls[i]) > Balls.fanciness(run.balls[best])):
+			best = i
+	return best if best >= 0 else 0
+
+
 ## Cash items first (chips, upgrades), Dealer perks with spare Take, then House Rules only if
 ## the Pit Boss's price leaves a healthy stack; never borrow.
 func bot_shop(run) -> void:
 	var order := []
-	for t in ["chip", "upgrade", "voucher", "favour", "rule"]:
+	for t in ["chip", "upgrade", "ball", "engraving", "voucher", "favour", "rule"]:
 		for i in range(run.shop.stock.size()):
 			if run.shop.stock[i].type == t:
 				order.append(i)
@@ -281,6 +299,8 @@ func bot_shop(run) -> void:
 					if c.bet in t:
 						pick = c.bet
 				run.apply_upgrade(pick)
+			if not run.pending_ball().is_empty():
+				run.apply_ball(bot_bag_slot(run))
 	if run.cash >= run.stack_price() + 4:
 		run.buy_stack()
 	place_inventory(run)

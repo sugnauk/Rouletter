@@ -22,6 +22,7 @@ const Profile := preload("res://core/profile.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Placing := preload("res://scenes/ui/placing.gd")
 const Synergy := preload("res://core/synergy.gd")
+const Balls := preload("res://core/balls.gd")
 
 const LEFT_W := 180
 const MID_X := 188
@@ -110,6 +111,12 @@ func setup() -> void:
 	wheel_view = WheelView.new()
 	P.place(wheel_view, Vector2(4, 24), Vector2(176, 166))
 	balls_view = _canvas(Vector2(4, 190), Vector2(176, 13), _draw_balls)
+	balls_view.mouse_filter = Control.MOUSE_FILTER_PASS
+	balls_view.mouse_entered.connect(func(): main.card_near(balls_view, _bag_card()))
+	balls_view.mouse_exited.connect(func(): main.hide_card())
+	balls_view.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			main.card_near(balls_view, _bag_card()))
 	add_child(wheel_view)
 	spin_btn = P.button(self, "SPIN", _on_spin, Vector2(168, 22), P.FONT)
 	spin_btn.add_theme_font_override("font", P.title_font())
@@ -498,6 +505,10 @@ func _sync_wheel(run) -> void:
 	wheel_view.arc = run.felt.arc_pockets()
 	wheel_view.next_arc = run.felt.arc_pockets(1)
 	wheel_view.twin = run.felt.board.def.get("twin", false)
+	if not spinning and not run.table.is_empty():
+		var nb: Dictionary = run.next_ball()
+		wheel_view.ball_kind = "ivory" if run.felt.boss_is("juggle") else nb.kind
+		wheel_view.ball_eng = "" if run.felt.boss_is("juggle") else nb.get("eng", "")
 	wheel_view.queue_redraw()
 
 
@@ -547,6 +558,7 @@ func _process(delta: float) -> void:
 		spin_btn.modulate = Color.WHITE
 	hud.queue_redraw()
 	stack_view.queue_redraw()
+	balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
 	balls_view.queue_redraw()
 	tray_view.queue_redraw()
 	if spinning:
@@ -832,7 +844,8 @@ func _draw_hud(c: Control) -> void:
 	Art.text(c, font, Vector2(212, 16) if portrait else Vector2(RIGHT_X + 2, 16), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
 
 
-## The balls left at this table, as a row under the wheel.
+## The balls left at this table, as a row under the wheel: each one from your bag in its own
+## look, next ball first (ringed). Used balls are empty rings. The Juggler hides the order.
 func _draw_balls(c: Control) -> void:
 	var run = main.run
 	if run.table.is_empty():
@@ -844,17 +857,47 @@ func _draw_balls(c: Control) -> void:
 	Art.text(c, font, Vector2(4, 10), label, 8, P.DANGER if td.spins_left <= 1 else P.CREAM)
 	var x0: float = 8.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	var step: float = minf(10.0, (c.size.x - x0 - 4.0) / maxf(1.0, total))
-	# Balls past the table's usual count (respins, Second Wind) are gold: Encore doubles them.
+	var hidden: bool = run.felt.boss_is("juggle")
+	var up: Array = run.upcoming_balls()
+	var t := Time.get_ticks_msec() / 1000.0
+	# Balls past the table's usual count (respins, Second Wind) are gold-ringed: Encore doubles them.
 	var extra_left: int = mini(td.spins_left, maxi(0, total - maxi(td.get("base_spins", total), td.spins_used)))
 	for i in range(total):
 		var p := Vector2(x0 + 4 + i * step, 6).floor()
-		if i < td.spins_left - extra_left:
-			Art.icon(c, "spin", p, 1)
-		elif i < td.spins_left:
-			c.draw_circle(p, 3.5, P.GOLD, true, -1.0, false)
-			c.draw_circle(p, 3.5, P.WOOD_DARK, false, 1.0, false)
+		if i < td.spins_left:
+			var b: Dictionary = up[i] if i < up.size() else Balls.ivory()
+			if i == 0 and not spinning:
+				c.draw_circle(p, 5.0, Color(P.GOLD, 0.35 + 0.25 * sin(t * 4.0)), false, 1.0, false)
+			if hidden:
+				Art.ball(c, p, 3.5, "ivory")
+				Art.text(c, font, p + Vector2(0, 3), "?", P.FONT_SMALL, P.WOOD_DARK, true)
+			else:
+				Art.ball(c, p, 3.5, b.kind, b.get("eng", ""), t)
+			if i >= td.spins_left - extra_left:
+				c.draw_circle(p, 4.0, P.GOLD, false, 1.0, false)
 		else:
 			c.draw_circle(p, 3.5, P.DIM.darkened(0.4), false, 1.0, false)
+
+
+## The card for the BALLS row: the next ball and what's coming.
+func _bag_card() -> Dictionary:
+	var run = main.run
+	if run.table.is_empty():
+		return {}
+	var up: Array = run.upcoming_balls()
+	if run.felt.boss_is("juggle"):
+		return InfoCard.for_text("Your bag", "JUGGLED", "The Juggler has your balls: the order is hidden and reshuffled every throw.", "ball:ivory")
+	var nb: Dictionary = up[0] if not up.is_empty() else Balls.ivory()
+	var body: String = Balls.ball_desc(nb)
+	if nb.has("benched"):
+		body = "Your %s is held by the Enforcer: it throws as Ivory." % Balls.ball_name(run.balls[nb.benched])
+	var rest := []
+	for b in up.slice(1):
+		rest.append(Balls.spec(b.kind).name.replace(" Ball", "").replace(" Balls", ""))
+	var d := InfoCard.for_text("Next: " + Balls.ball_name(nb), "BALL %d OF %d" % [int(run.table.get("thrown", 0)) + 1, run.table.spins_used + run.table.spins_left], body, "ball:" + nb.kind,
+		("Then: " + ", ".join(rest)) if not rest.is_empty() else "")
+	d.col = P.CYAN
+	return d
 
 
 ## The betting-chip stack, lying on its side under the felt: one sliver per chip, in casino
@@ -1156,6 +1199,17 @@ func _on_spin() -> void:
 	var ctx := {"before": run.table.take, "target": run.table.target, "spins_before": run.table.spins_left,
 		"stakes": run.felt.bet_stakes(), "layout": run.felt.chips.filter(func(c): return c.is_bet()).map(func(c): return [c.bet, c.value])}
 	var res: Dictionary = run.spin(pocket, pocket2)
+	# A multi ball: extra balls split off on the wheel; every pocket it lit rings on the felt.
+	var lit: Array = res.get("lit", [])
+	if lit.size() > 1:
+		wheel_view.split_to(lit.slice(1).map(func(l): return l.pocket), 0.35 if fast() else 0.6)
+		felt_view.show_lit(lit)
+		Sfx.play("ball_drop")
+		main.buzz("tick")
+		await get_tree().create_timer((0.25 if fast() else 0.5) + 0.12 * (lit.size() - 1)).timeout
+	if res.get("glass_broke", false):
+		main.fx.stamp("SHATTERED!", P.CYAN, 0.9)
+		main.shake(2.0, 0.2)
 	main.check_feats("spin", {"res": res, "staked": ctx.stakes, "target": ctx.target, "before": ctx.before,
 		"spins_before": ctx.spins_before, "cleared": run.phase == RunState.Phase.SHOP or run.phase == RunState.Phase.VICTORY})
 	history.append(pocket)

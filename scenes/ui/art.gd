@@ -215,6 +215,12 @@ const MINI := {
 ## A small pixel icon (12x12 at scale 1). `tiny` = draw a 6x6 glyph for inside chips.
 static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool = false) -> void:
 	c = c.round()
+	if id.begins_with("ball:"):
+		ball(ci, c, 4.5 * s, id.substr(5))
+		return
+	if id.begins_with("eng:"):
+		ball(ci, c, 4.5 * s, "ivory", id.substr(4))
+		return
 	if tiny:
 		_tiny(ci, id, c)
 		return
@@ -574,6 +580,169 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 				ci.draw_string(gf, (c + Vector2(-gw / 2.0, 3 * s)).round(), g[0], HORIZONTAL_ALIGNMENT_LEFT, -1, gs, Color(g[1]).lightened(0.4))
 			else:
 				ci.draw_circle(c, 5 * s, P.CREAM, true, -1.0, false)
+
+
+## A ball from the bag, in its own look, radius `r` at `c`. `eng` marks its engraving.
+## `t` animates the shimmer (seconds). Plain Ivory is cream with a soft shine.
+static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String = "", t: float = 0.0) -> void:
+	var base := Color("#f4ead5")
+	var rim := Color("#9a8f80")
+	match kind:
+		"gold":
+			base = Color("#f2c14e")
+			rim = Color("#8a6414")
+		"glass":
+			base = Color(0.75, 0.9, 1.0, 0.55)
+			rim = Color("#9ad0e8")
+		"lucky":
+			base = Color("#4caf6a")
+			rim = Color("#1f5a30")
+		"bouncing":
+			base = Color("#ff8a3d")
+			rim = Color("#8a3a10")
+		"rubber":
+			base = Color("#c0392b")
+			rim = Color("#5a1410")
+		"comet":
+			base = Color("#7fb8ff")
+			rim = Color("#2a4a8a")
+		"twin_balls", "triplets", "scatter":
+			base = Color("#f4ead5")
+		"cue":
+			base = Color("#ffffff")
+			rim = Color("#8a8a8a")
+		"mirror_ball":
+			base = Color("#c6ccd8")
+			rim = Color("#5a6070")
+		"piggy":
+			base = Color("#f5a0b8")
+			rim = Color("#8a3a54")
+		"avalanche":
+			base = Color("#e8f4ff")
+			rim = Color("#7a9ab8")
+		"ripple":
+			base = Color("#3ab0b8")
+			rim = Color("#145a60")
+		"prism":
+			base = Color("#e0d0ff")
+			rim = Color("#6a4aa0")
+		"chain":
+			base = Color("#9aa0aa")
+			rim = Color("#3a4048")
+		"thief":
+			base = Color("#2a2a36")
+			rim = Color("#0c0c12")
+		"ghost":
+			base = Color(0.85, 0.9, 1.0, 0.45)
+			rim = Color(0.6, 0.7, 0.9, 0.6)
+		"popcorn":
+			base = Color("#ffe9a8")
+			rim = Color("#b8862a")
+		"firework":
+			base = Color("#ff4fa3")
+			rim = Color("#7a1440")
+		"bomb":
+			base = Color("#1a1a22")
+			rim = Color("#000000")
+	if kind in ["twin_balls", "triplets", "scatter"]:
+		var n: int = {"twin_balls": 2, "triplets": 3, "scatter": 5}[kind]
+		var rr: float = r * (0.62 if n == 2 else (0.52 if n == 3 else 0.4))
+		for i in range(n):
+			var a: float = TAU * i / n - PI / 2.0
+			var pc := c + Vector2(cos(a), sin(a)) * (r - rr)
+			ci.draw_circle(pc, rr, rim, true, -1.0, false)
+			ci.draw_circle(pc, rr - 0.8, base, true, -1.0, false)
+			ci.draw_circle(pc - Vector2(rr * 0.3, rr * 0.3), maxf(0.7, rr * 0.3), Color(1, 1, 1, 0.8), true, -1.0, false)
+	else:
+		if kind == "comet":   # a tail streaming off to the left
+			for i in range(4):
+				ci.draw_circle(c - Vector2(r * (0.8 + i * 0.6), -r * 0.1 * i), r * (0.7 - i * 0.14), Color(base, 0.35 - i * 0.07), true, -1.0, false)
+		ci.draw_circle(c, r, rim, true, -1.0, false)
+		ci.draw_circle(c, r - 1.0, base, true, -1.0, false)
+		match kind:
+			"glass":   # cracks
+				ci.draw_line(c + Vector2(-r * 0.2, -r * 0.6), c + Vector2(r * 0.1, 0), Color(1, 1, 1, 0.8), 1.0)
+				ci.draw_line(c + Vector2(r * 0.1, 0), c + Vector2(-r * 0.1, r * 0.5), Color(1, 1, 1, 0.6), 1.0)
+			"bomb":   # a fuse with a spark
+				ci.draw_rect(Rect2(c + Vector2(r * 0.3, -r - 2), Vector2(1, 3)), Color("#c0a070"))
+				ci.draw_rect(Rect2(c + Vector2(r * 0.3 - 1, -r - 3), Vector2(2, 2)), Color("#ffd98a") if fmod(t * 6.0, 1.0) < 0.6 else Color("#ff6b3d"))
+			"chain":
+				ci.draw_arc(c, r * 0.55, 0.0, TAU, 10, Color("#3a4048"), 1.0)
+			"ripple":
+				ci.draw_arc(c, r * 0.55, 0.0, TAU, 10, Color(1, 1, 1, 0.45), 1.0)
+			"prism":
+				for i in range(3):
+					var pa: float = TAU * i / 3.0 + t
+					ci.draw_rect(Rect2((c + Vector2(cos(pa), sin(pa)) * r * 0.45).round(), Vector2(1, 1)), [Color("#ff6b8b"), Color("#7fb8ff"), Color("#ffd98a")][i])
+			"lucky":
+				ci.draw_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), Color("#d8ffd0"))
+			"piggy":
+				ci.draw_rect(Rect2(c + Vector2(-1, -r * 0.6), Vector2(3, 1)), rim)
+			"firework":
+				ci.draw_rect(Rect2(c - Vector2(0, r * 0.5), Vector2(1, r)), Color("#ffd98a"))
+				ci.draw_rect(Rect2(c - Vector2(r * 0.5, 0), Vector2(r, 1)), Color("#ffd98a"))
+			"thief":
+				ci.draw_rect(Rect2(c + Vector2(-r * 0.6, -1), Vector2(r * 1.2, 2)), Color("#c0392b"))
+			"cue":
+				ci.draw_circle(c, r * 0.35, Color("#c0392b"), true, -1.0, false)
+		# The shine, top left.
+		ci.draw_circle(c - Vector2(r * 0.35, r * 0.35), maxf(0.8, r * 0.28), Color(1, 1, 1, 0.75 if kind != "ghost" else 0.4), true, -1.0, false)
+	if eng != "":   # an engraving: a little gold band, and on big balls its own mark
+		ci.draw_arc(c, r + 0.5, PI * 0.15, PI * 0.85, 8, P.GOLD, 1.0)
+		if r >= 7.0:
+			_eng_mark(ci, c, r, eng)
+		else:
+			ci.draw_rect(Rect2(c + Vector2(r * 0.45, r * 0.35), Vector2(2, 2)), P.GOLD.lightened(0.3))
+
+
+## An engraving's mark, cut into a big ball (Cage tokens, the bag picker).
+static func _eng_mark(ci: CanvasItem, c: Vector2, r: float, eng: String) -> void:
+	var u: float = maxf(1.0, round(r / 7.0))
+	var R := func(x: float, y: float, w: float, h: float, col: Color):
+		ci.draw_rect(Rect2((c + Vector2(x, y) * u).round(), Vector2(w, h) * u), col)
+	var ink := Color("#5a3a14")
+	match eng:
+		"number":
+			ci.draw_string(P.font(), (c + Vector2(-5, 3) * u).round(), "#", HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * u), ink)
+		"seven":
+			R.call(-2, -3, 5, 1, Color("#b8262d"))
+			R.call(1, -2, 1, 2, Color("#b8262d"))
+			R.call(0, 0, 1, 3, Color("#b8262d"))
+		"red_lacquer":
+			ci.draw_circle(c, r - 1.5, Color(P.RED, 0.85), true, -1.0, false)
+		"black_lacquer":
+			ci.draw_circle(c, r - 1.5, Color(0.08, 0.08, 0.1, 0.9), true, -1.0, false)
+		"chalk":
+			R.call(-3, -1, 6, 2, Color("#6aa8e0"))
+			R.call(-2, 1, 3, 1, Color("#6aa8e0", 0.6))
+		"rabbit":
+			R.call(-1, -1, 3, 3, Color("#d6c8b0"))
+			R.call(-2, -3, 1, 2, Color("#d6c8b0"))
+			R.call(1, -3, 1, 2, Color("#d6c8b0"))
+		"horseshoe":
+			R.call(-3, -3, 1, 5, ink)
+			R.call(2, -3, 1, 5, ink)
+			R.call(-2, 2, 4, 1, ink)
+		"crest":
+			R.call(-2, -3, 5, 4, P.GOLD.darkened(0.2))
+			R.call(-1, 1, 3, 1, P.GOLD.darkened(0.2))
+			R.call(0, 2, 1, 1, P.GOLD.darkened(0.2))
+		"kiss":
+			R.call(-3, -1, 2, 2, Color("#d0304a"))
+			R.call(1, -1, 2, 2, Color("#d0304a"))
+			R.call(-2, 1, 4, 1, Color("#d0304a"))
+			R.call(-1, 2, 2, 1, Color("#d0304a"))
+		"oiled":
+			R.call(0, -3, 1, 1, Color("#c08a20"))
+			R.call(-1, -2, 3, 2, Color("#c08a20"))
+			R.call(-1, 0, 3, 2, Color("#e0a830"))
+		"seam":
+			R.call(0, -4, 1, 8, ink)
+			R.call(-1, -1, 1, 1, ink)
+			R.call(1, 1, 1, 1, ink)
+		"weighted":
+			R.call(-3, -1, 7, 3, Color("#4a4f58"))
+			R.call(-2, 0, 5, 1, Color("#9aa0aa"))
 
 
 static func _tiny(ci: CanvasItem, id: String, c: Vector2) -> void:
