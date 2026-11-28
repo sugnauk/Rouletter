@@ -3,6 +3,155 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.77
+- **Scaling that keeps going.** Act I is unchanged (a good Act I still scores a couple of thousand in all). From there payments keep doubling every night through Act II: 165, 330, 660 and 1,320 for each night's first table, and the Owner asks about 2,600. Endless mode keeps doubling too.
+- **Levels compound on the chips that multiply.**
+  - Kingmaker is x1.5 per level (level 4 is x5.1). Ace of Spades is x2, then x1.75 per level. Column Crown is x1.25 per level.
+  - Crescendo, Block Party and True Colours apply their bonus once per level.
+  - A build that levels its multipliers snowballs; a pile of unrelated chips doesn't.
+- **What that means** (`tools/team_check.gd`, six chips with a small bet, Take per spin):
+  - random sets: 32 at level 3, 93 at level 5, 270 at level 7;
+  - teams that play off each other: 50–67 at level 3, 200–770 at level 5, 570–3,800 at level 7;
+  - everything piled on one number under a Spotlight: about 250,000 average at level 7, from rare million-size hits.
+  - The Owner's table needs about 370 a spin, so late Act II is for builds that work together.
+- **Big numbers read well.** Takes and payments show as 12,400, 45.3K, 1.25M and 2.1B on the meter, the spin counter, the pills, the felt and the tallies.
+- **Balance sim:** the greedy bot is unchanged in Act I (2–13%) and no longer finishes Act II (it never builds anything that compounds).
+
+## 0.0.76
+- **No more named combos.** The x2 combo bonuses, their banners, the COMBOS list and the Cage's "completes a combo" hints are gone. Synergy now comes from what the chips themselves do to each other.
+- **Five new chips that read the rest of your felt.**
+  - **Spotlight:** when it hits, the other chips on its square pay half their odds again. Pile your best chips under it.
+  - **Crescendo:** +10% Take for each kind of your chips that scored this spin (per level). Builds where many chips fire together swell.
+  - **Block Party:** +20% Take for each of your chips within 2 wheel pockets of the ball. Cluster a sector of the wheel.
+  - **True Colours:** x1.5 Take while all your number chips sit on one colour (needs two or more).
+  - **Amplifier:** goes on an outside box; your other box chips pay their bonuses and cash double.
+- **Synergy check** (new `tools/team_check.gd`). Six chips at level 3, with a small red-and-dozen bet:
+  - random sets average 32 Take a spin;
+  - a box band reaches 54, a wheel block 50, an all-red True Colours build 67;
+  - piling chips on one number under a Spotlight averages 178, but only lands about 1 spin in 37.
+- **Sim:** the smart bot now judges chips by the expected Take they'd add on their best square.
+
+## 0.0.75
+- **Trade and Refine are gone from the Cage.** The Cashier sells chips and felt work. Chips already refined in a saved run keep their path.
+- **The spin breakdown now adds up, step by step.**
+  - The count used to sort a spin's steps (all wins, then multipliers, then losses), so the running total didn't match how the spin was scored, and some steps never appeared at all: Insurance, the Bomb Ball's doubled losses, a split ball's share, and a Twin Ball's "charged once" refund.
+  - It now replays the spin exactly as it was scored. Wins and bonuses add, each multiplier multiplies what's been built so far, losses come off at the end, refunds give some back, a Twin Ball's second ball builds on its own, and a split ball's share and extra pockets act on the finished Take.
+  - Each pill now shows the chip that earned it, by its own icon, even when several chips share a square. Betting chips show as bets, and the ball as itself.
+  - A new test replays over 5,000 random spins (every chip, rule, upgrade and ball, five wheels) and checks the breakdown always equals the Take.
+- **Every chip's description is checked against what it does.** A new test spins each of the 62 chips and confirms its description: what triggers it, how much it pays, whom it grows. All 62 match.
+
+## 0.0.74
+- **Builds need synergy to reach the late nights.** Buying more chips no longer scales on its own; chips that work together do.
+  - **Felt slots.** The felt holds 6 different permanent chips (7 from Act II, +1 with the Dealer's new **Wide Felt** voucher). Stacking a chip on its twin levels it up and never takes a slot.
+    - A full felt only takes chips you already own. The Cage says so, and its rack shows FELT n/6.
+    - A chip stuck in your rack can be sold in SELL mode.
+    - The free pick only offers chips you own once your felt is full.
+  - **Combos multiply the spin.** When every part of a combo acts on a spin, that spin's Take is **x2**.
+    - +0.15 for every level the combo's chips have grown, up to x3.5.
+    - Two combos firing together multiply together.
+    - Cash Cow multiplies the spin's cash instead.
+    - Odds, previews and the count all include combos.
+    - The COMBOS card at the table shows each active combo's multiplier.
+  - **21 combos, and every chip belongs to at least one.** New: Black Magic, Seeing Red, By the Numbers, Sector Play, The Block, Cash Cow, Inside Job, Outside Money, Silver Lining, Royal Flush, Looking Glass, Clockwork, Fuse Box, High Column and Ivory Keep.
+  - Combos now detect what acted from the spin's own events, instead of by searching its log text, so they fire reliably.
+- **No more choosing your table.** The Back Room / Long Table pick before the High Roller is gone. Every table has its fixed number of balls; only purchases (favours, vouchers, chips and rules) add more.
+- **Payments rebalanced:** Act I 8, 17, 38, 82; Act II 105, 140, 185, 240.
+- **Balance sim** (wins, Act I / Act II): a greedy bot that buys whatever it can afford 4–23% / 0–6%; a bot that builds for combos 9–40% / 2–26%. About half to two-thirds of runs reach night 3 with either bot. The European wheel is the friendliest; American and Twin Ball are the hardest.
+- The sim has a new `bot=smart` mode for testing synergy builds.
+
+## 0.0.73
+- **Slower, steadier progression.** Every chip is permanent, so the old pace let you blanket the felt by the middle of a run. Now chips are scarcer, and a wide spread costs more than a tall one.
+  - **One free pick a night.** The house slips you a chip (pick 1 of 3) only at each night's first table, not at every table.
+  - **The Cage gets dearer.** Everything sold for cash costs +$1 a night after the first ($6 on night 1 is $9 on night 4).
+  - **Spreading out costs more.** Chips cost +$1 for every 5 permanent chips you own. Levelling a chip you already have (stack it on its twin) is now the cheaper way to grow.
+  - The Cage's description and the item card show the list price and the markup.
+  - **Payments rebalanced to match.** The climb between nights is gentler, so the early nights last longer and late payments are lower. Act I: 9, 22, 56, 135 (was 9, 32, 112, 310). Act II: 170, 235, 310, 400 (was 380, 520, 690, 895).
+  - **Balance sim (300 runs a wheel):** Act I wins 20–37% (was 25–47%); Act II wins 12–24%.
+
+## 0.0.72
+- **Every chip's description checked against what it really does.** No chip's behaviour changed; only the words.
+  - **Last Digit:** "Another number ending in its digit hits: +4 Take." (On 17: 7 or 27 pays.)
+  - **Collector:** counts your chips on numbers in its dozen *or* column.
+  - **Porch Light:** "Ball lands next to it on the wheel: pays half its odds."
+  - **Four-Leaf Clover:** "within 3 pockets of it on the wheel."
+  - **Jackpot Jar:** grows a level each miss; a hit pays at that level, then resets.
+  - **Ivory Tower:** any bet winning makes your highest-level chip pay half too.
+  - **Tall Stack:** pays every spin.
+  - **Tip Jar:** its $5 cap rises with its level.
+  - **Croupier, Mint, Bridge and Fuse** now say they scale with their level (they always did).
+
+## 0.0.71
+- **Stacked squares show a short line per chip.**
+  - Hovering a square with several of your chips opens a compact list: each chip's name, its level (with stacked copies, refine or flaw), and its one-line summary.
+  - The odds and fine print are left out, so even a crowded square fits.
+  - A single chip on a square still gets its full card.
+  - A frozen chip, or chips placed this turn, get a note at the bottom.
+
+## 0.0.70
+- **A busy felt is smooth again.** Hovering a square on a felt full of chips used to stall the game for up to a third of a second each time.
+  - Working out where a chip pays now happens a few pockets per frame, in the background. The card opens at once and its odds fill in a moment later ("Working out how often it pays...").
+  - Every chip on the felt now compares against one shared spin of each pocket, which halves the work per chip.
+  - Placing a bet used to spin the whole wheel three times over (odds, Take/spin, the "could clear" rings). It now does it once and shares the result.
+  - The felt's shimmer (glowing spots, new chips, rings, legendary chips) redraws about 20 times a second instead of every frame.
+  - With about 80 chips, a hover no longer stalls a frame, and a bet's refresh is about a third of what it was.
+- **A stacked square's card shows every chip in full.** Each chip on the square gets the same section the top one does: its level and facts, what it does, its refine or flaw, how often it pays, where it goes, and its fine print. If a crowded square won't fit on screen, only the fine print is trimmed.
+- **Fixed:** previews weren't counting the ball you're about to throw. A Gold Ball or an engraving now shows in the hover numbers.
+
+## 0.0.69
+- **The throw.** A flash of light runs round the rim when the ball is thrown. You hear it tick over every fret, fast and bright, then slower and lower as it runs out of pace (the old canned spin sound is gone). It clatters as it bounces into the pockets, with a tap on phones for each bounce. It leaves a trail in its own colours: gold sparkles, a comet's blue streak, glass glints, a ghost's wisps, embers off the Firework and the Bomb.
+- **Edge of the pocket.** On a near miss, or on a throw that pays the table, the ball stops on the fret just short of its pocket, trembles, and tips in. The result is decided before the throw; this is only how it's shown.
+- **The decisive throw leans in.** When a throw is about to pay the table off, for its last moments:
+  - the wheel grows towards you and the room dims around it;
+  - time slows and the band drops away under a heartbeat;
+  - the screen's edge glows gold.
+  - Everything comes back when it lands.
+- **The landing.** Rays burst from the winning pocket, a spotlight sweeps from the wheel onto its square, and the table gives a small thump.
+- **Chips that move.**
+  - Each chip you add to a pile clinks a little higher.
+  - Winning squares get the payout chips dropped onto them.
+  - Losing bets are swept off by the magic rake, which glides across the felt and drags them back to the wheel.
+  - Chips that grow get a ring of sparks.
+- **The count.** The spin's Take rolls up like a casino counter, slowing for the last digits.
+  - The payment meter pours like liquid gold, with light drifting through it and a lapping edge.
+  - Past the payment, the spare Take spills into a little jar at the meter's end.
+  - The cage bell rings when it's paid.
+- **Streaks.**
+  - Scoring throws in a row show STREAK x2, x3..., light a flame on the meter that grows with every hit, push the coins higher and warm the room's colours.
+  - A cold run cools the room, and the hit that ends it gets BACK IN IT! and a bigger burst.
+  - On the last ball, the screen's edge breathes and Rosa watches from the corner, fingers crossed.
+- **Sound.** Coins are layered by the size of the win, from one tink to a cascade. A crowd of synthesised voices goes "ooh" at a near miss, cheers a big win and groans at a bust.
+- **The Cage.** Bought items jump to where they're going (rack, felt, rules or bag) with the till drawer's slide. Stock you can afford bobs gently. A new ball rolls into your bag.
+- **Comfort.** A new **Big moments: Full / Reduced** option. Reduced keeps the count and the sounds but drops the lean, the dimming, the slow motion, the streak tints and the last-ball edge. The lean also needs Screen shake on, and the Fastest speed skips it and the teeter.
+- **Checks.** New tests for streaks and the decisive-throw check. The screenshot run now stages a decisive throw (LEAN), checks the rake swept the losers (RAKE SWEEP) and that the rolling counter ends on the spin's real Take (COUNT MATCH), and shows the streak flame and spare-Take jar.
+
+## 0.0.68
+- **The Ball Bag.** You now own the balls you throw: a bag of six, all plain Ivory at the start.
+  - Each table the bag is shuffled, and one ball is thrown per spin.
+  - The BALLS row under the wheel shows every ball still to come, in its own look; the next one has a breathing ring. Tap or hover the row for the next ball's card and what follows.
+  - The wheel, the felt, the payouts and the odds of every pocket are untouched: every ball lands with a fair roll. Balls only change what a throw pays, or how many pockets it lights.
+- **Multi balls light several pockets in one throw.**
+  - Each extra pocket scores the whole felt again, at the share on the card, and the Take is the sum. Stakes are only charged once.
+  - On the wheel, extra balls split off and roll into their pockets. On the felt, every pocket a ball lit gets a numbered ring (1 is where it landed).
+  - The balls: Twin Balls, Triplets, Scatter, Bouncing, Rubber, Comet, Ripple, Cue, Mirror, Prism, Chain, Popcorn, Firework, Bomb and Ghost.
+- **Payout balls:** Gold (x1.5); Glass (x3, shatters after 3 hits into Ivory and pays $5 for the shards, with a cracks counter on its card); Avalanche (+25% per throw already made at the table); Piggy (each miss saves $2 inside it, the next hit pays it out); Lucky (+$2 a throw); Thief (slips past the Enforcer's twist).
+- **Engravings**, one per ball: Engraved Number, Lucky Seven, Red and Black Lacquer, Chalk Mark, Rabbit's Foot, Horseshoe, House Crest, Kissed for Luck, Oiled, Split Seam and Weighted. Each has its own mark on the ball.
+- **The Ballmaker**, a new Cage window.
+  - He works the Cage after every night's Floor table, from night 2.
+  - He sells 1 ball and 2 engravings. Buy one and your bag opens: pick the ball it replaces, or JOIN to add it (up to 8).
+  - His card shows what a throw of the ball averages with your last layout.
+  - Rosa and the Ballmaker introduce the bag the first time.
+- **Enforcers and your bag.**
+  - **The Juggler** (new) hides your bag's order and reshuffles it every throw; extra pockets score half.
+  - **The Collector** (new) holds your two fanciest balls as a deposit; they throw as Ivory at his table.
+  - **The Inspector** now also checks your fanciest ball.
+  - Weighted balls can't be touched.
+- **Elsewhere.**
+  - New portraits for the Ballmaker (with a jeweller's loupe), the Juggler and the Collector.
+  - A BALLS section in the Casebook collection, and a BALLS lane in the Pawn Shop for the rarer balls.
+  - The bag shows in the Cage's House Rules panel.
+  - Balls appear in the run summary's top scorers.
+- **Saves.** Saves are version 4. Older runs pick up with a bag of six Ivory balls.
+
 ## 0.0.67
 - **A magic rake on the home table.** The croupier is gone. The rake works by itself, glowing faintly gold with a twinkle at the end of its handle, and leaves a trail of sparkles as it moves. It floats beside the wheel, drifts down to the losers' lane, sweeps them in and floats back. It still never touches the winning stack.
 - **The number is back over the wheel.** The box floats over the centre of the wheel again, with no line, and the winning pocket still glows gold so you can see which one it means.

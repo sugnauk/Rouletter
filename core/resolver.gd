@@ -133,7 +133,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					pl *= 0.5
 				take += pl
 				res.log.chips.append("Porch Light on %s: neighbour %s, +%s" % [B.label(pn), B.label(pocket), _fmt(pl)])
-				_event(res, "bonus", c.bet, pl, "porch light")
+				_event(res, "bonus", c.bet, pl, "porch light", c.kind)
 	if lost > 0:
 		res.log.base.append("%d betting chips lost" % lost)
 
@@ -165,7 +165,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				var nb: float = Content.BRIDGE_PER_NUMBER * B.bet(c.bet).numbers.size() * c.value
 				take += nb
 				res.log.chips.append("Bridge: +%d for %d numbers" % [int(nb), B.bet(c.bet).numbers.size()])
-				_event(res, "bonus", c.bet, nb, "bridge")
+				_event(res, "bonus", c.bet, nb, "bridge", c.kind)
 			"kingmaker":
 				kings.append([c.value, c.copies])
 			"crown":
@@ -173,7 +173,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			"penny":
 				res.cash += Content.PENNY_CASH * c.value
 				res.log.chips.append("Lucky Penny: +$%d" % (Content.PENNY_CASH * c.value))
-				_event(res, "cash", c.bet, Content.PENNY_CASH * c.value, "penny")
+				_event(res, "cash", c.bet, Content.PENNY_CASH * c.value, "penny", c.kind)
 			"snowball":
 				_value(res, c, 2 * c.copies)
 				res.log.chips.append("Snowball on %s grows to %d" % [c.bet, c.value])
@@ -191,18 +191,27 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			"signpost":
 				res.cash += Content.SIGNPOST_CASH * c.value
 				res.log.chips.append("Signpost: +$%d" % (Content.SIGNPOST_CASH * c.value))
-				_event(res, "cash", c.bet, Content.SIGNPOST_CASH * c.value, "signpost")
+				_event(res, "cash", c.bet, Content.SIGNPOST_CASH * c.value, "signpost", c.kind)
 			"croupier":
 				if lost > 0:
 					take += lost * c.value
 					res.log.chips.append("Croupier rakes %d losing chips: +%d" % [lost, lost * c.value])
-					_event(res, "bonus", c.bet, lost * c.value, "rake")
+					_event(res, "bonus", c.bet, lost * c.value, "rake", c.kind)
 			"ledger":
 				for m in B.neighbours(pocket):
 					for pc in w.chips_on(Board.straight_key(m)):
 						if not pc.is_bet():
 							_value(res, pc, c.copies)
 							res.log.chips.append("Ledger: chip on %s grows to %d" % [B.label(m), pc.value])
+			"spotlight":   # the other chips on its square pay their odds again
+				var sl := 0.0
+				for oc in w.perm_chips():
+					if oc.id != c.id and oc.bet == c.bet and oc.id != w.frozen_id and Content.CHIPS[oc.kind].get("pays_odds", true):
+						sl += oc.value * w.payout_of(oc.bet) * 0.5 * (0.5 if oc.flaw == "cracked" else 1.0)
+				if sl > 0.0:
+					sl *= c.copies
+					take += sl
+					_bonus(res, c, sl, "spotlight")
 			"keystone":
 				var kb: float = Content.KEYSTONE_BONUS * c.copies * (0.5 if c.flaw == "cracked" else 1.0)
 				take += kb
@@ -215,7 +224,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				if bonus > 0:
 					take += bonus
 					res.log.chips.append("Collector: +%d for crowding" % bonus)
-					_event(res, "bonus", c.bet, bonus, "collector")
+					_event(res, "bonus", c.bet, bonus, "collector", c.kind)
 	# Ivory Tower: when anything hits, your tallest chip scores half its own pay too.
 	if res.events.any(func(e): return e.kind == "win"):
 		for it in w.perm_chips():
@@ -250,11 +259,18 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.chips.append("Wildcard Zero: +%d" % int(Content.WILDCARD_BONUS * wildcards))
 		for c in w.chips:
 			if c.kind == "wildcard_zero":
-				_event(res, "bonus", c.bet, Content.WILDCARD_BONUS * c.copies, "wildcard")
+				_event(res, "bonus", c.bet, Content.WILDCARD_BONUS * c.copies, "wildcard", c.kind)
+	# Amplifier: other box chips' bonuses and cash, doubled (once more per Amplifier stacked).
+	var amps := 0
+	for ac in w.perm_chips():
+		if ac.kind == "amplifier" and ac.id != w.frozen_id:
+			amps += ac.copies
 	for c in w.perm_chips():
 		if c.id == w.frozen_id:
 			continue
 		var crack: float = 0.5 if c.flaw == "cracked" else 1.0
+		var amp: int = (1 + amps) if amps > 0 and c.kind != "amplifier" and B.is_outside(c.bet) else 1
+		crack *= amp
 		var own: int = Board.straight_number(c.bet) if Board.is_straight(c.bet) else -99
 		if c.mod == "steady" and own != pocket:
 			var st: float = Content.STEADY_BONUS * c.value * crack
@@ -299,7 +315,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				var tips: int = mini(Content.TIP_JAR_CAP, lost_chips) * c.value
 				if tips > 0:
 					res.cash += tips
-					_event(res, "cash", c.bet, tips, "tip jar")
+					_event(res, "cash", c.bet, tips, "tip jar", c.kind)
 		# Felt upgrades that let a square's chips catch nearby balls.
 		if own > 0 and own != pocket:
 			var sq: String = w.square_upgrades.get(own, "")
@@ -319,10 +335,10 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			if tk > 0.0:
 				take += tk
 				_bonus(res, c, tk, Content.CHIPS[c.kind].name.to_lower())
-			var tc: int = int(trig.get("cash", 0)) * c.value
+			var tc: int = int(trig.get("cash", 0)) * c.value * amp
 			if tc > 0:
 				res.cash += tc
-				_event(res, "cash", c.bet, tc, Content.CHIPS[c.kind].name.to_lower())
+				_event(res, "cash", c.bet, tc, Content.CHIPS[c.kind].name.to_lower(), c.kind)
 			var cap: int = int(trig.get("cap", 99)) * c.copies
 			if trig.has("grow") and c.value < cap:
 				_value(res, c, mini(int(trig.grow) * c.copies, cap - c.value))
@@ -330,12 +346,12 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			var bc: float = Content.BLACK_CAT_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0)
 			take += bc
 			res.log.chips.append("Black Cat: black %s, +%s" % [B.label(pocket), _fmt(bc)])
-			_event(res, "bonus", c.bet, bc, "black cat")
+			_event(res, "bonus", c.bet, bc, "black cat", c.kind)
 		elif c.kind == "sentinel" and zero_hit:
 			var sb: float = Content.SENTINEL_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0)
 			take += sb
 			res.log.chips.append("Sentinel: +%s on the zero" % _fmt(sb))
-			_event(res, "bonus", c.bet, sb, "sentinel")
+			_event(res, "bonus", c.bet, sb, "sentinel", c.kind)
 	if w.square_upgrades.get(pocket, "") == "spoke":
 		var idx: int = B.order.find(pocket)
 		for d in [-1, 1]:
@@ -364,7 +380,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		if c.kind == "mint":
 			res.cash += c.value
 			res.log.chips.append("Mint: +$%d" % c.value)
-			_event(res, "cash", c.bet, c.value, "mint")
+			_event(res, "cash", c.bet, c.value, "mint", c.kind)
 		elif c.kind == "compounding":
 			_value(res, c, c.copies)
 			res.log.chips.append("Compounding on %s grows to %d" % [c.bet, c.value])
@@ -446,13 +462,13 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		_mult(res, 1.0 + Content.SIGNATURE_BONUS, "Signature")
 	for av in aces:
 		if take > 0.0:
-			var am: float = _stack_mult(2.0, 0.5, av)
+			var am: float = _level_mult(Content.ACE_MULT, Content.ACE_PER_LEVEL, av)
 			take *= am
 			res.log.chips.append("Ace of Spades x%.1f" % am)
 			_mult(res, am, "Ace of Spades")
 	for cv in crowns:
 		if take > 0.0:
-			var cm: float = _stack_mult(Content.CROWN_MULT, 0.25, cv)
+			var cm: float = _level_mult(Content.CROWN_MULT, Content.CROWN_MULT, cv)
 			take *= cm
 			res.log.chips.append("Column Crown x%.2f" % cm)
 			_mult(res, cm, "Column Crown")
@@ -512,10 +528,11 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		_mult(res, Content.ARC_MULT, "Carousel")
 	for kv in kings:
 		if take > 0.0:
-			var km: float = _stack_mult(Content.KINGMAKER_MULT, Content.KING_STEP, kv)
+			var km: float = _level_mult(Content.KINGMAKER_MULT, Content.KINGMAKER_MULT, kv)
 			take *= km
 			res.log.chips.append("Kingmaker x%.1f" % km)
 			_mult(res, km, "Kingmaker")
+	take = _felt_readers(res, w, pocket, take)
 	res.hit_streak = felt.hit_streak
 	if w.has_rule("momentum"):
 		if take > lost:
@@ -527,6 +544,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.hit_streak = felt.hit_streak + 1
 		else:
 			res.hit_streak = 0
+	# The ball you threw (the Ball Bag): payout balls and engravings.
+	take = _ball_payout(res, w, felt, pocket, take)
 	if w.boss_is("skim") and take > 0.0:
 		take *= 1.0 - Content.SKIM_CUT
 		res.log.rules.append("Silk Montague skims 15%")
@@ -577,12 +596,203 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	if w.has_rule("insurance") and biggest_loss > 0:
 		lost -= biggest_loss
 		res.log.rules.append("Insurance: the %d-chip loss doesn't count" % biggest_loss)
+		_event(res, "refund", "", biggest_loss, "insurance")
+	lost = _ball_after(res, w, take, lost)
 	res.gross = take
 	res.lost = lost
 	res.take = maxf(0.0, take - lost)
 	if lost > 0 and take > 0.0:
 		res.log.base.append("Net of %d lost: %s" % [lost, _fmt(res.take)])
 	return res
+
+
+## Chips that read the rest of your felt and multiply the spin: Crescendo (how many of your
+## chips scored), Block Party (how many sit near the ball on the wheel), True Colours (all your
+## number chips on one colour).
+static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float:
+	if take <= 0.0:
+		return take
+	var B = w.board
+	for sc in w.perm_chips():
+		if sc.id == w.frozen_id:
+			continue
+		var m := 1.0
+		var why := ""
+		match sc.kind:
+			"crescendo":
+				var kinds := {}
+				for e in res.events:
+					if e.kind in ["win", "bonus"] and Content.CHIPS.has(e.get("chip", "")):
+						kinds[e.chip] = true
+				if not kinds.is_empty():
+					m = pow(1.0 + Content.CRESCENDO_STEP * kinds.size(), sc.value)
+					why = "Crescendo"
+			"block_party":
+				var near := 0
+				for oc in w.perm_chips():
+					if Board.is_straight(oc.bet) and B.wheel_distance(Board.straight_number(oc.bet), pocket) <= Content.BLOCK_RANGE:
+						near += 1
+				if near > 0:
+					m = pow(1.0 + Content.BLOCK_STEP * near, sc.value)
+					why = "Block Party"
+			"true_colours":
+				var reds := 0
+				var blacks := 0
+				for oc in w.perm_chips():
+					if Board.is_straight(oc.bet) and Board.straight_number(oc.bet) > 0:
+						if B.is_red(Board.straight_number(oc.bet)):
+							reds += 1
+						else:
+							blacks += 1
+				if reds + blacks >= 2 and (reds == 0 or blacks == 0):
+					m = pow(Content.TRUE_COLOURS_MULT, sc.value)
+					why = "True Colours"
+		if m > 1.0:
+			if sc.flaw == "cracked":
+				m = 1.0 + (m - 1.0) * 0.5
+			take *= m
+			res.log.chips.append("%s: x%s" % [why, _fmt(m)])
+			_mult(res, m, why)
+			res.events[-1].chip = sc.kind
+	return take
+
+
+## The ball being thrown (felt.ball, see core/balls.gd): payout balls and engravings change
+## what this pocket pays. Flat bonuses first, then multipliers. Multi balls' extra pockets are
+## scored afterwards by Balls.apply().
+static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> float:
+	var ball: Dictionary = w.ball
+	if ball.is_empty():
+		return take
+	var B = w.board
+	var kind: String = ball.get("kind", "ivory")
+	var eng: String = ball.get("eng", "")
+	# Flat bonuses.
+	if eng == "seven" and pocket in Content.SEVENS:
+		take += Content.SEVEN_BONUS
+		res.log.rules.append("Lucky Seven: %s, +%s" % [B.label(pocket), _fmt(Content.SEVEN_BONUS)])
+		_event(res, "bonus", Board.straight_key(pocket), Content.SEVEN_BONUS, "lucky seven", "ball")
+	if eng == "rabbit":
+		for c in felt.chips:
+			if c.is_bet() and Board.is_straight(c.bet):
+				var n := Board.straight_number(c.bet)
+				if n != pocket and B.wheel_distance(n, pocket) == 1:
+					var rb: float = c.value * w.payout_of(c.bet) * Content.RABBIT_SHARE
+					take += rb
+					res.log.rules.append("Rabbit's Foot: %s just missed, +%s" % [B.label(n), _fmt(rb)])
+					_event(res, "bonus", c.bet, rb, "rabbit's foot", "ball")
+	var chalk: int = int(ball.get("chalk_at", -99))
+	if chalk != -99 and B.wheel_distance(chalk, pocket) <= Content.CHALK_RANGE:
+		take += Content.CHALK_BONUS
+		res.chalk_hit = true
+		res.log.rules.append("Chalk Mark: near the chalk on %s, +%s" % [B.label(chalk), _fmt(Content.CHALK_BONUS)])
+		_event(res, "bonus", "", Content.CHALK_BONUS, "chalk mark", "ball")
+	if take <= 0.0:
+		return take
+	# Multipliers.
+	var m := 1.0
+	var why := ""
+	match kind:
+		"gold":
+			m = 1.5
+			why = "Gold Ball"
+		"glass":
+			m = 3.0
+			why = "Glass Ball"
+		"avalanche":
+			var k: int = maxi(0, w.spin_no - 1)
+			if k > 0:
+				m = 1.0 + Content.SNOWBALL_STEP * k
+				why = "Avalanche (%d throws in)" % k
+	if m != 1.0:
+		take *= m
+		res.log.rules.append("%s: x%s" % [why, _fmt(m)])
+		_mult(res, m, why)
+	var em := 1.0
+	var ewhy := ""
+	match eng:
+		"number":
+			if pocket == int(ball.get("num", -1)):
+				em = Content.NUMBER_MULT
+				ewhy = "Engraved %s" % B.label(pocket)
+		"red_lacquer", "black_lacquer":
+			if not B.is_zero(pocket):
+				var want_red: bool = eng == "red_lacquer"
+				em = Content.LACQUER_UP if B.is_red(pocket) == want_red else Content.LACQUER_DOWN
+				ewhy = "Red Lacquer" if want_red else "Black Lacquer"
+		"kiss":
+			em = Content.KISS_FIRST if w.spin_no == 1 else Content.KISS_MULT
+			ewhy = "Kissed for Luck"
+	if em != 1.0:
+		take *= em
+		res.log.rules.append("%s: x%s" % [ewhy, _fmt(em)])
+		_mult(res, em, ewhy)
+	return take
+
+
+## The ball's effects once the losses are known: the Bomb Ball doubles them; Lucky, Piggy and
+## House Crest pay cash. Returns the (possibly doubled) loss.
+static func _ball_after(res: Dictionary, w, take: float, lost: int) -> int:
+	var ball: Dictionary = w.ball
+	if ball.is_empty():
+		return lost
+	var kind: String = ball.get("kind", "ivory")
+	if kind == "bomb" and lost > 0:
+		res.log.rules.append("Bomb Ball: losing bets lose double (-%d)" % lost)
+		_event(res, "loss", "", -lost, "bomb ball", "ball")
+		lost *= 2
+	if kind == "lucky":
+		res.cash += Content.LUCKY_BALL_CASH
+		res.log.rules.append("Lucky Ball: +$%d" % Content.LUCKY_BALL_CASH)
+		_event(res, "cash", "", Content.LUCKY_BALL_CASH, "lucky ball")
+	if kind == "piggy" and take - lost > 0.0 and int(ball.get("piggy", 0)) > 0:
+		var pg: int = int(ball.piggy)
+		res.cash += pg
+		res.piggy_paid = pg
+		res.log.rules.append("Piggy Ball breaks open: +$%d" % pg)
+		_event(res, "cash", "", pg, "piggy ball")
+	if ball.get("eng", "") == "crest":
+		var wins: int = res.events.filter(func(e): return e.kind == "win" and e.get("chip", "") == "bet").size()
+		if wins > 0:
+			res.cash += wins
+			res.log.rules.append("House Crest: +$%d" % wins)
+			_event(res, "cash", "", wins, "house crest")
+	return lost
+
+
+## Rebuild a spin's Take from its events alone, in the order they happened: wins and bonuses add,
+## multipliers multiply what's built so far, losses come off at the end (refunds give some back),
+## a Twin Ball wheel's second ball builds separately, and "post" steps (a split ball's share,
+## its extra pockets, the Twin x3) act on the finished Take. The table's count follows exactly
+## this, so what it shows always adds up to the Take.
+static func replay(res: Dictionary) -> float:
+	var g := 0.0
+	var g1 := 0.0
+	var lost := 0.0
+	var post := []
+	for e in res.get("events", []):
+		if e.get("post", false):
+			post.append(e)
+			continue
+		match e.kind:
+			"win", "bonus":
+				g += e.amount
+			"mult":
+				g *= e.amount
+			"loss":
+				lost += -e.amount
+			"refund":
+				lost -= e.amount
+			"ball2":
+				g1 += g
+				g = 0.0
+	var take: float = maxf(0.0, g1 + g - maxf(0.0, lost))
+	for e in post:
+		if e.kind == "mult":
+			take *= e.amount
+		elif e.kind in ["win", "bonus"]:
+			take += e.amount
+	return take
 
 
 ## Scoring events in resolution order, for the UI's count-up.
@@ -664,6 +874,7 @@ static func expected_value(felt) -> Dictionary:
 static func resolve_twin(felt, p1: int, p2: int) -> Dictionary:
 	var r1 := resolve_spin(felt, p1)
 	var f2 = r1.felt_after.copy()
+	f2.ball = {}   # the bag's ball is ball 1; ball 2 is plain
 	for c in felt.bet_chips():
 		if f2.find(c.id) == null:
 			f2.chips.append(c.copy())
@@ -701,7 +912,9 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 	var res: Dictionary = r2.duplicate()
 	res.pocket = r1.pocket
 	res.pocket2 = r2.pocket
-	res.events = r1.events + r2.events
+	res.events = r1.events + [{"kind": "ball2", "key": "", "amount": 0.0, "label": "second ball", "chip": ""}] + r2.events
+	if refund > 0:
+		res.events.append({"kind": "refund", "key": "", "amount": refund, "label": "charged once", "chip": ""})
 	res.effects = r1.effects + r2.effects
 	res.log = {}
 	for st in STAGES:
@@ -717,6 +930,7 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 		take *= Content.TWIN_MULT
 		res.log.rules.append("TWIN! Both balls in %s: x%s" % [felt.board.label(r1.pocket), _fmt(Content.TWIN_MULT)])
 		_mult(res, Content.TWIN_MULT, "Twin")
+		res.events[-1].post = true
 	res.take = take
 	return res
 
@@ -837,12 +1051,11 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	return amount
 
 
-## A multiplier chip's factor. Each stacked chip multiplies in full (two Kingmakers stacked are
-## x1.5 x1.5, the same as two apart); levels gained any other way add `step` each on top.
+## A multiplier chip's factor: `first` at level 1, and every level after multiplies by `per`
+## (a level 4 Kingmaker is x1.5^4 = x5.06). Levels compound, so a levelled multiplier snowballs.
 ## vc = [value, copies].
-static func _stack_mult(base: float, step: float, vc: Array) -> float:
-	var copies: int = maxi(1, vc[1])
-	return pow(base, copies) + step * maxi(0, vc[0] - copies)
+static func _level_mult(first: float, per: float, vc: Array) -> float:
+	return first * pow(per, maxi(0, int(vc[0]) - 1))
 
 
 static func _collector_bonus(w, chip) -> int:

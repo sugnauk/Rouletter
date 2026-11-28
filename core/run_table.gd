@@ -19,6 +19,8 @@ const FeltState := preload("res://core/felt_state.gd")
 const Resolver := preload("res://core/resolver.gd")
 const Profile := preload("res://core/profile.gd")
 const GameRng := preload("res://core/rng.gd")
+const Balls := preload("res://core/balls.gd")
+const Preview := preload("res://core/preview.gd")
 
 enum Phase { TABLE, SHOP, GAME_OVER, VICTORY }
 
@@ -29,6 +31,7 @@ var phase: int = Phase.TABLE
 var unlocked: Array = []
 var cash: int = 0
 var inventory: Array = []        ## unplaced permanent chips: {kind, value}
+var balls: Array = []            ## the Ball Bag: {kind, eng, num, hits, piggy} (core/balls.gd)
 var cash_log: Dictionary = {}    ## run summary: where the money came from (source -> dollars)
 var fresh: Dictionary = {}       ## chips placed since the last spin (provisional, free to pick up): str(id) -> {value, copies, whole}
 var report: Array = []           ## playtest report: one readable line per table, free pick and Cage buy
@@ -53,7 +56,6 @@ var best_spin: float = 0.0       ## run summary: the biggest single spin
 var beaten: Array = []           ## run summary: Enforcers beaten this run
 var new_player := false
 var used_outside := false        ## any outside bet placed this run (the "no outside bets" Feat)
-var combos_fired: Dictionary = {}   ## combo id -> times it fired this run (core/synergy.gd)
 var run_seed: int = 0           ## the run's seed (shareable: the same seed deals the same run)
 var challenge: String = ""       ## a named challenge (Content.CHALLENGES), or ""
 var starter: String = ""         ## an alternative starting kit (Content.STARTERS), or "" for the wheel's
@@ -80,6 +82,9 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	wheel_id = wheel
 	unlocked = unlocked_ids.duplicate() if not unlocked_ids.is_empty() else Profile.default_unlocks()
 	felt = FeltState.new(wheel)
+	balls = []
+	for i in range(Content.BAG_SIZE):
+		balls.append(Balls.ivory())
 	var def: Dictionary = Wheels.get_def(wheel)
 	cash = Content.START_CASH + def.cash
 	inventory = []
@@ -101,7 +106,6 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 		inventory = [{"kind": "magnet", "value": 1}, {"kind": "perm", "value": 1}]
 		cash += Content.FENCE_RUN_CASH
 	cash_log = {"Starting cash": cash}
-	combos_fired = {}
 	report = []
 	fresh = {}
 	for r in def.get("house", []):
@@ -191,11 +195,11 @@ static func parse_seed(text: String) -> int:
 	return absi(t.hash())
 
 
-const SAVE_VERSION := 3   ## run save format (see migrate())
+const SAVE_VERSION := 4   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
-	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "combos_fired": {}}
+	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": []}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "stack_size", "stack_buys",
 	"stack_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -240,6 +244,14 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 		if d.has("felt"):
 			d.felt["wheel"] = wid
 		v = 3
+	if v == 3:
+		# 3 -> 4 (0.0.68): the Ball Bag. Older runs get a bag of plain Ivory balls.
+		if d.get("balls", []).is_empty():
+			var bag := []
+			for i in range(Content.BAG_SIZE):
+				bag.append(Balls.ivory())
+			d["balls"] = bag
+		v = 4
 	d["version"] = v
 	return d
 
@@ -259,6 +271,10 @@ func from_dict(d_in: Dictionary) -> bool:
 		set(k, ov.duplicate(true) if (ov is Array or ov is Dictionary) else ov)
 	rng.set_state(d.rng)
 	felt = FeltState.from_dict(d.felt)
+	if balls.is_empty():
+		for i in range(Content.BAG_SIZE):
+			balls.append(Balls.ivory())
+	_ready_ball()
 	last_result = {}
 	changed.emit()
 	return true
@@ -363,6 +379,29 @@ func relic_slots() -> int:
 	return Content.RELIC_SLOTS + (1 if "vip_rack" in vouchers else 0)
 
 
+## Felt slots: how many different permanent chips the felt holds (stacking doesn't use one).
+func chip_slots() -> int:
+	return Content.CHIP_SLOTS + (Content.CHIP_SLOTS_UPSTAIRS if night >= Content.NIGHTS else 0) + (1 if "wide_felt" in vouchers else 0)
+
+
+func slots_used() -> int:
+	return felt.perm_chips().size()
+
+
+func felt_full() -> bool:
+	return slots_used() >= chip_slots()
+
+
+## Is there a chip of `kind` on `key` that a new one would stack onto (level up)?
+func twin_on(kind: String, key: String, flaw: String = "") -> bool:
+	return felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind and c.flaw == flaw)
+
+
+## Do you own a chip of `kind` anywhere on the felt (so a new one could level it)?
+func owns_kind(kind: String, flaw: String = "") -> bool:
+	return felt.perm_chips().any(func(c): return c.kind == kind and c.flaw == flaw)
+
+
 ## Act II nights (5-8) are upstairs.
 func upstairs() -> bool:
 	return night >= Content.NIGHTS
@@ -464,8 +503,9 @@ func _start_table() -> void:
 			var cc = rng.pick(whole)
 			cc.flaw = "cracked"
 			message += " Cracked Luck: your %s chip cracks." % Content.CHIPS[cc.kind].name
-	# Every table opens with a free special chip to pick (not in the Fence's Run).
-	table_offer = [] if challenge == "fence_run" else _opening_offer(true)
+	_deal_balls(boss, enforcer)
+	# Each night's first table opens with a free pick (not in the Fence's Run).
+	table_offer = [] if challenge == "fence_run" or not table_idx in Content.FREE_PICK_TABLES else _opening_offer(true)
 	changed.emit()
 
 
@@ -594,6 +634,9 @@ func take_back(key: String) -> bool:
 func can_place_chip(kind: String, key: String) -> bool:
 	if not felt.board.has_bet(key):
 		return false
+	# A full felt only takes chips that stack onto their twin.
+	if felt_full() and not felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind):
+		return false
 	var straight := Board.is_straight(key)
 	if Content.CHIPS.get(kind, {}).get("zero_only", false):
 		return straight and Board.straight_number(key) <= 0
@@ -626,6 +669,8 @@ func place_chip(index: int, key: String) -> bool:
 		return false
 	var item: Dictionary = inventory[index]
 	if not can_place_chip(item.kind, key):
+		return false
+	if felt_full() and not twin_on(item.kind, key, item.get("flaw", "")):
 		return false
 	inventory.remove_at(index)
 	for c in felt.chips_on(key):
@@ -682,7 +727,110 @@ func unplace(chip_id: int) -> bool:
 
 
 func expected_value() -> Dictionary:
-	return Resolver.expected_value(felt)
+	var ev: Dictionary = Preview.expected_value(felt)
+	if not felt.ball.is_empty() and not Balls.is_plain(felt.ball):
+		var plain = felt.copy()
+		plain.ball = {}
+		ev.take = Balls.expected_take(felt, Preview.spins(plain), Preview.spins(felt))
+	return ev
+
+
+# --- The Ball Bag ---------------------------------------------------------------------------
+
+## Would a throw landing in `pocket` pay the table off? (The landing pocket alone, with the next
+## ball's payout effects; a multi ball's extra pockets can only add to it.) For the table's
+## big-moment lean: the outcome is already decided when the ball is thrown.
+func would_clear(pocket: int) -> bool:
+	if phase != Phase.TABLE or table.is_empty() or table.take >= table.target:
+		return false
+	return Resolver.resolve_spin(felt, pocket).take >= table.target - table.take
+
+
+## A random source for this table's balls, apart from the wheel's own (so the bag never changes
+## where the wheel's balls land). `salt` picks a stream: 0 for the deal, then one per throw.
+func _ball_rng(salt: int):
+	return GameRng.new(hash([run_seed, night, table_idx, salt]))
+
+
+## Shuffle the bag for a new table. Enforcers who mind your balls bench the fanciest ones
+## (they throw as Ivory); Weighted balls can't be touched.
+func _deal_balls(boss: bool, enforcer: String) -> void:
+	var order := range(balls.size())
+	table.ball_order = _ball_rng(0).shuffle(order)
+	table.thrown = 0
+	table.chalk = -99
+	table.once = {}
+	var bench := 0
+	if boss:
+		if Content.ENFORCERS[enforcer].get("bag", "") == "check":
+			bench = 1
+		if felt.boss_is("deposit"):
+			bench = Content.COLLECTOR_TAKES
+	var benched := []
+	if bench > 0:
+		var cands := []
+		for i in range(balls.size()):
+			if balls[i].get("eng", "") != "weighted" and Balls.fanciness(balls[i]) > 0:
+				cands.append(i)
+		cands.sort_custom(func(a, b): return Balls.fanciness(balls[a]) > Balls.fanciness(balls[b]) or (Balls.fanciness(balls[a]) == Balls.fanciness(balls[b]) and a < b))
+		benched = cands.slice(0, bench)
+		if not benched.is_empty():
+			message += " %s holds your %s." % [Content.ENFORCERS[enforcer].name, ", ".join(benched.map(func(i): return Balls.spec(balls[i].kind).name))]
+	table.benched = benched
+	_ready_ball()
+
+
+## The ball the next throw uses (a copy, with `slot` = its place in the bag, or -1).
+## Past the end of the bag (respins, extra balls), and for benched balls: a plain Ivory ball.
+func next_ball() -> Dictionary:
+	return ball_at(int(table.get("thrown", 0)))
+
+
+func ball_at(i: int) -> Dictionary:
+	var order: Array = table.get("ball_order", [])
+	if i < 0 or i >= order.size():
+		var iv := Balls.ivory()
+		iv.slot = -1
+		return iv
+	var idx: int = order[i]
+	if idx >= balls.size():
+		var iv2 := Balls.ivory()
+		iv2.slot = -1
+		return iv2
+	var b: Dictionary = balls[idx].duplicate()
+	b.slot = idx
+	if idx in table.get("benched", []):
+		b = Balls.ivory()
+		b.slot = -1
+		b.benched = idx
+	return b
+
+
+## The balls still to come at this table, in order (as many as there are spins left).
+func upcoming_balls() -> Array:
+	var out := []
+	var t0: int = int(table.get("thrown", 0))
+	for i in range(maxi(0, int(table.get("spins_left", 0)))):
+		out.append(ball_at(t0 + i))
+	return out
+
+
+## Put the next ball on the felt, so odds and previews read it.
+func _ready_ball() -> void:
+	if table.is_empty():
+		felt.ball = {}
+		return
+	var b := next_ball()
+	b.chalk_at = int(table.get("chalk", -99))
+	felt.ball = b if not Balls.is_plain(b) or b.chalk_at != -99 else {}
+
+
+## Where in the bag a new ball can go: any slot to replace, plus a new slot while there's room.
+func bag_slots(kind: String) -> Array:
+	var out := range(balls.size())
+	if kind == "ball" and balls.size() < Content.BAG_MAX:
+		out.append(balls.size())
+	return out
 
 
 ## A new table on a novel wheel: the Crooked Wheel's fat pockets move, the Carousel's arc
@@ -727,8 +875,32 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	for c in felt.chips:
 		if c.is_bet():
 			keys[c.bet] = true
+	var ball := next_ball()
+	ball.chalk_at = int(table.get("chalk", -99))
+	felt.ball = ball
+	var boss_rule: String = felt.boss_rule
+	var thief: bool = ball.kind == "thief" and boss_rule != ""
+	if thief:   # the Thief Ball slips past the Enforcer's twist
+		felt.boss_rule = ""
+	var before = felt
 	var res := Resolver.resolve_twin(felt, pocket, pocket2) if twin else Resolver.resolve_spin(felt, pocket)
+	if thief:
+		before.boss_rule = boss_rule
+		res.felt_after.boss_rule = boss_rule
+		res.log.rules.append("Thief Ball: slips past %s" % Content.ENFORCERS[table.enforcer].name)
+	var brng = _ball_rng(100 + int(table.get("thrown", 0)))
+	var draw := func() -> int:
+		var ps: Array = before.board.pockets
+		if before.weights.is_empty():
+			return ps[brng.range_i(0, ps.size() - 1)]
+		return brng.pick_weighted(ps, ps.map(func(q): return before.weight(q)))
+	var rnd := func(n: int) -> int: return brng.range_i(0, n - 1)
+	var once: Dictionary = table.get("once", {})
+	Balls.apply(res, before, ball, draw, rnd, once)
+	table.once = once
+	res.ball = ball
 	felt = res.felt_after
+	_after_throw(ball, res)
 	if felt.arc_start >= 0:   # the Carousel's arc moves on (backwards, at the Ringmaster's table)
 		var step: int = -2 if felt.boss_is("reverse_arc") else Content.ARC_STEP
 		felt.arc_start = posmod(felt.arc_start + step, felt.board.order.size())
@@ -744,6 +916,15 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		res.log.rules.append("Miss Tempo: a missed beat costs %d Take" % int(cut))
 		res.tempo_cut = cut
 	table.take += res.take
+	# Streaks: scoring throws in a row (hot), and misses in a row (cold), for the table's juice.
+	res.cold_before = int(table.get("cold", 0))
+	if res.take > 0.0:
+		table.streak = int(table.get("streak", 0)) + 1
+		table.cold = 0
+	else:
+		table.streak = 0
+		table.cold = int(table.get("cold", 0)) + 1
+	res.streak = table.streak
 	# Side objective bookkeeping.
 	if not keys.is_empty():
 		table.obj_spins = table.get("obj_spins", 0) + 1
@@ -769,7 +950,8 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	best_spin = maxf(best_spin, res.take)
 	for e in res.events:
 		if e.kind in ["win", "bonus"] and e.get("chip", "") != "":
-			contrib[e.chip] = contrib.get(e.chip, 0.0) + e.amount
+			var ck: String = e.chip if e.chip != "ball" else str(res.get("ball", {}).get("kind", "ivory"))
+			contrib[ck] = contrib.get(ck, 0.0) + e.amount
 	table.stack += res.stack
 	if felt.boss_is("drain") and table.stack > 0:
 		var d: int = mini(Content.DRAIN_PER_SPIN, table.stack)
@@ -787,6 +969,14 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 			log_cash("Felt upgrades", res.cash - from_events)
 	table.spins_used += 1
 	table.spins_left += res.respins - 1
+	table.thrown = int(table.get("thrown", 0)) + 1
+	if felt.boss_is("juggle"):   # the Juggler reshuffles what's left
+		var order: Array = table.get("ball_order", [])
+		var t0: int = table.thrown
+		if t0 < order.size():
+			var rest: Array = _ball_rng(200 + t0).shuffle(order.slice(t0))
+			table.ball_order = order.slice(0, t0) + rest
+	_ready_ball()
 	last_result = res
 	if felt.boss_is("clock") and table.take < table.target:
 		var grow := int(ceil(table.get("base_target", table.target) * Content.CLOCK_STEP))
@@ -800,6 +990,40 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		_lose("Out of chips with nothing on the felt. Bust.")
 	changed.emit()
 	return res
+
+
+## The bag remembers: Glass cracks and shatters, Piggy saves up, Chalk marks the wheel, the
+## Horseshoe earns a ball.
+func _after_throw(ball: Dictionary, res: Dictionary) -> void:
+	var slot: int = int(ball.get("slot", -1))
+	var scored: bool = res.take > 0.0
+	if res.get("chalk_hit", false):
+		table.chalk = -99
+	if ball.get("eng", "") == "chalk":
+		table.chalk = res.pocket
+		res.log.rules.append("Chalk Mark: the croupier chalks %s" % felt.board.label(res.pocket))
+	if ball.get("eng", "") == "horseshoe" and not scored and not table.once.get("horse%d" % slot, false):
+		table.once["horse%d" % slot] = true
+		res.respins += 1
+		res.log.rules.append("Horseshoe: +1 ball")
+	if slot < 0 or slot >= balls.size():
+		return
+	match ball.kind:
+		"glass":
+			if scored:
+				balls[slot].hits = int(balls[slot].get("hits", 0)) + 1
+				if balls[slot].hits >= Content.GLASS_HITS:
+					balls[slot] = Balls.ivory()
+					res.cash += Content.GLASS_SHARDS
+					res.glass_broke = true
+					res.log.rules.append("The Glass Ball shatters: +$%d for the shards" % Content.GLASS_SHARDS)
+					res.events.append({"kind": "cash", "key": "", "amount": Content.GLASS_SHARDS, "label": "glass shards", "chip": ""})
+		"piggy":
+			if res.get("piggy_paid", 0) > 0:
+				balls[slot].piggy = 0
+			elif not scored:
+				balls[slot].piggy = int(balls[slot].get("piggy", 0)) + Content.PIGGY_SAVE
+				res.log.rules.append("Piggy Ball: +$%d saved inside ($%d)" % [Content.PIGGY_SAVE, balls[slot].piggy])
 
 
 func _clear_table() -> void:
@@ -895,12 +1119,10 @@ func run_report() -> String:
 			(", " + Content.CHALLENGES[challenge].name) if challenge != "" else (", weekly" if weekly != "" else (", grade %d" % (grade + 1) if grade > 0 else "")), run_seed],
 		"Result: %s. Nights cleared %d. Total Take %d. Best spin +%d." % [
 			"WON" if phase == Phase.VICTORY else ("lost" if phase == Phase.GAME_OVER else "in progress"), nights_cleared, int(total_take), int(best_spin)], ""]
-	if not combos_fired.is_empty():
-		lines.insert(lines.size() - 1, "Combos: " + ", ".join(combos_fired.keys().map(func(k): return "%s x%d" % [k.replace("_", " "), combos_fired[k]])))
 	lines.append_array(report)
 	lines.append("")
 	lines.append("Money: " + ", ".join(cash_sources().slice(0, 6).map(func(x): return "%s $%d" % [x[0], x[1]])))
-	lines.append("Top chips: " + ", ".join(top_contributors(5).map(func(x): return "%s +%d" % [Content.CHIPS[x[0]].name, x[1]])))
+	lines.append("Top chips: " + ", ".join(top_contributors(5).map(func(x): return "%s +%d" % [item_title(x[0]), x[1]])))
 	lines.append("Felt at the end: " + ", ".join(felt.perm_chips().map(func(c): return "%s x%d on %s" % [Content.CHIPS[c.kind].name, c.value, c.bet])))
 	lines.append("House Rules: " + (", ".join(felt.house_rules.map(func(r): return Content.HOUSE_RULES[r].name)) if not felt.house_rules.is_empty() else "none"))
 	return "\n".join(lines)
@@ -923,7 +1145,7 @@ func spin_breakdown(res: Dictionary) -> Dictionary:
 	var by := {}
 	for e in res.events:
 		if e.kind in ["win", "bonus"]:
-			var k: String = "Bets" if e.get("chip", "") == "bet" else (Content.CHIPS[e.chip].name if Content.CHIPS.has(e.get("chip", "")) else e.label.capitalize())
+			var k: String = "Bets" if e.get("chip", "") == "bet" else (Content.CHIPS[e.chip].name if Content.CHIPS.has(e.get("chip", "")) else (Balls.spec(res.get("ball", {}).get("kind", "ivory")).name if e.get("chip", "") == "ball" else e.label.capitalize()))
 			by[k] = by.get(k, 0.0) + e.amount
 	var parts := []
 	var keys: Array = by.keys()
@@ -936,9 +1158,16 @@ func spin_breakdown(res: Dictionary) -> Dictionary:
 	return {"take": int(res.take), "pocket": felt.board.label(res.pocket), "parts": parts.slice(0, 7)}
 
 
-## Chip kinds that scored the most this run: [[kind, take], ...], biggest first.
+## A chip's or a ball's name, for summaries.
+static func item_title(id: String) -> String:
+	if Content.CHIPS.has(id):
+		return Content.CHIPS[id].name
+	return Content.BALLS.get(id, {}).get("name", id)
+
+
+## Chip kinds (and balls) that scored the most this run: [[kind, take], ...], biggest first.
 func top_contributors(n: int = 3) -> Array:
-	var ks: Array = contrib.keys().filter(func(k): return k != "bet")
+	var ks: Array = contrib.keys().filter(func(k): return k != "bet" and (Content.CHIPS.has(k) or Content.BALLS.has(k)))
 	ks.sort_custom(func(a, b): return contrib[a] > contrib[b])
 	var out := []
 	for k in ks.slice(0, n):
@@ -1027,7 +1256,7 @@ func _opening_offer(chips_only: bool = false) -> Array:
 		for k in Content.CHIPS:
 			if chips_only and (k == "perm" or (Content.CHIPS[k].get("zero_only", false) and felt.board.zeros.is_empty())):
 				continue
-			if (k in unlocked or k == "perm") and d in Content.tags_of(k):
+			if (k in unlocked or k == "perm") and d in Content.tags_of(k) and (not chips_only or not felt_full() or owns_kind(k)):
 				pool.append(k)
 		if not chips_only:
 			for k in Content.HOUSE_RULES:

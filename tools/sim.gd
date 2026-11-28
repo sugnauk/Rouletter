@@ -3,6 +3,8 @@ extends SceneTree
 ##   all    -> bot plays with every unlock (default: starting pool only)
 ##   act=2  -> Act II runs (8 nights, ending at the Owner)
 ##   grade=N -> marker grade N (1-9, difficulty ladder)
+##   bot=smart -> a bot that builds a team: levels chips it owns, prefers chips that play off
+##               the ones it has (same family, or chips that feed other chips), skips the rest
 ##   report  -> also print item, Enforcer, condition and "where runs end" tables (docs/balance_report.md)
 ## Prints clear rates per table for each wheel, using a simple greedy bot.
 
@@ -18,6 +20,9 @@ const Wheels := preload("res://core/wheels.gd")
 const Resolver := preload("res://core/resolver.gd")
 const RunState := preload("res://core/run_state.gd")
 const Profile := preload("res://core/profile.gd")
+const Preview := preload("res://core/preview.gd")
+
+var smart := false
 
 
 func _initialize() -> void:
@@ -34,6 +39,8 @@ func _initialize() -> void:
 			runs = int(a.substr(5))
 		elif a == "all":
 			all = true
+		elif a == "bot=smart":
+			smart = true
 		elif a.begins_with("act="):
 			acts = int(a.substr(4))
 		elif a.begins_with("wheel="):
@@ -49,7 +56,7 @@ func _initialize() -> void:
 		var f = preload("res://core/felt_state.gd").new(id)
 		f.add_chip("bet", "RED", 2)
 		print("  %-12s pockets %2d  even-money EV/unit %+.4f" % [id, f.board.pockets.size(), Resolver.expected_value(f).net / 2.0])
-	print("== Bot runs (%d per wheel, %s pool) ==" % [runs, "full" if all else "starting"])
+	print("== Bot runs (%d per wheel, %s pool, %s bot) ==" % [runs, "full" if all else "starting", "smart" if smart else "greedy"])
 	for id in Wheels.ORDER:
 		if only == "" or id == only:
 			sim_wheel(id, runs, unlocks, acts, grade)
@@ -111,7 +118,12 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 					else:
 						_bump(cond, run.table.get("condition", ""), 0)
 				if not run.table_offer.is_empty():
-					run.take_table_offer(0)
+					var best := 0
+					if smart:
+						for i in range(run.table_offer.size()):
+							if synergy_score(run, run.table_offer[i].id) > synergy_score(run, run.table_offer[best].id):
+								best = i
+					run.take_table_offer(best)
 				bot_bet(run)
 				var boss_now: String = run.table.enforcer if run.table.boss else ""
 				var cond_now: String = run.table.get("condition", "")
@@ -210,6 +222,10 @@ func place_inventory(run) -> void:
 		guard += 1
 		var item: Dictionary = run.inventory[0]
 		var key := ""
+		if smart:   # the square where it adds the most, given everything already on the felt
+			var bk: Array = best_key(run, item.kind, item.get("flaw", ""))
+			if bk[0] != "" and run.place_chip(0, bk[0]):
+				continue
 		# Spreading chips over more numbers beat stacking twins in the sim (steadier Take), so
 		# the bot only levels up when it has run out of fresh numbers.
 		if run.felt.perm_chips().size() >= run.felt.board.numbers:
@@ -255,17 +271,114 @@ func place_inventory(run) -> void:
 			run.inventory.remove_at(0)
 
 
+## How well an item fits the build: levels a chip you own (3); shares a family (tag) with chips
+## you own (1 per chip); a chip that feeds other chips (Echo, Spotlight, Crescendo...) once you
+## have a few (2).
+const FEEDERS := ["echo", "ledger", "relay", "fuse", "conductor", "ivory_tower", "spotlight", "crescendo", "block_party", "true_colours", "amplifier", "collector", "kingmaker", "ace", "crown"]
+
+
+## The smart bot's eye: the square where a chip of `kind` adds the most expected Take to the felt
+## as it stands (with the last bet layout), among the squares of chips you own, their wheel
+## neighbours, and a handful of others. [key, gain].
+func best_key(run, kind: String, flaw: String = "") -> Array:
+	var B = run.felt.board
+	var cands := {}
+	for c in run.felt.perm_chips():
+		cands[c.bet] = true
+		if Board.is_straight(c.bet):
+			var n: int = Board.straight_number(c.bet)
+			var i: int = B.order.find(n)
+			for d in [-2, -1, 1, 2]:
+				cands[Board.straight_key(B.order[posmod(i + d, B.order.size())])] = true
+	var keys: Array = B.all_bet_keys()
+	var start: int = (run.night * 7 + run.felt.next_id * 13) % keys.size()
+	var extra := 0
+	for j in range(keys.size()):
+		if extra >= 8:
+			break
+		var k: String = keys[(start + j * 11) % keys.size()]
+		if run.can_place_chip(kind, k) and not cands.has(k):
+			cands[k] = true
+			extra += 1
+	var base_f = Preview.with_layout(run.felt, run.last_bets)
+	var base: float = Resolver.expected_value(base_f).take
+	var best := ""
+	var gain := -1.0
+	for k in cands:
+		if not run.can_place_chip(kind, k) or (run.felt_full() and not run.twin_on(kind, k, flaw)):
+			continue
+		var f = base_f.copy()
+		var tw = null
+		for c in f.chips_on(k):
+			if not c.is_bet() and c.kind == kind and c.flaw == flaw:
+				tw = c
+		if tw != null:
+			tw.value += 1
+			tw.copies += 1
+		else:
+			f.add_chip(kind, k, 1, flaw)
+		var g: float = Resolver.expected_value(f).take - base
+		if g > gain:
+			gain = g
+			best = k
+	return [best, gain]
+
+
+func synergy_score(run, id: String) -> int:
+	var sc := 0
+	if Content.CHIPS.has(id) and run.owns_kind(id):
+		sc += 3
+	var tags: Array = Content.tags_of(id).filter(func(t): return t != "easy")
+	for c in run.felt.perm_chips():
+		if c.kind != id and Content.tags_of(c.kind).any(func(t): return t in tags):
+			sc += 1
+	if id in FEEDERS and run.slots_used() >= 2:
+		sc += 2
+	return sc
+
+
+## Where the bot puts a new ball (over an Ivory one, else the plainest) or an engraving (on
+## the fanciest ball without one).
+func bot_bag_slot(run) -> int:
+	var Balls = load("res://core/balls.gd")
+	var pb: Dictionary = run.pending_ball()
+	var best := 0
+	if pb.type == "ball":
+		for i in range(run.balls.size()):
+			if Balls.fanciness(run.balls[i]) < Balls.fanciness(run.balls[best]):
+				best = i
+		return best
+	best = -1
+	for i in range(run.balls.size()):
+		if run.balls[i].get("eng", "") == "" and (best < 0 or Balls.fanciness(run.balls[i]) > Balls.fanciness(run.balls[best])):
+			best = i
+	return best if best >= 0 else 0
+
+
 ## Cash items first (chips, upgrades), Dealer perks with spare Take, then House Rules only if
 ## the Pit Boss's price leaves a healthy stack; never borrow.
 func bot_shop(run) -> void:
 	var order := []
-	for t in ["chip", "upgrade", "voucher", "favour", "rule"]:
+	for t in ["chip", "upgrade", "ball", "engraving", "voucher", "favour", "rule"]:
 		for i in range(run.shop.stock.size()):
 			if run.shop.stock[i].type == t:
 				order.append(i)
+	if smart:   # the most expected Take per dollar first (chips judged on their best square)
+		var val := {}
+		for i in order:
+			var it: Dictionary = run.shop.stock[i]
+			if it.type == "chip" and not it.sold and run.buy_block(i) == "":
+				val[i] = best_key(run, it.id, it.get("flaw", ""))[1] / maxf(1.0, run.price_of(it))
+			else:
+				val[i] = 0.05 * synergy_score(run, it.id)
+		order.sort_custom(func(a, b): return val[a] > val[b])
 	for i in order:
 		var item: Dictionary = run.shop.stock[i]
-		if item.sold or not run.can_afford(item):
+		if item.sold or not run.can_afford(item) or run.buy_block(i) != "":
+			continue
+		# The smart bot keeps its felt for a build: once it has a few chips, it only buys chips
+		# and rules that level what it owns or play off what it has.
+		if smart and item.type == "chip" and best_key(run, item.id, item.get("flaw", ""))[1] <= 0.01:
 			continue
 		if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 6:
 			continue
@@ -281,6 +394,8 @@ func bot_shop(run) -> void:
 					if c.bet in t:
 						pick = c.bet
 				run.apply_upgrade(pick)
+			if not run.pending_ball().is_empty():
+				run.apply_ball(bot_bag_slot(run))
 	if run.cash >= run.stack_price() + 4:
 		run.buy_stack()
 	place_inventory(run)

@@ -10,7 +10,9 @@ const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
 ## Take target of each night's first table (nights 5-8 are Act II only).
-const NIGHT_BASE := [9, 32, 112, 310, 380, 520, 690, 895]
+## Payments climb about x2 a night, all run (a good Act I scores a couple of thousand in all; the
+## Owner asks ~2,600). Builds that compound (levelled multipliers, growth chips) outgrow them.
+const NIGHT_BASE := [8, 17, 38, 82, 165, 330, 660, 1320]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
@@ -44,7 +46,7 @@ const SELL_SHARE := 0.5
 ##   "stack" - betting chips docked from your stack at the next table
 const VENDORS := {
 	"cashier": {"job": "deepen your build", "name": "Cashier", "currency": "cash", "unlock": 0,
-		"blurb": "Chips and felt work. Cash only, fair prices. Trades in a placed chip for a related one ($3).", "desc": "Chips and felt work for cash.",
+		"blurb": "Chips and felt work. Cash only, fair prices.", "desc": "Chips and felt work for cash.",
 		"note": "The casino cage: the one window that deals in money."},
 	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "stack", "unlock": 0,
 		"blurb": "Sells House Rules for chips off your next stack. Every rule you own raises his price.", "desc": "House Rules, paid in chips off your next stack.",
@@ -55,6 +57,9 @@ const VENDORS := {
 	"dealer": {"job": "invest in the run", "name": "Dealer", "currency": "take", "unlock": 0,
 		"blurb": "Trades favours for spare Take: whatever you scored past the payment.", "desc": "Favours and vouchers, paid in spare Take.",
 		"note": "Croupiers trade in tokes and favours; here the currency is your surplus."},
+	"ballmaker": {"job": "the balls you throw", "name": "Ballmaker", "currency": "cash", "unlock": 0,
+		"blurb": "Sells balls for your bag and engraves the ones you have.", "desc": "Balls for your bag, and engravings for them.",
+		"note": "A croupier's balls are matched and weighed; his are made to misbehave."},
 	"fence": {"job": "cheap gambles", "name": "Fence", "currency": "cash", "unlock": 2,
 		"blurb": "Chips at half price. They fell off a truck, and every one has a flaw.", "desc": "A Cage window selling chips at half price. Every one is cracked, hot or sticky.",
 		"note": "Stolen or doctored chips: cheap, but never quite right."},
@@ -75,6 +80,8 @@ const VOUCHERS := {
 		"desc": "+$2 per table cleared, all run."},
 	"vip_rack": {"name": "VIP Rack", "icon": "call_bets", "price": 12,
 		"desc": "+1 House Rule slot, all run."},
+	"wide_felt": {"name": "Wide Felt", "icon": "perm", "price": 14,
+		"desc": "+1 felt slot for chips, all run."},
 	"patience": {"name": "Patience", "icon": "spin", "price": 16,
 		"desc": "+1 spin at every table, all run."},
 	"house_credit": {"name": "House Credit", "icon": "loan", "price": 12,
@@ -83,7 +90,7 @@ const VOUCHERS := {
 const FAT_STACK := 8
 const HEAD_START := 0.2
 const COMP_CARD_CASH := 2
-const ENDLESS_GROWTH := 1.3               ## endless mode: each night past 8 asks this much more
+const ENDLESS_GROWTH := 2.0               ## endless mode: each night past 8 asks this much more
 const LOANS := [{"cash": 5, "pct": 0.15}, {"cash": 10, "pct": 0.35}]
 ## Flaws on the Fence's chips (`short` is the badge on the token).
 const FLAWS := {
@@ -97,6 +104,113 @@ const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: th
 const PIT_BOSS_STEP := 2                  ## +chips per House Rule already owned
 const MIN_STACK := 10                     ## the Pit Boss never leaves you fewer betting chips than this
 
+# --- The Ball Bag ----------------------------------------------------------------------------
+## You own a bag of balls (run.balls). Each table the bag is shuffled and thrown in order, one
+## ball per spin. Every ball lands with a fair roll: no ball steers where it goes. A ball either
+## changes what its throw pays ("payout") or lights more pockets ("multi"): each extra pocket
+## scores the whole felt again, as if it were its own throw, at a share. See core/balls.gd.
+## `share`: the landing pocket's share (multi balls that split); `extra`: the extra pockets' share.
+## `unlock`: Marker cost in the Pawn Shop (0 = from the first run).
+const BALLS := {
+	"ivory": {"icon": "ball:ivory", "name": "Ivory Ball", "family": "plain", "price": 0, "rarity": "common", "unlock": 0,
+		"desc": "A plain ball. Pays the felt as it lies."},
+	"lucky": {"icon": "ball:lucky", "name": "Lucky Ball", "family": "payout", "price": 4, "rarity": "common", "unlock": 0,
+		"desc": "+$2 on every throw, hit or miss."},
+	"bouncing": {"icon": "ball:bouncing", "name": "Bouncing Ball", "family": "multi", "price": 5, "rarity": "common", "unlock": 0, "extra": 1.0 / 3.0,
+		"desc": "Hops into a wheel neighbour, which scores a third."},
+	"comet": {"icon": "ball:comet", "name": "Comet Ball", "family": "multi", "price": 5, "rarity": "common", "unlock": 0, "extra": 0.25,
+		"desc": "Its tail: the 2 pockets it rolled through score a quarter."},
+	"twin_balls": {"icon": "ball:twin_balls", "name": "Twin Balls", "family": "multi", "price": 6, "rarity": "uncommon", "unlock": 0, "share": 0.6, "extra": 0.6,
+		"desc": "Two balls at once: two random pockets, each scores 60%."},
+	"cue": {"icon": "ball:cue", "name": "Cue Ball", "family": "multi", "price": 6, "rarity": "uncommon", "unlock": 0, "extra": 0.5,
+		"desc": "The pocket straight across the wheel scores at half."},
+	"mirror_ball": {"icon": "ball:mirror_ball", "name": "Mirror Ball", "family": "multi", "price": 6, "rarity": "uncommon", "unlock": 0, "extra": 0.5,
+		"desc": "Its mirror number (37 minus it) scores at half."},
+	"piggy": {"icon": "ball:piggy", "name": "Piggy Ball", "family": "payout", "price": 6, "rarity": "uncommon", "unlock": 0,
+		"desc": "Each miss saves $2 in it. Its next hit pays it all out."},
+	"triplets": {"icon": "ball:triplets", "name": "Triplets", "family": "multi", "price": 7, "rarity": "uncommon", "unlock": 2, "share": 0.4, "extra": 0.4,
+		"desc": "Three balls at once: three random pockets, 40% each."},
+	"gold": {"icon": "ball:gold", "name": "Gold Ball", "family": "payout", "price": 9, "rarity": "rare", "unlock": 0,
+		"desc": "Its throw's Take x1.5."},
+	"glass": {"icon": "ball:glass", "name": "Glass Ball", "family": "payout", "price": 9, "rarity": "rare", "unlock": 0,
+		"desc": "Take x3. Shatters after 3 hits (then Ivory, +$5)."},
+	"avalanche": {"icon": "ball:avalanche", "name": "Avalanche Ball", "family": "payout", "price": 8, "rarity": "rare", "unlock": 2,
+		"desc": "+25% Take for each throw already made at this table."},
+	"rubber": {"icon": "ball:rubber", "name": "Rubber Ball", "family": "multi", "price": 9, "rarity": "rare", "unlock": 2, "extra": 0.25,
+		"desc": "Bounces twice: the 2 pockets it hits score a quarter."},
+	"ripple": {"icon": "ball:ripple", "name": "Ripple Ball", "family": "multi", "price": 8, "rarity": "rare", "unlock": 2, "extra": 0.25,
+		"desc": "Neighbours score a quarter, the next two out an eighth."},
+	"prism": {"icon": "ball:prism", "name": "Prism Ball", "family": "multi", "price": 9, "rarity": "rare", "unlock": 3, "extra": 0.25,
+		"desc": "The nearest red and black pockets score a quarter."},
+	"chain": {"icon": "ball:chain", "name": "Chain Ball", "family": "multi", "price": 8, "rarity": "rare", "unlock": 3, "extra": 0.5,
+		"desc": "A hit lights the next pocket at half, then a quarter..."},
+	"scatter": {"icon": "ball:scatter", "name": "Scatter Ball", "family": "multi", "price": 8, "rarity": "rare", "unlock": 3, "share": 0.25, "extra": 0.25,
+		"desc": "Bursts into 5 pellets: 5 random pockets, 25% each."},
+	"thief": {"icon": "ball:thief", "name": "Thief Ball", "family": "payout", "price": 8, "rarity": "rare", "unlock": 3,
+		"desc": "Its throw slips past the Enforcer's twist."},
+	"ghost": {"icon": "ball:ghost", "name": "Ghost Ball", "family": "multi", "price": 8, "rarity": "rare", "unlock": 4, "extra": 1.0,
+		"desc": "On a miss, it rolls again once a table, in full."},
+	"popcorn": {"icon": "ball:popcorn", "name": "Popcorn Ball", "family": "multi", "price": 11, "rarity": "legendary", "unlock": 4, "extra": 0.5,
+		"desc": "Every hit pops a mini ball (at half), up to 3 pops."},
+	"firework": {"icon": "ball:firework", "name": "Firework Ball", "family": "multi", "price": 11, "rarity": "legendary", "unlock": 5, "extra": 0.25,
+		"desc": "Bursts: 3 more numbers in its dozen score a quarter."},
+	"bomb": {"icon": "ball:bomb", "name": "Bomb Ball", "family": "multi", "price": 11, "rarity": "legendary", "unlock": 5, "extra": 0.5,
+		"desc": "Both neighbours score half; losing bets lose double."},
+}
+const BAG_SIZE := 6                     ## balls in a new bag (all Ivory)
+const BAG_MAX := 8                      ## a bag holds up to this many
+const BALL_RARITY_WEIGHT := {"common": 6, "uncommon": 4, "rare": 2, "legendary": 1}
+const GLASS_HITS := 3
+const GLASS_SHARDS := 5
+const PIGGY_SAVE := 2
+const LUCKY_BALL_CASH := 2
+const CHAIN_MAX := 5
+const POPCORN_MAX := 3
+const FIREWORK_COUNT := 3
+const SNOWBALL_STEP := 0.25
+## Engravings: the croupier's craft and gamblers' superstition. One per ball.
+const ENGRAVINGS := {
+	"number": {"name": "Engraved Number", "price": 5,
+		"desc": "A number is cut into it: landing there, Take x3."},
+	"seven": {"name": "Lucky Seven", "price": 4,
+		"desc": "Landing on 7, 17 or 27: +15 Take."},
+	"red_lacquer": {"name": "Red Lacquer", "price": 4,
+		"desc": "On red: Take x1.5. On black: x0.75."},
+	"black_lacquer": {"name": "Black Lacquer", "price": 4,
+		"desc": "On black: Take x1.5. On red: x0.75."},
+	"chalk": {"name": "Chalk Mark", "price": 4,
+		"desc": "Chalks where it lands: a later throw near it, +8 Take."},
+	"rabbit": {"name": "Rabbit's Foot", "price": 5,
+		"desc": "A wheel neighbour of your straight bet pays half."},
+	"horseshoe": {"name": "Horseshoe", "price": 5,
+		"desc": "Its first miss at each table: +1 ball."},
+	"crest": {"name": "House Crest", "price": 4,
+		"desc": "+$1 for each bet its throw wins."},
+	"kiss": {"name": "Kissed for Luck", "price": 5,
+		"desc": "Take x1.25 (x1.5 if it's the table's first throw)."},
+	"oiled": {"name": "Oiled", "price": 5,
+		"desc": "On a miss it rolls on into a neighbour (once a table)."},
+	"seam": {"name": "Split Seam", "price": 6,
+		"desc": "Splits once a table: a random pocket scores at half."},
+	"weighted": {"name": "Weighted", "price": 3,
+		"desc": "The Enforcers can't touch it."},
+}
+const SEVENS := [7, 17, 27]
+const SEVEN_BONUS := 15.0
+const NUMBER_MULT := 3.0
+const LACQUER_UP := 1.5
+const LACQUER_DOWN := 0.75
+const CHALK_BONUS := 8.0
+const CHALK_RANGE := 2
+const RABBIT_SHARE := 0.5
+const KISS_MULT := 1.25
+const KISS_FIRST := 1.5
+const SEAM_SHARE := 0.5
+const BALLMAKER_BALLS := 1
+const BALLMAKER_ENGRAVINGS := 2
+const JUGGLE_SHARE := 0.5               ## The Juggler: extra pockets score half
+const COLLECTOR_TAKES := 2              ## The Collector holds your best balls as a deposit
+
 # --- Effect numbers -------------------------------------------------------------------
 const LINK_SHARE := 0.25
 const RED_STREAK_STEP := 0.10
@@ -107,7 +221,9 @@ const SIGNATURE_RANGE := 3
 const SIGNATURE_BONUS := 0.5
 const ZERO_TAX := 0.10
 const BRIDGE_PER_NUMBER := 1.0            ## Bridge: +Take per number its bet covers
-const KINGMAKER_MULT := 1.5               ## Kingmaker: the spin's Take x1.5 when it hits
+const KINGMAKER_MULT := 1.5               ## Kingmaker: the spin's Take x1.5 when it hits, x1.5 more per level
+const ACE_MULT := 2.0                     ## Ace of Spades: x2 when it hits...
+const ACE_PER_LEVEL := 1.75               ## ...and x1.75 more per level
 const MOMENTUM_STEP := 0.25               ## Momentum: +25% per scoring spin in a row
 
 # --- Meta ------------------------------------------------------------------------------
@@ -144,13 +260,13 @@ const CHIPS := {
 	"compounding": {"name": "Compounding", "desc": "+1 level every spin.", "per": "stack",
 		"price": 6, "unlock": 0,
 		"note": "'Let it ride' on a bet nobody ever collects."},
-	"croupier": {"name": "Croupier", "desc": "Hit: +1 Take per losing betting chip.",
+	"croupier": {"name": "Croupier", "desc": "Hit: +1 Take per betting chip you lost that spin.", "per": "level",
 		"price": 5, "unlock": 0,
 		"note": "The rake sweeping the losers off the layout, paid to you."},
 	"wildcard_zero": {"name": "Wildcard Zero", "desc": "Zero hits: outside bets push, +6 Take.", "per": "stack", "more": "Outside bets get their chips back instead of losing.",
 		"price": 6, "unlock": 0, "zero_only": true,
 		"note": "Targets the green pockets, the literal source of the house edge."},
-	"mint": {"name": "Mint", "desc": "+$1 every spin, hit or miss.",
+	"mint": {"name": "Mint", "desc": "+$1 every spin, hit or miss.", "per": "level",
 		"price": 5, "unlock": 0,
 		"note": "A comp from the pit for staying at the table."},
 	"respin": {"name": "Respin", "desc": "Hit: +1 spin at this table.", "per": "stack",
@@ -159,16 +275,16 @@ const CHIPS := {
 	"ledger": {"name": "Ledger", "desc": "Hit: chips next to it gain a level.", "per": "stack",
 		"price": 6, "unlock": 2,
 		"note": "Growth spreads along felt neighbours, the same geometry splits and corners use."},
-	"collector": {"name": "Collector", "desc": "Hit: +1 Take per level in its dozen and column.", "per": "stack", "more": "Counts your other chips' levels.",
+	"collector": {"name": "Collector", "desc": "Hit: +1 Take per level of chips in its dozen or column.", "per": "stack", "more": "Counts your other chips on single numbers that share its dozen or its column.",
 		"price": 6, "unlock": 2,
 		"note": "Pays off roulette's own groupings when you crowd them."},
-	"bridge": {"name": "Bridge", "desc": "Hit: +1 Take per number it covers.",
+	"bridge": {"name": "Bridge", "desc": "Hit: +1 Take per number its bet covers.", "per": "level",
 		"price": 5, "unlock": 0, "line_only": true,
 		"note": "Lives on the felt's lines, the inside bets only a roulette layout has."},
 	"mirror": {"name": "Mirror", "desc": "Also scores when its mirror number hits.", "more": "Mirror = the same distance from the far end (1 and 36, 2 and 35...).",
 		"price": 6, "unlock": 0,
 		"note": "Uses the numbering of the layout itself: every number has a twin at the other end."},
-	"porch_light": {"name": "Porch Light", "desc": "A wheel neighbour hits: scores half.",
+	"porch_light": {"name": "Porch Light", "desc": "Ball lands next to it on the wheel: pays half its odds.",
 		"price": 6, "unlock": 0,
 		"note": "Rewards the wheel's physical order, not the felt's: the 'neighbours' gamblers chase."},
 	"black_cat": {"name": "Black Cat", "desc": "Any black number hits: +2 Take.", "per": "level",
@@ -186,7 +302,7 @@ const CHIPS := {
 	"red_herring": {"name": "Red Herring", "desc": "Any red number hits: +2 Take.", "per": "level",
 		"price": 5, "unlock": 0,
 		"note": "The Black Cat's cousin, for the other colour."},
-	"jar": {"name": "Jackpot Jar", "desc": "Grows each miss. Hit: pays, then empties.", "per": "stack", "more": "Empties back to one level per chip stacked.",
+	"jar": {"name": "Jackpot Jar", "desc": "Grows a level each miss. Hit: pays at that level, resets.", "per": "stack", "more": "Resets to one level per chip stacked.",
 		"price": 6, "unlock": 0,
 		"note": "Saving up for the one big night."},
 	"hedge": {"name": "Hedge", "desc": "Pays nothing on a hit. Each miss: +2 Take.", "per": "level", "more": "Insurance, not a bet: it never pays its box's odds.",
@@ -198,10 +314,10 @@ const CHIPS := {
 	"echo": {"name": "Echo", "desc": "Hit: all your other chips gain a level.", "per": "stack",
 		"price": 9, "unlock": 3,
 		"note": "One hit that ripples across the whole felt."},
-	"ace": {"name": "Ace of Spades", "desc": "Hit: the spin's Take x2.", "more": "Each chip stacked multiplies again; other levels add +0.5.",
+	"ace": {"name": "Ace of Spades", "desc": "Hit: the spin's Take x2, x1.75 more per level.", "more": "Levels compound: level 3 is x2 x1.75 x1.75 = x6.1.",
 		"price": 9, "unlock": 3, "black_only": true,
 		"note": "The death card of the deck, dealt onto roulette's black squares."},
-	"tip_jar": {"name": "Tip Jar", "desc": "+$1 per losing betting chip (max $5).", "more": "Up to $5 a spin, per level.",
+	"tip_jar": {"name": "Tip Jar", "desc": "+$1 per betting chip you lose (max $5 a spin).", "more": "The cap rises by $5 per level.",
 		"price": 5, "unlock": 0,
 		"note": "The croupier's tip box, emptied into your pocket."},
 	"green_thumb": {"name": "Green Thumb", "desc": "Any zero hits: grows a level.", "per": "stack",
@@ -213,7 +329,7 @@ const CHIPS := {
 	"sentinel": {"name": "Sentinel", "desc": "Any zero hits: +8 Take.", "per": "level",
 		"price": 5, "unlock": 0, "zero_only": true,
 		"note": "Guards the green pockets, where the house edge lives."},
-	"crown": {"name": "Column Crown", "desc": "Its column hits: the spin's Take x1.25.", "more": "Each chip stacked multiplies again; other levels add +0.25.",
+	"crown": {"name": "Column Crown", "desc": "Its column hits: Take x1.25 per level.", "more": "Levels compound: level 4 is x1.25^4 = x2.4.",
 		"price": 7, "unlock": 2, "column_only": true,
 		"note": "Turns one of the long 2:1 boxes into a multiplier."},
 	# Box chips: sit on the outside boxes, hit about half the time (or a third), pay small. The
@@ -237,13 +353,13 @@ const CHIPS := {
 	"keystone": {"name": "Keystone", "desc": "Hit: +4 Take per chip stacked on it.", "per": "stack",
 		"price": 6, "unlock": 0,
 		"note": "The tall stack in the middle of the layout: the more you pile on, the more it holds up."},
-	"tall_stack": {"name": "Tall Stack", "desc": "+1 Take a spin per level of your tallest chip.",
+	"tall_stack": {"name": "Tall Stack", "desc": "Every spin: +1 Take per level of your highest chip.",
 		"price": 6, "unlock": 0,
 		"note": "Pays for the one towering pile every table regular builds."},
 	"wind_up": {"name": "Wind-Up", "desc": "Grows a level every time you earn a respin.", "per": "stack",
 		"price": 6, "unlock": 0,
 		"note": "Every extra ball winds the spring a little tighter."},
-	"ivory_tower": {"name": "Ivory Tower", "desc": "Any hit: your tallest chip scores half too.",
+	"ivory_tower": {"name": "Ivory Tower", "desc": "Any bet wins: your highest-level chip pays half too.",
 		"more": "Half its own bet's pay, on top of whatever else hit.",
 		"price": 9, "unlock": 0,
 		"note": "The tallest stack on the felt, paid every time anything lands."},
@@ -271,7 +387,7 @@ const CHIPS := {
 	"piggy_bank": {"name": "Piggy Bank", "desc": "+$1 every spin it misses.", "per": "level",
 		"price": 5, "unlock": 0, "trigger": {"on": "miss", "cash": 1},
 		"note": "Saves a coin every time you lose."},
-	"clover": {"name": "Four-Leaf Clover", "desc": "Ball within 3 wheel pockets: +2 Take.", "per": "level",
+	"clover": {"name": "Four-Leaf Clover", "desc": "Ball within 3 pockets of it on the wheel: +2 Take.", "per": "level",
 		"price": 6, "unlock": 0, "trigger": {"on": "wheel", "arg": 3, "take": 2.0},
 		"note": "Luck spread wide around one pocket of the wheel."},
 	"doorbell": {"name": "Doorbell", "desc": "A grid neighbour hits: +3 Take.", "per": "level",
@@ -295,7 +411,7 @@ const CHIPS := {
 	"seventh_heaven": {"name": "Seventh Heaven", "desc": "A number with a 7 in it hits: +4 Take.", "per": "level",
 		"price": 5, "unlock": 0, "trigger": {"on": "set", "arg": [7, 17, 27], "take": 4.0},
 		"note": "For the gambler's favourite digit."},
-	"last_digit": {"name": "Last Digit", "desc": "A number with its last digit hits: +4 Take.", "per": "level",
+	"last_digit": {"name": "Last Digit", "desc": "Another number ending in its digit hits: +4 Take.", "more": "On 17: 7 or 27 pays. Zero never counts.", "per": "level",
 		"price": 5, "unlock": 0, "trigger": {"on": "digit", "take": 4.0},
 		"note": "Matches the last digit, a classic 'finals' bet."},
 	"far_side": {"name": "Far Side", "desc": "Ball lands opposite it on the wheel: +10 Take.", "per": "level",
@@ -317,9 +433,24 @@ const CHIPS := {
 		"price": 9, "unlock": 0, "note": "Strikes up the whole band at once."},
 	"relay": {"name": "Relay", "desc": "Hit: your other number chips score half too.", "more": "Each scores half its straight-up pay.",
 		"price": 8, "unlock": 0, "note": "Passes the win down the line."},
-	"fuse": {"name": "Fuse", "desc": "+2 Take per level your other chips gain.",
+	"fuse": {"name": "Fuse", "desc": "+2 Take for each level your other chips gain.", "per": "level",
 		"price": 7, "unlock": 0, "note": "Growth chips light it; it turns growing into scoring."},
-	"kingmaker": {"name": "Kingmaker", "desc": "Hit: the whole spin's Take x1.5.", "more": "Each chip stacked multiplies again; other levels add +0.5.",
+	# Chips that read the rest of your felt: how strong they are depends on what's around them.
+	"spotlight": {"name": "Spotlight", "desc": "Hit: other chips on its square pay half their odds again.", "per": "stack",
+		"price": 7, "unlock": 0, "note": "Puts the whole square on stage: pile your best chips under it."},
+	"crescendo": {"name": "Crescendo", "desc": "+10% Take per chip of yours that scored this spin.", "per": "level",
+		"more": "Counts each kind of chip once, betting chips not included. Levels compound: the bonus applies once per level.",
+		"price": 8, "unlock": 0, "note": "The band gets louder with every instrument that comes in."},
+	"block_party": {"name": "Block Party", "desc": "+20% Take per chip of yours within 2 wheel pockets.", "per": "level",
+		"more": "Counts your chips on numbers near the ball on the wheel. Levels compound: the bonus applies once per level.",
+		"price": 7, "unlock": 0, "note": "A whole street of neighbours on the wheel, throwing a party when the ball drops in."},
+	"true_colours": {"name": "True Colours", "desc": "All your number chips one colour: Take x1.5 per level.",
+		"more": "Needs two or more chips on red or black numbers, all the same colour (zeros don't count). Levels compound.",
+		"price": 7, "unlock": 0, "note": "Commit to a colour and the colour commits to you."},
+	"amplifier": {"name": "Amplifier", "desc": "Your other box chips pay their bonuses double.", "per": "stack",
+		"more": "Bonuses and cash from chips on columns, dozens and even-money boxes, Hedge included.",
+		"price": 6, "unlock": 0, "box_only": true, "note": "Turns up the volume on the outside boxes."},
+	"kingmaker": {"name": "Kingmaker", "desc": "Hit: the whole spin's Take x1.5 per level.", "more": "Levels compound: level 4 is x1.5^4 = x5.1.",
 		"price": 7, "unlock": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
 }
@@ -328,7 +459,8 @@ const SPECIAL_ON_STRAIGHT := ["magnet", "compounding", "croupier", "wildcard_zer
 ## Rarity: how often something shows up in the Cage (common unless listed) and the frame it gets.
 const RARITY := {
 	"sals_whistle": "legendary", "oros_coin": "legendary", "accountants_book": "legendary", "velvet_rope": "legendary", "klines_watch": "legendary",
-	"conductor": "legendary", "relay": "rare", "fuse": "rare", "crowd_pleaser": "rare", "purist": "rare",
+	"conductor": "legendary", "relay": "rare", "fuse": "rare", "spotlight": "rare", "crescendo": "rare",
+	"block_party": "rare", "true_colours": "rare", "amplifier": "common", "crowd_pleaser": "rare", "purist": "rare",
 	"compounding": "rare", "wildcard_zero": "rare", "respin": "rare", "ledger": "rare", "collector": "rare",
 	"night_owl": "rare", "far_side": "rare", "heart_of_gold": "rare", "golden_goose": "rare", "square_deal": "rare",
 	"ivory_tower": "legendary", "standing_ovation": "legendary", "house_odds": "legendary",
@@ -378,6 +510,12 @@ const COMPED_CASH := 3
 const KING_STEP := 0.5                   ## Kingmaker: +0.5x per level past the first
 const ODDS_STEP := 0.25                  ## Odds Maker: +payout per level on its box
 const KEYSTONE_BONUS := 4.0              ## Keystone: +Take per chip stacked, on a hit
+const CRESCENDO_STEP := 0.1              ## Crescendo: +10% per kind of chip that scored, per level
+const BLOCK_RANGE := 2                   ## Block Party: chips within this many wheel pockets of the ball...
+const BLOCK_STEP := 0.2                  ## ...add +20% each...
+const BLOCK_LEVEL := 0.05                ## ...and +5% more each per level past one
+const TRUE_COLOURS_MULT := 1.5           ## True Colours: all number chips on one colour
+const TRUE_COLOURS_STEP := 0.25
 const TALL_STACK_STEP := 1.0             ## Tall Stack: +Take per level of your tallest chip
 const HIGH_RISE_LEVEL := 5
 
@@ -417,6 +555,8 @@ const TAGS := {
 	"velvet_rope": ["spins"], "klines_watch": ["spins"],
 	"crowd_pleaser": ["multiplier", "numbers"], "purist": ["multiplier", "numbers"], "high_stakes": ["multiplier"],
 	"conductor": ["multiplier"], "relay": ["numbers"], "fuse": ["numbers", "multiplier"],
+	"spotlight": ["numbers", "multiplier"], "crescendo": ["multiplier"], "block_party": ["wheel", "neighbours", "multiplier"],
+	"true_colours": ["numbers", "multiplier"], "amplifier": ["box", "outside", "even"],
 	"outside_connection": ["outside", "numbers"], "inside_track": ["inside", "numbers"],
 	"colour_coded": ["even", "numbers"], "rainy_day": ["cash", "even"],
 	"gold_trim": ["outside", "cash"], "fat_box": ["outside"], "repeat_box": ["outside", "multiplier"], "lucky_colour": ["even"],
@@ -442,6 +582,8 @@ const COUNTERS := {
 	"tempo": {"good": ["even", "outside"], "bad": []},
 	"clock": {"good": ["multiplier", "numbers"], "bad": ["spins"]},
 	"no_repeat": {"good": ["wheel", "neighbours", "numbers"], "bad": []},
+	"juggle": {"good": ["numbers", "multiplier"], "bad": []},
+	"deposit": {"good": ["numbers", "outside", "multiplier"], "bad": []},
 }
 
 ## Table conditions: a twist on ordinary tables from night 2 on, each with visible counterplay.
@@ -479,6 +621,15 @@ const EVENTS := {
 }
 const EVENT_CHANCE := 0.6
 const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each visit
+## Progression: the Cage gets dearer as the run goes on, and spreading chips all over the felt
+## costs more than levelling the ones you have.
+const NIGHT_PRICE_STEP := 1             ## +$ on everything sold for cash, per night after the first
+const CHIP_CROWD := 5                   ## +$1 on chips for every this many permanent chips you own
+const FREE_PICK_TABLES := [0]           ## which tables of a night open with a free pick of 3 chips
+## Felt slots: how many different permanent chips you can have on the felt. Stacking a chip on
+## its twin (levelling it) never takes a slot, so a build is a handful of chips, grown tall.
+const CHIP_SLOTS := 6
+const CHIP_SLOTS_UPSTAIRS := 1          ## +1 slot from Act II (the Floor Above)
 const PERM_CHANCE := 0.15               ## chance a shop chip slot is a plain Permanent
 
 ## Named challenges: handcrafted runs with their own Feat (Act I, base marker).
@@ -514,11 +665,12 @@ const ALMANAC := [
 	["SCORING CHIPS", "CHIPS", ["perm", "magnet", "mirror", "porch_light", "black_cat", "red_herring", "street_light", "wheel_spoke", "hedge", "croupier", "collector", "ledger"]],
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
-	["CHAIN CHIPS", "CHIPS", ["conductor", "relay", "fuse"]],
+	["CHAIN CHIPS", "CHIPS", ["conductor", "relay", "fuse", "spotlight", "crescendo", "block_party", "true_colours", "amplifier"]],
 	["ZERO CHIPS", "CHIPS", ["wildcard_zero", "sentinel", "green_thumb"]],
 	["PATTERN CHIPS", "CHIPS", ["odd_fellow", "even_keel", "low_roller", "penthouse", "prime_time", "square_deal", "teen_idol", "fibonacci", "nickel", "seventh_heaven", "last_digit"]],
 	["WATCH CHIPS", "CHIPS", ["dozen_watch", "pillar", "doorbell", "clover", "far_side", "night_owl", "heart_of_gold"]],
 	["CASH & TIME CHIPS", "CHIPS", ["mint", "penny", "tip_jar", "signpost", "piggy_bank", "golden_goose", "spare_key", "respin"]],
+	["BALLS", "BALLS", ["lucky", "bouncing", "comet", "twin_balls", "cue", "mirror_ball", "piggy", "triplets", "gold", "glass", "avalanche", "rubber", "ripple", "prism", "chain", "scatter", "thief", "ghost", "popcorn", "firework", "bomb"]],
 	["NUMBER UPGRADES", "UPGRADES", ["gilded", "double_felt", "diamond", "magnetized", "twin_square", "link", "spoke", "sweet_spot", "lamp", "cornerstone", "pinned"]],
 	["OUTSIDE UPGRADES", "UPGRADES", ["hot", "silk", "gold_trim", "fat_box", "repeat_box", "lucky_colour"]],
 	["PAYOUT RULES", "HOUSE_RULES", ["split_decision", "corner_office", "sevens", "satin_gloves", "high_society", "black_tie", "thirteen", "veterans"]],
@@ -529,7 +681,7 @@ const ALMANAC := [
 	["SCALING RULES", "HOUSE_RULES", ["crowd_pleaser", "purist", "high_stakes", "high_rise", "encore", "second_wind", "standing_ovation", "house_odds"]],
 	["TROPHIES", "HOUSE_RULES", ["sals_whistle", "oros_coin", "accountants_book", "velvet_rope", "klines_watch"]],
 	["DEALER FAVOURS", "FAVOURS", ["extra_spin", "fat_stack", "head_start"]],
-	["DEALER VOUCHERS", "VOUCHERS", ["comp_card", "vip_rack", "patience", "house_credit"]],
+	["DEALER VOUCHERS", "VOUCHERS", ["comp_card", "vip_rack", "wide_felt", "patience", "house_credit"]],
 ]
 
 
@@ -543,6 +695,8 @@ static func almanac_table(name: String) -> Dictionary:
 			return HOUSE_RULES
 		"FAVOURS":
 			return FAVOURS
+		"BALLS":
+			return BALLS
 	return VOUCHERS
 
 
@@ -551,7 +705,7 @@ static func tags_of(id: String) -> Array:
 
 
 static func rarity_of(id: String) -> String:
-	return RARITY.get(id, "common")
+	return RARITY.get(id, BALLS.get(id, {}).get("rarity", "common"))
 
 # --- Felt upgrades -------------------------------------------------------------------
 ## target: "number" (any pocket) or "outside" (column/dozen)
@@ -737,9 +891,17 @@ const ENFORCERS := {
 		"desc": "No encores: you can't bet on a spot you bet on last spin.",
 		"intro": "The same bet twice? How dreadfully dull. I won't allow it.",
 		"defeat": "At least you were never boring."},
+	"juggler": {"name": "The Juggler", "rule": "juggle", "trophy": "klines_watch",
+		"desc": "Juggles your bag: the order is hidden, reshuffled every throw, and extra pockets score half.",
+		"intro": "Watch the balls, friend. No, the other ones. Keep watching.",
+		"defeat": "You kept your eye on them. Nobody does that."},
+	"collector": {"name": "The Collector", "rule": "deposit", "trophy": "oros_coin",
+		"desc": "Holds your two best balls as a deposit: they're Ivory at this table.",
+		"intro": "Such lovely balls. I'll mind them for you. You'll get them back. Probably.",
+		"defeat": "A deal's a deal. Here. Polish them, they're filthy."},
 	# Act II: the Floor Above (nights 5-7), then the Owner on night 8.
-	"inspector": {"name": "The Inspector", "rule": "no_inside", "trophy": "accountants_book", "act": 2,
-		"desc": "Inside bets are under review: no splits, streets, corners or lines, and those chips don't pay.",
+	"inspector": {"name": "The Inspector", "rule": "no_inside", "trophy": "accountants_book", "act": 2, "bag": "check",
+		"desc": "Inside bets are under review, and so is your fanciest ball: it throws as Ivory.",
 		"intro": "Gaming commission. Routine check. Keep your chips in the middle of the squares, please.",
 		"defeat": "Everything appears to be... in order. How irritating."},
 	"velvet": {"name": "Velvet", "rule": "drain", "trophy": "velvet_rope", "act": 2,

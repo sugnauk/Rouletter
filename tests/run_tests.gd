@@ -14,6 +14,7 @@ const Profile := preload("res://core/profile.gd")
 const Story := preload("res://core/story.gd")
 const Feats := preload("res://core/feats.gd")
 const Preview := preload("res://core/preview.gd")
+const Balls := preload("res://core/balls.gd")
 
 var passed := 0
 var failed := 0
@@ -27,7 +28,8 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_combos", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_breakdown_adds_up", "test_chip_descriptions",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -625,7 +627,7 @@ func test_rarity_and_levels() -> void:
 	check(m.size() == 1 and m[0].value == 2, "twins merge into a level 2 chip")
 	# Levels matter for the specials.
 	var k2 = felt("european", [["kingmaker", "S7", 2], ["perm", "RED", 2]])
-	near(Resolver.resolve_spin(k2, 7).take, (70.0 + 2.0) * 2.0, "level 2 Kingmaker: x2")
+	near(Resolver.resolve_spin(k2, 7).take, (70.0 + 2.0) * 2.25, "level 2 Kingmaker: x1.5 x1.5")
 	var mi = felt("european", [["mint", "S3", 3]])
 	check(Resolver.resolve_spin(mi, 20).cash == 3, "level 3 Mint: +$3")
 	# New content.
@@ -1021,7 +1023,7 @@ func test_refine() -> void:
 func test_table_variety() -> void:
 	# Eight Act I Enforcers, four per run, all different.
 	var act1 := Content.ENFORCERS.keys().filter(func(k): return Content.ENFORCERS[k].get("act", 1) == 1 and not Content.ENFORCERS[k].has("wheel"))
-	check(act1.size() == 8, "eight Act I Enforcers (%d)" % act1.size())
+	check(act1.size() == 10, "ten Act I Enforcers (%d)" % act1.size())
 	var run = new_run()
 	var first4: Array = run.enforcer_order.slice(0, 4)
 	check(first4.all(func(k): return k in act1), "a run meets four Act I Enforcers")
@@ -1079,12 +1081,11 @@ func test_table_variety() -> void:
 	var c6: int = r6.cash
 	r6.spin(17)
 	check(r6.last_result.size() > 0 and r6.phase == RunState.Phase.SHOP, "cleared")
-	# Routes.
-	check(r6.shop.get("routes", []).size() == 2, "a route choice before the High Roller")
-	check(r6.pick_route("back_room") and r6.shop.routes.is_empty(), "pick a route")
+	# No route choice: every table has a fixed number of balls (only purchases add more).
+	check(r6.shop.get("routes", []).is_empty(), "no route choice before the High Roller")
 	r6.inventory = []
 	r6.leave_shop()
-	check(r6.table.spins_left <= 5 and r6.table.route == "back_room", "the Back Room is a short table")
+	check(r6.table.spins_left == Content.SPINS and r6.table.route == "", "the High Roller table has the usual balls")
 	# Events.
 	var r7 = new_run()
 	r7.place_bet("S17", 1)
@@ -1174,7 +1175,7 @@ func test_stacking_twins() -> void:
 	var apart = felt("european", [["bet", "S17", 1], ["kingmaker", "S17", 1], ["kingmaker", "S17", 1]])
 	near(Resolver.resolve_spin(f, 17).take, Resolver.resolve_spin(apart, 17).take, "stacked Kingmakers multiply like two apart (x2.25)")
 	var grown = felt("european", [["bet", "S17", 1], ["kingmaker", "S17", 2]])
-	near(Resolver.resolve_spin(grown, 17).take, (35.0 + 70.0) * 2.0, "a level grown (not stacked) still adds +0.5")
+	near(Resolver.resolve_spin(grown, 17).take, (35.0 + 70.0) * 2.25, "a level grown (not stacked) compounds the same way")
 	# Fixed effects count every stacked chip.
 	var r = felt("european", [["respin", "S5", 2]])
 	r.chips[0].copies = 2
@@ -1229,10 +1230,24 @@ func test_free_chips() -> void:
 	run.table.take = run.table.target
 	run.spin(17)
 	run.leave_shop()
-	check(run.table_offer.size() == 3, "the next table offers a fresh pick")
+	check(run.table_offer.is_empty(), "the High Roller table has no free pick (one a night)")
+	run.table_offer = run._opening_offer(true)
 	run.place_bet("S17", 1)
 	run.spin(5)
 	check(run.table_offer.is_empty(), "spinning passes on the pick")
+	# The Cage gets dearer: +$1 a night, and chips +$1 per 5 permanent chips you own.
+	var pr = new_run()
+	var item := {"type": "chip", "id": "magnet", "price": 6, "currency": "cash", "vendor": "cashier"}
+	check(pr.price_of(item) == 6 + pr.owned_chips() / Content.CHIP_CROWD, "night 1: list price (plus any crowding)")
+	pr.night = 2
+	pr.inventory = []
+	for c in pr.felt.perm_chips():
+		pr.felt.remove(c.id)
+	check(pr.price_of(item) == 8, "night 3: +$2")
+	for i in range(10):
+		pr.felt.add_chip("perm", "S%d" % (i + 1), 1)
+	check(pr.price_of(item) == 10, "ten chips owned: chips +$2 more")
+	check(pr.price_of({"type": "upgrade", "id": "gilded", "price": 6, "currency": "cash"}) == 8, "crowding only marks up chips")
 	var nz = RunState.new()
 	nz.start_run(3, "no_zero", Profile.default_unlocks())
 	check(not nz.table_offer.any(func(o): return Content.CHIPS[o.id].get("zero_only", false)), "no zero chips on a wheel without a zero")
@@ -1262,7 +1277,7 @@ func test_onboarding() -> void:
 	run.night = 1
 	check(run.feature_on("objective") and not run.feature_on("condition"), "side jobs arrive on night 2")
 	run.night = 2
-	check(run.feature_on("condition") and run.feature_on("route") and not run.feature_on("event"), "conditions and routes on night 3")
+	check(run.feature_on("condition") and not run.feature_on("event"), "conditions on night 3")
 	run.night = 3
 	check(run.feature_on("event"), "Cage events on night 4")
 	var vet = RunState.new()
@@ -1504,7 +1519,10 @@ func test_concise_text() -> void:
 	check(Content.place_hint("magnet") == "Goes on any number.", "place hint: plain number chips")
 	check(Content.place_hint("lucky_colour").contains("even-money") and Content.place_hint("gold_trim").contains("column"), "place hint: upgrades")
 	check(Content.place_hint("la_partage") == "", "no place hint for House Rules")
-	check(Content.scale_hint("black_cat") != "" and Content.scale_hint("mint") == "", "scale hints come from data")
+	check(Content.scale_hint("black_cat") != "" and Content.scale_hint("magnet") == "", "scale hints come from data")
+	# Chips whose effect grows with their level say so.
+	for k in ["croupier", "mint", "bridge", "fuse"]:
+		check(Content.scale_hint(k) == "Scales with its level.", "%s says it scales with its level" % k)
 
 
 func test_drag_buy() -> void:
@@ -1752,27 +1770,6 @@ func test_tutorial() -> void:
 	var sk = T.new()
 	sk.finish()
 	check(not sk.active and sk.want() == "", "skipping ends it straight away")
-
-
-func test_combos() -> void:
-	var Syn = load("res://core/synergy.gd")
-	var f = felt("european", [["respin", "S8", 1], ["wind_up", "S3", 1]])
-	check(Syn.active(f).map(func(c): return c.id) == ["encore_chain"], "Respin + Wind-Up is an Encore Chain")
-	check(Syn.active(felt("european", [["respin", "S8", 1]])).is_empty(), "...one part alone isn't")
-	var rs := Resolver.resolve_spin(f, 8)
-	check(Syn.fired(f, rs).size() == 1, "it fires when the Respin hits and Wind-Up grows")
-	check(Syn.fired(f, Resolver.resolve_spin(f, 20)).is_empty(), "...not on a miss")
-	var odds = felt("european", [["odds_maker", "RED", 2]])
-	check(Syn.completes(odds, "even_stevens").map(func(c): return c.id) == ["long_odds"], "an Even Stevens would complete Long Odds")
-	check(Syn.completes(odds, "mint").is_empty(), "...a Mint wouldn't")
-	var hr = felt("european", [["keystone", "S5", 5]])
-	hr.house_rules = ["high_rise"]
-	check(Syn.fired(hr, Resolver.resolve_spin(hr, 5)).map(func(c): return c.id) == ["skyscraper"], "High Rise on a Keystone hit: Skyscraper")
-	check(Syn.parts_text(Syn.COMBOS[0]).contains("Respin or Second Wind"), "combo cards list their parts")
-	for c in Syn.COMBOS:
-		for part in c.parts:
-			for id in part:
-				check(Content.CHIPS.has(id) or Content.HOUSE_RULES.has(id) or Content.UPGRADES.has(id), "combo part %s exists" % id)
 
 
 func test_balance_content() -> void:
@@ -2210,3 +2207,585 @@ func test_pending_upgrade() -> void:
 	run.inventory.append({"kind": "magnet", "value": 1})
 	check(run.place_chip(run.inventory.size() - 1, "S9"), "a rack chip still goes down while an upgrade waits")
 	check(run.apply_upgrade("DOZ3") and run.shop.pending_upgrade == "", "then the upgrade is laid")
+
+
+# --- The Ball Bag -------------------------------------------------------------------------------
+
+## A fresh run whose bag throws slot 0 first (then 1, 2...), with `kind`/`eng` in slot 0.
+func ball_run(kind: String, eng := "", num := -1):
+	var run = new_run()
+	run.balls[0] = Balls.make(kind)
+	run.balls[0].eng = eng
+	run.balls[0].num = num
+	run.table.ball_order = range(run.balls.size())
+	run.table.thrown = 0
+	run.table.target = 99999
+	run.table.base_target = 99999
+	run._ready_ball()
+	return run
+
+
+func _wheel_at(B, p: int, k: int) -> int:
+	return B.order[posmod(B.order.find(p) + k, B.order.size())]
+
+
+func test_ball_bag() -> void:
+	var run = new_run()
+	check(run.balls.size() == Content.BAG_SIZE and run.balls.all(func(b): return b.kind == "ivory"), "a new bag holds six Ivory balls")
+	check(run.table.ball_order.size() == Content.BAG_SIZE, "the bag is dealt for the table")
+	check(run.next_ball().kind == "ivory" and run.felt.ball.is_empty(), "an Ivory ball leaves the felt plain")
+	check(run.upcoming_balls().size() == run.table.spins_left, "the BALLS row has one ball per spin left")
+	# The same seed deals the same order.
+	var a = new_run("european", 9)
+	var b = new_run("european", 9)
+	check(a.table.ball_order == b.table.ball_order, "the bag shuffle is seeded")
+	# Balls never change where the wheel's ball lands.
+	var iv = new_run("european", 5)
+	var bm = new_run("european", 5)
+	for i in range(bm.balls.size()):
+		bm.balls[i] = Balls.make("scatter")
+	bm._ready_ball()
+	var same := true
+	for i in range(5):
+		iv.place_bet("RED", 1)
+		bm.place_bet("RED", 1)
+		var r1: Dictionary = iv.spin()
+		var r2: Dictionary = bm.spin()
+		if r1.is_empty() or r2.is_empty() or r1.pocket != r2.pocket:
+			same = false
+	check(same, "a bag of special balls lands in exactly the pockets a plain bag would")
+	# Every multi ball's landing pocket is the wheel's fair draw: its extra pockets come from a
+	# separate stream, so 5000 landings are uniform.
+	var counts := {}
+	var fr = new_run("european", 77)
+	for i in range(5000):
+		var p: int = fr._draw_pocket()
+		counts[p] = counts.get(p, 0) + 1
+	var lo := 99999
+	var hi := 0
+	for p in counts:
+		lo = mini(lo, counts[p])
+		hi = maxi(hi, counts[p])
+	check(counts.size() == 37 and lo > 80 and hi < 200, "landings stay fair (%d..%d)" % [lo, hi])
+	# Saves keep the bag; old saves get an Ivory bag.
+	var sv = ball_run("gold", "chalk")
+	var d: Dictionary = sv.to_dict()
+	var ld = RunState.new()
+	check(ld.from_dict(d) and ld.balls[0].kind == "gold" and ld.balls[0].eng == "chalk", "a save keeps the bag")
+	var old: Dictionary = d.duplicate(true)
+	old.version = 3
+	old.erase("balls")
+	var lo2 = RunState.new()
+	check(lo2.from_dict(old) and lo2.balls.size() == Content.BAG_SIZE and lo2.balls[0].kind == "ivory", "an old save gets a bag of Ivory balls")
+	for k in Content.BALLS:
+		check(Content.BALLS[k].desc.length() <= 60, "ball %s is concise" % k)
+	for k in Content.ENGRAVINGS:
+		check(Content.ENGRAVINGS[k].desc.length() <= 60, "engraving %s is concise" % k)
+
+
+func test_payout_balls() -> void:
+	# Gold: x1.5. A 10-chip red bet on red 1 pays 10 plain, 15 with gold.
+	var g = ball_run("gold")
+	g.place_bet("RED", 10)
+	check(g.spin(1).take == 15.0, "Gold Ball: Take x1.5")
+	# Glass: x3, shatters after its third hit into Ivory, +$5.
+	var gl = ball_run("glass")
+	var cash0: int = gl.cash
+	for i in range(3):
+		gl.table.ball_order = [0, 1, 2, 3, 4, 5]
+		gl.table.thrown = 0
+		gl.table.spins_left = 5
+		gl.place_bet("RED", 2)
+		var r: Dictionary = gl.spin(1)
+		check(r.take == 6.0, "Glass Ball: Take x3 (throw %d)" % (i + 1))
+	check(gl.balls[0].kind == "ivory" and gl.cash == cash0 + Content.GLASS_SHARDS, "the Glass Ball shatters after 3 hits: Ivory, +$5")
+	# Avalanche: +25% per throw already made at this table.
+	var av = ball_run("avalanche")
+	av.table.ball_order = [1, 0, 2, 3, 4, 5]
+	av.place_bet("RED", 4)
+	av.spin(1)
+	av.place_bet("RED", 4)
+	check(av.spin(1).take == 5.0, "Avalanche on the 2nd throw: x1.25")
+	# Piggy: a miss saves $2; the next hit pays it out.
+	var pg = ball_run("piggy")
+	pg.place_bet("RED", 1)
+	pg.spin(2)
+	check(pg.balls[0].piggy == Content.PIGGY_SAVE, "Piggy Ball saves $2 on a miss")
+	pg.table.ball_order = [0, 1, 2, 3, 4, 5]
+	pg.table.thrown = 0
+	pg._ready_ball()
+	var c1: int = pg.cash
+	pg.place_bet("RED", 1)
+	pg.spin(1)
+	check(pg.cash == c1 + Content.PIGGY_SAVE and pg.balls[0].piggy == 0, "...and breaks open on a hit")
+	# Lucky: +$2 hit or miss.
+	var lk = ball_run("lucky")
+	var c2: int = lk.cash
+	lk.place_bet("RED", 1)
+	lk.spin(2)
+	check(lk.cash == c2 + Content.LUCKY_BALL_CASH, "Lucky Ball: +$2 even on a miss")
+	# Thief: slips past the Enforcer (Silk Montague's skim).
+	var th = ball_run("thief")
+	th.felt.boss_rule = "skim"
+	th.table.enforcer = "montague"
+	th.place_bet("RED", 10)
+	check(th.spin(1).take == 10.0 and th.felt.boss_rule == "skim", "Thief Ball: no skim on its throw, and the rule stays")
+	# The odds include the ball.
+	var ev = ball_run("gold")
+	ev.place_bet("RED", 1)
+	ev._ready_ball()
+	near(ev.expected_value().take, 1.5 * 18.0 / 37.0, "Gold Ball's odds: x1.5", 1e-6)
+
+
+func test_multi_balls() -> void:
+	var B = new_run().felt.board
+	# Bouncing: a neighbour scores at half. Bets on both neighbours: whichever side it hops,
+	# that straight pays 35, minus the other straight's lost chip, at half.
+	var bo = ball_run("bouncing")
+	var p := 17
+	bo.place_bet(Board.straight_key(_wheel_at(B, p, 1)), 1)
+	bo.place_bet(Board.straight_key(_wheel_at(B, p, -1)), 1)
+	var r: Dictionary = bo.spin(p)
+	check(r.lit.size() == 2 and is_equal_approx(r.take, 34.0 / 3.0), "Bouncing Ball: the hop scores a third (%s)" % r.take)
+	# Comet: the two pockets it rolled through score a quarter.
+	var co = ball_run("comet")
+	co.place_bet(Board.straight_key(_wheel_at(B, p, 1)), 1)
+	r = co.spin(p)
+	check(r.lit.size() == 3 and r.lit[1].pocket == _wheel_at(B, p, 1) and r.lit[2].pocket == _wheel_at(B, p, 2), "Comet: its tail is the next two pockets")
+	near(r.take, 35.0 * 0.25, "Comet: the tail scores a quarter", 1e-6)
+	# Mirror: 37 minus the number at half.
+	var mi = ball_run("mirror_ball")
+	mi.place_bet("S27", 1)
+	r = mi.spin(10)
+	near(r.take, 17.5, "Mirror Ball: 10 lights 27 at half", 1e-6)
+	# Cue: straight across the wheel.
+	var cu = ball_run("cue")
+	var opp: int = _wheel_at(B, p, B.order.size() / 2)
+	cu.place_bet(Board.straight_key(opp), 2)
+	r = cu.spin(p)
+	near(r.take, 35.0, "Cue Ball: the pocket across scores at half", 1e-6)
+	# Twin Balls: two pockets at 60%.
+	var tw = ball_run("twin_balls")
+	tw.place_bet("RED", 10)
+	r = tw.spin(1)
+	check(r.lit.size() == 2 and r.lit[0].share == 0.6, "Twin Balls: two pockets at 60%")
+	check(r.take >= 6.0 - 1e-6 and r.take <= 12.0 + 1e-6, "Twin Balls: the take is the sum of both")
+	var sc = ball_run("scatter")
+	sc.place_bet("RED", 4)
+	check(sc.spin(1).lit.size() == 5, "Scatter: five pellets")
+	# Ripple: neighbours a quarter, next out an eighth.
+	var rp = ball_run("ripple")
+	r = rp.spin(p)
+	check(r.lit.size() == 5 and is_equal_approx(r.lit[1].share, 0.25) and is_equal_approx(r.lit[3].share, 0.125), "Ripple: 2 at a quarter, 2 at an eighth")
+	# Prism: the nearest red and black pockets.
+	var pr = ball_run("prism")
+	r = pr.spin(p)
+	var cols := []
+	for l in r.lit.slice(1):
+		cols.append(B.is_red(l.pocket))
+	check(r.lit.size() == 3 and true in cols and false in cols, "Prism: one red and one black pocket light")
+	# Chain: a hit runs on clockwise until a pocket misses.
+	var ch = ball_run("chain")
+	ch.place_bet("RED", 1)
+	r = ch.spin(p)   # 17 is black: the landing pocket misses, no chain
+	check(r.lit.size() == 1, "Chain: no chain off a miss")
+	ch.table.ball_order = [0, 1, 2, 3, 4, 5]
+	ch.table.thrown = 0
+	ch.place_bet("BLACK", 1)
+	r = ch.spin(p)
+	check(r.lit.size() >= 2 and r.lit[1].pocket == _wheel_at(B, p, 1), "Chain: a hit lights the next pocket")
+	# Bomb: both neighbours in full, losing bets lose double.
+	var bm = ball_run("bomb")
+	bm.place_bet(Board.straight_key(_wheel_at(B, p, 1)), 1)
+	bm.place_bet("S0", 1) if p != 0 else null
+	r = bm.spin(p)
+	check(r.lit.size() == 3, "Bomb: both neighbours light")
+	near(r.take, (35.0 - 1.0) * 0.5, "Bomb: the neighbour pays half (net of the other lost chip)", 1e-6)
+	# Ghost: a miss rolls again once a table, in full.
+	var gh = ball_run("ghost")
+	gh.place_bet("S5", 1)
+	r = gh.spin(p)
+	check(r.lit.size() == 2 and r.lit[1].why == "ghost", "Ghost: a miss rolls again")
+	gh.table.ball_order = [0, 1, 2, 3, 4, 5]
+	gh.table.thrown = 0
+	gh.place_bet("S5", 1)
+	r = gh.spin(p)
+	check(r.lit.size() == 1 or r.take > 0.0, "Ghost: only once a table")
+	# Firework: 3 more in its dozen.
+	var fw = ball_run("firework")
+	r = fw.spin(p)
+	check(r.lit.size() == 4 and r.lit.slice(1).all(func(l): return B.dozen_of(l.pocket) == B.dozen_of(p) and l.pocket != p), "Firework: 3 more in the dozen")
+	# Popcorn: a hit pops a mini ball, at most 3.
+	var po = ball_run("popcorn")
+	po.place_bet("BLACK", 1)
+	r = po.spin(p)
+	check(r.lit.size() >= 2 and r.lit.size() <= 1 + Content.POPCORN_MAX, "Popcorn: pops 1 to 3 mini balls")
+	# The Juggler halves extra pockets.
+	var ju = ball_run("cue")
+	ju.felt.boss_rule = "juggle"
+	ju.place_bet(Board.straight_key(opp), 2)
+	near(ju.spin(p).take, 17.5, "The Juggler: extra pockets score half", 1e-6)
+	# Odds: multi balls are counted exactly.
+	var ev = ball_run("bomb")
+	ev.place_bet("RED", 1)
+	ev._ready_ball()
+	check(ev.expected_value().take > Resolver.expected_value(ev.felt).take, "Bomb's odds include its extra pockets")
+
+
+func test_engravings() -> void:
+	var nb = ball_run("ivory", "number", 5)
+	nb.place_bet("S5", 1)
+	check(nb.spin(5).take == 105.0, "Engraved Number: x3 on its number")
+	var sv = ball_run("ivory", "seven")
+	sv.place_bet("S1", 1)
+	check(sv.spin(17).take == Content.SEVEN_BONUS - 1.0, "Lucky Seven: +15 on 17")
+	var rl = ball_run("ivory", "red_lacquer")
+	rl.place_bet("RED", 4)
+	check(rl.spin(1).take == 6.0, "Red Lacquer: x1.5 on red")
+	var bl = ball_run("ivory", "red_lacquer")
+	bl.place_bet("BLACK", 4)
+	check(bl.spin(2).take == 3.0, "Red Lacquer: x0.75 on black")
+	var ki = ball_run("ivory", "kiss")
+	ki.place_bet("RED", 4)
+	check(ki.spin(1).take == 6.0, "Kissed for Luck: x1.5 on the first throw")
+	# Chalk: marks the landing pocket; a later throw within 2 pockets gets +8.
+	var ck = ball_run("ivory", "chalk")
+	var B = ck.felt.board
+	ck.place_bet("RED", 1)
+	ck.spin(17)
+	check(ck.table.chalk == 17, "Chalk Mark: the croupier chalks 17")
+	ck.place_bet("RED", 1)
+	var r: Dictionary = ck.spin(_wheel_at(B, 17, 1))
+	check(r.get("chalk_hit", false) and ck.table.chalk == -99, "a later throw near the chalk scores +8, once")
+	# Rabbit's Foot: a wheel neighbour of a straight bet pays half a hit.
+	var rb = ball_run("ivory", "rabbit")
+	rb.place_bet(Board.straight_key(_wheel_at(B, 17, 1)), 1)
+	near(rb.spin(17).take, 17.5 - 1.0, "Rabbit's Foot: a near miss pays half", 1e-6)
+	# Horseshoe: the first miss earns a ball.
+	var hs = ball_run("ivory", "horseshoe")
+	var left: int = hs.table.spins_left
+	hs.place_bet("S5", 1)
+	hs.spin(17)
+	check(hs.table.spins_left == left, "Horseshoe: a miss earns a ball back")
+	# House Crest: +$1 a winning bet.
+	var cr = ball_run("ivory", "crest")
+	var c0: int = cr.cash
+	cr.place_bet("RED", 1)
+	cr.place_bet("ODD", 1)
+	cr.spin(1)
+	check(cr.cash == c0 + 2, "House Crest: +$1 for each winning bet")
+	# Oiled: on a miss, a neighbour scores in full, once.
+	var oi = ball_run("ivory", "oiled")
+	oi.place_bet(Board.straight_key(_wheel_at(B, 17, 1)), 1)
+	oi.place_bet(Board.straight_key(_wheel_at(B, 17, -1)), 1)
+	r = oi.spin(17)
+	check(r.lit.size() == 2 and r.take == 34.0, "Oiled: a miss rolls on into a neighbour in full")
+	# Split Seam: once a table, a random pocket at half.
+	var se = ball_run("ivory", "seam")
+	r = se.spin(17)
+	check(r.lit.size() == 2 and r.lit[1].share == 0.5, "Split Seam: splits once")
+	se.table.ball_order = [0, 1, 2, 3, 4, 5]
+	se.table.thrown = 0
+	check(se.spin(17).lit.size() == 1, "Split Seam: only once a table")
+
+
+func test_ballmaker() -> void:
+	var run = new_run()
+	run.phase = RunState.Phase.SHOP
+	run.night = 1
+	run.table_idx = 1
+	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["cashier", "ballmaker"], "reserved": -1}
+	run._restock()
+	var bm: Array = run.shop.stock.filter(func(it): return it.vendor == "ballmaker")
+	check(bm.size() == Content.BALLMAKER_BALLS + Content.BALLMAKER_ENGRAVINGS, "the Ballmaker sells 1 ball and 2 engravings")
+	check(bm[0].type == "ball" and bm[1].type == "engraving", "...a ball first")
+	check(run.leave_shop() or true, "")
+	run.phase = RunState.Phase.SHOP
+	run.cash = 99
+	var i: int = run.shop.stock.find(bm[0])
+	check(run.buy(i), "buy a ball")
+	check(not run.pending_ball().is_empty() and run.pending_ball_slots().size() == Content.BAG_SIZE + 1, "it waits for a slot: replace one of six, or join")
+	check(run.buy_block(run.shop.stock.find(bm[1])) != "" and not run.leave_shop(), "nothing else until it's in the bag")
+	check(run.apply_ball(Content.BAG_SIZE) and run.balls.size() == Content.BAG_SIZE + 1 and run.balls[-1].kind == bm[0].id, "it joins the bag")
+	var j: int = run.shop.stock.find(bm[1])
+	check(run.buy(j) and run.pending_ball_slots().size() == run.balls.size(), "an engraving goes on any ball")
+	check(run.apply_ball(2) and run.balls[2].eng == bm[1].id, "the ball is engraved")
+	# Vendors: the Ballmaker takes the window after the Floor table.
+	var v = new_run()
+	v.night = 1
+	v.table_idx = 1
+	check("ballmaker" in v._pick_vendors(), "the Ballmaker works the Cage after the Floor")
+	check(Profile.tree().any(func(l): return l.title.begins_with("BALLS")), "the Pawn Shop has a BALLS lane")
+
+
+func test_bag_enforcers() -> void:
+	var run = new_run()
+	run.balls[0] = Balls.make("bomb")
+	run.balls[1] = Balls.make("gold")
+	run.balls[2] = Balls.make("lucky")
+	run.balls[3] = Balls.make("popcorn")
+	run.balls[3].eng = "weighted"
+	run.felt.boss_rule = "deposit"
+	run._deal_balls(true, "collector")
+	check(run.table.benched == [0, 1], "the Collector holds the two fanciest balls (Weighted is safe) %s" % [run.table.benched])
+	run.felt.boss_rule = "no_inside"
+	run._deal_balls(true, "inspector")
+	check(run.table.benched == [0], "the Inspector checks the fanciest ball")
+	var held := 0
+	for i in range(run.table.ball_order.size()):
+		if run.ball_at(i).get("benched", -1) == 0:
+			held += 1
+	check(held == 1, "a benched ball throws as Ivory")
+	# The Juggler reshuffles what's left after every throw.
+	var j = new_run()
+	j.felt.boss_rule = "juggle"
+	var before: Array = j.table.ball_order.duplicate()
+	j.place_bet("RED", 1)
+	j.spin(1)
+	check(j.table.ball_order.slice(0, 1) == before.slice(0, 1) and j.table.ball_order.size() == before.size(), "the Juggler keeps thrown balls, reshuffles the rest")
+
+
+func test_juice_core() -> void:
+	# Streaks: scoring throws in a row, and misses in a row.
+	var run = new_run()
+	run.table.target = 99999
+	for p in [1, 3, 5]:
+		run.place_bet("RED", 1)
+		run.spin(p)
+	check(run.table.streak == 3 and run.table.cold == 0, "three red hits: a streak of 3")
+	run.place_bet("RED", 1)
+	var r: Dictionary = run.spin(2)
+	check(run.table.streak == 0 and run.table.cold == 1 and r.streak == 0, "a miss ends the streak")
+	run.place_bet("RED", 1)
+	run.spin(4)
+	run.place_bet("RED", 1)
+	r = run.spin(1)
+	check(r.cold_before == 2 and r.streak == 1, "a hit after two misses: cold_before 2, a new streak")
+	# The decisive throw: would this pocket pay the table off?
+	var d = new_run()
+	d.table.target = 30
+	d.table.take = 0.0
+	d.place_bet("S17", 1)
+	check(d.would_clear(17) and not d.would_clear(18), "a straight on 17 would clear a 30 payment, 18 wouldn't")
+	d.table.take = 40.0
+	check(not d.would_clear(17), "a table already paid has no decisive throw")
+
+
+func test_square_card() -> void:
+	# A stacked square: a short row per chip (name, level, one-line summary), nothing more.
+	var run = new_run()
+	for k in ["magnet", "porch_light", "black_cat"]:
+		run.inventory.append({"kind": k, "value": 1})
+		run.place_chip(run.inventory.size() - 1, "S17")
+	var perms: Array = run.felt.chips_on("S17").filter(func(c): return not c.is_bet())
+	check(perms.size() >= 2, "a stacked square (%d chips)" % perms.size())
+	var d: Dictionary = InfoCard.for_square(perms, run, false)
+	check(d.get("others", []).size() == perms.size() and d.get("odds", "") == "", "one row per chip, no odds on a stack")
+	var short_rows := true
+	for i in range(perms.size()):
+		var o: Dictionary = d.others[i]
+		if not (o.sub.begins_with("LV") and o.body == Content.CHIPS[perms[i].kind].desc and not o.has("odds") and not o.has("detail")):
+			short_rows = false
+	check(short_rows, "each row is the chip's level and its one-line summary")
+	var one: Dictionary = InfoCard.for_square([perms[0]], run, false)
+	check(one.get("odds", "").begins_with("Pays on") and one.get("others", []).is_empty(), "a lone chip keeps its full card")
+	# Live (on a hover): nothing is worked out on the spot; the odds come in once known.
+	var f2 = new_run()
+	f2.inventory = [{"kind": "magnet", "value": 1}]
+	check(f2.place_chip(0, "S5"), "a magnet on 5")
+	var c = f2.felt.chips_on("S5")[0]
+	var live: Dictionary = InfoCard.for_chip(c, f2, true)
+	check(live.odds.begins_with("Working out") or live.odds.begins_with("Pays on"), "a hover card doesn't stall for its odds")
+	var jobs := Preview.jobs_for(f2.felt, [c.id])
+	while not Preview.step_jobs(jobs, 2000):
+		pass
+	check(InfoCard.for_chip(c, f2, true).odds.begins_with("Pays on"), "...and has them once the job is done")
+	check(Preview.chip_pays_on(f2.felt, c.id) == Preview.chip_pays_cached(f2.felt, c.id), "the stepped job matches the full answer")
+
+
+func test_felt_slots() -> void:
+	var run = new_run()
+	run.inventory = []
+	for c in run.felt.perm_chips():
+		run.felt.remove(c.id)
+	var kinds := ["magnet", "mint", "porch_light", "black_cat", "keystone", "heart_of_gold"]
+	for i in range(kinds.size()):
+		run.inventory.append({"kind": kinds[i], "value": 1})
+		check(run.place_chip(run.inventory.size() - 1, "S%d" % (i + 1)), "chip %d of %d goes down" % [i + 1, Content.CHIP_SLOTS])
+	check(run.felt_full() and run.slots_used() == Content.CHIP_SLOTS, "six different chips fill the felt")
+	run.inventory.append({"kind": "night_owl", "value": 1})
+	check(not run.place_chip(run.inventory.size() - 1, "S20") and not run.has_unplaced_chips(), "a seventh kind can't go down")
+	run.inventory.append({"kind": "magnet", "value": 1})
+	check(run.place_chip(run.inventory.size() - 1, "S1") and run.felt.chips_on("S1")[0].value == 2, "...but a twin stacks: levelling takes no slot")
+	run.phase = RunState.Phase.SHOP
+	run.shop = {"stock": [{"type": "chip", "id": "clover", "price": 6, "currency": "cash", "vendor": "cashier", "sold": false},
+		{"type": "chip", "id": "keystone", "price": 6, "currency": "cash", "vendor": "cashier", "sold": false}], "pending_upgrade": "", "pending_ball": {}}
+	run.cash = 99
+	check(run.buy_block(0).contains("felt is full") and not run.buy(0), "a new kind can't be bought onto a full felt")
+	check(run.buy_block(1) == "" and run.buy(1), "a chip you own can (to level it)")
+	var c0: int = run.cash
+	var ni: int = run.inventory.find(run.inventory.filter(func(it): return it.kind == "night_owl")[0])
+	check(run.sell_rack(ni) and run.cash > c0, "a stuck rack chip can be sold")
+	run.vouchers.append("wide_felt")
+	check(run.chip_slots() == Content.CHIP_SLOTS + 1 and not run.felt_full(), "Wide Felt adds a slot")
+	run.night = Content.NIGHTS
+	check(run.chip_slots() == Content.CHIP_SLOTS + 2, "Act II adds one more")
+
+
+func test_breakdown_adds_up() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var kinds: Array = Content.CHIPS.keys()
+	var rules: Array = Content.HOUSE_RULES.keys()
+	var ups: Array = Content.UPGRADES.keys()
+	var balls: Array = Content.BALLS.keys()
+	var bad := []
+	var checked := 0
+	for trial in range(160):
+		var wheel: String = ["european", "american", "french", "twin", "mini"][trial % 5]
+		var run = RunState.new()
+		run.start_run(1000 + trial, wheel, Profile.default_unlocks())
+		run.table_offer = []
+		run.inventory = []
+		var B = run.felt.board
+		var keys: Array = B.all_bet_keys()
+		for i in range(rng.randi_range(2, 9)):
+			var k: String = kinds[rng.randi() % kinds.size()]
+			for tries in range(30):
+				var key: String = keys[rng.randi() % keys.size()]
+				if run.can_place_chip(k, key):
+					run.felt.add_chip(k, key, rng.randi_range(1, 4))
+					break
+		for i in range(rng.randi_range(0, 3)):
+			run.felt.house_rules.append(rules[rng.randi() % rules.size()])
+		for i in range(rng.randi_range(0, 3)):
+			var u: String = ups[rng.randi() % ups.size()]
+			var tg: Array = run._targets_for(u)
+			if not tg.is_empty():
+				run.shop = {"pending_upgrade": u}
+				run.phase = RunState.Phase.SHOP
+				run.apply_upgrade(tg[rng.randi() % tg.size()])
+				run.phase = RunState.Phase.TABLE
+		for i in range(rng.randi_range(1, 5)):
+			run.place_bet(keys[rng.randi() % keys.size()], rng.randi_range(1, 4))
+		run.balls[0] = Balls.make(balls[rng.randi() % balls.size()])
+		run.balls[0].eng = ["", "seven", "rabbit", "kiss", "red_lacquer", "number", "seam", "oiled", "crest"][rng.randi() % 9]
+		run.balls[0].num = rng.randi_range(1, 12)
+		run.table.ball_order = [0, 1, 2, 3, 4, 5]
+		run.table.thrown = 0
+		run.table.target = 999999
+		run._ready_ball()
+		# Every pocket straight through the resolver...
+		for p in B.pockets:
+			var r := Resolver.resolve_spin(run.felt, p)
+			checked += 1
+			if absf(Resolver.replay(r) - r.take) > 0.001:
+				bad.append("%s/%d: replay %.2f take %.2f" % [wheel, p, Resolver.replay(r), r.take])
+		# ...and one real throw (ball effects, Twin Ball wheel).
+		var res: Dictionary = run.spin(B.pockets[rng.randi() % B.pockets.size()])
+		if not res.is_empty():
+			checked += 1
+			if absf(Resolver.replay(res) - res.take) > 0.001:
+				bad.append("spin %s %s: replay %.2f take %.2f" % [wheel, res.ball.kind, Resolver.replay(res), res.take])
+	check(bad.is_empty(), "the breakdown adds up to the Take on %d spins %s" % [checked, bad.slice(0, 6)])
+
+
+## Every chip does what its description says (one chip at a time, combos off).
+func _wheel(B, p: int, k: int) -> int:
+	return B.order[posmod(B.order.find(p) + k, B.order.size())]
+
+
+func _grew(r: Dictionary, f, kind: String) -> int:
+	var n := 0
+	for ef in r.effects:
+		if ef.type == "value":
+			var c = f.find(ef.id)
+			if c != null and c.kind == kind:
+				n += ef.delta
+	return n
+
+
+func test_chip_descriptions() -> void:
+	var E := "european"
+	var B = felt(E, []).board
+	var R := func(spec: Array, p: int) -> Dictionary: return Resolver.resolve_spin(felt(E, spec), p)
+	var T := func(spec: Array, p: int) -> float: return Resolver.resolve_spin(felt(E, spec), p).take
+	var C := func(spec: Array, p: int) -> int: return Resolver.resolve_spin(felt(E, spec), p).cash
+	var G := func(spec: Array, p: int, kind: String) -> int:
+		var f = felt(E, spec)
+		return _grew(Resolver.resolve_spin(f, p), f, kind)
+	var d := {}   # kind -> passed
+	d.perm = T.call([["perm", "S17", 1]], 17) == 35.0 and T.call([["perm", "S17", 1]], 18) == 0.0
+	d.magnet = T.call([["magnet", "S17", 1]], 14) == 35.0 and T.call([["magnet", "S17", 1]], 19) == 0.0
+	d.compounding = G.call([["compounding", "S17", 1]], 30, "compounding") == 1
+	d.croupier = is_equal_approx(T.call([["croupier", "S17", 1], ["bet", "S5", 2]], 17), 35.0 + 2.0 - 2.0)
+	var wz: Dictionary = R.call([["wildcard_zero", "S0", 1], ["bet", "RED", 2]], 0)
+	d.wildcard_zero = wz.take == 35.0 + 6.0 and wz.stack == 2
+	d.mint = C.call([["mint", "S17", 2]], 5) == 2
+	d.respin = R.call([["respin", "S17", 1]], 17).respins == 1
+	d.ledger = G.call([["ledger", "S17", 1], ["perm", "S14", 1]], 17, "perm") == 1
+	d.collector = T.call([["collector", "S1", 1], ["perm", "S4", 2], ["perm", "S2", 1]], 1) == 35.0 + 3.0
+	d.bridge = T.call([["bridge", "SP1_2", 1]], 1) == 17.0 + 2.0
+	d.mirror = T.call([["mirror", "S1", 1]], 36) == 35.0
+	d.porch_light = is_equal_approx(T.call([["porch_light", "S17", 1]], _wheel(B, 17, 1)), 17.5)
+	d.black_cat = T.call([["black_cat", "S17", 1]], 2) == 2.0 and T.call([["black_cat", "S17", 1]], 1) == 0.0
+	d.penny = C.call([["penny", "S17", 1]], 17) == 2
+	d.snowball = G.call([["snowball", "S17", 1]], 17, "snowball") == 2
+	d.street_light = T.call([["street_light", "S17", 1]], 16) == 3.0 and T.call([["street_light", "S17", 1]], 20) == 0.0
+	d.red_herring = T.call([["red_herring", "S17", 1]], 1) == 2.0
+	var jf = felt(E, [["jar", "S17", 3]])
+	var jr := Resolver.resolve_spin(jf, 17)
+	d.jar = G.call([["jar", "S17", 1]], 18, "jar") == 1 and jr.take == 105.0 and _grew(jr, jf, "jar") == -2
+	d.hedge = T.call([["hedge", "RED", 1]], 2) == 2.0 and T.call([["hedge", "RED", 1]], 1) == 0.0
+	d.wheel_spoke = T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 2)) == 4.0 and T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 3)) == 0.0
+	d.echo = G.call([["echo", "S17", 1], ["perm", "S5", 1]], 17, "perm") == 1
+	d.ace = T.call([["ace", "S2", 1]], 2) == 70.0
+	d.tip_jar = C.call([["tip_jar", "S17", 1], ["bet", "S5", 3]], 6) == 3 and C.call([["tip_jar", "S17", 1], ["bet", "S5", 9]], 6) == 5
+	d.green_thumb = G.call([["green_thumb", "S0", 1]], 0, "green_thumb") == 1
+	d.signpost = C.call([["signpost", "SP1_2", 1]], 1) == 2
+	d.sentinel = T.call([["sentinel", "S0", 1]], 0) == 35.0 + 8.0
+	d.crown = is_equal_approx(T.call([["crown", "COL1", 1]], 1), 2.0 * 1.25)
+	d.even_stevens = T.call([["even_stevens", "RED", 1]], 1) == 1.0 + 2.0
+	d.box_office = T.call([["box_office", "DOZ1", 1]], 1) == 2.0 + 3.0
+	d.coin_purse = C.call([["coin_purse", "RED", 1]], 1) == 1 and C.call([["coin_purse", "RED", 1]], 2) == 0
+	d.streak_rider = G.call([["streak_rider", "RED", 1]], 1, "streak_rider") == 1
+	d.odds_maker = T.call([["odds_maker", "RED", 4], ["bet", "RED", 1]], 1) == 4.0 * 2.0 + 1.0 * 2.0
+	d.keystone = T.call([["keystone", "S17", 1]], 17) == 35.0 + 4.0
+	d.tall_stack = T.call([["tall_stack", "S17", 1], ["perm", "S5", 3]], 20) == 3.0
+	d.wind_up = G.call([["respin", "S17", 1], ["wind_up", "S5", 1]], 17, "wind_up") == 1
+	d.ivory_tower = is_equal_approx(T.call([["ivory_tower", "S17", 1], ["perm", "S5", 3], ["bet", "RED", 1]], 1), 1.0 + 3.0 * 35.0 * 0.5)
+	d.odd_fellow = T.call([["odd_fellow", "S1", 1]], 3) == 2.0
+	d.even_keel = T.call([["even_keel", "S2", 1]], 4) == 2.0
+	d.low_roller = T.call([["low_roller", "S1", 1]], 5) == 2.0 and T.call([["low_roller", "S1", 1]], 20) == 0.0
+	d.penthouse = T.call([["penthouse", "S19", 1]], 20) == 2.0 and T.call([["penthouse", "S19", 1]], 5) == 0.0
+	d.dozen_watch = T.call([["dozen_watch", "S1", 1]], 5) == 2.0 and T.call([["dozen_watch", "S1", 1]], 1) == 35.0
+	d.pillar = T.call([["pillar", "S1", 1]], 4) == 2.0 and T.call([["pillar", "S1", 1]], 2) == 0.0
+	d.night_owl = T.call([["night_owl", "S17", 1]], 30) == 1.0
+	d.piggy_bank = C.call([["piggy_bank", "S17", 1]], 5) == 1 and C.call([["piggy_bank", "S17", 1]], 17) == 0
+	d.clover = T.call([["clover", "S17", 1]], _wheel(B, 17, 3)) == 2.0 and T.call([["clover", "S17", 1]], _wheel(B, 17, 4)) == 0.0
+	d.doorbell = T.call([["doorbell", "S17", 1]], 14) == 3.0
+	d.prime_time = T.call([["prime_time", "S17", 1]], 2) == 3.0
+	d.square_deal = T.call([["square_deal", "S1", 1]], 4) == 5.0
+	d.teen_idol = T.call([["teen_idol", "S13", 1]], 15) == 3.0
+	d.fibonacci = T.call([["fibonacci", "S1", 1]], 8) == 4.0
+	d.nickel = T.call([["nickel", "S5", 1]], 10) == 3.0
+	d.seventh_heaven = T.call([["seventh_heaven", "S7", 1]], 27) == 4.0
+	d.last_digit = T.call([["last_digit", "S17", 1]], 7) == 4.0 and T.call([["last_digit", "S17", 1]], 27) == 4.0 and T.call([["last_digit", "S17", 1]], 17) == 35.0
+	d.far_side = T.call([["far_side", "S17", 1]], _wheel(B, 17, B.order.size() / 2)) == 10.0
+	d.seedling = G.call([["seedling", "S17", 1]], 5, "seedling") == 1 and G.call([["seedling", "S17", 5]], 5, "seedling") == 0
+	d.golden_goose = C.call([["golden_goose", "S17", 1]], 17) == 5
+	d.heart_of_gold = T.call([["heart_of_gold", "S17", 1]], 17) == 35.0 + 10.0
+	d.spare_key = C.call([["spare_key", "S17", 1]], 0) == 4
+	d.conductor = is_equal_approx(T.call([["conductor", "S17", 1], ["kingmaker", "S5", 1]], 17), 35.0 * 1.5)
+	d.relay = is_equal_approx(T.call([["relay", "S17", 1], ["perm", "S5", 1]], 17), 35.0 + 17.5)
+	d.fuse = T.call([["fuse", "S17", 1], ["compounding", "S5", 1]], 30) == 2.0
+	d.kingmaker = is_equal_approx(T.call([["kingmaker", "S17", 1]], 17), 35.0 * 1.5)
+	d.spotlight = T.call([["spotlight", "S17", 1], ["perm", "S17", 1]], 17) == 35.0 * 2.5
+	d.crescendo = is_equal_approx(T.call([["crescendo", "S17", 1], ["perm", "S17", 1]], 17), 70.0 * 1.2)
+	d.block_party = is_equal_approx(T.call([["block_party", "S17", 1], ["perm", "S%d" % _wheel(B, 17, 1), 1]], 17), 35.0 * 1.4)
+	d.true_colours = is_equal_approx(T.call([["true_colours", "S1", 1], ["perm", "S3", 1]], 1), 35.0 * 1.5) and T.call([["true_colours", "S1", 1], ["perm", "S2", 1]], 1) == 35.0
+	d.amplifier = T.call([["amplifier", "DOZ1", 1], ["even_stevens", "RED", 1]], 1) == 2.0 + 1.0 + 4.0 and T.call([["even_stevens", "RED", 1]], 1) == 3.0
+	var missing := Content.CHIPS.keys().filter(func(k): return not d.has(k))
+	check(missing.is_empty(), "every chip has a behaviour check %s" % [missing])
+	for k in d:
+		check(d[k], "%s does what it says: %s" % [k, Content.CHIPS[k].desc])

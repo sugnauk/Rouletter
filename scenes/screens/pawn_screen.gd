@@ -204,7 +204,7 @@ func _refresh_unlocks() -> void:
 			var e: Dictionary = catalogue[id]
 			var owned: bool = prof.is_unlocked(id)
 			var open: bool = prof.can_unlock(id)
-			var tok = Token.new(ICON_FOR.get(id, "spin" if e.category == "wheel" else id), NODE)
+			var tok = Token.new(ICON_FOR.get(id, "spin" if e.category == "wheel" else ("ball:" + id if e.category == "ball" else id)), NODE)
 			tok.selected = owned
 			tok.dim = not owned and not open
 			tok.badge = "" if owned else "%dM" % e.cost

@@ -8,15 +8,14 @@
 
 func _open_shop(info: Dictionary = {}) -> void:
 	phase = Phase.SHOP
-	shop = {"stock": [], "reroll": Content.REROLL_BASE, "pending_upgrade": "", "vendors": _pick_vendors(),
+	shop = {"stock": [], "reroll": Content.REROLL_BASE, "pending_upgrade": "", "pending_ball": {}, "vendors": _pick_vendors(),
 		"reserved": -1, "free_rerolls": 0, "offer": [], "bonus": []}
 	_restock()
 	# Roll the next table's twist and side job now, so the Cage can show them.
 	shop.next_condition = _roll_condition() if not table_is_boss(table_idx) else ""
 	shop.next_objective = _roll_objective()
-	# Before the High Roller table: pick a route (from night 2, or always for veterans).
-	if table_idx == 1 and feature_on("route") and not table_is_boss(1):
-		shop.routes = Content.ROUTES.keys()
+	# (Routes, a choice of a shorter or longer High Roller table, are retired: every table has a
+	# fixed number of balls, and only purchases add more.)
 	# Before the Enforcer: sometimes someone in the Cage has an offer.
 	if table_idx == 2 and feature_on("event") and rng.chance(Content.EVENT_CHANCE):
 		shop.event = rng.pick(Content.EVENTS.keys())
@@ -282,6 +281,8 @@ func _vendor_open(v: String) -> bool:
 			return night >= 1
 		"loan_shark", "dealer":
 			return not beaten.is_empty()
+		"ballmaker":
+			return night >= 1
 	return true
 
 
@@ -295,11 +296,18 @@ func _pick_vendors() -> Array:
 	for v in Content.VENDORS:
 		if challenge == "shoestring" and v in ["pit_boss", "loan_shark"]:
 			continue
-		if v != Content.ALWAYS_VENDOR and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
+		if v != Content.ALWAYS_VENDOR and v != "ballmaker" and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
 			pool.append(v)
 	pool = rng.shuffle(pool)
 	while vendors.size() < Content.VENDORS_PER_VISIT and not pool.is_empty():
 		vendors.append(pool.pop_front())
+	# The Ballmaker keeps the window after each night's Floor table (and after the High Roller
+	# on the last night of an act, when there's a long table ahead).
+	if challenge != "shoestring" and _vendor_open("ballmaker") and table_idx == 1:
+		if vendors.size() < Content.VENDORS_PER_VISIT:
+			vendors.append("ballmaker")
+		else:
+			vendors[vendors.size() - 1] = "ballmaker"
 	return vendors
 
 
@@ -373,6 +381,29 @@ func _vendor_stock(v: String) -> Array:
 		"loan_shark":
 			for l in Content.LOANS:
 				out.append({"type": "loan", "id": "loan", "price": l.cash, "pct": l.pct})
+		"ballmaker":
+			var brng = GameRng.new(hash([run_seed, night, table_idx, "ballmaker", shop.get("reroll", 0), cash]))
+			var pool := []
+			var wts := []
+			for k in Content.BALLS:
+				if k != "ivory" and (Content.BALLS[k].unlock == 0 or k in unlocked):
+					pool.append(k)
+					wts.append(Content.BALL_RARITY_WEIGHT[Content.BALLS[k].rarity])
+			for i in range(Content.BALLMAKER_BALLS):
+				if pool.is_empty():
+					break
+				var bk: String = brng.pick_weighted(pool, wts)
+				var bi: int = pool.find(bk)
+				pool.remove_at(bi)
+				wts.remove_at(bi)
+				out.append({"type": "ball", "id": bk, "icon": "ball:" + bk, "price": Content.BALLS[bk].price})
+			var engs: Array = brng.shuffle(Content.ENGRAVINGS.keys())
+			for i in range(mini(Content.BALLMAKER_ENGRAVINGS, engs.size())):
+				var e: String = engs[i]
+				var item := {"type": "engraving", "id": e, "icon": "eng:" + e, "price": Content.ENGRAVINGS[e].price}
+				if e == "number":
+					item.num = brng.range_i(1, felt.board.numbers)
+				out.append(item)
 		"fence":
 			for i in range(2):
 				var k: String = _shop_chip()
@@ -391,12 +422,34 @@ func price_of(item: Dictionary) -> int:
 		return item.price + Content.PIT_BOSS_STEP * felt.house_rules.size()
 	if item.get("currency", "cash") == "take":
 		return int(ceil(item.price * Content.targets_for(night)[0] / float(Content.NIGHT_BASE[0])))
-	var p: int = item.price
+	var p: int = item.price + price_markup(item)
 	if item.get("currency", "cash") == "cash" and graded(2):
 		p += 1
 	if item.get("currency", "cash") == "cash" and "house_credit" in vouchers:
 		p = maxi(1, p - 1)
 	return p
+
+
+## What the Cage adds to an item's list price: +$1 a night after the first, and on chips +$1 for
+## every Content.CHIP_CROWD permanent chips you already own (so building wide costs more than
+## levelling up). Cash items only.
+func price_markup(item: Dictionary) -> int:
+	if item.get("currency", "cash") != "cash" or item.get("type", "") in ["loan"]:
+		return 0
+	var m: int = night * Content.NIGHT_PRICE_STEP
+	if item.get("type", "") == "chip":
+		m += owned_chips() / Content.CHIP_CROWD
+	return m
+
+
+## Permanent chips you own: on the felt and waiting in the rack (stacked copies count).
+func owned_chips() -> int:
+	var n := 0
+	for c in felt.perm_chips():
+		n += c.copies
+	for it in inventory:
+		n += int(it.get("copies", 1))
+	return n
 
 
 ## Chips you could still hand the Pit Boss without dropping below the minimum stack.
@@ -476,6 +529,10 @@ func item_name(item: Dictionary) -> String:
 			return Content.VOUCHERS[item.id].name + " voucher"
 		"upgrade":
 			return Content.UPGRADES[item.id].name
+		"ball":
+			return Content.BALLS[item.id].name
+		"engraving":
+			return Balls.engraving_name(item.id, int(item.get("num", -1)))
 	return Content.HOUSE_RULES[item.id].name
 
 
@@ -492,6 +549,12 @@ func item_desc(item: Dictionary) -> String:
 			return Content.VOUCHERS[item.id].desc
 		"upgrade":
 			return Content.UPGRADES[item.id].desc
+		"ball":
+			return Content.BALLS[item.id].desc
+		"engraving":
+			if item.id == "number":
+				return "Cut into a ball: landing on %d, Take x3." % int(item.get("num", -1))
+			return Content.ENGRAVINGS[item.id].desc
 	return Content.HOUSE_RULES[item.id].desc
 
 
@@ -504,6 +567,8 @@ func buy_block(i: int) -> String:
 		return "Sold."
 	if shop.get("pending_upgrade", "") != "":
 		return "Place your felt upgrade first."
+	if not shop.get("pending_ball", {}).is_empty():
+		return "Put your new ball in the bag first."
 	if not can_afford(item):
 		match item.get("currency", "cash"):
 			"take":
@@ -513,6 +578,8 @@ func buy_block(i: int) -> String:
 		return "Not enough cash."
 	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
 		return "Your House Rule slots are full."
+	if item.type == "chip" and felt_full() and not owns_kind(item.id, item.get("flaw", "")):
+		return "Your felt is full (%d/%d chips). Sell one, or buy a chip you own to level it." % [slots_used(), chip_slots()]
 	if item.type == "upgrade" and _targets_for(item.id).is_empty():
 		return "There's no room left on the felt for that."   # (buying it would leave nowhere to lay it)
 	return ""
@@ -543,12 +610,14 @@ func buy_onto(i: int, key: String) -> String:
 
 
 func buy(i: int) -> bool:
-	if phase != Phase.SHOP or shop.pending_upgrade != "" or i < 0 or i >= shop.stock.size():
+	if phase != Phase.SHOP or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty() or i < 0 or i >= shop.stock.size():
 		return false
 	var item: Dictionary = shop.stock[i]
 	if item.sold or not can_afford(item):
 		return false
 	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
+		return false
+	if item.type == "chip" and felt_full() and not owns_kind(item.id, item.get("flaw", "")):
 		return false
 	match item.get("currency", "cash"):
 		"stack":
@@ -577,6 +646,42 @@ func buy(i: int) -> bool:
 			favours.append(item.id)
 		"voucher":
 			vouchers.append(item.id)
+		"ball", "engraving":
+			shop.pending_ball = {"type": item.type, "id": item.id, "num": int(item.get("num", -1))}
+	changed.emit()
+	return true
+
+
+## The ball or engraving just bought, waiting for its place in the bag ({} = none).
+func pending_ball() -> Dictionary:
+	return shop.get("pending_ball", {}) if phase == Phase.SHOP else {}
+
+
+## Where the pending ball or engraving can go.
+func pending_ball_slots() -> Array:
+	var pb := pending_ball()
+	return [] if pb.is_empty() else bag_slots(pb.type)
+
+
+## Put the pending ball into bag slot `slot` (replacing what's there, or a new slot at the end),
+## or engrave the ball in that slot.
+func apply_ball(slot: int) -> bool:
+	var pb := pending_ball()
+	if pb.is_empty() or slot not in pending_ball_slots():
+		return false
+	if pb.type == "ball":
+		var nb := Balls.make(pb.id)
+		if slot == balls.size():
+			balls.append(nb)
+			note("Bag: %s joins the bag" % Content.BALLS[pb.id].name)
+		else:
+			note("Bag: %s replaces %s" % [Content.BALLS[pb.id].name, Balls.ball_name(balls[slot])])
+			balls[slot] = nb
+	else:
+		balls[slot].eng = pb.id
+		balls[slot].num = int(pb.get("num", -1))
+		note("Bag: %s on the %s" % [Balls.engraving_name(pb.id, int(pb.get("num", -1))), Content.BALLS[balls[slot].kind].name])
+	shop.pending_ball = {}
 	changed.emit()
 	return true
 
@@ -620,7 +725,7 @@ func apply_upgrade(target: String) -> bool:
 
 func reroll() -> bool:
 	var free: bool = shop.get("free_rerolls", 0) > 0
-	if phase != Phase.SHOP or (cash < shop.reroll and not free) or shop.pending_upgrade != "":
+	if phase != Phase.SHOP or (cash < shop.reroll and not free) or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty():
 		return false
 	if free:
 		shop.free_rerolls -= 1
@@ -642,6 +747,19 @@ func buy_stack() -> bool:
 	cash -= stack_price()
 	stack_buys += 1
 	stack_size += Content.STACK_UPGRADE
+	changed.emit()
+	return true
+
+
+## Sell a chip waiting in the rack (half its price, like one on the felt).
+func sell_rack(index: int) -> bool:
+	if phase != Phase.SHOP or index < 0 or index >= inventory.size():
+		return false
+	var it: Dictionary = inventory[index]
+	var got := int(Content.CHIPS[it.kind].price * int(it.get("copies", 1)) * Content.SELL_SHARE * (Content.FENCE_SHARE if it.get("flaw", "") != "" else 1.0))
+	cash += got
+	log_cash("Sold chips", got)
+	inventory.remove_at(index)
 	changed.emit()
 	return true
 
@@ -691,7 +809,7 @@ func has_unplaced_chips() -> bool:
 
 
 func leave_shop() -> bool:
-	if phase != Phase.SHOP or shop.pending_upgrade != "":
+	if phase != Phase.SHOP or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty():
 		return false
 	_start_table()
 	return true

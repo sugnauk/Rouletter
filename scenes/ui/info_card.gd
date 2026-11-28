@@ -8,9 +8,9 @@ const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Content := preload("res://core/content.gd")
 const Preview := preload("res://core/preview.gd")
-const Synergy := preload("res://core/synergy.gd")
 
 const W := 190.0
+const ODDS := Color("#9fd8c0")   ## how often a chip pays: its own colour, kept when the card is trimmed
 const PAD := 6.0
 
 var data: Dictionary = {}
@@ -32,20 +32,40 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 	data = d
 	var font := P.font()
 	_lines = []
-	for para in str(d.get("body", "")).split("\n"):
-		_wrap(para, font, P.CREAM)
+	if str(d.get("body", "")) != "":
+		for para in str(d.body).split("\n"):
+			_wrap(para, font, P.CREAM)
+	if str(d.get("odds", "")) != "":
+		_wrap(str(d.odds), font, ODDS)
 	for para in str(d.get("detail", "")).split("\n"):
 		if para != "":
 			_wrap(para, font, P.DIM)
-	if str(d.get("foot", "")) != "":
+	if str(d.get("foot", "")) != "" and d.get("others", []).is_empty():
 		_wrap(str(d.foot), font, d.get("foot_col", P.GOLD))
-	# The other chips on the same square: a row each (icon, name, level), then what it does.
+	# A stack of chips on one square: a row each (icon, name, level), then what it does.
 	for o in d.get("others", []):
 		_lines.append(["", P.CREAM, o])
-		_wrap(str(o.body), font, P.CREAM)
-	_h = PAD * 2 + 26
-	for l in _lines:
-		_h += 18 if l.size() > 2 else 10
+		for para in str(o.body).split("\n"):
+			_wrap(para, font, P.CREAM)
+		if str(o.get("odds", "")) != "":
+			_wrap(str(o.odds), font, ODDS)
+		for para in str(o.get("detail", "")).split("\n"):
+			if para != "":
+				_wrap(para, font, P.DIM)
+		if str(o.get("foot", "")) != "":
+			_wrap(str(o.foot), font, o.get("foot_col", P.GOLD))
+	if str(d.get("foot", "")) != "" and not d.get("others", []).is_empty():
+		_wrap(str(d.foot), font, d.get("foot_col", P.GOLD))
+	_h = _measure()
+	# Too tall for the screen (a crowded square): drop the fine print, keeping every chip's
+	# name, facts, description and odds.
+	if _h > P.H - 8:
+		var keep := []
+		for l in _lines:
+			if l.size() > 2 or l[1] != P.DIM:
+				keep.append(l)
+		_lines = keep
+		_h = _measure()
 	size = Vector2(W, _h)
 	var pos := at + Vector2(14, 10)
 	if pos.x + W > P.W - 4:
@@ -55,6 +75,13 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 	position = pos.floor()
 	visible = true
 	queue_redraw()
+
+
+func _measure() -> float:
+	var h := PAD * 2 + 26
+	for l in _lines:
+		h += 18 if l.size() > 2 else 10
+	return h
 
 
 func hide_card() -> void:
@@ -125,7 +152,9 @@ static func chip_detail(kind: String) -> String:
 
 
 ## A permanent chip on the felt.
-static func for_chip(c, run = null) -> Dictionary:
+## `live`: on a hover, don't stop to work out how often it pays; use it once it's known
+## (the screen works it out a few pockets a frame and shows the card again).
+static func for_chip(c, run = null, live: bool = false) -> Dictionary:
 	var spec: Dictionary = Content.CHIPS[c.kind]
 	var facts := ["LEVEL %d" % c.value]
 	if c.copies > 1:
@@ -142,9 +171,10 @@ static func for_chip(c, run = null) -> Dictionary:
 	var d := {"icon": c.kind, "title": spec.name, "sub": "  ".join(facts), "body": body, "col": _rar_col(c.kind),
 		"detail": chip_detail(c.kind)}
 	if run != null:
-		var hc := hit_chance(run.felt, c)
-		if hc != "":
-			d.detail = hc + ("\n" + d.detail if d.detail != "" else "")
+		var hc := hit_chance(run.felt, c, not live)
+		if hc == "" and live and Preview.chip_pays_cached(run.felt, c.id) == null:
+			hc = "Working out how often it pays..."
+		d.odds = hc
 	if run != null and c.id == run.felt.frozen_id:
 		d.foot = "Frozen by the Enforcer: pays nothing this table."
 		d.foot_col = P.DANGER
@@ -156,19 +186,41 @@ static func for_chip(c, run = null) -> Dictionary:
 	return d
 
 
-## Every chip you own on one square: the first in full, the rest as rows under it.
-static func for_square(perms: Array, run = null) -> Dictionary:
-	var d := for_chip(perms[0], run)
-	if perms.size() > 1:
-		d.title = "%s  (+%d here)" % [d.title, perms.size() - 1]
-		d.others = perms.slice(1).map(func(c): return {"icon": c.kind, "title": Content.CHIPS[c.kind].name,
-			"sub": "LV %d" % c.value + ("  x%d" % c.copies if c.copies > 1 else ""), "body": Content.CHIPS[c.kind].desc, "col": _rar_col(c.kind)})
+## The chips you own on one square. A single chip gets its full card; a stack gets a short
+## list, one row per chip: its name, level and one-line summary.
+static func for_square(perms: Array, run = null, live: bool = true) -> Dictionary:
+	if perms.size() == 1:
+		return for_chip(perms[0], run, live)
+	var rows := []
+	var notes := []
+	for c in perms:
+		var tags := ["LV %d" % c.value]
+		if c.copies > 1:
+			tags.append("x%d" % c.copies)
+		if c.mod != "":
+			tags.append(Content.REFINES[c.mod].name.to_upper())
+		if c.flaw != "":
+			tags.append(Content.FLAWS[c.flaw].short)
+		rows.append({"icon": c.kind, "title": Content.CHIPS[c.kind].name, "sub": "  ".join(tags),
+			"body": Content.CHIPS[c.kind].desc, "col": _rar_col(c.kind)})
+		if run != null and c.id == run.felt.frozen_id:
+			notes.append("Frozen: %s pays nothing this table." % Content.CHIPS[c.kind].name)
+	var d := {"icon": perms[0].kind, "title": "%d chips here" % perms.size(), "sub": "", "body": "", "col": P.GOLD, "others": rows}
+	if not notes.is_empty():
+		d.foot = " ".join(notes)
+		d.foot_col = P.DANGER
+	elif run != null and perms.any(func(c): return run.is_fresh(c.id)):
+		d.foot = "Chips placed this turn are free to pick up until the spin."
+		d.foot_col = P.CYAN
 	return d
 
 
 ## "Pays on 18 of 37 spins (49%)": how often a chip on the felt scores anything.
-static func hit_chance(felt, c) -> String:
-	var ps: Array = Preview.chip_pays_on(felt, c.id)
+static func hit_chance(felt, c, wait: bool = true) -> String:
+	var known = Preview.chip_pays_cached(felt, c.id)
+	if known == null and not wait:
+		return ""
+	var ps: Array = known if known != null else Preview.chip_pays_on(felt, c.id)
 	if ps.is_empty():
 		return ""
 	var q := 0.0
@@ -229,13 +281,22 @@ static func for_stock(run, i: int) -> Dictionary:
 		"loan":
 			icon = "loan"
 			sub = "LOAN"
-	var hints: Array = run.item_hints(item)
+		"ball":
+			icon = item.icon
+			sub = Content.BALLS[item.id].rarity.to_upper() + "  BALL"
+			detail = "Goes in your bag: it replaces a ball, or joins (up to %d)." % Content.BAG_MAX
+		"engraving":
+			icon = item.icon
+			sub = "ENGRAVING"
+			detail = "Goes on a ball in your bag (one engraving per ball)."
+	var hints: Array = run.item_hints(item) if item.type not in ["ball", "engraving"] else []
 	if item.type in ["chip", "rule", "upgrade"] and not item.get("sold", false):
 		hints += Preview.cage_hints(run, item).lines   # what it adds to your build, per spin
-		for cb in Synergy.completes(run.felt, item.id):
-			hints.append("Completes the %s combo: %s" % [cb.name, cb.desc])
 	if not hints.is_empty():
 		detail += ("\n" if detail != "" else "") + "\n".join(hints)
+	var mk: int = run.price_markup(item)
+	if mk > 0 and not item.get("sold", false):
+		detail += ("\n" if detail != "" else "") + "List $%d, +$%d Cage markup (later nights%s)." % [item.price, mk, ", chips you own" if item.type == "chip" and run.owned_chips() >= Content.CHIP_CROWD else ""]
 	var block: String = run.buy_block(i)
 	var foot := ""
 	var fcol := P.GOLD
@@ -244,10 +305,12 @@ static func for_stock(run, i: int) -> Dictionary:
 		fcol = P.DANGER if block != "Sold." else P.DIM
 	elif item.type == "chip" or item.type == "upgrade":
 		foot = "%s  Drag it onto the felt to buy and place." % run.price_text(item)
+	elif item.type in ["ball", "engraving"]:
+		foot = "%s  Buy it, then pick its ball in your bag." % run.price_text(item)
 	else:
 		foot = "%s  Drag it to your rack to buy." % run.price_text(item)
 	return {"icon": icon, "title": run.item_name(item), "sub": sub.strip_edges(), "body": run.item_desc(item),
-		"col": _rar_col(item.id) if item.type in ["chip", "rule", "upgrade"] else P.VIOLET,
+		"col": _rar_col(item.id) if item.type in ["chip", "rule", "upgrade"] else (P.CYAN if item.type in ["ball", "engraving"] else P.VIOLET),
 		"detail": detail, "foot": foot, "foot_col": fcol}
 
 
@@ -270,6 +333,10 @@ static func for_id(id: String, sub: String = "") -> Dictionary:
 			"body": Content.UPGRADES[id].desc, "col": _rar_col(id), "detail": chip_detail(id)}
 	if Content.VOUCHERS.has(id):
 		return for_voucher(id)
+	if Content.BALLS.has(id):
+		var b: Dictionary = Content.BALLS[id]
+		return {"icon": "ball:" + id, "title": b.name, "sub": sub if sub != "" else b.rarity.to_upper() + "  BALL",
+			"body": b.desc, "col": P.CYAN, "detail": "Goes in your bag at the Ballmaker's window."}
 	return {}
 
 

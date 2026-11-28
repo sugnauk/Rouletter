@@ -46,6 +46,10 @@ var flashes: Dictionary = {}     ## key -> seconds left
 var pops: Dictionary = {}        ## key -> seconds left (chip placed)
 var nears: Dictionary = {}       ## key -> seconds left (near miss shudder)
 var floaters: Array = []         ## {text, pos, t, col}
+var _ambient_t := 0.0
+var _legend_sig := -1
+var _legend := false
+var lit: Dictionary = {}         ## multi-ball throws: straight key -> {n, share, t} (numbered rings)
 var cell_w: float = 24.0
 var preview: Dictionary = {}     ## key -> Color: squares lit by a hover preview (what fires / where a chip pays)
 var ring_keys: Dictionary = {}
@@ -222,6 +226,15 @@ func rect_of(k: String) -> Rect2:
 	return rects.get(k, Rect2(size / 2.0, Vector2.ZERO))
 
 
+## Any legendary chip on the felt (rechecked only when the chips change).
+func _has_legendary() -> bool:
+	var n: int = run.felt.chips.size() * 1000 + run.felt.next_id
+	if n != _legend_sig:
+		_legend_sig = n
+		_legend = run.felt.perm_chips().any(func(c): return Content.rarity_of(c.kind) == "legendary")
+	return _legend
+
+
 func flash(key: String, t: float = 0.8) -> void:
 	flashes[key] = t
 
@@ -234,22 +247,44 @@ func pop(key: String) -> void:
 	pops[key] = 0.25
 
 
+## Light the pockets a multi-ball throw scored ({pocket, share} each, landing pocket first).
+func show_lit(list: Array, secs: float = 4.0) -> void:
+	lit = {}
+	if list.size() < 2:
+		return
+	for i in range(list.size()):
+		var k := Board.straight_key(list[i].pocket)
+		if not lit.has(k):
+			lit[k] = {"n": i + 1, "share": list[i].share, "t": secs}
+	queue_redraw()
+
+
 func float_text(key: String, text: String, col: Color = P.GOLD) -> void:
 	var r: Rect2 = rect_of(key)
 	floaters.append({"text": text, "pos": r.get_center(), "t": 1.2, "col": col})
 
 
 func _process(delta: float) -> void:
-	if (ghost != "" and hover_key != "") or not legal.is_empty() or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
-		queue_redraw()
-	if run != null and (not ring_keys.is_empty() or run.felt.perm_chips().any(func(c): return Content.rarity_of(c.kind) == "legendary")):
-		queue_redraw()
+	# Ambient shimmer (glowing legal spots, fresh chips, gold rings, legendary chips) only needs
+	# about 20 redraws a second; a busy felt is costly to draw every frame.
+	_ambient_t -= delta
+	if _ambient_t <= 0.0:
+		_ambient_t = 0.05
+		if (ghost != "" and hover_key != "") or not legal.is_empty() or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
+			queue_redraw()
+		elif run != null and (not ring_keys.is_empty() or _has_legendary()):
+			queue_redraw()
 	if press_key != "":
 		press_t += delta
 		if press_t >= HOLD_TIME:
 			bet_held.emit(press_key)
 			press_key = ""
 	var dirty := false
+	for k in lit.keys():
+		lit[k].t -= delta
+		dirty = true
+		if lit[k].t <= 0.0:
+			lit.erase(k)
 	for d in [flashes, pops, nears]:
 		for k in d.keys():
 			d[k] -= delta
@@ -408,6 +443,20 @@ func _draw() -> void:
 			_cell(r, k, Color(0, 0, 0, 0.55))
 	_draw_line_zones(font)
 	_draw_ghost(font)
+	# Multi-ball throws: each pocket a ball lit gets a numbered ring (1 = where it landed).
+	for k in lit:
+		if not rects.has(k):
+			continue
+		var lr: Rect2 = rects[k]
+		var l: Dictionary = lit[k]
+		var la: float = clampf(l.t, 0.0, 1.0)
+		var lc: Color = P.GOLD if l.n == 1 else P.CYAN
+		var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 90.0)
+		_cell(lr.grow(-1.0), k, Color(lc, 0.12 * la), Color(lc, la * pulse), 2)
+		var tag: String = str(l.n)
+		var tp := Vector2(lr.end.x - 7, lr.position.y + 1).floor()
+		draw_rect(Rect2(tp, Vector2(7, 8)), Color(P.BLACK, 0.85 * la))
+		draw_string(font, tp + Vector2(1, 7), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(lc, la))
 	for f in floaters:
 		var a: float = clampf(f.t, 0.0, 1.0)
 		var w := font.get_string_size(f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT).x

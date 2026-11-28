@@ -20,6 +20,7 @@ var hover_exit: Callable      ## optional: called when the pointer leaves
 var long_pressed: Callable    ## optional: a touch held for half a second (instead of a press)
 var drag_data = null          ## optional: dragging this token hands this to a drop target (rack -> felt)
 var drag_started: Callable    ## optional: called when a drag begins
+var wobble := false           ## a gentle bob (Cage stock you can afford: "buy me")
 var _hold := -1.0
 
 
@@ -53,6 +54,8 @@ func _draw() -> void:
 	var c := Vector2(size.x / 2.0, (size.y - (8 if price != "" else 0)) / 2.0).round()
 	if hot and not disabled:
 		c.y -= 1
+	elif wobble:
+		c.y -= round(absf(sin(Time.get_ticks_msec() / 380.0 + get_index() * 1.3)) * 1.5)
 	if chip_value > 0:
 		Art.chip(self, c, min(size.x, size.y) * 0.36, Art.denom_color(chip_value))
 		Art.text(self, P.font(), c + Vector2(0, 3), str(chip_value), P.FONT_SMALL, P.BLACK if chip_value < 5 else P.CREAM, true)
@@ -104,5 +107,5 @@ func _process(delta: float) -> void:
 			_hold = -1.0
 			if long_pressed.is_valid():
 				long_pressed.call()
-	if rarity == "legendary" and is_visible_in_tree():
+	if (rarity == "legendary" or wobble) and is_visible_in_tree():
 		queue_redraw()

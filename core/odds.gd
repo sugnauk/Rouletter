@@ -19,8 +19,9 @@ static func _spin_distribution(felt) -> Dictionary:
 	var dist := {}
 	var pockets: Array = felt.board.pockets
 	if not felt.board.def.get("twin", false):
+		var sp: Dictionary = Preview.spins(felt)
 		for pocket in pockets:
-			var t := int(floor(Resolver.resolve_spin(felt, pocket).take))
+			var t := int(floor(sp[pocket].take))
 			dist[t] = dist.get(t, 0.0) + felt.pocket_chance(pocket)
 		return dist
 	# Twin Ball: resolve each pocket once and group pockets that resolve the same way, then combine

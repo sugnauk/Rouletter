@@ -9,12 +9,13 @@ extends RefCounted
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Resolver := preload("res://core/resolver.gd")
+const Balls := preload("res://core/balls.gd")
 
 
 ## Results are cached by the felt's state, so hovering back and forth (and the per-refresh
 ## "could clear" rings) don't re-run dozens of spin resolutions on slow devices.
 static var _cache := {}
-const CACHE_MAX := 256
+const CACHE_MAX := 1024
 
 
 static func signature(felt) -> String:
@@ -24,7 +25,7 @@ static func signature(felt) -> String:
 	var all := [felt.board.wheel_id, ",".join(parts), ",".join(felt.house_rules), ",".join(felt.wheel_rules),
 		felt.square_upgrades, felt.bet_upgrades, felt.boss_rule, felt.condition, felt.frozen_id,
 		felt.red_streak, felt.hit_streak, felt.last_pocket, felt.spin_no, felt.final_spin,
-		felt.weights, felt.arc_start, felt.extra_ball, felt.second_wind_used, felt.ovation_used]
+		felt.weights, felt.arc_start, felt.extra_ball, felt.second_wind_used, felt.ovation_used, felt.ball]
 	return "|".join(all.map(func(x): return str(x)))
 
 
@@ -38,18 +39,48 @@ static func _cached(key: String, make: Callable):
 	return v
 
 
+## Every pocket resolved once for this layout, slimmed down (no felt copies): pocket ->
+## {take, gross, cash, stack, keys}. The HUD's odds and Take/spin, the "could clear" rings and
+## hovers all read this, so a bet costs one pass over the wheel, not three.
+static func spins(felt) -> Dictionary:
+	return _cached("s#" + signature(felt), func():
+		var out := {}
+		for p in felt.board.pockets:
+			var r := Resolver.resolve_spin(felt, p)
+			var keys := {}
+			for e in r.events:
+				if e.key != "" and e.kind in ["win", "bonus", "cash"]:
+					keys[e.key] = true
+			out[p] = {"take": r.take, "gross": r.gross, "cash": r.cash, "stack": r.stack, "keys": keys.keys()}
+		return out)
+
+
+## Resolver.expected_value, from spins(): the same numbers, shared with the other readers.
+static func expected_value(felt) -> Dictionary:
+	var sp := spins(felt)
+	var t := 0.0
+	var g := 0.0
+	var st := 0.0
+	var cash := 0.0
+	for p in felt.board.pockets:
+		var q: float = felt.pocket_chance(p)
+		t += sp[p].take * q
+		g += sp[p].gross * q
+		st += sp[p].stack * q
+		cash += sp[p].cash * q
+	return {"take": t, "net": (g + st) - felt.bet_stakes(), "cash": cash}
+
+
 ## If `pocket` hits: {keys (bet areas that score or trigger), take, cash}.
 static func fires_at(felt, pocket: int) -> Dictionary:
 	return _cached("f%d#%s" % [pocket, signature(felt)], func(): return _fires_at(felt, pocket))
 
 
 static func _fires_at(felt, pocket: int) -> Dictionary:
-	var r := Resolver.resolve_spin(felt, pocket)
-	var keys := {}
-	for e in r.events:
-		if e.key != "" and e.kind in ["win", "bonus", "cash"]:
-			keys[e.key] = true
-	return {"keys": keys.keys(), "take": r.take, "cash": r.cash}
+	var sp: Dictionary = spins(felt)
+	if not sp.has(pocket):
+		return {"keys": [], "take": 0.0, "cash": 0}
+	return {"keys": sp[pocket].keys, "take": sp[pocket].take, "cash": sp[pocket].cash}
 
 
 ## Pockets where adding chip `kind` on `key` gives more Take, cash or levels than without it.
@@ -88,12 +119,101 @@ static func _gross(r: Dictionary) -> float:
 
 ## Pockets where an existing chip (by id) pays: the felt with and without it.
 static func chip_pays_on(felt, chip_id: int) -> Array:
+	var job := chip_job(felt, chip_id)
+	while not step_job(job, 1 << 30):
+		pass
+	return job.out
+
+
+## Jobs for the chips in `ids` whose pockets aren't known yet (for a screen to step a few
+## milliseconds a frame while you hover).
+static func jobs_for(felt, ids: Array) -> Array:
+	var out := []
+	for id in ids:
+		if chip_pays_cached(felt, id) == null:
+			out.append(chip_job(felt, id))
+	return out
+
+
+## Step `jobs` within `budget_usec` in all; true when they're all done.
+static func step_jobs(jobs: Array, budget_usec: int) -> bool:
+	var t0 := Time.get_ticks_usec()
+	for j in jobs:
+		var left: int = budget_usec - (Time.get_ticks_usec() - t0)
+		if left <= 0:
+			return false
+		if not step_job(j, left):
+			return false
+	return true
+
+
+## A chip's pockets, if they're already worked out ([] or null when not yet known).
+static func chip_pays_cached(felt, chip_id: int):
+	var key := "c%d#%s" % [chip_id, signature(felt)]
+	return _cache.get(key, null)
+
+
+## Working out where a chip on the felt pays, a few pockets at a time (so hovering a busy felt
+## never stalls a frame). Each pocket compares the felt as it is with the felt without the chip;
+## the felt-as-it-is side is shared by every chip (one spin per pocket per layout).
+static func chip_job(felt, chip_id: int) -> Dictionary:
+	var sig := signature(felt)
+	var key := "c%d#%s" % [chip_id, sig]
+	var job := {"key": key, "felt": felt, "id": chip_id, "i": 0, "out": [], "done": false}
+	if _cache.has(key):
+		job.out = _cache[key]
+		job.done = true
+		return job
 	var c = felt.find(chip_id)
 	if c == null:
-		return []
+		job.done = true
+		return job
 	var without = felt.copy()
 	without.remove(chip_id)
-	return pays_on(without, c.kind, c.bet, c.value, c.flaw)
+	job.without = without
+	var bk := "base#" + sig
+	if not _cache.has(bk):
+		_cache[bk] = {}
+	job.base = _cache[bk]
+	return job
+
+
+## Advance a chip_job by up to `budget_usec` microseconds. True when it's done (and cached).
+static func step_job(job: Dictionary, budget_usec: int) -> bool:
+	if job.done:
+		return true
+	var t0 := Time.get_ticks_usec()
+	var felt = job.felt
+	var pockets: Array = felt.board.pockets
+	while job.i < pockets.size():
+		var p: int = pockets[job.i]
+		if not job.base.has(p):
+			var r := Resolver.resolve_spin(felt, p)
+			var grow := {}
+			for e in r.effects:
+				if e.type == "value" and e.delta > 0:
+					grow[e.id] = grow.get(e.id, 0) + e.delta
+			job.base[p] = {"g": _gross(r), "cash": r.cash, "grow": grow}
+		var a: Dictionary = job.base[p]
+		var b := Resolver.resolve_spin(job.without, p)
+		var grew_b := 0
+		for e in b.effects:
+			if e.type == "value" and e.delta > 0:
+				grew_b += e.delta
+		var grew_a := 0
+		for id in a.grow:
+			grew_a += a.grow[id]
+		if a.g > _gross(b) + 0.001 or a.cash > b.cash or a.grow.has(job.id) or grew_a > grew_b:
+			job.out.append(p)
+		job.i += 1
+		if Time.get_ticks_usec() - t0 >= budget_usec:
+			break
+	if job.i >= pockets.size():
+		job.done = true
+		if _cache.size() >= CACHE_MAX:
+			_cache.clear()
+		_cache[job.key] = job.out
+	return job.done
 
 
 ## A legal square to imagine a chip on (for previews before it's placed).
@@ -155,8 +275,9 @@ static func _clearing_pockets(felt, need: float) -> Array:
 	var out := []
 	if need <= 0.0:
 		return out
+	var sp: Dictionary = spins(felt)
 	for p in felt.board.pockets:
-		if Resolver.resolve_spin(felt, p).take >= need:
+		if sp[p].take >= need:
 			out.append(p)
 	return out
 
@@ -177,6 +298,15 @@ static func cage_hints(run, item: Dictionary) -> Dictionary:
 	var f = with_layout(run.felt, run.last_bets)
 	var have_layout: bool = not run.last_bets.is_empty()
 	match item.type:
+		"ball":
+			if have_layout:
+				var fb = f.copy()
+				fb.ball = {}
+				var plain: float = Resolver.expected_value(fb).take
+				fb.ball = Balls.make(item.id)
+				var with_ball: float = Balls.expected_take(fb)
+				if plain > 0.05:
+					out.lines.append("With your last layout: a throw of it averages %.1f Take (Ivory %.1f)." % [with_ball, plain])
 		"rule":
 			if not have_layout:
 				return out
