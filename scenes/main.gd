@@ -127,7 +127,12 @@ func _ready() -> void:
 	run.changed.connect(_on_run_changed)
 	run.table_cleared.connect(_on_table_cleared)
 	run.run_ended.connect(_on_run_ended)
-	show_screen("title" if fast_ui else "card")
+	# The home screen's live table is the title now: the game opens on it through a loading card.
+	if fast_ui:
+		show_screen("title")
+	else:
+		show_screen("title")
+		transition.cover_then_reveal("ROULETTER", "The Gilded Ace  -  1974")
 
 
 ## The part of the window that's really on screen, as fractions of it: {top, height, width}.

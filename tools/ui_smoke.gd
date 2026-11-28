@@ -302,10 +302,10 @@ func _process(delta: float) -> void:
 		[35, func(): shot("10c_options")],
 		[35.2, func():
 			main.fast_ui = false
-			main.show_screen("card")],
-		[37.9, func(): shot("11_title_card")],
+			main.show_screen("title")
+			main.transition.cover_then_reveal("ROULETTER", "The Gilded Ace  -  1974")],
+		[35.7, func(): shot("11_opening_card")],
 		[38, func():
-			main.screens.card.done = true
 			main.go("title", "NIGHT 2", "High Roller table  -  pay 28")],
 		[38.6, func(): shot("12_loading_card")],
 		[39.9, func():

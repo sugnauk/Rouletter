@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.79
+- **No more opening title card.** The game opens straight on the home screen's live table, behind a ROULETTER loading card that lifts away. (The old street-and-neon card now only draws the web build's boot splash.)
+- **A new loading card**, shown between screens, in the same night room as the home screen:
+  - the bar's out-of-focus lights drift behind it, with a soft vignette;
+  - the card is a rounded, gold-framed plaque with a faint glow and a pip in each corner;
+  - it shows the neon title, the subtitle, a gold rule and the rotating tip;
+  - a little red-and-black wheel spins with a ball running round it while the screen swaps.
+  - Enforcer cards still slide the portrait in under a spotlight, with the red sweep. On a narrow (portrait) screen the portrait sits above the card.
+
 ## 0.0.78
 - **A chip's "Pays on N of 37" counts only the pockets where that chip itself pays.**
   - It used to count every pocket where the felt did better with the chip than without it, which included what other chips did because it was there. A level 2 Permanent on 25-36 read "24 of 37" because an Ivory Tower pays half your tallest chip's odds whenever any bet wins.
