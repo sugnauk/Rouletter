@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_combos", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2548,3 +2548,29 @@ func test_bag_enforcers() -> void:
 	j.place_bet("RED", 1)
 	j.spin(1)
 	check(j.table.ball_order.slice(0, 1) == before.slice(0, 1) and j.table.ball_order.size() == before.size(), "the Juggler keeps thrown balls, reshuffles the rest")
+
+
+func test_juice_core() -> void:
+	# Streaks: scoring throws in a row, and misses in a row.
+	var run = new_run()
+	run.table.target = 99999
+	for p in [1, 3, 5]:
+		run.place_bet("RED", 1)
+		run.spin(p)
+	check(run.table.streak == 3 and run.table.cold == 0, "three red hits: a streak of 3")
+	run.place_bet("RED", 1)
+	var r: Dictionary = run.spin(2)
+	check(run.table.streak == 0 and run.table.cold == 1 and r.streak == 0, "a miss ends the streak")
+	run.place_bet("RED", 1)
+	run.spin(4)
+	run.place_bet("RED", 1)
+	r = run.spin(1)
+	check(r.cold_before == 2 and r.streak == 1, "a hit after two misses: cold_before 2, a new streak")
+	# The decisive throw: would this pocket pay the table off?
+	var d = new_run()
+	d.table.target = 30
+	d.table.take = 0.0
+	d.place_bet("S17", 1)
+	check(d.would_clear(17) and not d.would_clear(18), "a straight on 17 would clear a 30 payment, 18 wouldn't")
+	d.table.take = 40.0
+	check(not d.would_clear(17), "a table already paid has no decisive throw")

@@ -64,6 +64,16 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			fx.pop_text(p2 - Vector2(0, 10), "%s %s" % [B.label(res.pocket2), B.colour_name(res.pocket2).to_upper()], P.GOLD, 0.8)
 	if run.felt.extra_ball:
 		fx.banner("EXTRA BALL", P.CYAN, 0.9, 150, 8)
+	# Streaks: a run of scoring throws gets a banner; a hit after a cold run gets a bigger burst.
+	var streak: int = int(res.get("streak", 0))
+	if streak >= 2:
+		fx.banner("STREAK x%d" % streak, Color("#ffb347"), 0.9, 58, 8 if streak < 4 else 16)
+		if streak >= 3:
+			Sfx.play("sting")
+	if res.take > 0.0 and int(res.get("cold_before", 0)) >= 3:
+		fx.banner("BACK IN IT!", P.CYAN, 1.0, 58, 16)
+		fx.burst(pocket_pos, 36, [P.CYAN, P.CREAM, P.GOLD], 150.0)
+		main.buzz("big")
 	if res.zero_tax:
 		fx.banner("ORO TAKES 10%", P.DANGER, 1.2, 140, 8)
 		before *= 1.0 - Content.ZERO_TAX
@@ -83,6 +93,8 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var order := {"win": 0, "bonus": 1, "cash": 2, "push": 3, "mult": 4, "loss": 5}
 	var events: Array = res.events.duplicate()
 	events.sort_custom(func(a, b): return order[a.kind] < order[b.kind])
+	var raked := []   # the losing spots, swept off by the magic rake once the build is lit
+	var streak_pitch: float = 0.04 * mini(6, maxi(0, streak - 1))
 	for e in events:
 		var key: String = e.key
 		var at: Vector2 = fx.local(felt_view.key_global(key)) if key != "" else Vector2(353, 120)
@@ -95,9 +107,10 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				felt_view.float_text(key, "+%d" % int(e.amount), P.GOLD)
 				fx.burst(at, 6 + mini(20, int(e.amount / 4.0)), [P.GOLD, P.CREAM])
 				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(e.amount / 6.0)))
+				fx.chip_drop(at, 1 + int(e.amount / 6.0), P.GOLD)   # the payout lands on the square
 				t.hits += 1
 				t.score_rows.append({"kind": "win", "text": "%s  %s" % [name, e.label.to_upper()], "amount": "+%d" % int(e.amount), "icon": t._chip_icon(key)})
-				Sfx.play("win", 1.0 + 0.09 * combo)
+				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
 				main.buzz("win")
 				combo += 1
 			"bonus":
@@ -108,11 +121,13 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				fx.fly(at, meter_at, P.CYAN, 2)
 				t.hits += 1
 				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [name, e.label.to_upper()], "amount": "+%d" % int(e.amount), "icon": t._chip_icon(key)})
-				Sfx.play("win", 1.0 + 0.09 * combo)
+				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
 				combo += 1
 			"loss":
 				lost += -e.amount
 				felt_view.float_text(key, "%d" % int(e.amount), P.DANGER)
+				if key != "":
+					raked.append(at)
 				t.score_rows.append({"kind": "loss", "text": "%s  LOST%s" % [name, (" (" + e.label + ")") if e.label != "" else ""], "amount": "%d" % int(e.amount), "icon": ""})
 				Sfx.play("lose")
 			"mult":
@@ -134,6 +149,18 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		_pour(before + t.spin_score, e.kind == "mult")
 		await _wait(delay)
 		delay = maxf(0.08, delay * 0.82)
+	# The magic rake sweeps the losing chips off towards the wheel.
+	if not raked.is_empty():
+		t.last_rake = raked.size()
+		fx.rake(raked, fx.local(t.wheel_view.global_position + t.wheel_view.size / 2.0))
+		Sfx.play("clear_all")
+	# Permanent chips that grew: a ring of sparks where they sit.
+	for ef in res.get("effects", []):
+		if ef.get("type", "") == "value" and ef.get("delta", 0) > 0:
+			var gc = run.felt.find(ef.id)
+			if gc != null:
+				fx.ring(fx.local(felt_view.key_global(gc.bet)), P.CYAN)
+				felt_view.pop(gc.bet)
 	if res.respins > 0:
 		fx.banner("+%d SPIN" % res.respins, P.CYAN, 0.9, 140, 8)
 	t.spin_score = res.take
@@ -162,6 +189,9 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var exceptional: bool = final_ball or ratio >= 1.0 or (personal_best and res.take >= 20.0) or t.hits >= 5
 	if res.take > 0.0:
 		t.meter_pulse = 1.0
+		_coins(ratio)
+		if ratio >= 0.4 or final_ball:
+			Sfx.play("cheer")
 		if final_ball:
 			fx.banner("ON THE LAST BALL!", P.GOLD, 1.8, 96, 16)
 			fx.flash(0.6)
@@ -213,6 +243,15 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	await _wait(0.6 if exceptional else 0.25)
 
 
+## Coins, layered by the size of the win: one tink for a small one, a cascade for a big one.
+func _coins(ratio: float) -> void:
+	var n: int = clampi(int(ratio * 14.0) + 1, 1, 9)
+	for i in range(n):
+		Sfx.play("cash", 1.0 + 0.07 * i + randf() * 0.05)
+		if i < n - 1:
+			await t.get_tree().create_timer(0.045).timeout
+
+
 ## Pour the payment meter towards `to` as the build lights up: each win fills a little more,
 ## a multiplier surges it, a loss drains it back. Fastest speed skips this (one fill at the end).
 func _pour(to: float, surge: bool = false) -> void:
@@ -243,6 +282,7 @@ func _set_take(v: float) -> void:
 		if old < _target and v >= _target:
 			t.meter_pulse = 1.0
 			t.meter_paid_flash = 1.0
+			Sfx.play("bell")
 			t.main.fx.pop_text(_meter_at + Vector2(0, 16), "PAID!", P.GOLD, 1.0)
 			t.main.fx.burst(_meter_at + Vector2(150, 0), 30, [P.GOLD, P.CREAM, P.GOOD], 130.0)
 			Sfx.play("buy", 1.2)
@@ -290,6 +330,7 @@ func near_miss(res: Dictionary) -> void:
 			t.felt_view.near(c.bet)
 			t.main.fx.pop_text(t.main.fx.local(t.felt_view.key_global(c.bet)) - Vector2(0, 8), "SO CLOSE", P.CREAM)
 			Sfx.play("near")
+			Sfx.play("ooh")
 			return
 
 

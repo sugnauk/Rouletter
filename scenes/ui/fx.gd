@@ -3,6 +3,8 @@ extends Control
 ## Sits above the screens and below the dialogue box; never takes input.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Art := preload("res://scenes/ui/art.gd")
+const Portraits := preload("res://scenes/ui/portraits.gd")
 
 var parts: Array = []     ## {p, v, col, life, max, size}
 var banners: Array = []   ## {text, col, t, dur, y, size}
@@ -12,6 +14,16 @@ var texts: Array = []     ## {text, pos, col, t, dur} small floating labels anyw
 var tally: Dictionary = {}  ## {title, rows: [[label, value, col]], t, dur, shown}
 var flash_a := 0.0
 var toasts: Array = []    ## {title, sub, t, dur} Feat notifications sliding in at the top
+var beams: Array = []     ## {from, to, col, t, dur} a spotlight from the wheel to the felt
+var drops: Array = []     ## {to, col, t, dur, h} payout chips falling onto a winning square
+var rakes: Array = []     ## {pts, to, t, dur} the magic rake sweeping losing chips off the felt
+var rings: Array = []     ## {p, col, t, dur} a ring of sparks (level-ups)
+var rolls: Array = []     ## {from, to, kind, t, dur} a ball rolling somewhere (into the bag)
+var edge_a := 0.0         ## a pulse round the screen edge (the last ball)
+var edge_col := Color(0.9, 0.2, 0.2)
+var corner_k := 0.0       ## someone watching from the bottom-left corner (0 hidden .. 1 shown)
+var corner_who := "Rosa"
+var corner_text := "Fingers crossed."
 
 
 func _ready() -> void:
@@ -82,6 +94,44 @@ func show_tally(title: String, rows: Array, dur: float = 2.6) -> void:
 	tally = {"title": title, "rows": rows, "t": 0.0, "dur": dur, "shown": 0}
 
 
+## A spotlight cone from `from` (the wheel) widening onto `to` (the winning square).
+func beam(from: Vector2, to: Vector2, col: Color = Color(1, 0.92, 0.6), dur: float = 0.6) -> void:
+	beams.append({"from": from, "to": to, "col": col, "t": 0.0, "dur": dur})
+
+
+## Payout chips dropping out of the air onto `to`, landing one on another into a little stack.
+func chip_drop(to: Vector2, n: int, col: Color = P.GOLD) -> void:
+	n = clampi(n, 1, 8)
+	for i in range(n):
+		drops.append({"to": to, "col": col, "t": -i * 0.07, "dur": 0.32, "h": i, "n": n})
+
+
+## The magic rake: it glides in, sweeps across the losing spots `pts` and drags their chips off
+## towards `to` (the wheel). Glowing faintly gold, with no one holding it.
+func rake(pts: Array, to: Vector2) -> void:
+	if pts.is_empty():
+		return
+	var sorted := pts.duplicate()
+	sorted.sort_custom(func(a, b): return a.x < b.x)
+	rakes.append({"pts": sorted, "to": to, "t": 0.0, "dur": 0.55 + 0.08 * sorted.size()})
+
+
+## A ring of sparks bursting out of `p`.
+func ring(p: Vector2, col: Color = P.CYAN) -> void:
+	rings.append({"p": p, "col": col, "t": 0.0, "dur": 0.5})
+
+
+## A ball (Art.ball `kind`) rolling from `from` to `to`, hopping as it goes.
+func roll(from: Vector2, to: Vector2, kind: String, dur: float = 0.6) -> void:
+	rolls.append({"from": from, "to": to, "kind": kind, "t": 0.0, "dur": dur})
+
+
+## A pulse round the edge of the screen (called again to keep it going).
+func edge_pulse(col: Color, a: float = 0.5) -> void:
+	edge_col = col
+	edge_a = maxf(edge_a, a)
+
+
 func busy() -> bool:
 	return not parts.is_empty() or not banners.is_empty() or not stamps.is_empty() or not tally.is_empty()
 
@@ -108,6 +158,19 @@ func _process(delta: float) -> void:
 		x.t += delta
 	texts = texts.filter(func(x): return x.t < x.dur)
 	flash_a = maxf(0.0, flash_a - delta * 2.6)
+	edge_a = maxf(0.0, edge_a - delta * 1.2)
+	for arr in [beams, drops, rakes, rings, rolls]:
+		for x in arr:
+			x.t += delta
+	beams = beams.filter(func(x): return x.t < x.dur)
+	for d in drops:
+		if d.t >= d.dur and not d.has("done"):
+			d.done = true
+			burst(d.to - Vector2(0, d.h * 2), 2, [d.col, P.CREAM], 40.0)
+	drops = drops.filter(func(x): return x.t < x.dur + 0.5)
+	rakes = rakes.filter(func(x): return x.t < x.dur + 0.35)
+	rings = rings.filter(func(x): return x.t < x.dur)
+	rolls = rolls.filter(func(x): return x.t < x.dur)
 	for x in toasts:
 		x.t += delta
 	toasts = toasts.filter(func(x): return x.t < x.dur)
@@ -123,6 +186,43 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if edge_a > 0.0:
+		for i in range(5):
+			var ea: float = edge_a * (0.35 - i * 0.065)
+			var w: float = 4.0 + i * 4.0
+			draw_rect(Rect2(0, 0, P.W, w), Color(edge_col, ea))
+			draw_rect(Rect2(0, P.H - w, P.W, w), Color(edge_col, ea))
+			draw_rect(Rect2(0, 0, w, P.H), Color(edge_col, ea))
+			draw_rect(Rect2(P.W - w, 0, w, P.H), Color(edge_col, ea))
+	for b in beams:
+		var k: float = b.t / b.dur
+		var a: float = 0.28 * (1.0 - k) * minf(1.0, b.t / 0.08)
+		var d: Vector2 = (b.to - b.from).normalized().orthogonal()
+		draw_colored_polygon(PackedVector2Array([b.from + d * 2.0, b.from - d * 2.0, b.to - d * 14.0, b.to + d * 14.0]), Color(b.col, a))
+		draw_circle(b.to, 12.0, Color(b.col, a * 0.7), true, -1.0, false)
+	for d in drops:
+		if d.t < 0.0:
+			continue
+		var k: float = clampf(d.t / d.dur, 0.0, 1.0)
+		var land: Vector2 = d.to - Vector2(0, d.h * 2)
+		var p: Vector2 = land - Vector2(0, 70.0 * (1.0 - k * k))
+		if d.t > d.dur:
+			p = land
+		_chip_dot(p, 3.0, d.col)
+	for r in rakes:
+		_draw_rake(r)
+	for g in rings:
+		var k: float = g.t / g.dur
+		for i in range(10):
+			var a: float = TAU * i / 10.0
+			var rp: Vector2 = g.p + Vector2(cos(a), sin(a)) * (4.0 + 16.0 * k)
+			draw_rect(Rect2(rp.round(), Vector2(2, 2)), Color(g.col, 1.0 - k))
+	for r in rolls:
+		var k: float = clampf(r.t / r.dur, 0.0, 1.0)
+		var e: float = 1.0 - pow(1.0 - k, 2.0)
+		var p: Vector2 = r.from.lerp(r.to, e) - Vector2(0, absf(sin(k * PI * 3.0)) * 10.0 * (1.0 - k))
+		draw_circle(p + Vector2(1, 2), 4.0, Color(0, 0, 0, 0.35), true, -1.0, false)
+		Art.ball(self, p, 4.0, r.kind)
 	for f in flyers:
 		if f.t < 0.0:
 			continue
@@ -164,6 +264,15 @@ func _draw() -> void:
 		draw_string(small, pos, x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(x.col, a))
 	if not tally.is_empty():
 		_draw_tally(font, small)
+	if corner_k > 0.01:
+		var e: float = 1.0 - pow(1.0 - corner_k, 3.0)
+		var pr := Rect2(Vector2(6 - 50.0 * (1.0 - e), P.H - 46), Vector2(40, 40))
+		draw_rect(pr.grow(2), Color(0, 0, 0, 0.5 * e))
+		Portraits.draw(self, corner_who, pr)
+		var bw: float = small.get_string_size(corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10
+		var bub := Rect2(pr.end.x + 4, pr.position.y + 6, bw, 14)
+		Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.9 * e), Color(P.GOLD, e), 3)
+		draw_string(small, bub.position + Vector2(5, 10), corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.CREAM, e))
 	var ty := 30.0
 	for x in toasts:
 		if x.t < 0.0:
@@ -199,6 +308,38 @@ func _draw_tally(font: Font, small: Font) -> void:
 		draw_string(small, Vector2(box.position.x + 10, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.DIM, a))
 		var vw := small.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		draw_string(small, Vector2(box.end.x - 10 - vw, y), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(r[2], a))
+
+
+## The magic rake: a gold-glowing T of light. It glides in from the left, sweeps across each
+## losing spot in turn, and the chips it passes slide off towards the wheel.
+func _draw_rake(r: Dictionary) -> void:
+	var pts: Array = r.pts
+	var k: float = clampf(r.t / r.dur, 0.0, 1.0)
+	var x0: float = pts[0].x - 30.0
+	var x1: float = pts[-1].x + 20.0
+	var y: float = 0.0
+	for p in pts:
+		y += p.y
+	y /= pts.size()
+	var hx: float = lerpf(x0, x1, k)
+	var fade: float = 1.0 if r.t < r.dur else maxf(0.0, 1.0 - (r.t - r.dur) / 0.35)
+	var head := Vector2(hx, y + 6.0)
+	var glow := Color(P.GOLD.lightened(0.3), 0.8 * fade)
+	# The handle trails up and back; the head is a bar across the felt.
+	draw_line(head, head + Vector2(-26, -34), Color(P.WOOD.lightened(0.2), 0.9 * fade), 2.0)
+	draw_line(head, head + Vector2(-26, -34), Color(glow, 0.25 * fade), 4.0)
+	draw_rect(Rect2(head - Vector2(1, 9), Vector2(3, 18)), Color(P.WOOD.lightened(0.35), fade))
+	draw_rect(Rect2(head - Vector2(2, 10), Vector2(5, 20)), Color(glow, 0.3 * fade), false, 1.0)
+	draw_rect(Rect2((head + Vector2(-26, -34)).round() - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 0.85, fade))
+	for i in range(3):
+		draw_rect(Rect2((head + Vector2(-4 - i * 7 - fmod(r.t * 40.0, 7.0), randf_range(-8, 8))).round(), Vector2(1, 1)), Color(P.GOLD, 0.6 * fade))
+	# The chips: still on their spot until the rake reaches them, then swept towards the wheel.
+	for p in pts:
+		var reached: float = clampf((hx - p.x + 6.0) / 30.0, 0.0, 1.0)
+		if reached >= 1.0 and r.t > r.dur:
+			continue
+		var cp: Vector2 = p.lerp(r.to, reached * reached)
+		_chip_dot(cp, 3.0 * (1.0 - reached * 0.6), Color(P.CREAM, 1.0 - reached * 0.8))
 
 
 func _chip_dot(p: Vector2, rad: float, col: Color) -> void:

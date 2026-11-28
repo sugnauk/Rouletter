@@ -3,6 +3,33 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.69
+- **The throw.** A flash of light runs round the rim when the ball is thrown. You hear it tick over every fret, fast and bright, then slower and lower as it runs out of pace (the old canned spin sound is gone). It clatters as it bounces into the pockets, with a tap on phones for each bounce. It leaves a trail in its own colours: gold sparkles, a comet's blue streak, glass glints, a ghost's wisps, embers off the Firework and the Bomb.
+- **Edge of the pocket.** On a near miss, or on a throw that pays the table, the ball stops on the fret just short of its pocket, trembles, and tips in. The result is decided before the throw; this is only how it's shown.
+- **The decisive throw leans in.** When a throw is about to pay the table off, for its last moments:
+  - the wheel grows towards you and the room dims around it;
+  - time slows and the band drops away under a heartbeat;
+  - the screen's edge glows gold.
+  - Everything comes back when it lands.
+- **The landing.** Rays burst from the winning pocket, a spotlight sweeps from the wheel onto its square, and the table gives a small thump.
+- **Chips that move.**
+  - Each chip you add to a pile clinks a little higher.
+  - Winning squares get the payout chips dropped onto them.
+  - Losing bets are swept off by the magic rake, which glides across the felt and drags them back to the wheel.
+  - Chips that grow get a ring of sparks.
+- **The count.** The spin's Take rolls up like a casino counter, slowing for the last digits.
+  - The payment meter pours like liquid gold, with light drifting through it and a lapping edge.
+  - Past the payment, the spare Take spills into a little jar at the meter's end.
+  - The cage bell rings when it's paid.
+- **Streaks.**
+  - Scoring throws in a row show STREAK x2, x3..., light a flame on the meter that grows with every hit, push the coins higher and warm the room's colours.
+  - A cold run cools the room, and the hit that ends it gets BACK IN IT! and a bigger burst.
+  - On the last ball, the screen's edge breathes and Rosa watches from the corner, fingers crossed.
+- **Sound.** Coins are layered by the size of the win, from one tink to a cascade. A crowd of synthesised voices goes "ooh" at a near miss, cheers a big win and groans at a bust.
+- **The Cage.** Bought items jump to where they're going (rack, felt, rules or bag) with the till drawer's slide. Stock you can afford bobs gently. A new ball rolls into your bag.
+- **Comfort.** A new **Big moments: Full / Reduced** option. Reduced keeps the count and the sounds but drops the lean, the dimming, the slow motion, the streak tints and the last-ball edge. The lean also needs Screen shake on, and the Fastest speed skips it and the teeter.
+- **Checks.** New tests for streaks and the decisive-throw check. The screenshot run now stages a decisive throw (LEAN), checks the rake swept the losers (RAKE SWEEP) and that the rolling counter ends on the spin's real Take (COUNT MATCH), and shows the streak flame and spare-Take jar.
+
 ## 0.0.68
 - **The Ball Bag.** You now own the balls you throw: a bag of six, all plain Ivory at the start.
   - Each table the bag is shuffled, and one ball is thrown per spin.

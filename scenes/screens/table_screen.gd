@@ -38,6 +38,13 @@ var history_view: Control
 var score_view: Control
 var gauge_view: Control
 var balls_view: Control   ## "BALLS 4/6" under the wheel
+var lean_dim: ColorRect   ## the room dims while a decisive throw leans in
+var lean_active := false  ## a decisive throw is leaning in right now (the smoke run checks it)
+var _tick_at := 0         ## last fret tick (ms), so fast spins don't machine-gun
+var rosa_k := 0.0         ## Rosa at the corner on the last ball (0 hidden .. 1 shown)
+var shown_score := 0.0    ## the spin's Take as the counter shows it, rolling up to spin_score
+var last_rake := 0        ## how many losing spots the rake swept last spin (the smoke run checks it)
+var force_pocket := -99   ## screenshot runs only: where the next ball lands
 var portrait := false     ## laid out for a phone held upright (see relayout)
 var felt_home := Vector2(MID_X, 32)
 var bet_lbl: Label
@@ -111,6 +118,14 @@ func setup() -> void:
 	wheel_view = WheelView.new()
 	P.place(wheel_view, Vector2(4, 24), Vector2(176, 166))
 	balls_view = _canvas(Vector2(4, 190), Vector2(176, 13), _draw_balls)
+	wheel_view.fret.connect(_on_fret)
+	wheel_view.bounce.connect(_on_bounce)
+	lean_dim = ColorRect.new()
+	lean_dim.color = Color(0.02, 0.01, 0.03, 0.0)
+	lean_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lean_dim.z_index = 5
+	P.place(lean_dim, Vector2(-400, -400), Vector2(1600, 1400))
+	add_child(lean_dim)
 	balls_view.mouse_filter = Control.MOUSE_FILTER_PASS
 	balls_view.mouse_entered.connect(func(): main.card_near(balls_view, _bag_card()))
 	balls_view.mouse_exited.connect(func(): main.hide_card())
@@ -528,6 +543,14 @@ func _process(delta: float) -> void:
 	status_pin = maxf(0.0, status_pin - delta)
 	meter_paid_flash = maxf(0.0, meter_paid_flash - delta * 1.2)
 	score_pop = maxf(0.0, score_pop - delta * 5.0)
+	if not is_equal_approx(shown_score, spin_score):
+		var gap: float = absf(spin_score - shown_score)
+		var was := int(shown_score)
+		# Fast while it's far off, slowing for the last few digits: the big numbers land with weight.
+		shown_score = move_toward(shown_score, spin_score, maxf(2.0, gap * (9.0 if gap > 12.0 else 4.0)) * delta)
+		if int(shown_score) != was and spin_score > shown_score:
+			score_pop = maxf(score_pop, 0.32)
+		score_view.queue_redraw()
 	var cash: int = main.run.cash
 	if shown_cash < 0.0:
 		shown_cash = cash
@@ -559,6 +582,18 @@ func _process(delta: float) -> void:
 	hud.queue_redraw()
 	stack_view.queue_redraw()
 	balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
+	# Streaks warm the room; a cold run cools it.
+	if main.run.phase == RunState.Phase.TABLE and not tb.is_empty() and main.backdrop != null and main.big_fx():
+		main.backdrop.tint(clampf(int(tb.get("streak", 0)) / 5.0, 0.0, 1.0), clampf((int(tb.get("cold", 0)) - 1) / 4.0, 0.0, 1.0))
+	# The last ball: the edge of the screen breathes, and Rosa watches from the corner.
+	var last: bool = main.run.phase == RunState.Phase.TABLE and not tb.is_empty() and tb.spins_left == 1 and tb.take < tb.target
+	if last and main.big_fx():
+		main.fx.edge_pulse(P.DANGER, 0.25 + 0.2 * sin(Time.get_ticks_msec() / 260.0))
+	rosa_k = move_toward(rosa_k, 1.0 if last else 0.0, delta * 3.0)
+	if main.big_fx() or rosa_k < main.fx.corner_k:
+		main.fx.corner_k = rosa_k
+		main.fx.corner_who = "Rosa"
+		main.fx.corner_text = "Last ball. Fingers crossed."
 	balls_view.queue_redraw()
 	tray_view.queue_redraw()
 	if spinning:
@@ -819,8 +854,34 @@ func _draw_hud(c: Control) -> void:
 	c.draw_rect(inner, P.BLACK)
 	var k := clampf(shown_take / maxf(1.0, t.target), 0.0, 1.0)
 	var fill := Color("#e0a82e").lerp(P.CREAM, meter_pulse * 0.6)
-	c.draw_rect(Rect2(inner.position, Vector2(floor(inner.size.x * k), inner.size.y)), fill)
-	c.draw_rect(Rect2(inner.position, Vector2(floor(inner.size.x * k), 2)), fill.lightened(0.4))
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var fw: float = floor(inner.size.x * k)
+	if fw > 0.0:
+		# Liquid gold: the body, slow light bands drifting through it, and a leading edge that
+		# laps like a poured surface.
+		c.draw_rect(Rect2(inner.position, Vector2(maxf(0.0, fw - 2.0), inner.size.y)), fill)
+		for b in range(3):
+			var bx: float = fmod(now_s * 26.0 + b * 61.0, maxf(1.0, fw + 20.0)) - 10.0
+			if bx > 0.0 and bx < fw - 3.0:
+				c.draw_rect(Rect2(inner.position.x + bx, inner.position.y + 2, 3, inner.size.y - 2), Color(1, 1, 1, 0.12))
+		for row in range(int(inner.size.y)):
+			var lap: float = 1.5 + 1.5 * sin(now_s * 7.0 + row * 0.9)
+			c.draw_rect(Rect2(inner.position.x + maxf(0.0, fw - 2.0), inner.position.y + row, minf(lap, inner.size.x - fw + 2.0), 1), fill.lightened(0.15))
+		c.draw_rect(Rect2(inner.position, Vector2(fw, 2)), fill.lightened(0.4))
+		c.draw_rect(Rect2(inner.position.x + fw - 1, inner.position.y, 1, inner.size.y), Color(1, 0.97, 0.8, 0.55))
+	# A hot streak: a flame dancing on the meter's leading edge, taller with every hit.
+	var streak: int = int(t.get("streak", 0))
+	if streak >= 2 and main.big_fx():
+		var fx0: float = inner.position.x + clampf(fw, 4.0, inner.size.x - 4.0)
+		var hgt: float = minf(14.0, 4.0 + streak * 2.0)
+		for i in range(7):
+			var ph: float = now_s * 11.0 + i * 1.7
+			var fxp: float = fx0 - 3.0 + i
+			var fh: float = hgt * (0.55 + 0.45 * absf(sin(ph))) * (1.0 - absf(i - 3.0) / 4.0)
+			c.draw_rect(Rect2(fxp, inner.position.y - fh + 2.0, 1, fh), Color("#ff6b1a"))
+			c.draw_rect(Rect2(fxp, inner.position.y - fh * 0.6 + 2.0, 1, fh * 0.6), Color("#ffd24a"))
+		var stx: float = fx0 + 6 if fx0 < inner.end.x - 24 else fx0 - 22
+		Art.text(c, P.font(), Vector2(stx, inner.position.y + 1), "x%d" % streak, P.FONT_SMALL, Color("#ffd24a"))
 	if meter_pulse > 0.05 and k > 0.0 and k < 1.0:   # the bright leading edge, sparkling as it fills
 		var ex: float = inner.position.x + floor(inner.size.x * k)
 		c.draw_rect(Rect2(ex - 2, inner.position.y, 2, inner.size.y), Color(1, 1, 1, meter_pulse))
@@ -839,6 +900,17 @@ func _draw_hud(c: Control) -> void:
 		c.draw_rect(mr.grow(1), Color(P.GOLD, 0.5 + 0.5 * g), false, 2.0)
 		c.draw_rect(mr.grow(3), Color(P.GOLD, 0.25 * g), false, 1.0)
 	var mtxt: String = ("PAID!  %d / %d" % [int(shown_take), t.target]) if shown_take >= t.target else ("TAKE %d / %d   NEED %d" % [int(shown_take), t.target, int(ceil(t.target - shown_take))])
+	# Past the payment: the spare Take spills into a little jar at the meter's end.
+	var spare: float = shown_take - t.target
+	if spare > 0.0:
+		var jar := Rect2(mr.end.x - 15, mr.position.y + 9, 11, 13)
+		c.draw_rect(jar.grow(1), P.WOOD_DARK)
+		c.draw_rect(jar, Color(0.75, 0.9, 1.0, 0.25))
+		var jk: float = clampf(spare / maxf(1.0, t.target), 0.08, 1.0)
+		c.draw_rect(Rect2(jar.position.x, jar.end.y - jar.size.y * jk, jar.size.x, jar.size.y * jk), Color(P.VIOLET.lightened(0.2), 0.95))
+		c.draw_rect(Rect2(jar.position.x - 1, jar.position.y - 2, jar.size.x + 2, 2), P.GOLD)
+		c.draw_rect(Rect2(jar.position.x + 1, jar.position.y + 1, 1, jar.size.y - 2), Color(1, 1, 1, 0.5))
+		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size("+%d" % int(spare), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x, jar.end.y - 1), "+%d" % int(spare), P.FONT_SMALL, P.VIOLET.lightened(0.4))
 	Art.text(c, font, Vector2(mr.get_center().x, mr.position.y + 13), mtxt, 8, P.CREAM if k < 0.55 else P.WOOD_DARK, true)
 	# Cash.
 	Art.text(c, font, Vector2(212, 16) if portrait else Vector2(RIGHT_X + 2, 16), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
@@ -1010,8 +1082,8 @@ func _draw_score(c: Control) -> void:
 		c.draw_circle(Vector2(x, 24), 13, col, true, -1.0, false)
 		Art.text(c, tfont, Vector2(x, 29), B.label(pk), 8, P.CREAM, true)
 		x += 34.0
-	# The Take, big, popping as it grows.
-	var big := "+%d" % int(round(spin_score))
+	# The Take, big, popping as it grows: digits rolling up like a casino counter.
+	var big := "+%d" % int(round(shown_score))
 	var sz := 24 if score_pop > 0.3 else 16
 	Art.text(c, tfont, Vector2(x + 4, 33 if sz == 24 else 29), big, sz, P.GOLD if spin_score > 0 else P.DIM)
 	var bw := tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
@@ -1126,7 +1198,8 @@ func _on_bet_clicked(key: String, button: int) -> void:
 		undo_btn.disabled = false   # placing the bet refreshed the screen before it was in the history
 		felt_view.pop(key)
 		main.fx.fly(stack_at(), main.fx.local(felt_view.key_global(key)), Art.denom_color(amt), 1)
-		Sfx.play("chip_place")
+		# Each chip on a pile clinks a little higher.
+		Sfx.play("chip_place", 1.0 + 0.06 * mini(10, run.felt.bet_value_on(key) / maxi(1, amt) - 1))
 	elif run.is_called_spin():
 		_refuse(key, "Big Sal calls this spin. No new bets.")
 	elif run.table.stack <= 0:
@@ -1185,17 +1258,28 @@ func _on_spin() -> void:
 	bet_history.clear()
 	spin_btn.disabled = true
 	selected_item = -1
-	Sfx.play("spin")
 	score_rows = []
 	spin_score = 0.0
+	shown_score = 0.0
 	spin_score_vis = false
 	receipt = ""
-	var pocket: int = rigged if rigged != -99 else run._draw_pocket()
+	var pocket: int = rigged if rigged != -99 else (force_pocket if force_pocket != -99 else run._draw_pocket())
+	force_pocket = -99
 	var pocket2: int = run._draw_pocket() if run.felt.board.def.get("twin", false) else -99
-	wheel_view.spin_to(pocket, 0.7 if fast() else 1.9, pocket2)
+	# The outcome is decided now; how it's shown can build to it. A throw that would pay the
+	# table off leans in; it and a near miss teeter on the fret before they drop.
+	var dur: float = 0.7 if fast() else 1.9
+	var decisive: bool = run.would_clear(pocket)
+	var teeter: bool = not fast() and (decisive or _near_bet(pocket))
+	wheel_view.spin_to(pocket, dur, pocket2, teeter)
+	if decisive and main.big_fx() and main.profile.settings.shake:
+		_lean_at(maxf(0.1, dur - 0.8))
 	await wheel_view.spin_done
+	_lean_out()
 	Sfx.play("ball_drop")
 	main.buzz("place")
+	main.shake(1.2, 0.1)
+	main.fx.beam(main.fx.local(wheel_view.pocket_global(pocket)), main.fx.local(felt_view.key_global(Board.straight_key(pocket))))
 	var ctx := {"before": run.table.take, "target": run.table.target, "spins_before": run.table.spins_left,
 		"stakes": run.felt.bet_stakes(), "layout": run.felt.chips.filter(func(c): return c.is_bet()).map(func(c): return [c.bet, c.value])}
 	var res: Dictionary = run.spin(pocket, pocket2)
@@ -1232,6 +1316,7 @@ func _on_spin() -> void:
 			main.fx.stamp("BUSTED", P.DANGER, 1.6)
 			main.shake(5.0, 0.5)
 			Sfx.play("bust")
+			Sfx.play("groan")
 		else:
 			main.fx.stamp("PAID", P.GOLD, 1.2)
 			main.fx.coin_rain(90)
@@ -1248,6 +1333,68 @@ func _on_spin() -> void:
 			Sfx.play("chip_place")
 		main.save_run()
 		refresh()
+
+
+## The ball clicking over a fret: higher and brighter while it's fast.
+func _on_fret(speed: float) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _tick_at < 38:
+		return
+	_tick_at = now
+	Sfx.play("tick", 0.75 + 0.6 * speed)
+
+
+## The ball bouncing into the pockets: a clatter that climbs, and a tap on phones.
+func _on_bounce(n: int) -> void:
+	Sfx.play("tick", 1.3 + 0.2 * n)
+	Sfx.play("chip_place", 0.7 + 0.1 * n)
+	main.buzz("tick")
+
+
+## Is one of your straight-up numbers right beside `pocket` on the wheel? (a near miss)
+func _near_bet(pocket: int) -> bool:
+	var B = main.run.felt.board
+	for c in main.run.felt.chips:
+		if Board.is_straight(c.bet):
+			var n := Board.straight_number(c.bet)
+			if n != pocket and B.wheel_distance(n, pocket) == 1:
+				return true
+	return false
+
+
+## The decisive throw: for its last moments the wheel grows towards you, the room dims, time
+## slows, the band drops out under a heartbeat. Then it lands and everything comes back.
+func _lean_at(after: float) -> void:
+	await get_tree().create_timer(after).timeout
+	if not spinning or not wheel_view.animating:
+		return
+	lean_active = true
+	wheel_view.z_index = 6
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(wheel_view, "zoom", 1.15, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lean_dim, "color:a", 0.55, 0.4)
+	Engine.time_scale = 0.55 * main.base_time_scale()
+	Sfx.duck(0.12, 2.5)
+	Sfx.set_tension(1.0)
+	Sfx.play("heartbeat")
+	main.fx.edge_pulse(P.GOLD, 0.6)
+	main.buzz("tick")
+	await get_tree().create_timer(0.45).timeout
+	if lean_active:
+		Sfx.play("heartbeat")
+		main.buzz("tick")
+
+
+func _lean_out() -> void:
+	if not lean_active:
+		return
+	lean_active = false
+	main.apply_speed()
+	Sfx.duck(1.0, 0.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(wheel_view, "zoom", 1.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lean_dim, "color:a", 0.0, 0.3)
+	tw.chain().tween_callback(func(): wheel_view.z_index = 0)
 
 
 func _bet_name(key: String) -> String:

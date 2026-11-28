@@ -739,6 +739,12 @@ func apply_speed() -> void:
 	Engine.time_scale = base_time_scale()
 
 
+## Big moments (Options): the decisive-throw lean, the dimming and the slow motion. Off at
+## the Fastest speed, and in screenshot runs that need fixed timing unless they ask for it.
+func big_fx() -> bool:
+	return bool(profile.settings.get("big_fx", true)) and not short_spins()
+
+
 ## Fastest also cuts the wheel spin and the count short.
 func short_spins() -> bool:
 	return bool(Profile.SPEEDS[speed()].short)

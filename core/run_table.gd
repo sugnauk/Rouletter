@@ -708,6 +708,15 @@ func expected_value() -> Dictionary:
 
 # --- The Ball Bag ---------------------------------------------------------------------------
 
+## Would a throw landing in `pocket` pay the table off? (The landing pocket alone, with the next
+## ball's payout effects; a multi ball's extra pockets can only add to it.) For the table's
+## big-moment lean: the outcome is already decided when the ball is thrown.
+func would_clear(pocket: int) -> bool:
+	if phase != Phase.TABLE or table.is_empty() or table.take >= table.target:
+		return false
+	return Resolver.resolve_spin(felt, pocket).take >= table.target - table.take
+
+
 ## A random source for this table's balls, apart from the wheel's own (so the bag never changes
 ## where the wheel's balls land). `salt` picks a stream: 0 for the deal, then one per throw.
 func _ball_rng(salt: int):
@@ -878,6 +887,15 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		res.log.rules.append("Miss Tempo: a missed beat costs %d Take" % int(cut))
 		res.tempo_cut = cut
 	table.take += res.take
+	# Streaks: scoring throws in a row (hot), and misses in a row (cold), for the table's juice.
+	res.cold_before = int(table.get("cold", 0))
+	if res.take > 0.0:
+		table.streak = int(table.get("streak", 0)) + 1
+		table.cold = 0
+	else:
+		table.streak = 0
+		table.cold = int(table.get("cold", 0)) + 1
+	res.streak = table.streak
 	# Side objective bookkeeping.
 	if not keys.is_empty():
 		table.obj_spins = table.get("obj_spins", 0) + 1

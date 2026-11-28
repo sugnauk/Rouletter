@@ -8,6 +8,7 @@ const ITEMS := [
 	["cb_marks", "Colour-blind marks", "A small cross on every red square of the felt, so red and black don't rely on colour alone."],
 	["cards", "Loading cards", "The themed cards between screens. Off switches screens instantly."],
 	["shake", "Screen shake", "Shake on big wins and busts."],
+	["big_fx", "Big moments", "FULL: a throw that could pay the table leans in (the wheel grows, the room dims, a heartbeat), chips rain and rakes sweep, streaks warm the room. REDUCED keeps the count and the sounds, without the lean, the dimming or the slow motion."],
 	["speed", "Game speed", "Normal takes its time. Fast is brisk. Fastest also cuts the wheel spin and the count short. The >> button at the table (or F) switches it."],
 	["vibrate", "Vibration", "A little buzz on hits, big wins and placing chips, on phones: Android vibrates; iPhones (iOS 18+) give a light haptic tick instead."],
 	["motion", "Background motion", "The casino around you: drifting lights, people passing, smoke. On keeps it lively on the home screen and calm behind play; Calm keeps it calm everywhere; Off holds it still."],
@@ -29,14 +30,14 @@ var credits_btn
 
 func setup() -> void:
 	P.place(P.label(self, "OPTIONS", P.FONT_BIG, P.GOLD), Vector2(16, 8))
-	var y := 50
+	var y := 46
 	for it in ITEMS:
 		var b := P.button(self, "", _toggle.bind(it[0]), Vector2(260, 22))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.mouse_entered.connect(func(): detail.text = it[2])
 		P.place(b, Vector2(16, y))
 		buttons[it[0]] = [b, it[1]]
-		y += 24
+		y += 22
 	panel = Panel.new()
 	P.place(panel, Vector2(292, 50), Vector2(332, 114))
 	add_child(panel)
@@ -54,7 +55,7 @@ func setup() -> void:
 		minus.mouse_entered.connect(func(): detail.text = v[2])
 		P.button(row, "+", _nudge.bind(v[0], 0.1), Vector2(24, 22))
 		buttons[v[0]] = [lbl, v[1]]
-		y += 24
+		y += 22
 	# Screen fit: for phone browsers that hide part of the page under their bars.
 	var fit_tip := "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen."
 	var frow := HBoxContainer.new()
@@ -66,7 +67,7 @@ func setup() -> void:
 	P.button(frow, "+", _nudge_fit.bind(1), Vector2(24, 22))
 	for c in [fminus, fit_lbl]:
 		c.mouse_entered.connect(func(): detail.text = fit_tip)
-	y += 24
+	y += 22
 	keys_lbl = P.label(self, "F11: fullscreen    Keys at the table: 1/2/3 chip size, Z undo, C clear, Space spin", P.FONT_SMALL, P.DIM)
 	keys_y = y + 2
 	P.place(keys_lbl, Vector2(16, keys_y))
@@ -108,6 +109,8 @@ func refresh() -> void:
 		elif k == "speed":
 			var sp: Dictionary = preload("res://core/profile.gd").SPEEDS[main.speed()]
 			buttons[k][0].text = "%s:  %s  %s" % [buttons[k][1], sp.name.to_upper(), sp.label]
+		elif k == "big_fx":
+			buttons[k][0].text = "%s:  %s" % [buttons[k][1], "FULL" if val else "REDUCED"]
 		elif val is bool:
 			buttons[k][0].text = "%s:  %s" % [buttons[k][1], "ON" if val else "OFF"]
 		else:

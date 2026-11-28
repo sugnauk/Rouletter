@@ -619,6 +619,8 @@ func _refresh_choice(run) -> void:
 			_choice_option(row, icon, head, nm, body, func():
 				if run.apply_ball(slot):
 					Sfx.play("buy")
+					if is_ball:
+						main.fx.roll(CHOICE.get_center(), main.fx.local(shop_rules.global_position + Vector2(20, 6)), pb.id, 0.6)
 					main.buzz("place")
 					main.fx.burst(CHOICE.get_center(), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
 					main.fx.pop_text(CHOICE.get_center() - Vector2(0, 30), ("IN THE BAG!" if is_ball else "ENGRAVED!"), P.GOLD)
@@ -820,6 +822,7 @@ func _build_windows(run) -> void:
 			elif item.type == "loan":
 				tok.badge = "$%d" % item.price
 			tok.dim = item.sold or not run.can_afford(item)
+			tok.wobble = not tok.dim and run.buy_block(i) == ""
 			tok.disabled = item.sold
 			var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
 				"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)", "ball": "BALL", "engraving": "ENGRAVING"}[item.type]
@@ -980,9 +983,19 @@ func _buy(i: int) -> void:
 		if owned_twin:
 			main.tip("level", true)
 		Sfx.play("buy")
+		Sfx.play("drawer")
+		main.buzz("place")
 		var tp := _token_pos(i)
 		main.fx.burst(tp, 22, [P.GOLD, P.CREAM, P.chip_color(item.id)], 130.0)
 		main.fx.pop_text(tp - Vector2(0, 20), "SOLD!", P.GOLD)
+		# The item jumps to where it's going: the rack, the House Rules, or the bag.
+		var dest: Vector2 = main.fx.local(shop_rules.global_position + Vector2(20, 6))
+		if item.type == "chip" or item.type == "upgrade":
+			dest = main.fx.local(felt_view.global_position + felt_view.size / 2.0)
+		if item.type == "ball":
+			main.fx.roll(tp, dest, item.id, 0.7)
+		else:
+			main.fx.fly(tp, dest, P.chip_color(item.id), 3)
 		if item.type == "chip":
 			selected_item = run.inventory.size() - 1
 			mode = "place"

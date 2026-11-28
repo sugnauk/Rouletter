@@ -17,6 +17,18 @@ var lamps: Array = [Vector2(0.62, 0.12), Vector2(0.18, 0.2)]   ## as fractions o
 var sign_on := true
 var level := 1.0          ## how lively the room is: 1 full, 0.5 calm (behind play), 0 still (main sets it)
 var amb = Ambience.new(7, 34, 0.04, 0.7)
+var warm := 0.0           ## a hot streak at the table warms the room (0..1)...
+var cool := 0.0           ## ...and a cold run cools it
+var _warm_to := 0.0
+var _cool_to := 0.0
+var _tint_hold := 0.0
+
+
+## The table's mood: called every frame while it wants a tint; it fades away when it stops.
+func tint(w: float, c: float) -> void:
+	_warm_to = w
+	_cool_to = c
+	_tint_hold = 0.3
 
 
 func _ready() -> void:
@@ -29,6 +41,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_tint_hold = maxf(0.0, _tint_hold - delta)
+	if _tint_hold <= 0.0:
+		_warm_to = 0.0
+		_cool_to = 0.0
+	warm = move_toward(warm, _warm_to, delta * 0.6)
+	cool = move_toward(cool, _cool_to, delta * 0.6)
+	if warm > 0.0 or cool > 0.0:
+		queue_redraw()
 	amb.update(delta, level)
 	if level <= 0.0:
 		return
@@ -66,6 +86,13 @@ func _draw() -> void:
 			near = maxf(near, 1.0 - clampf(mp.distance_to(l * size) / 170.0, 0.0, 1.0))
 		draw_rect(Rect2(mp.round(), Vector2(1, 1)), Color(1, 0.88, 0.65, 0.08 + 0.28 * near))
 	amb.draw_front(self, size, level)
+	# The table's mood: amber when you're hot, blue when you've gone cold.
+	if warm > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.55, 0.15, 0.09 * warm))
+		for i in range(4):
+			draw_circle(Vector2(W * 0.5, H * 1.05), H * (0.9 - i * 0.18), Color(1.0, 0.5, 0.15, 0.035 * warm), true, -1.0, false)
+	if cool > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.2, 0.35, 0.7, 0.1 * cool))
 	# A soft vignette pulls the eye to the middle (banded, to stay pixel-crisp).
 	for i in range(6):
 		var a := 0.16 - i * 0.025

@@ -16,6 +16,9 @@ var music: AudioStreamPlayer
 var tension_player: AudioStreamPlayer
 var tension := 0.0            ## 0..1 target for the tension layer (set by the table)
 var _tension_now := 0.0
+var _duck := 1.0               ## the band's level while a big moment holds its breath (0..1)
+var _duck_to := 1.0
+var _duck_hold := 0.0
 var _tracks: Dictionary = {}
 var current_track := ""
 
@@ -38,7 +41,19 @@ func set_tension(level: float) -> void:
 	tension = clampf(level, 0.0, 1.0)
 
 
+## Hold the band down to `level` for `secs` (the tension layer's heartbeat carries on), then
+## bring it back. A big moment's held breath.
+func duck(level: float, secs: float) -> void:
+	_duck_to = clampf(level, 0.0, 1.0)
+	_duck_hold = secs
+
+
 func _process(delta: float) -> void:
+	_duck_hold = maxf(0.0, _duck_hold - delta)
+	var want: float = _duck_to if _duck_hold > 0.0 else 1.0
+	if not is_equal_approx(_duck, want):
+		_duck = move_toward(_duck, want, delta * (6.0 if want < _duck else 1.5))
+		_apply_music_volume()
 	if tension_player == null or tension_player.stream == null:
 		return
 	_tension_now = move_toward(_tension_now, tension, delta * 0.8)
@@ -84,7 +99,7 @@ func set_volumes(music_v: float, sfx_v: float) -> void:
 func _apply_music_volume() -> void:
 	if music == null:
 		return
-	music.volume_db = MUSIC_DB + linear_to_db(maxf(0.0001, music_volume))
+	music.volume_db = MUSIC_DB + linear_to_db(maxf(0.0001, music_volume * _duck))
 	if music_volume <= 0.0:
 		music.stop()
 		tension_player.stop()
@@ -228,6 +243,47 @@ static func synth(cue: String) -> AudioStreamWAV:
 			for i in range(up.size()):
 				_tone(s, i * 0.06, 0.2 if i < up.size() - 1 else 0.7, up[i], 0.28, "square")
 			_noise(s, 0.3, 0.2, 0.2)
+		"tick":
+			# The ball clicking over one fret.
+			_noise(s, 0.0, 0.006, 0.4)
+			_tone(s, 0.0, 0.012, 3100.0, 0.18, "square")
+		"heartbeat":
+			_tone(s, 0.0, 0.14, 62.0, 0.7, "sine", 42.0)
+			_tone(s, 0.17, 0.12, 56.0, 0.5, "sine", 40.0)
+		"bell":
+			# The cage bell: the payment is in.
+			_tone(s, 0.0, 1.1, 1760.0, 0.28, "sine")
+			_tone(s, 0.0, 0.8, 3520.0, 0.08, "sine")
+			_tone(s, 0.0, 1.3, 880.0, 0.14, "sine")
+			_tone(s, 0.0, 0.6, 2637.0, 0.06, "sine")
+		"ooh":
+			# The table leans in: a crowd's rising "ooh" that falls away.
+			for i in range(7):
+				var f0: float = 230.0 + i * 41.0
+				_tone(s, i * 0.012, 0.75, f0, 0.07, "sine", f0 * 1.18)
+				_tone(s, 0.35 + i * 0.012, 0.5, f0 * 1.18, 0.05, "sine", f0 * 0.9)
+			_noise(s, 0.0, 0.6, 0.04)
+		"cheer":
+			# The rail goes up: voices rising over a wash of applause.
+			for i in range(9):
+				var f1: float = 260.0 + i * 57.0
+				_tone(s, i * 0.02, 0.9, f1, 0.05, "sine", f1 * 1.35)
+			for i in range(18):
+				_noise(s, 0.05 + i * 0.055 + (i % 3) * 0.012, 0.03, 0.22)
+			_noise(s, 0.0, 1.2, 0.08)
+		"groan":
+			for i in range(6):
+				var f2: float = 250.0 + i * 33.0
+				_tone(s, i * 0.015, 0.9, f2, 0.07, "sine", f2 * 0.68)
+			_noise(s, 0.0, 0.7, 0.04)
+		"drawer":
+			# The till drawer sliding out, then its bell.
+			_noise(s, 0.0, 0.16, 0.18)
+			_tone(s, 0.0, 0.16, 300.0, 0.1, "square", 180.0)
+			_noise(s, 0.16, 0.02, 0.5)
+		"whoosh":
+			_noise(s, 0.0, 0.25, 0.22)
+			_tone(s, 0.0, 0.25, 500.0, 0.05, "sine", 1400.0)
 		"bust":
 			var down := [392.0, 349.2, 311.1, 233.1]
 			for i in range(down.size()):

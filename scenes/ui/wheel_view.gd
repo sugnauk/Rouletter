@@ -3,6 +3,8 @@
 ## drops into its pocket. `spin_to(pocket)` animates and emits `spin_done`.
 
 signal spin_done
+signal fret(speed: float)          ## the ball clicked over a fret (speed 0..1, for the tick's pitch)
+signal bounce(n: int)               ## the ball bounced as it dropped into the pockets
 
 const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
@@ -24,14 +26,53 @@ var ball2_radius_k: float = 0.95
 var ball_kind := "ivory"          ## the Ball Bag: the thrown ball's look (core/balls.gd)
 var ball_eng := ""
 var lit: Array = []               ## a multi ball's extra pockets: {pocket, k (0..1 split-off)}
+var zoom := 1.0                   ## the decisive-throw lean: the wheel grows towards you
+var trail: Array = []             ## the ball's last few positions while it rolls (its trail)
+var flick := 0.0                  ## the throw: a flash of light running round the rim (1 -> 0)
+var land := 0.0                   ## the landing: rays from the pocket (1 -> 0)
+var wobble := 0.0                 ## the teeter: the ball trembling on a fret
+var _last_rel := -1
+var _last_rk := 0.95
+var _rk_falling := false
+var _bounces := 0
 
 
 func _process(delta: float) -> void:
 	if idle_spin and not animating:
 		wheel_rot += delta * 0.4
 		ball_angle -= delta * 0.9
-	if idle_spin or animating:
+	flick = maxf(0.0, flick - delta * 2.2)
+	land = maxf(0.0, land - delta * 1.6)
+	if animating and board != null:
+		# Fret ticks: the ball passing from one pocket to the next, relative to the wheel.
+		var n: int = board.order.size()
+		var rel: int = int(floor(fposmod(ball_angle - wheel_rot + PI / 2.0, TAU) / TAU * n))
+		if rel != _last_rel:
+			_last_rel = rel
+			fret.emit(clampf(absf(_speed) / 18.0, 0.0, 1.0))
+		# Bounces: the drop's bounce easing dips and recovers; each dip is one bounce.
+		if ball_radius_k < _last_rk - 0.0005:
+			_rk_falling = true
+		elif ball_radius_k > _last_rk + 0.0005 and _rk_falling:
+			_rk_falling = false
+			_bounces += 1
+			bounce.emit(_bounces)
+		_last_rk = ball_radius_k
+		var c := (size / 2.0).floor()
+		var r: float = floor(min(size.x, size.y) / 2.0) - 2.0
+		trail.push_front(c + Vector2(cos(ball_angle), sin(ball_angle)) * r * ball_radius_k)
+		if trail.size() > 9:
+			trail.pop_back()
+	elif not trail.is_empty():
+		trail.pop_back()
+	_speed = (ball_angle - _prev_angle) / maxf(0.001, delta)
+	_prev_angle = ball_angle
+	if idle_spin or animating or flick > 0.0 or land > 0.0 or not trail.is_empty() or wobble > 0.0:
 		queue_redraw()
+
+
+var _speed := 0.0
+var _prev_angle := 0.0
 
 
 func _w(p: int) -> float:
@@ -67,6 +108,17 @@ func _ball_end(pocket: int, end_rot: float, from: float, laps: float) -> float:
 	return e
 
 
+## Where `pocket` sits on screen (global coordinates), for effects that start at the wheel.
+func pocket_global(pocket: int) -> Vector2:
+	var c := (size / 2.0).floor()
+	var r: float = floor(min(size.x, size.y) / 2.0) - 2.0
+	var i: int = board.order.find(pocket) if board != null else -1
+	if i < 0:
+		return global_position + c
+	var a := pocket_angle(i)
+	return get_global_transform() * (c + Vector2(cos(a), sin(a)) * r * 0.75)
+
+
 ## A multi ball splits after landing: extra balls roll off into `pockets`, one after another.
 func split_to(pockets: Array, duration: float = 0.6) -> void:
 	lit = []
@@ -80,12 +132,21 @@ func split_to(pockets: Array, duration: float = 0.6) -> void:
 			queue_redraw(), 0.0, 1.0, duration).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
-func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99) -> void:
+## Spin, and land the ball in `pocket`. `teeter`: it stops on the fret just short of its pocket,
+## trembles there a beat, then tips in (the result is already decided; this is only showing it).
+func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99, teeter: bool = false) -> void:
 	result = -99
 	result2 = -99
 	lit = []
+	trail = []
+	flick = 1.0
+	_bounces = 0
+	_last_rk = 0.95
+	_rk_falling = false
 	var end_rot := wheel_rot + TAU * 1.5 + randf() * TAU
-	var end_ball := _ball_end(pocket, end_rot, ball_angle, 5.0)
+	var exact := _ball_end(pocket, end_rot, ball_angle, 5.0)
+	var half: float = _seg(board.order.find(pocket)) * 0.5
+	var end_ball: float = exact + (half if teeter else 0.0)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(self, "wheel_rot", end_rot, duration).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "ball_angle", end_ball, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -103,10 +164,18 @@ func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99) -> void:
 		drop2.tween_interval(duration * 0.7)
 		drop2.tween_property(self, "ball2_radius_k", 0.6, duration * 0.22).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	animating = true
+	if teeter:
+		# On the fret: a tremble, a breath, then over it goes.
+		tw.chain().tween_method(func(v: float):
+			wobble = v
+			queue_redraw(), 1.0, 0.0, 0.55)
+		tw.chain().tween_property(self, "ball_angle", exact, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(func():
 		animating = false
+		wobble = 0.0
 		result = pocket
 		result2 = pocket2
+		land = 1.0
 		queue_redraw()
 		spin_done.emit())
 
@@ -116,6 +185,9 @@ func _draw() -> void:
 		return
 	var c := (size / 2.0).floor()
 	var r: float = floor(min(size.x, size.y) / 2.0) - 2.0
+	if zoom != 1.0:   # the lean: the wheel grows towards you, about its centre
+		draw_set_transform(c * (1.0 - zoom), 0.0, Vector2(zoom, zoom))
+		draw_circle(c, r + 6.0, Color(P.GOLD, 0.18 * (zoom - 1.0) / 0.15), true, -1.0, false)
 	var n: int = board.order.size()
 	draw_circle(c, r + 2.0, P.WOOD_DARK, true, -1.0, false)
 	draw_circle(c, r, P.WOOD, true, -1.0, false)
@@ -155,7 +227,22 @@ func _draw() -> void:
 		draw_rect(box, P.BLACK if result > 0 and not board.is_red(result) else (P.RED if result > 0 else P.GREEN))
 		draw_rect(box, P.GOLD, false, 1.0)
 		draw_string(font, (c + Vector2(-w / 2.0, 4)).floor(), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
-	var bp := (c + Vector2(cos(ball_angle), sin(ball_angle)) * r * ball_radius_k).floor()
+	var shake_a: float = sin(Time.get_ticks_msec() / 22.0) * 0.012 * wobble
+	var bp := (c + Vector2(cos(ball_angle + shake_a), sin(ball_angle + shake_a)) * r * ball_radius_k).floor()
+	_draw_trail()
+	if flick > 0.0:   # the throw: light running round the rim
+		var fa: float = ball_angle + (1.0 - flick) * TAU * 1.2
+		for i in range(6):
+			var a0: float = fa - i * 0.09
+			draw_arc(c, r - 0.5, a0 - 0.09, a0, 3, Color(P.GOLD.lightened(0.4), flick * (1.0 - i / 6.0)), 2.0)
+	if land > 0.0 and result != -99:   # the landing: rays out of the pocket
+		var li: int = board.order.find(result)
+		var la: float = pocket_angle(li)
+		var lc := c + Vector2(cos(la), sin(la)) * r * 0.75
+		for k in range(8):
+			var ra: float = TAU * k / 8.0 + (1.0 - land) * 0.6
+			draw_line(lc + Vector2(cos(ra), sin(ra)) * 4.0, lc + Vector2(cos(ra), sin(ra)) * (5.0 + 14.0 * (1.0 - land)), Color(P.GOLD.lightened(0.3), land), 1.0)
+		draw_circle(lc, 6.0 * land, Color(1, 0.95, 0.7, 0.35 * land), true, -1.0, false)
 	# A multi ball's extra balls: they split off the landing ball and roll into their pockets.
 	for l in lit:
 		var li: int = board.order.find(l.pocket)
@@ -185,6 +272,35 @@ func _draw() -> void:
 		draw_rect(box2, P.BLACK if result2 > 0 and not board.is_red(result2) else (P.RED if result2 > 0 else P.GREEN))
 		draw_rect(box2, P.GOLD.lightened(0.3), false, 1.0)
 		draw_string(font2, (c + Vector2(-w2 / 2.0, 20)).floor(), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.GOLD)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The ball's trail while it rolls, in its own colours: gold sparkles, a comet's streak,
+## glass glints, a ghost's wisps; Ivory leaves a faint streak.
+func _draw_trail() -> void:
+	if trail.size() < 2:
+		return
+	var col := Color(1, 1, 1, 0.35)
+	match ball_kind:
+		"gold", "avalanche":
+			col = Color(P.GOLD, 0.7)
+		"comet":
+			col = Color("#7fb8ff", 0.8)
+		"glass", "prism":
+			col = Color(0.75, 0.9, 1.0, 0.7)
+		"ghost":
+			col = Color(0.8, 0.85, 1.0, 0.45)
+		"firework", "bomb":
+			col = Color("#ff6b3d", 0.75)
+		"rubber", "bouncing":
+			col = Color("#ff8a3d", 0.6)
+	for i in range(1, trail.size()):
+		var k: float = 1.0 - float(i) / trail.size()
+		var tp: Vector2 = trail[i]
+		if ball_kind in ["gold", "glass", "prism", "firework", "avalanche"] and i % 2 == 0:
+			draw_rect(Rect2(tp.round() + Vector2(randi() % 3 - 1, randi() % 3 - 1), Vector2(1, 1)), Color(col, col.a * k))
+		else:
+			draw_circle(tp, 2.2 * k + 0.5, Color(col, col.a * k * 0.7), true, -1.0, false)
 
 
 ## Pocket numbers. They ride with their pocket but stay upright: rotating 1px pixel-font strokes
@@ -202,7 +318,6 @@ func _draw_numbers(c: Vector2, r: float) -> void:
 		var pos := (mid + Vector2(-w / 2.0, 3.0)).round()
 		draw_string(font, pos + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6))
 		draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.CREAM)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _wedge(c: Vector2, r0: float, r1: float, a0: float, a1: float, col: Color) -> void:
