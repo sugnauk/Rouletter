@@ -2577,7 +2577,7 @@ func test_juice_core() -> void:
 
 
 func test_square_card() -> void:
-	# A stacked square: every chip gets the same depth (facts, description, odds, fine print).
+	# A stacked square: a short row per chip (name, level, one-line summary), nothing more.
 	var run = new_run()
 	for k in ["magnet", "porch_light", "black_cat"]:
 		run.inventory.append({"kind": k, "value": 1})
@@ -2585,12 +2585,15 @@ func test_square_card() -> void:
 	var perms: Array = run.felt.chips_on("S17").filter(func(c): return not c.is_bet())
 	check(perms.size() >= 2, "a stacked square (%d chips)" % perms.size())
 	var d: Dictionary = InfoCard.for_square(perms, run, false)
-	check(d.get("odds", "").begins_with("Pays on"), "the top chip shows its odds")
-	var all_full: bool = d.get("others", []).size() == perms.size() - 1
-	for o in d.get("others", []):
-		if not (o.sub.begins_with("LEVEL") and o.odds.begins_with("Pays on") and o.detail != "" and o.body != ""):
-			all_full = false
-	check(all_full, "every other chip has its level, odds and fine print too")
+	check(d.get("others", []).size() == perms.size() and d.get("odds", "") == "", "one row per chip, no odds on a stack")
+	var short_rows := true
+	for i in range(perms.size()):
+		var o: Dictionary = d.others[i]
+		if not (o.sub.begins_with("LV") and o.body == Content.CHIPS[perms[i].kind].desc and not o.has("odds") and not o.has("detail")):
+			short_rows = false
+	check(short_rows, "each row is the chip's level and its one-line summary")
+	var one: Dictionary = InfoCard.for_square([perms[0]], run, false)
+	check(one.get("odds", "").begins_with("Pays on") and one.get("others", []).is_empty(), "a lone chip keeps its full card")
 	# Live (on a hover): nothing is worked out on the spot; the odds come in once known.
 	var f2 = new_run()
 	f2.inventory = [{"kind": "magnet", "value": 1}]

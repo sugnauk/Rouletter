@@ -33,16 +33,17 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 	data = d
 	var font := P.font()
 	_lines = []
-	for para in str(d.get("body", "")).split("\n"):
-		_wrap(para, font, P.CREAM)
+	if str(d.get("body", "")) != "":
+		for para in str(d.body).split("\n"):
+			_wrap(para, font, P.CREAM)
 	if str(d.get("odds", "")) != "":
 		_wrap(str(d.odds), font, ODDS)
 	for para in str(d.get("detail", "")).split("\n"):
 		if para != "":
 			_wrap(para, font, P.DIM)
-	if str(d.get("foot", "")) != "":
+	if str(d.get("foot", "")) != "" and d.get("others", []).is_empty():
 		_wrap(str(d.foot), font, d.get("foot_col", P.GOLD))
-	# The other chips on the same square: a row each (icon, name, level), then what it does.
+	# A stack of chips on one square: a row each (icon, name, level), then what it does.
 	for o in d.get("others", []):
 		_lines.append(["", P.CREAM, o])
 		for para in str(o.body).split("\n"):
@@ -54,6 +55,8 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 				_wrap(para, font, P.DIM)
 		if str(o.get("foot", "")) != "":
 			_wrap(str(o.foot), font, o.get("foot_col", P.GOLD))
+	if str(d.get("foot", "")) != "" and not d.get("others", []).is_empty():
+		_wrap(str(d.foot), font, d.get("foot_col", P.GOLD))
 	_h = _measure()
 	# Too tall for the screen (a crowded square): drop the fine print, keeping every chip's
 	# name, facts, description and odds.
@@ -184,18 +187,32 @@ static func for_chip(c, run = null, live: bool = false) -> Dictionary:
 	return d
 
 
-## Every chip you own on one square, each in full: the first as the card, the rest in sections
-## under it with the same facts, description, odds and fine print.
+## The chips you own on one square. A single chip gets its full card; a stack gets a short
+## list, one row per chip: its name, level and one-line summary.
 static func for_square(perms: Array, run = null, live: bool = true) -> Dictionary:
-	var d := for_chip(perms[0], run, live)
-	if perms.size() > 1:
-		d.title = "%s  (+%d here)" % [d.title, perms.size() - 1]
-		var others := []
-		for c in perms.slice(1):
-			var o := for_chip(c, run, live)
-			others.append({"icon": c.kind, "title": o.title, "sub": o.sub, "body": o.body, "odds": o.get("odds", ""), "detail": o.get("detail", ""),
-				"foot": o.get("foot", ""), "foot_col": o.get("foot_col", P.GOLD), "col": o.col})
-		d.others = others
+	if perms.size() == 1:
+		return for_chip(perms[0], run, live)
+	var rows := []
+	var notes := []
+	for c in perms:
+		var tags := ["LV %d" % c.value]
+		if c.copies > 1:
+			tags.append("x%d" % c.copies)
+		if c.mod != "":
+			tags.append(Content.REFINES[c.mod].name.to_upper())
+		if c.flaw != "":
+			tags.append(Content.FLAWS[c.flaw].short)
+		rows.append({"icon": c.kind, "title": Content.CHIPS[c.kind].name, "sub": "  ".join(tags),
+			"body": Content.CHIPS[c.kind].desc, "col": _rar_col(c.kind)})
+		if run != null and c.id == run.felt.frozen_id:
+			notes.append("Frozen: %s pays nothing this table." % Content.CHIPS[c.kind].name)
+	var d := {"icon": perms[0].kind, "title": "%d chips here" % perms.size(), "sub": "", "body": "", "col": P.GOLD, "others": rows}
+	if not notes.is_empty():
+		d.foot = " ".join(notes)
+		d.foot_col = P.DANGER
+	elif run != null and perms.any(func(c): return run.is_fresh(c.id)):
+		d.foot = "Chips placed this turn are free to pick up until the spin."
+		d.foot_col = P.CYAN
 	return d
 
 

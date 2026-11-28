@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.71
+- **Stacked squares show a short line per chip.**
+  - Hovering a square with several of your chips opens a compact list: each chip's name, its level (with stacked copies, refine or flaw), and its one-line summary.
+  - The odds and fine print are left out, so even a crowded square fits.
+  - A single chip on a square still gets its full card.
+  - A frozen chip, or chips placed this turn, get a note at the bottom.
+
 ## 0.0.70
 - **A busy felt is smooth again.** Hovering a square on a felt full of chips used to stall the game for up to a third of a second each time.
   - Working out where a chip pays now happens a few pockets per frame, in the background. The card opens at once and its odds fill in a moment later ("Working out how often it pays...").

@@ -1031,7 +1031,8 @@ func _on_felt_hover(k: String) -> void:
 		return
 	var d := InfoCard.for_square(perms, main.run)
 	main.card_at_felt(felt_view, k, d)
-	_jobs = Preview.jobs_for(main.run.felt, perms.map(func(c): return c.id))
+	# Only a lone chip's card shows its odds; a stack shows a short line per chip.
+	_jobs = Preview.jobs_for(main.run.felt, [perms[0].id]) if perms.size() == 1 else []
 	_jobs_key = k
 
 

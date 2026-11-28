@@ -929,7 +929,7 @@ func _portrait_plan() -> Array:
 		[19.4, func():
 			shot("p17_stacked_square")
 			var cd: Dictionary = main.card.data
-			print("STACKED CARD: ", "OK" if cd.get("others", []).all(func(o): return o.has("odds") and o.has("detail")) else "FAIL")
+			print("STACKED CARD: ", "OK" if cd.get("others", []).size() >= 2 and cd.others.all(func(o): return o.title != "" and o.body != "" and not o.has("detail")) else "FAIL")
 			# Touch: a tapped card ignores hover-off, and the next press anywhere closes it.
 			var t := InputEventScreenTouch.new()
 			t.pressed = false
