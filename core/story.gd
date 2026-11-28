@@ -153,7 +153,7 @@ const TIPS := {
 	"spare": {"id": "tip_spare", "lines": [
 		{"speaker": "Rosa", "text": "You scored past the payment. That extra is spare Take: the Dealer takes it as payment, when he's working."}]},
 	"free_chip": {"id": "tip_free_chip", "lines": [
-		{"speaker": "Rosa", "text": "Every table, the house slips you a chip. Pick one of three: each points your build a different way."}]},
+		{"speaker": "Rosa", "text": "Each night, at the first table, the house slips you a chip. Pick one of three: each points your build a different way. The Cage gets dearer as the night wears on, so make them count."}]},
 	"job": {"id": "tip_job", "lines": [
 		{"speaker": "Rosa", "text": "See the side job over the felt? Optional. Pull it off before you clear and you pocket a little extra."}]},
 	"condition": {"id": "tip_condition", "lines": [

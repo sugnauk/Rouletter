@@ -1231,10 +1231,24 @@ func test_free_chips() -> void:
 	run.table.take = run.table.target
 	run.spin(17)
 	run.leave_shop()
-	check(run.table_offer.size() == 3, "the next table offers a fresh pick")
+	check(run.table_offer.is_empty(), "the High Roller table has no free pick (one a night)")
+	run.table_offer = run._opening_offer(true)
 	run.place_bet("S17", 1)
 	run.spin(5)
 	check(run.table_offer.is_empty(), "spinning passes on the pick")
+	# The Cage gets dearer: +$1 a night, and chips +$1 per 5 permanent chips you own.
+	var pr = new_run()
+	var item := {"type": "chip", "id": "magnet", "price": 6, "currency": "cash", "vendor": "cashier"}
+	check(pr.price_of(item) == 6 + pr.owned_chips() / Content.CHIP_CROWD, "night 1: list price (plus any crowding)")
+	pr.night = 2
+	pr.inventory = []
+	for c in pr.felt.perm_chips():
+		pr.felt.remove(c.id)
+	check(pr.price_of(item) == 8, "night 3: +$2")
+	for i in range(10):
+		pr.felt.add_chip("perm", "S%d" % (i + 1), 1)
+	check(pr.price_of(item) == 10, "ten chips owned: chips +$2 more")
+	check(pr.price_of({"type": "upgrade", "id": "gilded", "price": 6, "currency": "cash"}) == 8, "crowding only marks up chips")
 	var nz = RunState.new()
 	nz.start_run(3, "no_zero", Profile.default_unlocks())
 	check(not nz.table_offer.any(func(o): return Content.CHIPS[o.id].get("zero_only", false)), "no zero chips on a wheel without a zero")

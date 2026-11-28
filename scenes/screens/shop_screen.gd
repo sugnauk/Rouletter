@@ -875,6 +875,15 @@ func _describe_stock(i: int) -> void:
 		body += "\n" + Content.VENDORS[v].blurb
 	if item.currency == "stack":
 		body += "\n%s takes %s off your next stack (you can spare %d)." % [vname, run.price_text(item).to_lower(), maxi(0, run.stack_spare())]
+	var mk: int = run.price_markup(item)
+	if mk > 0 and not item.sold:
+		var why := []
+		if run.night > 0:
+			why.append("+$%d night %d" % [run.night * Content.NIGHT_PRICE_STEP, run.night + 1])
+		var crowd: int = mk - run.night * Content.NIGHT_PRICE_STEP
+		if crowd > 0:
+			why.append("+$%d for the %d chips you own" % [crowd, run.owned_chips()])
+		body += "\nList $%d, %s." % [item.price, ", ".join(why)]
 	var rar: String = Content.rarity_of(item.id)
 	if item.type in ["chip", "upgrade", "rule"] and rar != "common":
 		tag = rar.to_upper() + " " + tag

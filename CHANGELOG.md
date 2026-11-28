@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.73
+- **Slower, steadier progression.** Every chip is permanent, so the old pace let you blanket the felt by the middle of a run. Now chips are scarcer, and a wide spread costs more than a tall one.
+  - **One free pick a night.** The house slips you a chip (pick 1 of 3) only at each night's first table, not at every table.
+  - **The Cage gets dearer.** Everything sold for cash costs +$1 a night after the first ($6 on night 1 is $9 on night 4).
+  - **Spreading out costs more.** Chips cost +$1 for every 5 permanent chips you own. Levelling a chip you already have (stack it on its twin) is now the cheaper way to grow.
+  - The Cage's description and the item card show the list price and the markup.
+  - **Payments rebalanced to match.** The climb between nights is gentler, so the early nights last longer and late payments are lower. Act I: 9, 22, 56, 135 (was 9, 32, 112, 310). Act II: 170, 235, 310, 400 (was 380, 520, 690, 895).
+  - **Balance sim (300 runs a wheel):** Act I wins 20–37% (was 25–47%); Act II wins 12–24%.
+
 ## 0.0.72
 - **Every chip's description checked against what it really does.** No chip's behaviour changed; only the words.
   - **Last Digit:** "Another number ending in its digit hits: +4 Take." (On 17: 7 or 27 pays.)

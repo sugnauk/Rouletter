@@ -483,8 +483,8 @@ func _start_table() -> void:
 			cc.flaw = "cracked"
 			message += " Cracked Luck: your %s chip cracks." % Content.CHIPS[cc.kind].name
 	_deal_balls(boss, enforcer)
-	# Every table opens with a free special chip to pick (not in the Fence's Run).
-	table_offer = [] if challenge == "fence_run" else _opening_offer(true)
+	# Each night's first table opens with a free pick (not in the Fence's Run).
+	table_offer = [] if challenge == "fence_run" or not table_idx in Content.FREE_PICK_TABLES else _opening_offer(true)
 	changed.emit()
 
 

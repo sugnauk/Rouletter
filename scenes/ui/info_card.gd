@@ -297,6 +297,9 @@ static func for_stock(run, i: int) -> Dictionary:
 			hints.append("Completes the %s combo: %s" % [cb.name, cb.desc])
 	if not hints.is_empty():
 		detail += ("\n" if detail != "" else "") + "\n".join(hints)
+	var mk: int = run.price_markup(item)
+	if mk > 0 and not item.get("sold", false):
+		detail += ("\n" if detail != "" else "") + "List $%d, +$%d Cage markup (later nights%s)." % [item.price, mk, ", chips you own" if item.type == "chip" and run.owned_chips() >= Content.CHIP_CROWD else ""]
 	var block: String = run.buy_block(i)
 	var foot := ""
 	var fcol := P.GOLD

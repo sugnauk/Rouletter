@@ -423,12 +423,34 @@ func price_of(item: Dictionary) -> int:
 		return item.price + Content.PIT_BOSS_STEP * felt.house_rules.size()
 	if item.get("currency", "cash") == "take":
 		return int(ceil(item.price * Content.targets_for(night)[0] / float(Content.NIGHT_BASE[0])))
-	var p: int = item.price
+	var p: int = item.price + price_markup(item)
 	if item.get("currency", "cash") == "cash" and graded(2):
 		p += 1
 	if item.get("currency", "cash") == "cash" and "house_credit" in vouchers:
 		p = maxi(1, p - 1)
 	return p
+
+
+## What the Cage adds to an item's list price: +$1 a night after the first, and on chips +$1 for
+## every Content.CHIP_CROWD permanent chips you already own (so building wide costs more than
+## levelling up). Cash items only.
+func price_markup(item: Dictionary) -> int:
+	if item.get("currency", "cash") != "cash" or item.get("type", "") in ["loan"]:
+		return 0
+	var m: int = night * Content.NIGHT_PRICE_STEP
+	if item.get("type", "") == "chip":
+		m += owned_chips() / Content.CHIP_CROWD
+	return m
+
+
+## Permanent chips you own: on the felt and waiting in the rack (stacked copies count).
+func owned_chips() -> int:
+	var n := 0
+	for c in felt.perm_chips():
+		n += c.copies
+	for it in inventory:
+		n += int(it.get("copies", 1))
+	return n
 
 
 ## Chips you could still hand the Pit Boss without dropping below the minimum stack.

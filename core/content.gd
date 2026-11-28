@@ -10,7 +10,7 @@ const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
 ## Take target of each night's first table (nights 5-8 are Act II only).
-const NIGHT_BASE := [9, 32, 112, 310, 380, 520, 690, 895]
+const NIGHT_BASE := [9, 22, 56, 135, 170, 235, 310, 400]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
@@ -591,6 +591,11 @@ const EVENTS := {
 }
 const EVENT_CHANCE := 0.6
 const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each visit
+## Progression: the Cage gets dearer as the run goes on, and spreading chips all over the felt
+## costs more than levelling the ones you have.
+const NIGHT_PRICE_STEP := 1             ## +$ on everything sold for cash, per night after the first
+const CHIP_CROWD := 5                   ## +$1 on chips for every this many permanent chips you own
+const FREE_PICK_TABLES := [0]           ## which tables of a night open with a free pick of 3 chips
 const PERM_CHANCE := 0.15               ## chance a shop chip slot is a plain Permanent
 
 ## Named challenges: handcrafted runs with their own Feat (Act I, base marker).
