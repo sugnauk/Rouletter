@@ -6,6 +6,7 @@
 ## `t` is the table screen.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Art := preload("res://scenes/ui/art.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
@@ -56,7 +57,7 @@ func refresh_offer(run) -> void:
 	if key == "":
 		return
 	offer_panel = Panel.new()
-	offer_panel.add_theme_stylebox_override("panel", P.box(Color(0.05, 0.03, 0.02, 0.97), P.GOLD, 1))
+	Art.card_panel(offer_panel, P.GOLD)
 	P.place(offer_panel, t.offer_rect().position, t.offer_rect().size)
 	t.add_child(offer_panel)
 	var title := P.label(offer_panel, "ON THE HOUSE: PICK A CHIP", P.FONT, P.GOLD)
@@ -194,7 +195,7 @@ func on_bet_held(key: String) -> void:
 	if has_fresh:
 		items.append(["Pick up chip", func(): t.unplace_at(key)])
 	var bg := Panel.new()
-	bg.add_theme_stylebox_override("panel", P.box(Color("#1a120c"), P.GOLD, 1))
+	Art.card_panel(bg, P.GOLD)
 	var at: Vector2 = t.felt_view.position + t.felt_view.key_center(key)
 	var sz := Vector2(84, items.size() * 20 + 6)
 	at = Vector2(clampf(at.x - sz.x / 2.0, 4, P.W - 4 - sz.x), clampf(at.y + 10, 4, P.H - 4 - sz.y))

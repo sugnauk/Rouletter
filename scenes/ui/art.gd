@@ -779,6 +779,28 @@ static var _rbox_cache := {}
 
 ## A rounded box drawn by hand: pixel-stepped corners (crisp, no blur), a fill (alpha 0 = none)
 ## and a border (alpha 0 = none). Styles are cached, so it's cheap to call every frame.
+## The house card: a rounded dark plaque with a soft glow, an `accent` frame, a fine inner rule
+## and a pip in each corner (red for hearts and diamonds, cream for spades and clubs). The
+## loading card, the Cage's windows and the item cards all use it, so the game reads as one set.
+static func card(ci: CanvasItem, r: Rect2, accent: Color, a: float = 1.0, radius: int = 6, pips: bool = true, fill: Color = Color(0.05, 0.03, 0.04, 0.94)) -> void:
+	for g in range(3):
+		rbox(ci, r.grow(5 - g * 2), Color(accent, 0.05 * a), Color(0, 0, 0, 0), radius + 2)
+	rbox(ci, r, Color(fill, fill.a * a), Color(accent, 0.9 * a), radius)
+	rbox(ci, r.grow(-3), Color(0, 0, 0, 0), Color(accent, 0.22 * a), maxi(2, radius - 2))
+	ci.draw_rect(Rect2(r.position.x + radius, r.position.y + 1, r.size.x - radius * 2, 1), Color(1, 1, 1, 0.06 * a))
+	if pips and r.size.x > 40 and r.size.y > 30:
+		var at := [r.position + Vector2(7, 7), Vector2(r.end.x - 8, r.position.y + 7), Vector2(r.position.x + 7, r.end.y - 8), r.end - Vector2(8, 8)]
+		for k in range(4):
+			var pc: Color = P.RED if k in [1, 2] else P.CREAM
+			ci.draw_rect(Rect2(at[k], Vector2(2, 2)), Color(pc, 0.6 * a))
+
+
+## Give a Panel the house card look (instead of a flat stylebox).
+static func card_panel(panel: Control, accent: Color, pips: bool = true) -> void:
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	panel.draw.connect(func(): card(panel, Rect2(Vector2.ZERO, panel.size), accent, 1.0, 6, pips))
+
+
 static func rbox(ci: CanvasItem, r: Rect2, fill: Color, border: Color, radius: int = 3, width: int = 1) -> void:
 	var key := "%s|%s|%d|%d" % [fill.to_html(), border.to_html(), radius, width]
 	var sb: StyleBoxFlat = _rbox_cache.get(key)

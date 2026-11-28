@@ -105,14 +105,15 @@ func _draw() -> void:
 		return
 	var r := Rect2(Vector2.ZERO, size)
 	var col: Color = data.get("col", P.GOLD)
-	Art.rbox(self, r.grow(2), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 5)
-	Art.rbox(self, r, Color("#140d0a"), col, 4)
-	Art.rbox(self, r.grow(-2), Color(0, 0, 0, 0), Color(col, 0.18), 2)   # a fine inner line: a framed card
-	draw_rect(Rect2(4, 1, size.x - 8, 1), Color(col, 0.35))
+	Art.rbox(self, r.grow(2), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 6)
+	Art.card(self, r, col, 1.0, 5, false)
+	# The header: a soft band in the card's colour behind the icon, name and facts.
+	Art.rbox(self, Rect2(3, 3, size.x - 6, 28), Color(col, 0.08), Color(0, 0, 0, 0), 3)
+	draw_rect(Rect2(PAD, 32, size.x - PAD * 2, 1), Color(col, 0.35))
 	var icon: String = data.get("icon", "")
 	var tx := PAD
 	if icon != "":
-		Art.rbox(self, Rect2(PAD, PAD, 22, 22), Color("#1c3a29"), Color(0, 0, 0, 0), 3)
+		Art.rbox(self, Rect2(PAD, PAD, 22, 22), Color("#0f2e20"), Color(col, 0.5), 3)
 		Art.icon(self, icon, Vector2(PAD + 11, PAD + 11), 1)
 		tx = PAD + 28
 	var font := P.font()

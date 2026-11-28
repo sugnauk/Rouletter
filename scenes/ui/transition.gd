@@ -1,11 +1,14 @@
 extends Control
-## Themed loading card between screens: fades to black, shows a title, subtitle and a rotating
-## tip or quote, swaps the screen underneath, then fades back in. Click / Space / Enter skips.
-## Lives on its own CanvasLayer under the CRT so it covers the whole window.
+## Themed loading card between screens: the room dims to the Gilded Ace after dark (out-of-focus
+## lights drifting, as on the home screen), a rounded card shows the title, subtitle and a
+## rotating tip or quote, a little wheel spins while the screen underneath swaps, then the room
+## fades back in. Click / Space / Enter skips. Lives on its own CanvasLayer under the CRT so it
+## covers the whole window.
 
 const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
+const Ambience := preload("res://scenes/ui/ambience.gd")
 
 const FADE := 0.18
 const HOLD := 0.75
@@ -35,12 +38,31 @@ var stage := 0          ## 0 idle, 1 fading in, 2 holding, 3 fading out
 var mid: Callable
 var tip_i := 0
 var elapsed := 0.0      ## since the card started (drives the Enforcer entrance)
+var amb = Ambience.new(11, 26, 0.05, 0.9)
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tip_i = randi() % TIPS.size()
+
+
+## The game opening: start fully covered (no fade in) and lift onto the screen already shown.
+func cover_then_reveal(title_in: String, subtitle_in: String) -> void:
+	title = title_in
+	subtitle = subtitle_in
+	accent = P.GOLD
+	who = ""
+	tip_i = (tip_i + 1) % TIPS.size()
+	tip = TIPS[tip_i]
+	mid = Callable()
+	stage = 2
+	t = -0.6     # a little longer on the opening card
+	elapsed = 0.0
+	alpha = 1.0
+	self_modulate = Color.WHITE
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	queue_redraw()
 
 
 func busy() -> bool:
@@ -76,6 +98,7 @@ func _process(delta: float) -> void:
 		return
 	t += delta
 	elapsed += delta
+	amb.update(delta, 1.0)
 	match stage:
 		1:
 			alpha = clampf(t / FADE, 0.0, 1.0)
@@ -95,6 +118,7 @@ func _process(delta: float) -> void:
 				stage = 0
 				alpha = 0.0
 				mouse_filter = Control.MOUSE_FILTER_IGNORE
+	self_modulate = Color(1, 1, 1, alpha)
 	queue_redraw()
 
 
@@ -119,33 +143,56 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if alpha <= 0.0:
 		return
-	var a := alpha
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.02, 0.025, a))
+	var a := 1.0   # the whole layer fades through self_modulate (set in _process)
+	var W := size.x
+	var H := size.y
+	# The room after dark: a deep gradient in bands, the bar's lights drifting out of focus.
+	for i in range(12):
+		var col := Color("#0b0e18").lerp(Color("#1a0a10"), i / 11.0)
+		draw_rect(Rect2(0, floor(H * i / 12.0), W, ceil(H / 12.0) + 1), Color(col, a))
+	amb.draw_back(self, size, 1.0)
+	amb.draw_front(self, size, 1.0)
+	# Vignette.
+	for i in range(6):
+		var va := (0.2 - i * 0.03) * a
+		draw_rect(Rect2(0, 0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
+		draw_rect(Rect2(0, H - (6 - i) * 6.0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
 	var c := (size / 2.0).floor()
-	# Thin gold rules framing the card, like a casino matchbook.
-	var w := 300.0
-	draw_rect(Rect2(c.x - w / 2.0, c.y - 46, w, 1), Color(accent, 0.8 * a))
-	draw_rect(Rect2(c.x - w / 2.0, c.y + 34, w, 1), Color(accent, 0.8 * a))
-	for x in [c.x - w / 2.0 - 6, c.x + w / 2.0 + 2]:
-		draw_rect(Rect2(x, c.y - 49, 4, 4), Color(accent, a))
-		draw_rect(Rect2(x, c.y + 32, 4, 4), Color(accent, a))
-	Art.neon(self, Vector2(c.x, c.y - 12), title, 16, accent, a)
+	# The card: a rounded panel with a gold frame and a soft glow, like a felt-backed plaque.
+	var w := minf(344.0, W - 12.0)
+	var card := Rect2(c.x - w / 2.0, c.y - 58, w, 104)
+	Art.card(self, card, accent, a)
+	Art.neon(self, Vector2(c.x, c.y - 26), title, 16, accent, a)
+	if subtitle != "":
+		Art.text(self, P.font(), Vector2(c.x, c.y + 4), subtitle.to_upper(), 8, Color(P.CREAM, a), true)
+	draw_rect(Rect2(c.x - 60, c.y + 12, 120, 1), Color(accent, 0.35 * a))
+	Art.text(self, P.font(), Vector2(c.x, c.y + 28), tip.to_upper(), 8, Color(P.DIM.lightened(0.15), a), true)
+	# A little wheel spinning while the screen swaps: red and black pockets, a ball running round.
+	var wc := Vector2(c.x, card.end.y + 26)
+	var wr := 9.0
+	var rot := elapsed * 2.2
+	for k in range(12):
+		var a0: float = rot + TAU * k / 12.0
+		var col2: Color = P.GREEN if k == 0 else (P.RED if k % 2 == 1 else Color("#1a1a22"))
+		draw_colored_polygon(PackedVector2Array([wc + Vector2(cos(a0), sin(a0)) * wr, wc + Vector2(cos(a0 + TAU / 12.0), sin(a0 + TAU / 12.0)) * wr,
+			wc + Vector2(cos(a0 + TAU / 12.0), sin(a0 + TAU / 12.0)) * (wr * 0.55), wc + Vector2(cos(a0), sin(a0)) * (wr * 0.55)]), Color(col2, a))
+	draw_arc(wc, wr + 1.0, 0.0, TAU, 24, Color(P.GOLD.darkened(0.3), a), 1.0)
+	draw_circle(wc, wr * 0.5, Color(P.WOOD, a), true, -1.0, false)
+	draw_circle(wc, 1.5, Color(P.GOLD, a), true, -1.0, false)
+	var ba := -elapsed * 5.0
+	draw_circle(wc + Vector2(cos(ba), sin(ba)) * (wr + 3.5), 1.6, Color(P.CREAM, a), true, -1.0, false)
 	if who != "" and a > 0.05:
 		# The Enforcer's entrance: a spotlight snaps on, the portrait slides in from the dark,
 		# and a red bar sweeps under the name.
-		var k: float = clampf((elapsed - 0.1) / 0.35, 0.0, 1.0)
-		var ease_k: float = 1.0 - pow(1.0 - k, 3.0)
-		var px: float = lerpf(-80.0, c.x - w / 2.0 - 70, ease_k)
-		var pr := Rect2(px, c.y - 40, 64, 64)
+		var k2: float = clampf((elapsed - 0.1) / 0.35, 0.0, 1.0)
+		var ease_k: float = 1.0 - pow(1.0 - k2, 3.0)
+		var beside: bool = card.position.x >= 80.0   # no room beside the card on a narrow screen: above it
+		var px: float = lerpf(-80.0, card.position.x - 74 if beside else c.x - 32, ease_k)
+		var pr := Rect2(px, c.y - 40 if beside else card.position.y - 74, 64, 64)
 		var spot: float = clampf(elapsed / 0.15, 0.0, 1.0) * a
-		draw_colored_polygon(PackedVector2Array([Vector2(c.x - w / 2.0 - 38 - 10, 0), Vector2(c.x - w / 2.0 - 38 + 10, 0),
+		draw_colored_polygon(PackedVector2Array([Vector2(pr.get_center().x - 10, 0), Vector2(pr.get_center().x + 10, 0),
 			Vector2(pr.end.x + 10, pr.end.y + 6), Vector2(pr.position.x - 10, pr.end.y + 6)]), Color(1.0, 0.85, 0.6, 0.07 * spot))
-		draw_rect(pr.grow(2), Color(accent, 0.9 * a), false, 2.0)
+		Art.rbox(self, pr.grow(2), Color(0, 0, 0, 0), Color(accent, 0.9 * a), 3)
 		Portraits.draw(self, who, pr)
-		if a < 1.0:
-			draw_rect(pr.grow(1), Color(0.035, 0.02, 0.025, 1.0 - a))
 		var sweep: float = clampf((elapsed - 0.35) / 0.3, 0.0, 1.0)
-		draw_rect(Rect2(c.x - w / 2.0, c.y + 22, w * sweep, 2), Color(P.DANGER, 0.9 * a))
-	if subtitle != "":
-		Art.text(self, P.font(), Vector2(c.x, c.y + 14), subtitle.to_upper(), 8, Color(P.CREAM, a), true)
-	Art.text(self, P.font(), Vector2(c.x, c.y + 56), tip.to_upper(), 8, Color(P.DIM, a), true)
+		draw_rect(Rect2(card.position.x + 10, c.y + 12, (w - 20) * sweep, 2), Color(P.DANGER, 0.9 * a))
