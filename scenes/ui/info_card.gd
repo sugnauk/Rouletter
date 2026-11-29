@@ -179,6 +179,8 @@ func _draw() -> void:
 
 ## The rarity of what a card shows (its icon's item), "" when it isn't an item with one.
 static func rarity_of_data(d: Dictionary) -> String:
+	if d.has("rarity"):   # set by the card's maker when the picture is borrowed (a favour drawn with a rule's icon)
+		return str(d.rarity)
 	var id: String = str(d.get("icon", ""))
 	if d.has("others"):
 		return ""
@@ -203,6 +205,8 @@ static func chip_detail(kind: String) -> String:
 	for t in [Content.place_hint(kind), Content.scale_hint(kind), str(spec.get("more", ""))]:
 		if t != "":
 			out.append(t)
+	if Content.arrival_level(kind) > 1:
+		out.append("%s: arrives at level %d." % [Content.rarity_of(kind).capitalize(), Content.arrival_level(kind)])
 	# Every chip on a single number is also a straight-up bet worth its level.
 	if Content.CHIPS.has(kind) and kind != "perm" and (Content.place_hint(kind).contains("number") or Content.place_hint(kind).contains("zero")):
 		var on: String = spec.get("trigger", {}).get("on", "")
@@ -389,12 +393,13 @@ static func for_stock(run, i: int) -> Dictionary:
 		foot = "%s  Drag it to your rack to buy." % run.price_text(item)
 	return {"icon": icon, "title": run.item_name(item), "sub": sub.strip_edges(), "body": run.item_desc(item),
 		"col": _rar_col(item.id) if item.type in ["chip", "rule", "upgrade"] else (P.CYAN if item.type in ["ball", "engraving"] else P.VIOLET),
-		"detail": detail, "foot": foot, "foot_col": fcol}
+		"detail": detail, "foot": foot, "foot_col": fcol,
+		"rarity": Content.rarity_of(item.id) if item.type in ["chip", "rule", "upgrade"] else ("" if item.type != "ball" else Content.BALLS[item.id].rarity)}
 
 
 ## A plain titled card for choices that aren't items (routes, refine paths, bonuses).
 static func for_text(title: String, sub: String, body: String, icon: String = "", detail: String = "") -> Dictionary:
-	return {"icon": icon, "title": title, "sub": sub, "body": body, "col": P.GOLD, "detail": detail}
+	return {"icon": icon, "title": title, "sub": sub, "body": body, "col": P.GOLD, "detail": detail, "rarity": ""}
 
 
 ## Any item by id (chip, House Rule, felt upgrade, voucher), for the Pawn Shop and the Casebook.

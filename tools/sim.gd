@@ -345,11 +345,12 @@ func best_key(run, kind: String, flaw: String = "") -> Array:
 		for c in f.chips_on(k):
 			if not c.is_bet() and c.kind == kind and c.flaw == flaw:
 				tw = c
+		var lv: int = Content.arrival_level(kind)
 		if tw != null:
-			tw.value += 1
+			tw.value += lv
 			tw.copies += 1
 		else:
-			f.add_chip(kind, k, 1, flaw)
+			f.add_chip(kind, k, lv, flaw)
 		var g: float = Resolver.expected_value(f).take - base
 		if g > gain:
 			gain = g

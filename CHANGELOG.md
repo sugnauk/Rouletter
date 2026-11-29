@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.5
+- **Rare and legendary chips are stronger: they arrive already levelled.** A rare chip comes in at level 2 and a legendary at level 3, whether you buy it, are given it or pick it as a free chip. Since levels compound, that's x1.25 and x1.56 on top of whatever it does, and stacking one onto a chip you own adds 2 or 3 levels at once. Their cards say so ("Rare: arrives at level 2.").
+- **Head Start is common again.** It borrows the Momentum House Rule's picture, and the Cage was taking its rarity from the picture too, so it showed a legendary frame. Favours and vouchers now never take on a rarity.
+- **Payments climb a little faster**, to match builds that scale further:
+  - Nights 2 to 4 ask 22 / 65 / 180 (was 20 / 55 / 150). Night 1 is unchanged.
+  - Nights 5 to 8 ask 500 / 1,300 / 3,400 / 9,000 (was 400 / 1,000 / 2,500 / 6,000).
+  - Each night after the eighth asks 3x the one before (was 2.5x).
+
 ## 0.1.4
 - **Builds scale all run long, so the best ones reach the millions.**
   - **Pay keeps pace with prices.** Clearing a table now pays $1 more for each night after the first (Cage prices already rise $2 a night), so you can still afford to grow your build on the later nights. Night 1 is unchanged.

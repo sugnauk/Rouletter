@@ -15,7 +15,7 @@ const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights
 ## Payments climb about x2.6 a night through Act I (tuned so the simple sim bot wins Act I
 ## about 10-20% of the time), then x2 a night through Act II (the Owner asks ~4,700). Builds
 ## that compound (levelled multipliers, growth chips) outgrow them.
-const NIGHT_BASE := [8, 20, 55, 150, 400, 1000, 2500, 6000]
+const NIGHT_BASE := [8, 22, 65, 180, 500, 1300, 3400, 9000]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
 ## Act I's last night: the Floor and High Roller ease off so the Enforcer is the real wall.
 const FINALE_MULT := [0.85, 1.2, 2.0]
@@ -92,7 +92,7 @@ const VOUCHERS := {
 const FAT_STACK := 8
 const HEAD_START := 0.2
 const COMP_CARD_CASH := 2
-const ENDLESS_GROWTH := 2.5               ## playing on past night 8: each night asks this much more
+const ENDLESS_GROWTH := 3.0               ## playing on past night 8: each night asks this much more
 ## Flaws on the Fence's chips (`short` is the badge on the token).
 const FLAWS := {
 	"cracked": {"name": "Cracked", "short": "CRK", "desc": "Scores half."},
@@ -779,6 +779,14 @@ static func tags_of(id: String) -> Array:
 
 static func rarity_of(id: String) -> String:
 	return RARITY.get(id, BALLS.get(id, {}).get("rarity", "common"))
+
+
+## Rarer chips arrive already levelled: what you get when you buy or are given one.
+const ARRIVAL_LEVEL := {"common": 1, "rare": 2, "legendary": 3}
+
+
+static func arrival_level(kind: String) -> int:
+	return int(ARRIVAL_LEVEL.get(rarity_of(kind), 1)) if CHIPS.has(kind) else 1
 
 # --- "Works well with" ------------------------------------------------------------------
 ## One hand-picked nudge per chip: chips that play off it. Cards name only ones the player has

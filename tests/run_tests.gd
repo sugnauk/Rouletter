@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength",
 	]:
 		Resolver.level_bonus = 0.0
 		call(t)
@@ -3221,3 +3221,14 @@ func test_scaling_economy() -> void:
 	var ci = r.felt.perm_chips().filter(func(c): return c.kind == "compound")
 	check(not ci.is_empty() and ci[0].value == 2, "Compound Interest grows a level per table cleared")
 	check(r.cash - cash0 >= Content.CLEAR_CASH[0] + 2 * Content.CLEAR_CASH_STEP, "table pay keeps pace with the night")
+
+
+func test_rarity_strength() -> void:
+	check(Content.arrival_level("perm") == 1 and Content.arrival_level("snowball") == 2 and Content.arrival_level("kingmaker") == 3, "rare chips arrive at level 2, legendary at 3")
+	check(Content.arrival_level("head_start") == 1 and Content.rarity_of("head_start") == "common", "Head Start is a common favour")
+	var InfoCard = load("res://scenes/ui/info_card.gd")
+	check(InfoCard.rarity_of_data(InfoCard.for_text("Head Start", "FAVOUR", "x", "momentum")) == "", "a favour's card never borrows its icon's rarity")
+	var r = new_run()
+	r.table_offer = [{"id": "kingmaker"}]
+	r.take_table_offer(0)
+	check(r.inventory.back().value == 3, "a free legendary chip arrives at level 3")

@@ -104,7 +104,7 @@ func take_stash(i: int) -> bool:
 			return false
 		felt.house_rules.append(item.id)
 	else:
-		inventory.append({"kind": item.id, "value": 1})
+		inventory.append({"kind": item.id, "value": Content.arrival_level(item.id)})
 	shop.stash = []
 	changed.emit()
 	return true
@@ -119,7 +119,7 @@ func take_offer(i: int) -> bool:
 			return false
 		felt.house_rules.append(item.id)
 	else:
-		inventory.append({"kind": item.id, "value": 1})
+		inventory.append({"kind": item.id, "value": Content.arrival_level(item.id)})
 	shop.offer = []
 	changed.emit()
 	return true
@@ -128,7 +128,7 @@ func take_offer(i: int) -> bool:
 func take_table_offer(i: int) -> bool:
 	if phase != Phase.TABLE or i < 0 or i >= table_offer.size():
 		return false
-	inventory.append({"kind": table_offer[i].id, "value": 1})
+	inventory.append({"kind": table_offer[i].id, "value": Content.arrival_level(table_offer[i].id)})
 	note("Free chip: took %s (offered %s)" % [Content.CHIPS[table_offer[i].id].name, _offer_names()])
 	table_offer = []
 	changed.emit()
@@ -217,7 +217,7 @@ func answer_event(opt: int) -> String:
 				if k in unlocked:
 					pool.append(k)
 			var k: String = _pick_rare(pool)
-			inventory.append({"kind": k, "value": 1, "flaw": "hot"})
+			inventory.append({"kind": k, "value": Content.arrival_level(k), "flaw": "hot"})
 			out = "A hot %s chip, on the house." % Content.CHIPS[k].name
 	shop.event = ""
 	changed.emit()
@@ -657,7 +657,7 @@ func buy(i: int) -> bool:
 	note("Cage: bought %s for %s" % [item_name(item), price_text(item)])
 	match item.type:
 		"chip":
-			var inv := {"kind": item.id, "value": 1}
+			var inv := {"kind": item.id, "value": Content.arrival_level(item.id)}
 			if item.get("flaw", "") != "":
 				inv.flaw = item.flaw
 			inventory.append(inv)
