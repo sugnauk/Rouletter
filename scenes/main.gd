@@ -446,10 +446,7 @@ func _on_run_ended(won: bool) -> void:
 		profile.challenge_level[run.challenge] = maxi(int(profile.challenge_level.get(run.challenge, 0)), lvl)
 	if run.weekly != "":
 		var code: String = RunState.share_code(run.weekly, run.nights_cleared, int(run.total_take), won)
-		profile.weekly_runs = profile.weekly_runs.filter(func(r): return r.id == run.weekly)
-		profile.weekly_runs.append({"id": run.weekly, "nights": run.nights_cleared, "take": int(run.total_take), "won": won, "code": code})
-		profile.weekly_runs.sort_custom(func(a, b): return [a.won, a.nights, a.take] > [b.won, b.nights, b.take])
-		profile.weekly_runs = profile.weekly_runs.slice(0, 5)
+		profile.record_shared(run.weekly, run.nights_cleared, int(run.total_take), won, code)
 		last_share_code = code
 		DisplayServer.clipboard_set(code)
 	if won and not run.wheel_id in profile.wheels_won:
@@ -460,10 +457,6 @@ func _on_run_ended(won: bool) -> void:
 		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(),
 		"build": run.felt.perm_chips().map(func(c): return [c.bet, c.kind, c.value])})   # the final felt, for the Casebook
 	var res: Dictionary = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
-	if run.weekly != "":
-		var wb: Dictionary = profile.weekly_best
-		if wb.get("id", "") != run.weekly or run.nights_cleared > int(wb.get("nights", -1)) or (won and not wb.get("won", false)):
-			profile.weekly_best = {"id": run.weekly, "nights": run.nights_cleared, "won": won, "take": int(run.total_take)}
 	last_summary = {"won": won, "take": run.total_take, "nights": run.nights_cleared,
 		"paid": paid, "marker": run.marker_total(), "markers": res.markers, "feats": run_feats.duplicate(),
 		"best_spin": run.best_spin, "beaten": run.beaten.duplicate()}

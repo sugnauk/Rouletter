@@ -422,12 +422,12 @@ func refresh() -> void:
 		desc_lbl.text = d.desc + "  ENDLESS: the nights never stop; payments grow 30% a night past the eighth."
 	if mode in ["weekly", "daily"]:
 		var w: Dictionary = _preset()
-		var wb: Dictionary = prof.weekly_best
+		var wb: Dictionary = prof.shared_best(w.id)
 		if mode == "daily":
 			desc_lbl.text = "DAILY, %s. A new wheel and seed every day, the same for everyone, on the House Marker." % w.monday
 		else:
 			desc_lbl.text = "WEEKLY CHALLENGE, week of %s. Same wheel, same seed, same Grade 2 marker for everyone this week." % w.monday
-		var mine: Array = prof.weekly_runs.filter(func(r): return r.id == w.id)
+		var mine: Array = prof.shared_runs(w.id).filter(func(r): return r.id == w.id)
 		if not mine.is_empty():
 			var bits := []
 			for r in mine.slice(0, 3):

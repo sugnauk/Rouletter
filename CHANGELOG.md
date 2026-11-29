@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.97
+- **Daily and Weekly results are kept apart.** Playing a Daily used to wipe your saved Weekly runs (and the other way round), because both shared one list. Each now keeps its own five best runs and its own best, and the Casebook's Runs tab shows a "TODAY'S DAILY" section beside "THIS WEEK'S CHALLENGE". Daily results saved by older versions move across on their own.
+
 ## 0.0.96
 - **MEDIUM text is crisp.** Drawing the pixel font at 12px (off its 8px grid) made some strokes, like the "I", come out thin. MEDIUM now uses the game's title font, Press Start 2P, at 8px: every stroke a whole pixel, in upper and lower case, a clear step up in size from SMALL. SMALL and LARGE are unchanged.
 - The story box gives MEDIUM lines a little more room between them.

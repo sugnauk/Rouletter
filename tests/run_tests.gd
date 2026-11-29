@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3106,3 +3106,20 @@ func test_build_feats() -> void:
 		res.events.append({"kind": "mult", "amount": 1.5})
 	got = Feats.check("spin", {"res": res, "run": run, "staked": 0, "target": 10, "before": 0, "spins_before": 3, "cleared": false}, [])
 	check("monster_spin" in got and "stack_of_five" in got, "a 12,000 spin with five multipliers earns both")
+
+
+func test_daily_weekly_apart() -> void:
+	var p = Profile.new()
+	p.record_shared("W2900", 3, 800, false, "RLT-W")
+	p.record_shared("D20300", 4, 1500, true, "RLT-D")
+	check(p.weekly_runs.size() == 1 and p.weekly_runs[0].id == "W2900", "a Daily leaves the Weekly's results alone")
+	check(p.daily_runs.size() == 1 and p.daily_best.id == "D20300" and p.weekly_best.id == "W2900", "each keeps its own best")
+	p.record_shared("W2900", 4, 900, false, "RLT-W2")
+	check(p.daily_runs.size() == 1 and p.weekly_runs.size() == 2, "...and a Weekly leaves the Daily's alone")
+	p.record_shared("D20301", 2, 300, false, "RLT-D2")
+	check(p.daily_runs.size() == 1 and p.daily_runs[0].id == "D20301", "a new day starts a fresh Daily list")
+	# Older saves kept Daily results in the Weekly's list: they move across on load.
+	var q = Profile.new()
+	q.from_dict({"weekly_runs": [{"id": "D20300", "nights": 4, "take": 1500, "won": true, "code": "x"}, {"id": "W2900", "nights": 3, "take": 800, "won": false, "code": "y"}],
+		"weekly_best": {"id": "D20300", "nights": 4, "won": true, "take": 1500}})
+	check(q.daily_runs.size() == 1 and q.weekly_runs.size() == 1 and q.daily_best.id == "D20300" and q.weekly_best.is_empty(), "old mixed results split on load")

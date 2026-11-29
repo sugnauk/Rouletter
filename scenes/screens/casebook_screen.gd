@@ -342,13 +342,16 @@ func _runs() -> void:
 				lines.append("Seed %d: type it on the wheel screen to play this run again." % e.seed)
 			_show("RUN", "\n".join(lines))
 			_show_build(e))
-	var weekly: Array = prof.weekly_runs
-	if not weekly.is_empty():
-		_header("THIS WEEK'S CHALLENGE", "%d run%s" % [weekly.size(), "" if weekly.size() == 1 else "s"], 1.0, P.CYAN)
-		for r in weekly:
+	for sec in [["TODAY'S DAILY", prof.daily_runs, "Daily"], ["THIS WEEK'S CHALLENGE", prof.weekly_runs, "Weekly"]]:
+		var shared: Array = sec[1]
+		if shared.is_empty():
+			continue
+		_header(sec[0], "%d run%s" % [shared.size(), "" if shared.size() == 1 else "s"], 1.0, P.CYAN)
+		for r in shared:
+			var mode_name: String = sec[2]
 			var b := P.button(list, "%s  %d nights, Take %d   %s" % ["WON " if r.won else "LOST", r.nights, r.take, r.code], func():
 				DisplayServer.clipboard_set(r.code)
-				_show("SHARE CODE COPIED", "%s\n\nPaste it to a friend; they can compare it in Weekly mode on the wheel screen." % r.code), Vector2(list_w - 12, 18), P.FONT_SMALL)
+				_show("SHARE CODE COPIED", "%s\n\nPaste it to a friend; they can compare it in %s mode on the wheel screen." % [r.code, mode_name]), Vector2(list_w - 12, 18), P.FONT_SMALL)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %d" % [prof.runs, prof.wins, prof.best_night, prof.best_take]
 	_show("YOUR RUNS", "Your last 10 runs, newest first. Hover one for its details and seed. Weekly results can be clicked to copy their share code.")
