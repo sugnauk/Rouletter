@@ -934,7 +934,7 @@ func _refresh_rack() -> void:
 	for c in rack.get_children():
 		c.queue_free()
 	var inv: Array = main.run.inventory
-	rack_lbl.text = "RACK   FELT %d/%d%s" % [main.run.slots_used(), main.run.chip_slots(), "  FULL" if main.run.felt_full() else ""]
+	rack_lbl.text = "RACK"
 	if selected_item >= inv.size():
 		selected_item = -1
 	if inv.is_empty():
@@ -953,13 +953,8 @@ func _refresh_rack() -> void:
 			selected_item = i
 			mode = "place"
 			Placing.mark(felt_view, main.run, i)
-		var stuck: bool = main.run.felt_full() and not main.run.owns_kind(item.kind, item.get("flaw", ""))
-		tok.dim = stuck
 		tok.hover_target = func(_s):
-			if stuck:
-				status_lbl.text = "%s: your felt is full. Sell a chip on the felt to make room, or SELL mode and click this to sell it." % Content.CHIPS[item.kind].name
-			else:
-				status_lbl.text = "%s: click it, then a spot on the felt (or drag it there)." % Content.CHIPS[item.kind].name
+			status_lbl.text = "%s: click it, then a spot on the felt (or drag it there)." % Content.CHIPS[item.kind].name
 			main.card_near(tok, InfoCard.for_item(item))
 		tok.hover_exit = main.hide_card
 		tok.pressed.connect(_select.bind(i))
@@ -1059,10 +1054,7 @@ func _place_selected(key: String) -> void:
 		main.buzz("place")
 		refresh()
 	else:
-		if main.run.felt_full() and not main.run.twin_on(kind, key):
-			status_lbl.text = "Your felt is full (%d/%d): stack it on a %s you own, or SELL a chip to make room." % [main.run.slots_used(), main.run.chip_slots(), Content.CHIPS[kind].name]
-		else:
-			status_lbl.text = "%s can't go there: try a lit spot." % Content.CHIPS[kind].name
+		status_lbl.text = "%s can't go there: try a lit spot." % Content.CHIPS[kind].name
 		Sfx.play("click")
 
 

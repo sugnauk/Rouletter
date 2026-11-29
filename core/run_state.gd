@@ -578,8 +578,6 @@ func buy_block(i: int) -> String:
 		return "Not enough cash."
 	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
 		return "Your House Rule slots are full."
-	if item.type == "chip" and felt_full() and not owns_kind(item.id, item.get("flaw", "")):
-		return "Your felt is full (%d/%d chips). Sell one, or buy a chip you own to level it." % [slots_used(), chip_slots()]
 	if item.type == "upgrade" and _targets_for(item.id).is_empty():
 		return "There's no room left on the felt for that."   # (buying it would leave nowhere to lay it)
 	return ""
@@ -616,8 +614,6 @@ func buy(i: int) -> bool:
 	if item.sold or not can_afford(item):
 		return false
 	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
-		return false
-	if item.type == "chip" and felt_full() and not owns_kind(item.id, item.get("flaw", "")):
 		return false
 	match item.get("currency", "cash"):
 		"stack":

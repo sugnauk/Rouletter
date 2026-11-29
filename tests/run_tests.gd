@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_felt_slots", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2603,33 +2603,32 @@ func test_square_card() -> void:
 	check(Preview.chip_pays_on(f2.felt, c.id) == Preview.chip_pays_cached(f2.felt, c.id), "the stepped job matches the full answer")
 
 
-func test_felt_slots() -> void:
+func test_no_felt_limit() -> void:
 	var run = new_run()
 	run.inventory = []
 	for c in run.felt.perm_chips():
 		run.felt.remove(c.id)
-	var kinds := ["magnet", "mint", "porch_light", "black_cat", "keystone", "heart_of_gold"]
+	var kinds := ["magnet", "mint", "porch_light", "black_cat", "keystone", "heart_of_gold", "night_owl", "clover", "red_herring", "penny"]
 	for i in range(kinds.size()):
 		run.inventory.append({"kind": kinds[i], "value": 1})
-		check(run.place_chip(run.inventory.size() - 1, "S%d" % (i + 1)), "chip %d of %d goes down" % [i + 1, Content.CHIP_SLOTS])
-	check(run.felt_full() and run.slots_used() == Content.CHIP_SLOTS, "six different chips fill the felt")
-	run.inventory.append({"kind": "night_owl", "value": 1})
-	check(not run.place_chip(run.inventory.size() - 1, "S20") and not run.has_unplaced_chips(), "a seventh kind can't go down")
+		check(run.place_chip(run.inventory.size() - 1, "S%d" % (i + 1)), "chip %d (%s) goes down: no felt limit" % [i + 1, kinds[i]])
+	check(run.felt.perm_chips().size() == kinds.size(), "ten different chips on the felt")
 	run.inventory.append({"kind": "magnet", "value": 1})
-	check(run.place_chip(run.inventory.size() - 1, "S1") and run.felt.chips_on("S1")[0].value == 2, "...but a twin stacks: levelling takes no slot")
+	check(run.place_chip(run.inventory.size() - 1, "S1") and run.felt.chips_on("S1")[0].value == 2, "a twin still stacks and levels")
 	run.phase = RunState.Phase.SHOP
-	run.shop = {"stock": [{"type": "chip", "id": "clover", "price": 6, "currency": "cash", "vendor": "cashier", "sold": false},
-		{"type": "chip", "id": "keystone", "price": 6, "currency": "cash", "vendor": "cashier", "sold": false}], "pending_upgrade": "", "pending_ball": {}}
+	run.shop = {"stock": [{"type": "chip", "id": "sentinel", "price": 6, "currency": "cash", "vendor": "cashier", "sold": false}], "pending_upgrade": "", "pending_ball": {}}
 	run.cash = 99
-	check(run.buy_block(0).contains("felt is full") and not run.buy(0), "a new kind can't be bought onto a full felt")
-	check(run.buy_block(1) == "" and run.buy(1), "a chip you own can (to level it)")
+	check(run.buy_block(0) == "" and run.buy(0), "a new kind can always be bought")
 	var c0: int = run.cash
-	var ni: int = run.inventory.find(run.inventory.filter(func(it): return it.kind == "night_owl")[0])
-	check(run.sell_rack(ni) and run.cash > c0, "a stuck rack chip can be sold")
-	run.vouchers.append("wide_felt")
-	check(run.chip_slots() == Content.CHIP_SLOTS + 1 and not run.felt_full(), "Wide Felt adds a slot")
-	run.night = Content.NIGHTS
-	check(run.chip_slots() == Content.CHIP_SLOTS + 2, "Act II adds one more")
+	var ni: int = run.inventory.find(run.inventory.filter(func(it): return it.kind == "sentinel")[0])
+	check(run.sell_rack(ni) and run.cash > c0, "a rack chip can still be sold")
+	# Old saves holding the retired Wide Felt voucher load without it.
+	var d: Dictionary = run.to_dict()
+	d.vouchers = ["wide_felt", "patience"]
+	d.shop.stock.append({"type": "voucher", "id": "wide_felt", "price": 14, "currency": "cash", "vendor": "dealer", "sold": false})
+	var r2 = RunState.new()
+	check(r2.from_dict(d) and r2.vouchers == ["patience"], "Wide Felt drops out of an old save")
+	check(not r2.shop.stock.any(func(it): return it.get("id", "") == "wide_felt"), "...and off its Cage counter")
 
 
 func test_breakdown_adds_up() -> void:

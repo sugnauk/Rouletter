@@ -305,7 +305,7 @@ func best_key(run, kind: String, flaw: String = "") -> Array:
 	var best := ""
 	var gain := -1.0
 	for k in cands:
-		if not run.can_place_chip(kind, k) or (run.felt_full() and not run.twin_on(kind, k, flaw)):
+		if not run.can_place_chip(kind, k):
 			continue
 		var f = base_f.copy()
 		var tw = null
@@ -332,7 +332,7 @@ func synergy_score(run, id: String) -> int:
 	for c in run.felt.perm_chips():
 		if c.kind != id and Content.tags_of(c.kind).any(func(t): return t in tags):
 			sc += 1
-	if id in FEEDERS and run.slots_used() >= 2:
+	if id in FEEDERS and run.felt.perm_chips().size() >= 2:
 		sc += 2
 	return sc
 

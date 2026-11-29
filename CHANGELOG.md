@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.82
+- **No more felt limit.** Put as many different permanent chips on the felt as you like. The 6-chip cap (7 in Act II) is gone, along with the "felt is full" refusals and the FELT n/6 counter on the rack. Stacking a chip on its twin still levels it.
+- The free pick offers any chip again, not just ones you own.
+- **The Wide Felt voucher is retired**, since there are no slots left to widen. Older saves holding it load without it.
+- Chips still cost more the more you own, and the Cage still gets dearer each night.
+
 ## 0.0.81
 - **The novel wheels get their own colours.** European, French and American stay classic red and black. The others lay their colours round the wheel in their own patterns:
 

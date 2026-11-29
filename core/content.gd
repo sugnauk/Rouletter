@@ -80,8 +80,6 @@ const VOUCHERS := {
 		"desc": "+$2 per table cleared, all run."},
 	"vip_rack": {"name": "VIP Rack", "icon": "call_bets", "price": 12,
 		"desc": "+1 House Rule slot, all run."},
-	"wide_felt": {"name": "Wide Felt", "icon": "perm", "price": 14,
-		"desc": "+1 felt slot for chips, all run."},
 	"patience": {"name": "Patience", "icon": "spin", "price": 16,
 		"desc": "+1 spin at every table, all run."},
 	"house_credit": {"name": "House Credit", "icon": "loan", "price": 12,
@@ -632,10 +630,6 @@ const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each v
 const NIGHT_PRICE_STEP := 1             ## +$ on everything sold for cash, per night after the first
 const CHIP_CROWD := 5                   ## +$1 on chips for every this many permanent chips you own
 const FREE_PICK_TABLES := [0]           ## which tables of a night open with a free pick of 3 chips
-## Felt slots: how many different permanent chips you can have on the felt. Stacking a chip on
-## its twin (levelling it) never takes a slot, so a build is a handful of chips, grown tall.
-const CHIP_SLOTS := 6
-const CHIP_SLOTS_UPSTAIRS := 1          ## +1 slot from Act II (the Floor Above)
 const PERM_CHANCE := 0.15               ## chance a shop chip slot is a plain Permanent
 
 ## Named challenges: handcrafted runs with their own Feat (Act I, base marker).
@@ -687,7 +681,7 @@ const ALMANAC := [
 	["SCALING RULES", "HOUSE_RULES", ["crowd_pleaser", "purist", "high_stakes", "high_rise", "encore", "second_wind", "standing_ovation", "house_odds"]],
 	["TROPHIES", "HOUSE_RULES", ["sals_whistle", "oros_coin", "accountants_book", "velvet_rope", "klines_watch"]],
 	["DEALER FAVOURS", "FAVOURS", ["extra_spin", "fat_stack", "head_start"]],
-	["DEALER VOUCHERS", "VOUCHERS", ["comp_card", "vip_rack", "wide_felt", "patience", "house_credit"]],
+	["DEALER VOUCHERS", "VOUCHERS", ["comp_card", "vip_rack", "patience", "house_credit"]],
 ]
 
 

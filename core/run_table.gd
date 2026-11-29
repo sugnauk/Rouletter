@@ -270,6 +270,10 @@ func from_dict(d_in: Dictionary) -> bool:
 		var ov = d.get(k, OPTIONAL_FIELDS[k])
 		set(k, ov.duplicate(true) if (ov is Array or ov is Dictionary) else ov)
 	rng.set_state(d.rng)
+	# Retired vouchers (Wide Felt, 0.0.82) drop out of older saves, and off the Cage counter.
+	vouchers = vouchers.filter(func(v): return Content.VOUCHERS.has(v))
+	if shop is Dictionary and shop.has("stock"):
+		shop.stock = shop.stock.filter(func(it): return it.get("type", "") != "voucher" or Content.VOUCHERS.has(it.get("id", "")))
 	felt = FeltState.from_dict(d.felt)
 	if balls.is_empty():
 		for i in range(Content.BAG_SIZE):
@@ -377,19 +381,6 @@ func endless() -> bool:
 
 func relic_slots() -> int:
 	return Content.RELIC_SLOTS + (1 if "vip_rack" in vouchers else 0)
-
-
-## Felt slots: how many different permanent chips the felt holds (stacking doesn't use one).
-func chip_slots() -> int:
-	return Content.CHIP_SLOTS + (Content.CHIP_SLOTS_UPSTAIRS if night >= Content.NIGHTS else 0) + (1 if "wide_felt" in vouchers else 0)
-
-
-func slots_used() -> int:
-	return felt.perm_chips().size()
-
-
-func felt_full() -> bool:
-	return slots_used() >= chip_slots()
 
 
 ## Is there a chip of `kind` on `key` that a new one would stack onto (level up)?
@@ -634,9 +625,6 @@ func take_back(key: String) -> bool:
 func can_place_chip(kind: String, key: String) -> bool:
 	if not felt.board.has_bet(key):
 		return false
-	# A full felt only takes chips that stack onto their twin.
-	if felt_full() and not felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind):
-		return false
 	var straight := Board.is_straight(key)
 	if Content.CHIPS.get(kind, {}).get("zero_only", false):
 		return straight and Board.straight_number(key) <= 0
@@ -669,8 +657,6 @@ func place_chip(index: int, key: String) -> bool:
 		return false
 	var item: Dictionary = inventory[index]
 	if not can_place_chip(item.kind, key):
-		return false
-	if felt_full() and not twin_on(item.kind, key, item.get("flaw", "")):
 		return false
 	inventory.remove_at(index)
 	for c in felt.chips_on(key):
@@ -1256,7 +1242,7 @@ func _opening_offer(chips_only: bool = false) -> Array:
 		for k in Content.CHIPS:
 			if chips_only and (k == "perm" or (Content.CHIPS[k].get("zero_only", false) and felt.board.zeros.is_empty())):
 				continue
-			if (k in unlocked or k == "perm") and d in Content.tags_of(k) and (not chips_only or not felt_full() or owns_kind(k)):
+			if (k in unlocked or k == "perm") and d in Content.tags_of(k):
 				pool.append(k)
 		if not chips_only:
 			for k in Content.HOUSE_RULES:

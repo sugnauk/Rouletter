@@ -765,7 +765,7 @@ func _refresh_tokens() -> void:
 		rules_flow.add_child(vt)
 	if run.felt.wheel_rules.is_empty() and run.felt.house_rules.is_empty() and run.vouchers.is_empty():
 		P.label(rules_flow, "none yet", P.FONT_SMALL, P.DIM)
-	rack_lbl.text = "RACK   FELT %d/%d" % [run.slots_used(), run.chip_slots()]
+	rack_lbl.text = "RACK"
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.
@@ -823,10 +823,7 @@ func _place_selected(key: String) -> void:
 		_status("Placed. Next: %s." % Content.CHIPS[run.inventory[0].kind].name if selected_item >= 0 else "Placed.", true)
 		_refresh_tokens()
 	else:
-		if main.run.felt_full() and not main.run.twin_on(kind, key):
-			_refuse(key, "Your felt is full (%d/%d). Stack it on a %s you own, or sell a chip in the Cage." % [main.run.slots_used(), main.run.chip_slots(), Content.CHIPS[kind].name])
-		else:
-			_refuse(key, "%s can't go there: try a lit spot." % Content.CHIPS[kind].name)
+		_refuse(key, "%s can't go there: try a lit spot." % Content.CHIPS[kind].name)
 
 
 ## The felt said no: say why right where you clicked, and keep the reason on the status line a
