@@ -73,6 +73,7 @@ func _ready() -> void:
 		profile.big_text_saved = true
 	P.big_text = bool(profile.settings.get("big_text", false))
 	apply_styles()
+	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
 	backdrop = Backdrop.new()
 	add_child(backdrop)
 	home_scene = TableScene.new()
@@ -564,11 +565,29 @@ func buzz(kind: String) -> void:
 			JavaScriptBridge.eval(HAPTICS_JS, true)
 		var ticks: int = 3 if kind == "jackpot" else (2 if kind == "big" else 1)
 		JavaScriptBridge.eval("window.__rlHaptic && window.__rlHaptic(%d, %d)" % [ms, ticks], true)
+		if _no_vibrate == -1:
+			_no_vibrate = 1 if bool(JavaScriptBridge.eval("typeof navigator.vibrate !== 'function'", true)) else 0
+		if _no_vibrate == 1:
+			_felt_buzz(kind)   # iPhones: the toggle tick is faint (and missing before iOS 18), so feel it too
 		return
 	Input.vibrate_handheld(ms)
 
 
 var _haptics_ready := false
+var _no_vibrate := -1   ## web: -1 not checked yet, 1 the browser can't vibrate (iPhone), 0 it can
+
+
+## Where a phone can't vibrate, a hit is felt another way: a tiny shake, and on big ones a soft thunk.
+func _felt_buzz(kind: String) -> void:
+	match kind:
+		"win":
+			shake(0.6, 0.06)
+		"big":
+			shake(1.4, 0.1)
+			Sfx.play("thunk")
+		"jackpot":
+			shake(2.4, 0.16)
+			Sfx.play("thunk", 0.8)
 const HAPTICS_JS := """(function(){
 if (window.__rlHaptic) return;
 var label = null;

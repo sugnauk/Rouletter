@@ -207,7 +207,23 @@ static func chip_detail(kind: String) -> String:
 			out.append("Its bonus fires on other numbers; its own number pays as a straight bet of its level.")
 		else:
 			out.append("Its own number also pays as a straight bet of its level (35 to 1).")
+	var pals := works_with(kind)
+	if not pals.is_empty():
+		out.append("Works well with: %s." % ", ".join(pals))
 	return "\n".join(out)
+
+
+## The player's profile (main sets it): hints only name items it has seen, so they never spoil.
+static var profile_ref = null
+
+
+## The chips `kind` pairs well with that the player has already come across (names).
+static func works_with(kind: String) -> Array:
+	var out := []
+	for k in Content.PAIRS.get(kind, []):
+		if profile_ref != null and k in profile_ref.seen_items and Content.CHIPS.has(k):
+			out.append(Content.CHIPS[k].name)
+	return out
 
 
 ## A permanent chip on the felt.
@@ -355,7 +371,7 @@ static func for_stock(run, i: int) -> Dictionary:
 		detail += ("\n" if detail != "" else "") + "\n".join(hints)
 	var mk: int = run.price_markup(item)
 	if mk > 0 and not item.get("sold", false):
-		detail += ("\n" if detail != "" else "") + "List $%d, +$%d Cage markup (later nights%s)." % [item.price, mk, ", chips you own" if item.type == "chip" and run.owned_chips() >= Content.CHIP_CROWD else ""]
+		detail += ("\n" if detail != "" else "") + "List $%d, +$%d Cage markup (later nights%s)." % [item.price, mk, ", kinds of chip you own" if item.type == "chip" and run.owned_kinds() >= Content.CHIP_CROWD else ""]
 	var block: String = run.buy_block(i)
 	var foot := ""
 	var fcol := P.GOLD

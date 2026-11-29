@@ -16,6 +16,7 @@ var portrait := false   ## `-- portrait`: a short tour of the portrait layouts (
 var gallery := false    ## `-- gallery`: every wheel's table, one screenshot each
 var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
+var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
 
 
 func _process(delta: float) -> void:
@@ -35,6 +36,9 @@ func _process(delta: float) -> void:
 		return
 	if styles:
 		_run_plan(_styles_plan())
+		return
+	if moments:
+		_run_plan(_moments_plan())
 		return
 	var plan := [
 		[0.6, func():
@@ -818,6 +822,40 @@ func _check_motion() -> void:
 				wrong.append([rnd, ph, want, got])
 	print("BALL POCKET: ", "OK" if wrong.is_empty() else "FAIL %s" % [wrong.slice(0, 4)])
 	print("RAKE SMOOTH: ", "OK" if worst_rake < 4.0 else "FAIL", " (worst step %.2f)" % worst_rake)
+
+
+## Each decisive-throw moment, caught mid-spin: a bet that the forced pocket pays off.
+func _moments_plan() -> Array:
+	var plan := [[0.6, func():
+		main.profile.seen_beats.append("tutorial_done")
+		main.profile.best_grade = 2
+		main.start_run("european")]]
+	var kinds := ["lean", "spotlight", "cutin", "freeze", "wobble", "spotlight_red"]
+	for i in range(kinds.size()):
+		var k: String = kinds[i]
+		var t0: float = 1.6 + i * 4.0
+		plan.append([t0, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.inventory = []
+			r.felt.clear_bets()
+			r.table.take = 0.0
+			r.table.target = 10
+			r.table.spins_left = 3
+			r.place_bet("S17", 1)
+			var ts = main.screens.table
+			ts.refresh()
+			ts.force_pocket = 17
+			ts.force_moment = k
+			ts._on_spin()])
+		plan.append([t0 + 1.75, func(): shot("m%d_%s" % [i + 1, k])])
+		plan.append([t0 + 1.9, func(): print("MOMENT %s: %s" % [k, "OK" if main.screens.table.moment == k or not main.screens.table.lean_active else "FAIL " + main.screens.table.moment])])
+		plan.append([t0 + 3.9, func():
+			if main.run.phase != main.run.Phase.TABLE:   # it paid: back to a fresh table
+				main.start_run("european")])
+	plan.append([1.6 + kinds.size() * 4.0, func(): get_tree().quit()])
+	return plan
 
 
 ## The Pawn Shop (unlocks, styles), a table in a bought cloth and finish, and a Cage counter

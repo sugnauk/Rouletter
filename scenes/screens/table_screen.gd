@@ -39,11 +39,17 @@ var gauge_view: Control
 var balls_view: Control   ## "BALLS 4/6" under the wheel
 var lean_dim: ColorRect   ## the room dims while a decisive throw leans in
 var lean_active := false  ## a decisive throw is leaning in right now (the smoke run checks it)
+var spot_cone: Control    ## the spotlight moment: a cone of light down onto the wheel
+var spot_col: Color = Color(1.0, 0.9, 0.6)
+var moment := ""          ## which staged moment the current decisive throw is playing
+var last_moment := ""
+const Moments := preload("res://scenes/ui/moments.gd")
 var _tick_at := 0         ## last fret tick (ms), so fast spins don't machine-gun
 var rosa_k := 0.0         ## Rosa at the corner on the last ball (0 hidden .. 1 shown)
 var shown_score := 0.0    ## the spin's Take as the counter shows it, rolling up to spin_score
 var last_rake := 0        ## how many losing spots the rake swept last spin (the smoke run checks it)
 var force_pocket := -99   ## screenshot runs only: where the next ball lands
+var force_moment := ""    ## screenshot runs only: which staged moment a decisive throw plays
 var _jobs: Array = []     ## where the hovered square's chips pay, worked out a few pockets a frame
 var _jobs_key := ""
 var portrait := false     ## laid out for a phone held upright (see relayout)
@@ -126,6 +132,13 @@ func setup() -> void:
 	lean_dim.z_index = 5
 	P.place(lean_dim, Vector2(-400, -400), Vector2(1600, 1400))
 	add_child(lean_dim)
+	spot_cone = Control.new()
+	spot_cone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spot_cone.z_index = 5
+	spot_cone.modulate.a = 0.0
+	P.place(spot_cone, Vector2(-400, -400), Vector2(1600, 1400))
+	spot_cone.draw.connect(_draw_cone)
+	add_child(spot_cone)
 	balls_view.mouse_filter = Control.MOUSE_FILTER_PASS
 	balls_view.mouse_entered.connect(func(): main.card_near(balls_view, _bag_card()))
 	balls_view.mouse_exited.connect(func(): main.hide_card())
@@ -1271,10 +1284,13 @@ func _on_spin() -> void:
 	# table off leans in; it and a near miss teeter on the fret before they drop.
 	var dur: float = 0.7 if fast() else 1.9
 	var decisive: bool = run.would_clear(pocket)
-	var teeter: bool = not fast() and (decisive or _near_bet(pocket))
-	wheel_view.spin_to(pocket, dur, pocket2, teeter)
+	var finish := ""
+	if not fast() and (decisive or _near_bet(pocket)):
+		finish = Moments.FINISHES[randi() % Moments.FINISHES.size()]   # how the ball settles: never the same twice in a row feels canned
+	wheel_view.spin_to(pocket, dur, pocket2, finish)
 	if decisive and main.big_fx() and main.profile.settings.shake:
-		_lean_at(maxf(0.1, dur - 0.8))
+		_moment_at(force_moment if force_moment != "" else Moments.pick(run.table.boss, last_moment), maxf(0.1, dur - 0.8))
+		force_moment = ""
 	await wheel_view.spin_done
 	_lean_out()
 	Sfx.play("ball_drop")
@@ -1363,25 +1379,78 @@ func _near_bet(pocket: int) -> bool:
 	return false
 
 
-## The decisive throw: for its last moments the wheel grows towards you, the room dims, time
-## slows, the band drops out under a heartbeat. Then it lands and everything comes back.
-func _lean_at(after: float) -> void:
+## The decisive throw: for its last moments time slows, the band drops out and the room leans in.
+## How it leans in varies (`kind`):
+##   lean       the wheel grows towards you, the room dims, a heartbeat
+##   spotlight  the room goes black but for a cone of light on the wheel; the ball trails fire
+##              (spotlight_red: an Enforcer's table, in red)
+##   cutin      the felt lights up beside the wheel: every square that would pay the table pulses
+##   freeze     a split-second full stop just before the drop, a flash and a chime
+##   wobble     the wheel sways as it slows, under a drumroll
+func _moment_at(kind: String, after: float) -> void:
 	await get_tree().create_timer(after).timeout
 	if not spinning or not wheel_view.animating:
 		return
+	moment = kind
+	last_moment = kind
 	lean_active = true
 	wheel_view.z_index = 6
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(wheel_view, "zoom", 1.15, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.tween_property(lean_dim, "color:a", 0.55, 0.4)
 	Engine.time_scale = 0.55 * main.base_time_scale()
 	Sfx.duck(0.12, 2.5)
 	Sfx.set_tension(1.0)
-	Sfx.play("heartbeat")
-	main.fx.edge_pulse(P.GOLD, 0.6)
 	main.buzz("tick")
+	var tw := create_tween().set_parallel(true)
+	match kind:
+		"lean":
+			tw.tween_property(wheel_view, "zoom", 1.15, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(lean_dim, "color:a", 0.55, 0.4)
+			Sfx.play("heartbeat")
+			main.fx.edge_pulse(P.GOLD, 0.6)
+		"spotlight", "spotlight_red":
+			spot_col = Color(1.0, 0.3, 0.25) if kind == "spotlight_red" else Color(1.0, 0.9, 0.6)
+			spot_cone.queue_redraw()
+			if kind == "spotlight_red":   # an Enforcer's room goes blood-dark
+				lean_dim.color = Color(0.09, 0.0, 0.01, lean_dim.color.a)
+			tw.tween_property(lean_dim, "color:a", 0.85, 0.3)
+			tw.tween_property(spot_cone, "modulate:a", 1.0, 0.3)
+			tw.tween_property(wheel_view, "zoom", 1.08, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(wheel_view, "spot", 1.0, 0.3)
+			Sfx.play("heartbeat")
+			main.fx.edge_pulse(P.DANGER if kind == "spotlight_red" else P.GOLD, 0.7)
+		"cutin":
+			# The felt joins the wheel above the dimmed room; the squares that would pay it all off pulse.
+			felt_view.z_index = 6
+			tw.tween_property(lean_dim, "color:a", 0.5, 0.35)
+			tw.tween_property(wheel_view, "zoom", 1.06, 0.4)
+			var winners: Array = main.run.felt.board.pockets.filter(func(p): return main.run.would_clear(p))
+			for k in range(3):
+				get_tree().create_timer(0.05 + k * 0.32).timeout.connect(func():
+					if lean_active:
+						for p in winners:
+							felt_view.flash(Board.straight_key(p), 0.6)
+						Sfx.play("tick", 1.6))
+			Sfx.play("heartbeat")
+		"freeze":
+			tw.tween_property(wheel_view, "zoom", 1.1, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(lean_dim, "color:a", 0.45, 0.35)
+			Sfx.play("heartbeat")
+			# Just before the drop: everything stops dead for a breath.
+			get_tree().create_timer(0.3).timeout.connect(func():
+				if not lean_active:
+					return
+				Engine.time_scale = 0.02 * main.base_time_scale()
+				main.fx.flash(0.45)
+				Sfx.play("rare")
+				get_tree().create_timer(0.32, true, false, true).timeout.connect(func():
+					if lean_active:
+						Engine.time_scale = 0.55 * main.base_time_scale()))
+		"wobble":
+			tw.tween_property(lean_dim, "color:a", 0.4, 0.4)
+			tw.tween_property(wheel_view, "zoom", 1.08, 0.4)
+			tw.tween_method(func(v: float): wheel_view.tilt = sin(v * TAU * 3.0) * 0.07 * (1.0 - v), 0.0, 1.0, 0.95)
+			Sfx.play("drumroll")
 	await get_tree().create_timer(0.45).timeout
-	if lean_active:
+	if lean_active and kind in ["lean", "spotlight", "spotlight_red"]:
 		Sfx.play("heartbeat")
 		main.buzz("tick")
 
@@ -1395,7 +1464,28 @@ func _lean_out() -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(wheel_view, "zoom", 1.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lean_dim, "color:a", 0.0, 0.3)
-	tw.chain().tween_callback(func(): wheel_view.z_index = 0)
+	tw.tween_property(spot_cone, "modulate:a", 0.0, 0.3)
+	tw.tween_property(wheel_view, "spot", 0.0, 0.4)
+	tw.tween_property(wheel_view, "tilt", 0.0, 0.2)
+	tw.chain().tween_callback(func():
+		wheel_view.z_index = 0
+		felt_view.z_index = 0
+		lean_dim.color = Color(0.02, 0.01, 0.03, 0.0)
+		moment = "")
+
+
+## The spotlight: a soft cone of light from above onto the wheel (drawn over the dimmed room).
+func _draw_cone() -> void:
+	var c: Vector2 = wheel_view.position + wheel_view.size / 2.0 - spot_cone.position
+	var r: float = minf(wheel_view.size.x, wheel_view.size.y) / 2.0
+	var top: float = -spot_cone.position.y
+	var src := Vector2(c.x + r * 0.9, top)   # the lamp: up and to the side, so the beam shows beside the wheel
+	for k in range(5):
+		var w: float = 6.0 + k * 6.0
+		spot_cone.draw_colored_polygon(PackedVector2Array([src - Vector2(w, 0), src + Vector2(w, 0),
+			c + Vector2(r + 6 + k * 5, r * 0.3), c + Vector2(-r - 6 - k * 5, r * 0.3)]), Color(spot_col, 0.07))
+	for k in range(3):
+		spot_cone.draw_circle(c, r + 4.0 + k * 7.0, Color(spot_col, 0.10), true, -1.0, false)
 
 
 func _bet_name(key: String) -> String:

@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -1204,7 +1204,8 @@ func test_stacking_twins() -> void:
 	run.place_chip(run.inventory.size() - 1, "S20")
 	var kc2 = run.felt.chips_on("S20")[0]
 	var c0: int = run.cash
-	check(kc2.copies == 2 and run.sell_chip(kc2.id) and run.cash == c0 + int(Content.CHIPS.kingmaker.price * 2 * Content.SELL_SHARE), "selling a stack refunds both chips")
+	check(kc2.copies == 2 and run.sell_chip(kc2.id) and run.cash == c0 + int(Content.CHIPS.kingmaker.price * 2 * Content.SELL_SHARE) + mini(Content.SELL_LEVEL_MAX, (kc2.value - 1) * Content.SELL_PER_LEVEL), "selling a stack refunds both chips, plus its level")
+	check(RunState.sell_value("magnet", 1, 9, "") == int(Content.CHIPS.magnet.price * Content.SELL_SHARE) + Content.SELL_LEVEL_MAX, "the level bonus is capped")
 
 
 func test_free_chips() -> void:
@@ -1238,16 +1239,20 @@ func test_free_chips() -> void:
 	# The Cage gets dearer: +$1 a night, and chips +$1 per 5 permanent chips you own.
 	var pr = new_run()
 	var item := {"type": "chip", "id": "magnet", "price": 6, "currency": "cash", "vendor": "cashier"}
-	check(pr.price_of(item) == 6 + pr.owned_chips() / Content.CHIP_CROWD, "night 1: list price (plus any crowding)")
+	check(pr.price_of(item) == 6 + pr.owned_kinds() / Content.CHIP_CROWD, "night 1: list price (plus any crowding)")
 	pr.night = 2
 	pr.inventory = []
 	for c in pr.felt.perm_chips():
 		pr.felt.remove(c.id)
 	var night_up: int = 2 * Content.NIGHT_PRICE_STEP
 	check(pr.price_of(item) == 6 + night_up, "night 3: +$%d" % night_up)
-	for i in range(9):
+	for i in range(9):   # nine of one kind: levelling never crowds the felt
 		pr.felt.add_chip("perm", "S%d" % (i + 1), 1)
-	check(pr.price_of(item) == 6 + night_up + 9 / Content.CHIP_CROWD and 9 / Content.CHIP_CROWD >= 3, "nine chips owned: each chip costs $3 or more extra")
+	check(pr.price_of(item) == 6 + night_up, "nine of one kind: no crowding markup")
+	var kinds := ["magnet", "mint", "porch_light", "black_cat", "keystone", "night_owl", "clover", "red_herring", "penny"]
+	for i in range(kinds.size()):
+		pr.felt.add_chip(kinds[i], "S%d" % (i + 10), 1)
+	check(pr.owned_kinds() == 10 and pr.price_of(item) == 6 + night_up + 10 / Content.CHIP_CROWD and 10 / Content.CHIP_CROWD >= 3, "ten kinds owned: each chip costs $3 or more extra")
 	check(pr.price_of({"type": "upgrade", "id": "gilded", "price": 6, "currency": "cash"}) == 6 + night_up, "crowding only marks up chips")
 	var nz = RunState.new()
 	nz.start_run(3, "no_zero", Profile.default_unlocks())
@@ -3006,3 +3011,79 @@ func test_free_pool() -> void:
 	check(InfoCard.rarity_of_data(InfoCard.for_id("kingmaker")) == "legendary", "a legendary card knows it")
 	var Sfx := preload("res://scenes/ui/sfx.gd")
 	check(Sfx.synth("rare").data.size() > 0 and Sfx.synth("legendary").data.size() > 0, "rare / legendary chimes")
+
+
+func test_spin_moments() -> void:
+	var M := preload("res://scenes/ui/moments.gd")
+	check(M.pick(true, "") == "spotlight_red", "an Enforcer's table: the red spotlight")
+	var seen := {}
+	var last := ""
+	for i in range(200):
+		var m: String = M.pick(false, last)
+		check(m != last and m in M.MOMENTS, "moments vary and never repeat back to back")
+		seen[m] = true
+		last = m
+	check(seen.size() == M.MOMENTS.size(), "every moment turns up (%d of %d)" % [seen.size(), M.MOMENTS.size()])
+	check(M.slam_size(1.5) == 8 and M.slam_size(3.0) == 16 and M.slam_size(8.0) == 24, "the multiplier slam grows with the stack")
+
+
+func test_works_with() -> void:
+	for k in Content.PAIRS:
+		check(Content.CHIPS.has(k), "pairs: %s is a chip" % k)
+		for o in Content.PAIRS[k]:
+			check(Content.CHIPS.has(o) and o != k, "pairs: %s -> %s is another chip" % [k, o])
+	for k in Content.CHIPS:
+		if not Content.CHIPS[k].get("trophy", false):
+			check(Content.PAIRS.has(k), "every chip has a pairing hint (%s)" % k)
+	var pr = Profile.new()
+	InfoCard.profile_ref = pr
+	check(InfoCard.works_with("magnet").is_empty() and not InfoCard.chip_detail("magnet").contains("Works well"), "no hint names a chip you haven't seen")
+	pr.seen_items.append("keystone")
+	check(InfoCard.works_with("magnet") == ["Keystone"] and InfoCard.chip_detail("magnet").contains("Works well with: Keystone."), "seen partners are named")
+	InfoCard.profile_ref = null
+
+
+func test_new_enforcers() -> void:
+	for w in [["mini", "bookie"], ["american", "sweeper"], ["no_zero", "cardsharp"]]:
+		var r = new_run(w[0])
+		check(w[1] in r.enforcer_order.slice(0, 4), "%s runs meet %s" % w)
+	# The Bookie: every winning bet pays one less, never below evens.
+	var bk = felt("mini", [["bet", "S5", 1], ["bet", "LOW", 1]])
+	var plain: float = bk.payout_of("S5")
+	bk.boss_rule = "short_odds"
+	check(bk.payout_of("S5") == plain - 1.0 and bk.payout_of("LOW") == 1.0, "the Bookie shortens the odds (never below evens)")
+	# The Cardsharp: a chip on the last number that hit can't score.
+	var cs = felt("no_zero", [["bet", "S8", 2]])
+	cs.boss_rule = "marked"
+	cs.last_pocket = 8
+	check(Resolver.resolve_spin(cs, 8).take <= 0.0, "the marked number doesn't pay")
+	cs.last_pocket = 9
+	check(Resolver.resolve_spin(cs, 8).take > 0.0, "...an unmarked one does")
+	# The Sweeper: a zero sweeps a fifth of the table's Take.
+	var sw = new_run("american")
+	sw.felt.boss_rule = "zero_sweep"
+	sw.table.take = 100.0
+	sw.spin(0)
+	check(sw.table.take <= 80.0, "the Sweeper's zero takes a fifth (%.0f)" % sw.table.take)
+
+
+func test_daily_and_balls() -> void:
+	var day := 20000 * 86400
+	var a: Dictionary = RunState.daily_preset(day + 100)
+	var b: Dictionary = RunState.daily_preset(day + 80000)
+	var c: Dictionary = RunState.daily_preset(day + 86400 + 5)
+	check(a == b, "one Daily per day")
+	check(a.id != c.id and a.seed != c.seed, "a new Daily tomorrow")
+	check(a.wheel in Wheels.ORDER and a.grade == 0, "the Daily is a House Marker on a real wheel")
+	var code := RunState.share_code(a.id, 3, 900, false)
+	check(RunState.read_share_code(code).get("week", "") == a.id, "Daily results share like the Weekly")
+	# Splitter: a zero cracks it into 2 full balls; Relay: a hit relaunches it once.
+	var B = Board.new("european")
+	var draw := func(): return 17
+	var rnd := func(n): return 0
+	var yes := func(q): return true
+	var sp: Array = Balls.extras({"kind": "splitter"}, 0, B, draw, rnd, yes, false, {})
+	check(sp.size() == 2 and sp.all(func(e): return e.share == 1.0), "the Splitter splits on a zero")
+	check(Balls.extras({"kind": "splitter"}, 5, B, draw, rnd, yes, true, {}).is_empty(), "...and not on a number")
+	check(Balls.extras({"kind": "relay"}, 5, B, draw, rnd, yes, true, {}).size() == 1, "the Relay relaunches on a hit")
+	check(Balls.extras({"kind": "relay"}, 5, B, draw, rnd, yes, false, {}).is_empty(), "...not on a miss")

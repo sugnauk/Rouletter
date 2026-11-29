@@ -430,16 +430,26 @@ func price_of(item: Dictionary) -> int:
 	return p
 
 
-## What the Cage adds to an item's list price: +$1 a night after the first, and on chips +$1 for
-## every Content.CHIP_CROWD permanent chips you already own (so building wide costs more than
-## levelling up). Cash items only.
+## What the Cage adds to an item's list price: +$NIGHT_PRICE_STEP a night after the first, and on
+## chips +$1 for every Content.CHIP_CROWD different kinds of permanent chip you already own (so
+## building wide costs more; levelling a chip you have never adds to it). Cash items only.
 func price_markup(item: Dictionary) -> int:
 	if item.get("currency", "cash") != "cash" or item.get("type", "") in ["loan"]:
 		return 0
 	var m: int = night * Content.NIGHT_PRICE_STEP
 	if item.get("type", "") == "chip":
-		m += owned_chips() / Content.CHIP_CROWD
+		m += owned_kinds() / Content.CHIP_CROWD
 	return m
+
+
+## Different kinds of permanent chip you own (felt and rack). Twins and levels count once.
+func owned_kinds() -> int:
+	var kinds := {}
+	for c in felt.perm_chips():
+		kinds[c.kind] = true
+	for it in inventory:
+		kinds[it.kind] = true
+	return kinds.size()
 
 
 ## Permanent chips you own: on the felt and waiting in the rack (stacked copies count).
@@ -747,12 +757,19 @@ func buy_stack() -> bool:
 	return true
 
 
+## What a chip sells for: half the price of each stacked copy (less if flawed), plus $1 for every
+## level above the first, up to $6, so trying a build and changing direction isn't all loss.
+static func sell_value(kind: String, copies: int, level: int, flaw: String) -> int:
+	var base: float = Content.CHIPS[kind].price * copies * Content.SELL_SHARE * (Content.FENCE_SHARE if flaw != "" else 1.0)
+	return int(base) + mini(Content.SELL_LEVEL_MAX, maxi(0, level - 1) * Content.SELL_PER_LEVEL)
+
+
 ## Sell a chip waiting in the rack (half its price, like one on the felt).
 func sell_rack(index: int) -> bool:
 	if phase != Phase.SHOP or index < 0 or index >= inventory.size():
 		return false
 	var it: Dictionary = inventory[index]
-	var got := int(Content.CHIPS[it.kind].price * int(it.get("copies", 1)) * Content.SELL_SHARE * (Content.FENCE_SHARE if it.get("flaw", "") != "" else 1.0))
+	var got := sell_value(it.kind, int(it.get("copies", 1)), int(it.get("value", 1)), str(it.get("flaw", "")))
 	cash += got
 	log_cash("Sold chips", got)
 	inventory.remove_at(index)
@@ -764,7 +781,7 @@ func sell_chip(chip_id: int) -> bool:
 	var c = felt.find(chip_id)
 	if phase != Phase.SHOP or c == null or c.is_bet() or c.flaw == "sticky":
 		return false
-	var got := int(Content.CHIPS[c.kind].price * c.copies * Content.SELL_SHARE * (Content.FENCE_SHARE if c.flaw != "" else 1.0))
+	var got := sell_value(c.kind, c.copies, c.value, c.flaw)
 	cash += got
 	log_cash("Sold chips", got)
 	fresh.erase(str(chip_id))

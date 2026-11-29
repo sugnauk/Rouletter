@@ -229,6 +229,15 @@ static func synth(cue: String) -> AudioStreamWAV:
 			for f in [698.5, 880.0, 1046.5, 1396.9]:
 				_tone(s, 0.16, 0.7, f, 0.18, "square")
 			_noise(s, 0.16, 0.12, 0.25)
+		"thunk":
+			# A soft body-blow, felt more than heard (phones that can't vibrate).
+			_tone(s, 0.0, 0.09, 70.0, 0.55, "sine", 45.0)
+			_noise(s, 0.0, 0.015, 0.15)
+		"drumroll":
+			# A snare roll that swells, for the wobbling wheel.
+			for i in range(26):
+				_noise(s, i * 0.035, 0.03, 0.12 + 0.3 * i / 26.0)
+			_tone(s, 0.9, 0.25, 98.0, 0.3, "sine")
 		"rare":
 			# A glint: two quick high bells.
 			_tone(s, 0.0, 0.25, 1760.0, 0.18, "sine")

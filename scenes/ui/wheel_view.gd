@@ -31,6 +31,8 @@ var trail: Array = []             ## the ball's last few positions while it roll
 var flick := 0.0                  ## the throw: a flash of light running round the rim (1 -> 0)
 var land := 0.0                   ## the landing: rays from the pocket (1 -> 0)
 var wobble := 0.0                 ## the teeter: the ball trembling on a fret
+var tilt := 0.0                   ## the wobble moment: the whole wheel sways (radians)
+var spot := 0.0                   ## the spotlight moment: the ball glows and trails fire (0..1)
 var _last_rel := -1
 var _last_rk := 0.95
 var _rk_falling := false
@@ -67,7 +69,7 @@ func _process(delta: float) -> void:
 		trail.pop_back()
 	_speed = (ball_angle - _prev_angle) / maxf(0.001, delta)
 	_prev_angle = ball_angle
-	if idle_spin or animating or flick > 0.0 or land > 0.0 or not trail.is_empty() or wobble > 0.0:
+	if idle_spin or animating or flick > 0.0 or land > 0.0 or not trail.is_empty() or wobble > 0.0 or tilt != 0.0 or spot > 0.0:
 		queue_redraw()
 
 
@@ -132,9 +134,13 @@ func split_to(pockets: Array, duration: float = 0.6) -> void:
 			queue_redraw(), 0.0, 1.0, duration).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
-## Spin, and land the ball in `pocket`. `teeter`: it stops on the fret just short of its pocket,
-## trembles there a beat, then tips in (the result is already decided; this is only showing it).
-func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99, teeter: bool = false) -> void:
+## Spin, and land the ball in `pocket` (the result is already decided; this is only showing it).
+## `finish` stages the last moment:
+##   "teeter"    stops on the fret just short of its pocket, trembles a beat, then tips in
+##   "rattle"    hops between the neighbouring pockets two or three times before it settles
+##   "overshoot" rides one pocket past, hangs, and rolls back in
+func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99, finish: String = "") -> void:
+	var teeter: bool = finish == "teeter"
 	result = -99
 	result2 = -99
 	lit = []
@@ -170,6 +176,23 @@ func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99, teeter: boo
 			wobble = v
 			queue_redraw(), 1.0, 0.0, 0.55)
 		tw.chain().tween_property(self, "ball_angle", exact, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	elif finish == "rattle":
+		# Hops: next door, back past, next door again, then home. Each lands with a clack.
+		var seg: float = _seg(board.order.find(pocket))
+		var hops: Array = [seg, -seg, seg * 0.6, 0.0] if randf() < 0.5 else [-seg, seg, 0.0]
+		for h in hops:
+			tw.chain().tween_property(self, "ball_angle", exact + h, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.chain().tween_callback(func():
+				_bounces += 1
+				bounce.emit(_bounces))
+	elif finish == "overshoot":
+		# Rides one pocket past, hangs on the far fret, and rolls back in.
+		var seg2: float = _seg(board.order.find(pocket))
+		tw.chain().tween_property(self, "ball_angle", exact - seg2 * 1.1, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.chain().tween_method(func(v: float):
+			wobble = v
+			queue_redraw(), 0.8, 0.0, 0.3)
+		tw.chain().tween_property(self, "ball_angle", exact, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(func():
 		animating = false
 		wobble = 0.0
@@ -185,9 +208,9 @@ func _draw() -> void:
 		return
 	var c := (size / 2.0).floor()
 	var r: float = floor(min(size.x, size.y) / 2.0) - 2.0
-	if zoom != 1.0:   # the lean: the wheel grows towards you, about its centre
-		draw_set_transform(c * (1.0 - zoom), 0.0, Vector2(zoom, zoom))
-		draw_circle(c, r + 6.0, Color(P.GOLD, 0.18 * (zoom - 1.0) / 0.15), true, -1.0, false)
+	if zoom != 1.0 or tilt != 0.0:   # the lean: the wheel grows towards you, about its centre (and sways)
+		draw_set_transform(c - (c * zoom).rotated(tilt), tilt, Vector2(zoom, zoom))
+		draw_circle(c, r + 6.0, Color(P.GOLD, 0.18 * maxf(0.0, zoom - 1.0) / 0.15), true, -1.0, false)
 	var n: int = board.order.size()
 	var wood: Color = Color(P.finish.get("wood", P.WOOD.to_html()))   # an equipped finish re-woods the wheel
 	var dark: Color = Color(P.finish.get("dark", P.WOOD_DARK.to_html()))
@@ -297,6 +320,11 @@ func _draw_trail() -> void:
 			col = Color("#ff6b3d", 0.75)
 		"rubber", "bouncing":
 			col = Color("#ff8a3d", 0.6)
+	if spot > 0.0:   # the spotlight moment: a long, hot trail that glows
+		for i in range(1, trail.size()):
+			var sk: float = 1.0 - float(i) / trail.size()
+			draw_circle(trail[i], 4.0 * sk + 1.0, Color(1.0, 0.8, 0.35, 0.35 * sk * spot), true, -1.0, false)
+			draw_circle(trail[i], 2.0 * sk + 0.5, Color(1.0, 0.95, 0.75, 0.8 * sk * spot), true, -1.0, false)
 	for i in range(1, trail.size()):
 		var k: float = 1.0 - float(i) / trail.size()
 		var tp: Vector2 = trail[i]

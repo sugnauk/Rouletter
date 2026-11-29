@@ -26,6 +26,7 @@ func _ready() -> void:
 			driver.set("gallery", "gallery" in OS.get_cmdline_user_args())
 			driver.set("bigtext", "bigtext" in OS.get_cmdline_user_args())
 			driver.set("styles", "styles" in OS.get_cmdline_user_args())
+			driver.set("moments", "moments" in OS.get_cmdline_user_args())
 			add_child(driver)
 	profile.load_from()
 

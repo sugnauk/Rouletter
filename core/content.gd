@@ -17,6 +17,8 @@ const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights
 ## that compound (levelled multipliers, growth chips) outgrow them.
 const NIGHT_BASE := [8, 20, 55, 150, 300, 600, 1200, 2400]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
+## Act I's last night: the Floor and High Roller ease off so the Enforcer is the real wall.
+const FINALE_MULT := [0.85, 1.2, 2.0]
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
 const ARC_LEN := 7                      ## Carousel: pockets in the hot arc...
@@ -42,6 +44,8 @@ const EARLY_CLEAR_SPINS := 3            ## clear with this many balls left to pi
 const DIRECTIONS := {"numbers": "Numbers", "outside": "Outside bets", "even": "Even money",
 	"inside": "Inside bets", "zero": "Zeros", "multiplier": "Multipliers", "cash": "Cash"}
 const SELL_SHARE := 0.5
+const SELL_PER_LEVEL := 1                ## a levelled chip sells for +$1 per level above 1...
+const SELL_LEVEL_MAX := 6                ## ...up to +$6
 
 # --- Vendors (windows in the Cage) ---------------------------------------------------------
 ## Each vendor sells different things and takes a different currency:
@@ -156,6 +160,10 @@ const BALLS := {
 		"desc": "Every hit pops a mini ball (at half), up to 3 pops."},
 	"firework": {"icon": "ball:firework", "name": "Firework Ball", "family": "multi", "price": 11, "rarity": "legendary", "tier": 5, "extra": 0.25,
 		"desc": "Bursts: 3 more numbers in its dozen score a quarter."},
+	"splitter": {"icon": "ball:splitter", "name": "Splitter Ball", "family": "multi", "price": 8, "rarity": "rare", "tier": 2, "extra": 1.0,
+		"desc": "Lands on a zero? Splits into 2 fresh balls, in full."},
+	"relay": {"icon": "ball:relay", "name": "Relay Ball", "family": "multi", "price": 10, "rarity": "rare", "tier": 3, "extra": 1.0,
+		"desc": "A hit relaunches it once: a fresh pocket scores in full."},
 	"bomb": {"icon": "ball:bomb", "name": "Bomb Ball", "family": "multi", "price": 11, "rarity": "legendary", "tier": 5, "extra": 0.5,
 		"desc": "Both neighbours score half; losing bets lose double."},
 }
@@ -595,6 +603,9 @@ const COUNTERS := {
 	"shifty": {"good": ["outside", "even"], "bad": []},
 	"reverse_arc": {"good": ["wheel", "multiplier"], "bad": []},
 	"zero_tax": {"good": ["zero"], "bad": []},
+	"short_odds": {"good": ["multiplier", "grow"], "bad": ["even"]},
+	"zero_sweep": {"good": ["zero", "multiplier"], "bad": []},
+	"marked": {"good": ["outside", "neighbours"], "bad": []},
 	"frozen": {"good": ["numbers", "inside"], "bad": []},
 	"called": {"good": ["numbers", "inside", "multiplier"], "bad": []},
 	"no_inside": {"good": ["numbers", "outside", "even"], "bad": ["inside"]},
@@ -727,6 +738,36 @@ static func tags_of(id: String) -> Array:
 
 static func rarity_of(id: String) -> String:
 	return RARITY.get(id, BALLS.get(id, {}).get("rarity", "common"))
+
+# --- "Works well with" ------------------------------------------------------------------
+## One hand-picked nudge per chip: chips that play off it. Cards name only ones the player has
+## already seen, and never say why; working out the synergy is the player's job.
+const PAIRS := {
+	"perm": ["kingmaker", "keystone"], "magnet": ["keystone", "spotlight"], "compounding": ["tall_stack", "ivory_tower"],
+	"croupier": ["tip_jar", "hedge"], "wildcard_zero": ["sentinel", "green_thumb"], "mint": ["golden_goose", "piggy_bank"],
+	"respin": ["wind_up", "night_owl"], "ledger": ["fuse", "block_party"], "collector": ["box_office", "pillar"],
+	"bridge": ["doorbell", "street_light"], "mirror": ["relay", "kingmaker"], "porch_light": ["clover", "block_party"],
+	"black_cat": ["true_colours", "red_herring"], "penny": ["signpost", "golden_goose"], "snowball": ["fuse", "tall_stack"],
+	"street_light": ["doorbell", "bridge"], "red_herring": ["true_colours", "black_cat"], "jar": ["seedling", "ivory_tower"],
+	"hedge": ["croupier", "amplifier"], "wheel_spoke": ["clover", "far_side"], "echo": ["fuse", "kingmaker"],
+	"ace": ["conductor", "black_cat"], "tip_jar": ["croupier", "hedge"], "green_thumb": ["sentinel", "spare_key"],
+	"signpost": ["penny", "coin_purse"], "sentinel": ["wildcard_zero", "green_thumb"], "crown": ["pillar", "conductor"],
+	"even_stevens": ["amplifier", "streak_rider"], "box_office": ["collector", "amplifier"], "coin_purse": ["amplifier", "streak_rider"],
+	"streak_rider": ["odds_maker", "even_stevens"], "odds_maker": ["streak_rider", "amplifier"], "keystone": ["magnet", "spotlight"],
+	"tall_stack": ["snowball", "compounding"], "wind_up": ["respin", "fuse"], "ivory_tower": ["compounding", "snowball"],
+	"odd_fellow": ["even_keel", "crescendo"], "even_keel": ["odd_fellow", "crescendo"], "low_roller": ["penthouse", "crescendo"],
+	"penthouse": ["low_roller", "crescendo"], "dozen_watch": ["collector", "box_office"], "pillar": ["crown", "collector"],
+	"night_owl": ["crescendo", "respin"], "piggy_bank": ["mint", "hedge"], "clover": ["porch_light", "block_party"],
+	"doorbell": ["street_light", "magnet"], "prime_time": ["fibonacci", "crescendo"], "square_deal": ["fibonacci", "prime_time"],
+	"teen_idol": ["seventh_heaven", "street_light"], "fibonacci": ["prime_time", "square_deal"], "nickel": ["last_digit", "crescendo"],
+	"seventh_heaven": ["teen_idol", "last_digit"], "last_digit": ["nickel", "seventh_heaven"], "far_side": ["wheel_spoke", "block_party"],
+	"seedling": ["jar", "fuse"], "golden_goose": ["mint", "penny"], "heart_of_gold": ["spotlight", "relay"],
+	"spare_key": ["sentinel", "green_thumb"], "conductor": ["kingmaker", "ace"], "relay": ["mirror", "heart_of_gold"],
+	"fuse": ["echo", "ledger"], "spotlight": ["keystone", "heart_of_gold"], "crescendo": ["night_owl", "odd_fellow"],
+	"block_party": ["clover", "porch_light"], "true_colours": ["red_herring", "black_cat"], "amplifier": ["box_office", "hedge"],
+	"kingmaker": ["conductor", "magnet"],
+}
+
 
 # --- Table styles (Pawn Shop cosmetics; no effect on play) ---------------------------
 ## Cloths re-cover every table's felt (colour, printed lines, weave). Pocket colours never change.
@@ -911,6 +952,18 @@ const ENFORCERS := {
 		"desc": "The hot arc runs backwards, 2 pockets a spin.",
 		"intro": "Ladies and gentlemen, the carousel runs the other way tonight!",
 		"defeat": "...And the crowd goes home. Well done."},
+	"bookie": {"name": "The Bookie", "rule": "short_odds", "wheel": "mini", "trophy": "sals_whistle",
+		"desc": "Every winning bet pays one less (never below evens).",
+		"intro": "Small wheel, small odds, sweetheart. I set the prices round here.",
+		"defeat": "...I'll have to rewrite my book. In pencil."},
+	"sweeper": {"name": "The Sweeper", "rule": "zero_sweep", "wheel": "american", "trophy": "oros_coin",
+		"desc": "Any zero sweeps a fifth of this table's Take away.",
+		"intro": "Three zeros on this wheel, friend. Every one of them is my broom.",
+		"defeat": "Clean table. Not the way I like it, but clean."},
+	"cardsharp": {"name": "The Cardsharp", "rule": "marked", "wheel": "no_zero", "trophy": "klines_watch",
+		"desc": "The last number that hit is marked: chips on it can't score.",
+		"intro": "No zero on my wheel, so I keep my own edge. Watch the marked card.",
+		"defeat": "You read the deck better than I dealt it."},
 	"accountant": {"name": "The Accountant", "rule": "no_outside", "trophy": "accountants_book",
 		"desc": "Outside bets are off the books: they can't be placed and don't pay.",
 		"intro": "Mr. Vance doesn't like round numbers. Inside bets only tonight.",
@@ -984,6 +1037,7 @@ const ENFORCERS := {
 ## The Owner's table combines these Enforcer rules.
 const OWNER_RULES := ["zero_tax", "called"]
 const DRAIN_PER_SPIN := 2
+const ZERO_SWEEP := 0.2                  ## The Sweeper: a zero takes this share of the table's Take
 const SHORT_SPINS := 4
 
 
@@ -992,7 +1046,7 @@ static func targets_for(night: int) -> Array:
 	if night >= NIGHT_BASE.size():  # endless mode keeps climbing
 		base *= pow(ENDLESS_GROWTH, night - NIGHT_BASE.size() + 1)
 	var out := []
-	for m in TABLE_MULT:
+	for m in (FINALE_MULT if night == NIGHTS - 1 else TABLE_MULT):
 		out.append(int(round(base * m)))
 	return out
 

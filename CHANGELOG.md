@@ -3,6 +3,39 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.92
+- **"Works well with" on chip cards.** Each chip's card names one or two chips it pairs well with. It only names chips you've already come across, and never explains why: working out the synergy is still up to you.
+- **Three new Enforcers**, one for each wheel that didn't have its own:
+  - **The Bookie** (Mini Wheel): every winning bet pays one less, never below evens.
+  - **The Sweeper** (Zero Wheel): any zero sweeps a fifth of the table's Take away.
+  - **The Cardsharp** (Cheater's Wheel): the last number that hit is marked, and chips on it can't score.
+- **Two new balls** that split into more balls:
+  - **Splitter Ball** (rare): lands on a zero and splits into 2 fresh balls, each scoring in full.
+  - **Relay Ball** (rare): a hit relaunches it once, and the fresh pocket scores in full.
+- **Daily mode** beside the Weekly: a new wheel and seed every day, the same for everyone, on the House Marker. It shares results with the same codes.
+
+## 0.0.91
+- **Hold a number to see what it would pay.** On a phone, a long press on a number shows "LANDS HERE: +X" for your layout as it stands, and lights up every spot that would pay.
+- **iPhones feel the hits.** Where the browser can't vibrate, wins add a tiny screen shake, and big wins also get a soft thunk you feel more than hear.
+
+## 0.0.90
+- **The slow-motion throws have variety.** A throw that would pay the table off now plays one of five staged moments, never the same one twice in a row:
+  - **Lean:** the wheel grows towards you and the room dims under a heartbeat (the original).
+  - **Spotlight:** the room goes dark except for a cone of light on the wheel, and the ball trails fire.
+  - **Felt cut-in:** the felt lights up beside the wheel, and every square that would pay pulses.
+  - **Freeze-frame:** everything stops dead for a breath before the drop, with a flash and a chime.
+  - **Wobble:** the wheel sways as it slows, under a drumroll.
+  - Enforcer tables always get a **red spotlight**.
+- **How the ball settles varies** on those throws and on near misses: it teeters on the fret, rattles between neighbouring pockets, or rides one pocket past and rolls back.
+- **The Take builds when multipliers stack.** Each multiplier slams the running total in ("x2.25", then "x4.5"...), bigger and hotter each time, with a beat between slams. Two or more land as a final "TOTAL xN".
+- All of it respects Big moments, Screen shake and game speed.
+
+## 0.0.89
+- **Levelling is cheaper than spreading wide.** The Cage's chip markup now counts different *kinds* of chip you own (+$1 per 3 kinds). Stacking a chip on its twin never adds to it.
+- **Night 4's Enforcer is the real wall.** On Act I's last night, the Floor and High Roller tables ask a little less (x0.85, x1.2) and the Enforcer a little more (x2.0).
+- **Selling a levelled chip is worth more:** +$1 per level above the first, up to +$6, on top of half its price.
+- **Interest:** what the game called "Comps" (+$1 per $5 you hold when a table clears, up to +$5) is now called **Interest** on the payout, so saving up is a visible choice.
+
 ## 0.0.88
 - **No more "The Gilded Ace" splash while the game loads.** The web page now shows the ROULETTER loading card while the game downloads. It's drawn at a phone's upright shape and size, so when the game starts its own card takes over in the same spot, with no visible switch.
 - The page behind it uses the loading card's dark gradient, so the edges blend on any screen shape.

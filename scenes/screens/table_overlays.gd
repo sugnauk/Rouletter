@@ -160,11 +160,28 @@ func edit_pin(key: String) -> void:
 
 
 ## Touch: a long press on a square opens its edits (the mouse uses right-click / Shift / Ctrl / Alt).
+## Hold a number (phones have no hover): what the layout as it stands would score if the ball
+## landed there, and the spots that would pay light up.
+func show_landing(key: String) -> void:
+	var felt = t.main.run.felt
+	Preview.fill_spins(felt, 60000)
+	var f: Dictionary = Preview.fires_at(felt, Board.straight_number(key))
+	var at: Vector2 = t.main.fx.local(t.felt_view.key_global(key))
+	var txt: String = "LANDS HERE: +%s" % P.num(f.take) if f.take > 0.0 else "LANDS HERE: NOTHING"
+	if int(f.get("cash", 0)) > 0:
+		txt += "  +$%d" % int(f.cash)
+	t.main.fx.pop_text(at - Vector2(0, 16), txt, P.GOLD if f.take > 0.0 else P.DIM, 1.6)
+	for k in f.keys:
+		t.felt_view.flash(k, 0.7)
+
+
 func on_bet_held(key: String) -> void:
 	var run = t.main.run
 	if t.spinning or run.phase != RunState.Phase.TABLE or t.main.dialogue.is_open():
 		return
 	close_bet_menu()
+	if Board.is_straight(key):
+		show_landing(key)
 	var has_bet: bool = run.felt.chips_on(key).any(func(c): return c.is_bet())
 	var outside: bool = not Board.is_straight(key)
 	var has_fresh: bool = run.felt.chips_on(key).any(func(c): return not c.is_bet() and run.is_fresh(c.id))

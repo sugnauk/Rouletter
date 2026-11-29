@@ -402,7 +402,7 @@ func _hint() -> String:
 		"move":
 			return "Click one of your chips on the felt to pick it up ($%d; free for chips placed since the last spin), then place it again." % Content.RELOCATE_PRICE
 		"sell":
-			return "Click one of your chips on the felt to sell it for half its price."
+			return "Click one of your chips on the felt to sell it: half its price, +$1 per level above 1 (up to +$6)."
 		"refine":
 			if not "cashier" in main.run.shop.get("vendors", []):
 				return "The Cashier handles refines, and the Cashier isn't on."
@@ -899,7 +899,7 @@ func _describe_stock(i: int) -> void:
 			why.append("+$%d night %d" % [run.night * Content.NIGHT_PRICE_STEP, run.night + 1])
 		var crowd: int = mk - run.night * Content.NIGHT_PRICE_STEP
 		if crowd > 0:
-			why.append("+$%d for the %d chips you own" % [crowd, run.owned_chips()])
+			why.append("+$%d for the %d kinds of chip you own (levelling one never adds)" % [crowd, run.owned_kinds()])
 		body += "\nList $%d, %s." % [item.price, ", ".join(why)]
 	var rar: String = Content.rarity_of(item.id)
 	if item.type in ["chip", "upgrade", "rule"] and rar != "common":

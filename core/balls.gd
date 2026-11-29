@@ -175,6 +175,13 @@ static func extras(ball: Dictionary, p: int, B, draw: Callable, rnd: Callable, s
 		"bomb":
 			for d in [-1, 1]:
 				out.append({"pocket": _at(B, p, d), "share": x, "why": "blast"})
+		"splitter":
+			if B.is_zero(p):   # the zero cracks it in two: two fresh throws
+				for i in range(2):
+					out.append({"pocket": draw.call(), "share": x, "why": "split"})
+		"relay":
+			if main_scored:   # a hit sends it round again, once
+				out.append({"pocket": draw.call(), "share": x, "why": "relay"})
 		"ghost":
 			if not main_scored and not once.get("ghost" + slot, false):
 				once["ghost" + slot] = true
@@ -330,6 +337,12 @@ static func expected_take(felt, plain_spins: Dictionary = {}, ball_spins: Dictio
 					v += x * Content.FIREWORK_COUNT * sum / cnt
 			"bomb":
 				v += x * (T[_at(B, p, 1)] + T[_at(B, p, -1)])
+			"splitter":
+				if B.is_zero(p):
+					v += x * avg * 2.0
+			"relay":
+				if m > 0.0:
+					v += x * avg
 			"ghost":
 				if m <= 0.0:
 					v += x * avg

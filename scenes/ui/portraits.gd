@@ -70,6 +70,12 @@ const CAST := {
 		"extras": ["juggle", "bowtie", "lapels"], "bg": "#0e2420", "face": "grin"},
 	"The Collector": {"suit": "#2a2236", "shirt": "#e9e3d3", "skin": 4, "hair": "#e8e8f0", "hair_style": "slick",
 		"extras": ["loupe", "pearls", "lapels", "tie"], "bg": "#1a1424", "face": "sly"},
+	"The Bookie": {"suit": "#4a3a1a", "shirt": "#e9dcc0", "skin": 1, "hair": "#3a2a14", "hat": "cap", "hat_col": "#2a3a1a",
+		"extras": ["moustache", "vest", "armband"], "bg": "#1e1a0c", "face": "sly"},
+	"The Sweeper": {"suit": "#1a1a22", "shirt": "#3a3a44", "skin": 3, "hair": "#141414", "hair_style": "slick",
+		"extras": ["stubble", "collar", "shades"], "bg": "#0e1014", "face": "stern"},
+	"The Cardsharp": {"suit": "#14301e", "shirt": "#f4ead5", "skin": 0, "hair": "#7a1a14", "hair_style": "short",
+		"extras": ["bowtie", "lapels", "lips"], "bg": "#0c1e14", "face": "sly"},
 	"The Ringmaster": {"suit": "#a01c24", "shirt": "#f4ead5", "skin": 4, "hair": "#3a2a1a", "hat": "top_hat", "hat_col": "#141418",
 		"extras": ["moustache", "bowtie", "lapels", "braid"], "bg": "#2a0e10", "face": "grin"},
 }

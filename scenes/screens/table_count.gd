@@ -8,6 +8,7 @@ extends RefCounted
 ## Split out of table_screen.gd; `t` is the table screen.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Moments := preload("res://scenes/ui/moments.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const RunState := preload("res://core/run_state.gd")
@@ -73,6 +74,9 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		fx.banner("BACK IN IT!", P.CYAN, 1.0, 58, 16)
 		fx.burst(pocket_pos, 36, [P.CYAN, P.CREAM, P.GOLD], 150.0)
 		main.buzz("big")
+	if res.get("zero_sweep", false):
+		fx.banner("THE SWEEPER TAKES 20%", P.DANGER, 1.2, 140, 8)
+		before *= 1.0 - Content.ZERO_SWEEP
 	if res.zero_tax:
 		fx.banner("ORO TAKES 10%", P.DANGER, 1.2, 140, 8)
 		before *= 1.0 - Content.ZERO_TAX
@@ -97,6 +101,8 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var events: Array = res.events
 	var raked := []   # the losing spots, swept off by the magic rake once the build is lit
 	var streak_pitch: float = 0.04 * mini(6, maxi(0, streak - 1))
+	var mult_total := 1.0   # the multiplier stack so far: it slams in bigger as it builds
+	var n_mult := 0
 	for e in events:
 		var key: String = e.key
 		var at: Vector2 = fx.local(felt_view.key_global(key)) if key != "" else Vector2(353, 120)
@@ -153,10 +159,20 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 					post *= e.amount
 				else:
 					gross *= e.amount
+				mult_total *= e.amount
+				n_mult += 1
 				fx.banner("x%s %s" % [t._fmt(e.amount), e.label.to_upper()], P.VIOLET, 0.9, 140, 8)
+				# The stack builds: each multiplier slams the running total in, bigger and hotter.
+				if n_mult >= 2 or mult_total >= 2.0:
+					var heat: float = clampf((mult_total - 1.0) / 9.0, 0.0, 1.0)
+					fx.banners = fx.banners.filter(func(b): return b.y != 92.0)   # the new slam replaces the last
+					fx.banner("x%s" % t._fmt(mult_total), P.VIOLET.lerp(P.GOLD, heat), 0.8, 92, Moments.slam_size(mult_total))
+					fx.burst(meter_at, 6 + n_mult * 4, [P.VIOLET, P.GOLD, P.CREAM], 90.0 + 30.0 * n_mult)
 				t.score_rows.append({"kind": "mult", "text": e.label.to_upper(), "amount": "x" + t._fmt(e.amount), "icon": who[0]})
-				main.shake(2.0, 0.15)
-				Sfx.play("mult")
+				main.shake(2.0 + minf(4.0, mult_total * 0.4), 0.15 + 0.03 * n_mult)
+				main.buzz("big" if mult_total >= 4.0 else "win")
+				Sfx.play("mult", 1.0 + 0.12 * mini(n_mult - 1, 6))
+				await _wait(0.1 * mini(n_mult, 4))   # a beat between slams so each one lands
 			"cash":
 				felt_view.float_text(key, "+$%d" % int(e.amount), P.GOOD)
 				t.score_rows.append({"kind": "cash", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+$%d" % int(e.amount), "icon": who[0] if who[0] != "bet" else "cash"})
@@ -170,6 +186,14 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		_pour(before + t.spin_score, e.kind == "mult")
 		await _wait(delay)
 		delay = maxf(0.08, delay * 0.82)
+	# More than one multiplier: the whole stack lands at once.
+	if n_mult >= 2:
+		fx.banners = fx.banners.filter(func(b): return b.y != 92.0)
+		fx.banner("TOTAL x%s" % t._fmt(mult_total), P.GOLD, 1.2, 92, Moments.slam_size(mult_total * 2.0))
+		fx.burst(meter_at, 40, [P.GOLD, P.CREAM, P.VIOLET], 170.0)
+		main.shake(4.0, 0.25)
+		Sfx.play("jackpot" if mult_total >= 10.0 else "sting")
+		await _wait(0.35)
 	# The magic rake sweeps the losing chips off towards the wheel.
 	if not raked.is_empty():
 		t.last_rake = raked.size()
@@ -387,7 +411,7 @@ func show_tally() -> void:
 	elif info.spins_left > 0:
 		rows.append(["%d SPIN%s LEFT" % [info.spins_left, "" if info.spins_left == 1 else "S"], "+$%d" % (info.spins_left * Content.CASH_PER_SPIN_LEFT), P.GOLD])
 	if info.comps > 0:
-		rows.append(["COMPS", "+$%d" % info.comps, P.GOLD])
+		rows.append(["INTEREST", "+$%d" % info.comps, P.GOLD])
 	for x in info.get("extras", []):
 		rows.append([x[0], "+$%d" % x[1], P.CYAN])
 	var spare: int = maxi(0, int(info.take - info.target))

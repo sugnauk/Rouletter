@@ -31,7 +31,7 @@ var diff_ladder: Control
 var diff_name: Label
 var diff_info: Label
 var diff_arrows: Array = []
-var mode := ""             ## "" standard, "weekly", or a Content.CHALLENGES id
+var mode := ""             ## "" standard, "weekly", "daily", or a Content.CHALLENGES id
 var kit := ""              ## "" the wheel's kit, or a Content.STARTERS id
 var mode_btn: Button
 var kit_btn: Button
@@ -79,7 +79,7 @@ func setup() -> void:
 	seed_edit.add_theme_color_override("font_color", P.CREAM)
 	seed_edit.add_theme_color_override("font_placeholder_color", P.DIM)
 	seed_edit.text_changed.connect(func(_t):
-		if mode == "weekly":
+		if mode in ["weekly", "daily"]:
 			refresh())
 	P.place(seed_edit, Vector2(374, 23), Vector2(110, 14))
 	add_child(seed_edit)
@@ -190,8 +190,8 @@ func relayout(tall: bool) -> void:
 
 func _deal() -> void:
 	var opts := {"seed": RunState.parse_seed(seed_edit.text), "starter": kit}
-	if mode == "weekly":
-		var w: Dictionary = RunState.weekly_preset(int(Time.get_unix_time_from_system()))
+	if mode in ["weekly", "daily"]:
+		var w: Dictionary = _preset()
 		opts = {"seed": w.seed, "weekly": w.id}
 		main.start_run(w.wheel, 1, w.grade, opts)
 	elif mode != "":
@@ -202,14 +202,20 @@ func _deal() -> void:
 
 
 func _modes() -> Array:
-	return [""] + ["weekly"] + Content.CHALLENGES.keys()
+	return [""] + ["daily", "weekly"] + Content.CHALLENGES.keys()
+
+
+## The Weekly's or the Daily's fixed run (same wheel, seed and grade for everyone).
+func _preset() -> Dictionary:
+	var now := int(Time.get_unix_time_from_system())
+	return RunState.daily_preset(now) if mode == "daily" else RunState.weekly_preset(now)
 
 
 func _cycle_mode(d: int) -> void:
 	var ms := _modes()
 	mode = ms[(ms.find(mode) + d + ms.size()) % ms.size()]
-	if mode == "weekly":
-		selected = RunState.weekly_preset(int(Time.get_unix_time_from_system())).wheel
+	if mode in ["weekly", "daily"]:
+		selected = _preset().wheel
 	elif mode != "":
 		selected = Content.CHALLENGES[mode].wheel
 	Sfx.play("click")
@@ -314,10 +320,10 @@ func _ladder_input(e: InputEvent) -> void:
 			refresh()
 
 
-## The grade this run will be played at (challenges and the weekly fix their own).
+## The grade this run will be played at (challenges, the Daily and the Weekly fix their own).
 func _shown_grade() -> int:
-	if mode == "weekly":
-		return 1
+	if mode in ["weekly", "daily"]:
+		return int(_preset().grade)
 	if mode != "":
 		return ch_level * 2
 	return grade
@@ -372,12 +378,13 @@ func refresh() -> void:
 	var fixed: bool = mode != ""
 	if not main.profile.is_unlocked(kit):
 		kit = ""
-	mode_btn.text = "MODE: " + ("STANDARD" if mode == "" else ("WEEKLY" if mode == "weekly" else Content.CHALLENGES[mode].name.to_upper()))
+	mode_btn.text = "MODE: " + ("STANDARD" if mode == "" else (mode.to_upper() if mode in ["weekly", "daily"] else Content.CHALLENGES[mode].name.to_upper()))
 	kit_btn.text = "KIT: " + ("WHEEL'S OWN" if kit == "" else Content.STARTERS[kit].name.to_upper())
 	kit_btn.visible = mode in ["", "no_outside", "gauntlet", "shoestring"] and Content.STARTERS.keys().any(func(k): return prof.is_unlocked(k))
-	seed_lbl.text = "CODE" if mode == "weekly" else "SEED"
-	seed_edit.placeholder_text = "a friend's code" if mode == "weekly" else "random"
-	var is_ch: bool = mode != "" and mode != "weekly"
+	var shared: bool = mode in ["weekly", "daily"]
+	seed_lbl.text = "CODE" if shared else "SEED"
+	seed_edit.placeholder_text = "a friend's code" if shared else "random"
+	var is_ch: bool = mode != "" and not shared
 	if is_ch:
 		ch_level = clampi(ch_level, 0, mini(int(prof.challenge_level.get(mode, 0)), Content.CHALLENGE_LEVELS - 1))
 	else:
@@ -404,7 +411,7 @@ func refresh() -> void:
 	var kit_names := []
 	for k in d.kit:
 		kit_names.append("%s x%d" % [Content.CHIPS[k.kind].name, k.value])
-	if kit != "" and mode != "fence_run" and mode != "weekly":
+	if kit != "" and mode != "fence_run" and not mode in ["weekly", "daily"]:
 		kit_names = [Content.STARTERS[kit].name]
 	elif mode == "fence_run":
 		kit_names = ["Magnet x1", "Permanent x1", "+$%d" % Content.FENCE_RUN_CASH]
@@ -413,10 +420,13 @@ func refresh() -> void:
 		desc_lbl.text = d.desc + "  ACT II: eight nights, ending at the Owner's table."
 	elif acts == 3:
 		desc_lbl.text = d.desc + "  ENDLESS: the nights never stop; payments grow 30% a night past the eighth."
-	if mode == "weekly":
-		var w: Dictionary = RunState.weekly_preset(int(Time.get_unix_time_from_system()))
+	if mode in ["weekly", "daily"]:
+		var w: Dictionary = _preset()
 		var wb: Dictionary = prof.weekly_best
-		desc_lbl.text = "WEEKLY CHALLENGE, week of %s. Same wheel, same seed, same Grade 2 marker for everyone this week." % w.monday
+		if mode == "daily":
+			desc_lbl.text = "DAILY, %s. A new wheel and seed every day, the same for everyone, on the House Marker." % w.monday
+		else:
+			desc_lbl.text = "WEEKLY CHALLENGE, week of %s. Same wheel, same seed, same Grade 2 marker for everyone this week." % w.monday
 		var mine: Array = prof.weekly_runs.filter(func(r): return r.id == w.id)
 		if not mine.is_empty():
 			var bits := []
@@ -427,7 +437,7 @@ func refresh() -> void:
 			desc_lbl.text += "  Your best: %s." % ("PAID IN FULL" if wb.won else "%d night%s" % [wb.nights, "" if wb.nights == 1 else "s"])
 		var friend: Dictionary = RunState.read_share_code(seed_edit.text) if seed_edit.text.strip_edges() != "" else {}
 		if not friend.is_empty():
-			desc_lbl.text += "  Friend's code: %s, %d nights, %d Take%s." % ["won" if friend.won else "lost", friend.nights, friend.take, "" if friend.week == w.id else " (a different week)"]
+			desc_lbl.text += "  Friend's code: %s, %d nights, %d Take%s." % ["won" if friend.won else "lost", friend.nights, friend.take, "" if friend.week == w.id else (" (a different day)" if mode == "daily" else " (a different week)")]
 		elif seed_edit.text.strip_edges() != "":
 			desc_lbl.text += "  That code doesn't check out."
 	elif mode != "":
