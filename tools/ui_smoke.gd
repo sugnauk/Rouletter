@@ -17,6 +17,7 @@ var gallery := false    ## `-- gallery`: every wheel's table, one screenshot eac
 var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
 var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
+var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
 
 
 func _process(delta: float) -> void:
@@ -39,6 +40,9 @@ func _process(delta: float) -> void:
 		return
 	if moments:
 		_run_plan(_moments_plan())
+		return
+	if phoneux:
+		_run_plan(_phoneux_plan())
 		return
 	var plan := [
 		[0.6, func():
@@ -822,6 +826,45 @@ func _check_motion() -> void:
 				wrong.append([rnd, ph, want, got])
 	print("BALL POCKET: ", "OK" if wrong.is_empty() else "FAIL %s" % [wrong.slice(0, 4)])
 	print("RAKE SMOOTH: ", "OK" if worst_rake < 4.0 else "FAIL", " (worst step %.2f)" % worst_rake)
+
+
+## Phone UX: a busy portrait Cage (bottom bar, scroll arrows) and the number-hold line picker.
+func _phoneux_plan() -> Array:
+	return [
+		[0.6, func():
+			main.profile.seen_beats.append("tutorial_done")
+			main.profile.best_grade = 2
+			main.start_run("european")],
+		[1.6, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.inventory = []
+			main.touch_mode = true
+			main.screens.table.refresh()
+			_close_dialogue()
+			main.screens.table.overlays.on_bet_held("S17")],
+		[2.0, func():
+			shot("ux1_line_picker")
+			var n: int = main.screens.table.overlays.bet_menu.get_child(0).get_child(0).get_child_count() if main.screens.table.overlays.bet_menu != null else 0
+			print("PICKER: ", "OK" if n >= 5 else "FAIL %d" % n)
+			main.screens.table.overlays.close_bet_menu()
+			var r = main.run
+			r._open_shop()
+			r.shop.vendors = ["cashier", "pit_boss", "dealer", "ballmaker"]
+			r._restock()
+			main.show_screen("shop")],
+		[2.5, func(): _close_dialogue()],
+		[2.7, func():
+			shot("ux2_cage_busy")
+			var sh = main.screens.shop
+			print("CAGE SCROLL: ", "OK" if sh.cage_overflow > 0.0 and sh.cage_arrows[1].visible else "none (counter fits: %.0f)" % sh.cage_overflow)
+			if sh.cage_overflow > 0.0:
+				sh.cage_arrows[1].pressed.emit()],
+		[3.0, func():
+			shot("ux3_cage_scrolled")
+			get_tree().quit()],
+	]
 
 
 ## Each decisive-throw moment, caught mid-spin: a bet that the forced pocket pays off.

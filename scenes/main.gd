@@ -193,6 +193,18 @@ func _set_portrait(on: bool) -> void:
 			o.relayout()
 	if card != null:
 		card.hide_card()
+	_upright_tip()
+
+
+var _tipped_upright := false   ## the "turn it upright" tip shows once a session
+
+
+## A phone held sideways gets the cramped landscape layout: suggest turning it upright, once.
+func _upright_tip() -> void:
+	if _tipped_upright or P.portrait or fx == null or not DisplayServer.is_touchscreen_available():
+		return
+	_tipped_upright = true
+	fx.toast("TIP", "Turn your phone upright: the table fits better.")
 
 
 ## Web only: ask the page how much of the canvas is actually visible.

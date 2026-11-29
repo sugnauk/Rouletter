@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.93
+- **A one-hand Cage on phones.** Held upright, PLACE / MOVE / SELL now sit in a bottom bar beside NEXT TABLE, right under your thumb, with your rack just under the felt.
+- **A busy Cage scrolls.** When more vendors are working than fit across a phone, arrows at the counter's edges slide it along. The description panel no longer spills over the felt with a long vendor list.
+- **Splits and corners without the fiddly lines.** On a phone, hold a number: a menu lists every split and corner it's part of ("Bet SPLIT 17/20", "Bet CORNER 16/17/19/20"), plus Inspect.
+- **Large text reaches the hints.** With Text size on LARGE, the one-line hints at the table and in the Cage use the bigger text on a phone held upright.
+- **Turn it upright.** A phone held sideways gets a one-time tip that the table fits better upright.
+- **Help for the hardest wheels.** The Zero Wheel starts with $9 (was $6), the Twin Ball and Carousel with $7 (was $4), and the Carousel's payments ease from x1.2 to x1.05. In the sim, the simple bot now wins Act I 12-27% on every wheel (the Carousel was 12%).
+
 ## 0.0.92
 - **"Works well with" on chip cards.** Each chip's card names one or two chips it pairs well with. It only names chips you've already come across, and never explains why: working out the synergy is still up to you.
 - **Three new Enforcers**, one for each wheel that didn't have its own:

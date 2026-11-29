@@ -27,6 +27,9 @@ var main
 var cage_view: Control
 var counter: Control          ## holds one token row per vendor window
 var windows: Array = []       ## [{rect, vendor}] for drawing
+var cage_scroll := 0.0        ## portrait: how far a counter too wide for the screen is scrolled
+var cage_overflow := 0.0      ## ...and how far it can go
+var cage_arrows: Array = []   ## the < > that scroll it
 var service_box: HBoxContainer
 var desc_title: Label
 var desc_body: Label
@@ -72,6 +75,7 @@ func setup() -> void:
 	P.place(service_box, Vector2(8, 184))
 	add_child(service_box)
 	dp = Panel.new()
+	dp.clip_contents = true   # a long vendor list stays inside the panel
 	Art.card_panel(dp, P.LINE.darkened(0.2), false)
 	P.place(dp, Vector2(8, 234), Vector2(288, 82))
 	add_child(dp)
@@ -143,6 +147,14 @@ func setup() -> void:
 	status_lbl = P.label(self, "", P.FONT_SMALL, P.DIM)
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	P.place(status_lbl, Vector2(304, 300), Vector2(330, 50))
+	for d in [-1, 1]:   # portrait: scroll a counter with more windows than the screen is wide
+		var ab := P.button(self, "<" if d < 0 else ">", func():
+			cage_scroll = clampf(cage_scroll + d * 140.0, 0.0, cage_overflow)
+			Sfx.play("click")
+			refresh(), Vector2(16, 40), P.FONT_SMALL)
+		ab.visible = false
+		ab.z_index = 4
+		cage_arrows.append(ab)
 	for r in [Rect2(302, 184, 334, 112), Rect2(6, 182, 292, 50)]:
 		var z := Control.new()
 		P.place(z, r.position, r.size)
@@ -184,6 +196,9 @@ func relayout(tall: bool) -> void:
 		var by: float = 166 + fs.y + 4
 		P.place(mode_box, Vector2(8, by), Vector2(330, 0))
 		P.place(status_lbl, Vector2(8, by + 22), Vector2(330, 356 - by - 22))
+		status_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
+		status_lbl.clip_text = false
+		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		P.place(rack_lbl, Vector2(346, by))
 		P.place(rack, Vector2(346, by + 10), Vector2(288, 0))
 		P.place(buy_zones[0], Vector2(342, by - 2), Vector2(294, 358 - by))
@@ -201,13 +216,19 @@ func relayout(tall: bool) -> void:
 		P.place(speed_btn, Vector2(284, 6))
 		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), 216))
 		var by: float = 216 + fs.y + 4
-		P.place(mode_box, Vector2(8, by), Vector2(344, 0))
-		P.place(rack_lbl, Vector2(8, by + 22))
-		P.place(rack, Vector2(8, by + 32), Vector2(344, 0))
-		P.place(status_lbl, Vector2(8, 584), Vector2(344, 22))
-		P.place(next_lbl, Vector2(8, 610), Vector2(256, 28))
-		P.place(nb, Vector2(272, 608), Vector2(84, 28))
-		P.place(buy_zones[0], Vector2(4, by + 20), Vector2(352, 584 - by - 20))
+		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
+		P.place(rack_lbl, Vector2(8, by))
+		P.place(rack, Vector2(8, by + 10), Vector2(344, 0))
+		P.place(status_lbl, Vector2(8, 560), Vector2(344, 22))
+		status_lbl.add_theme_font_size_override("font_size", P.read_size())   # Large text fits here on a phone
+		status_lbl.clip_text = P.big_text
+		status_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF if P.big_text else TextServer.AUTOWRAP_WORD_SMART
+		P.place(next_lbl, Vector2(8, 584), Vector2(344, 18))
+		P.place(mode_box, Vector2(8, 610), Vector2(200, 0))
+		P.place(nb, Vector2(272, 606), Vector2(84, 28))
+		P.place(buy_zones[0], Vector2(4, by - 2), Vector2(352, 560 - by))
+		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
+		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
 		P.place(buy_zones[1], Vector2(4, 132), Vector2(352, 48))
 	if main != null and main.run != null and main.run.phase == RunState.Phase.SHOP:
 		refresh()
@@ -789,7 +810,11 @@ func _build_windows(run) -> void:
 		widths.append(wv)
 		total += wv
 	var extra: float = maxf(0.0, (CAGE.size.x - total - GAP * (widths.size() - 1)) / widths.size())
-	var x := CAGE.position.x
+	cage_overflow = maxf(0.0, total + GAP * (widths.size() - 1) - CAGE.size.x) if portrait else 0.0
+	cage_scroll = clampf(cage_scroll, 0.0, cage_overflow)
+	cage_arrows[0].visible = cage_overflow > 0.0 and cage_scroll > 0.0
+	cage_arrows[1].visible = cage_overflow > 0.0 and cage_scroll < cage_overflow
+	var x := CAGE.position.x - cage_scroll
 	for wi in range(run.shop.vendors.size()):
 		var v: String = run.shop.vendors[wi]
 		var r := Rect2(x, CAGE.position.y, floor(widths[wi] + extra), CAGE.size.y)
