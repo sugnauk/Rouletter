@@ -352,11 +352,14 @@ func _draw_lamps() -> void:
 	var cone := PackedVector2Array([s + Vector2(-w * 0.5, h), s + Vector2(w * 0.5, h),
 		proj(Vector3(sw + 2.6, 0.0, LAMP_Z + 3.2)), proj(Vector3(sw + 2.8, 0.0, LAMP_Z - 3.4)),
 		proj(Vector3(sw - 2.8, 0.0, LAMP_Z - 3.4)), proj(Vector3(sw - 2.6, 0.0, LAMP_Z + 3.2))])
-	canvas.draw_colored_polygon(cone, Color(WARM, 0.04))
-	canvas.draw_colored_polygon(PackedVector2Array([s + Vector2(-w * 0.32, 0), s + Vector2(w * 0.32, 0), s + Vector2(w * 0.6, h), s + Vector2(-w * 0.6, h)]), Color("#1f5a3a"))
-	canvas.draw_colored_polygon(PackedVector2Array([s + Vector2(-w * 0.32, 0), s + Vector2(-w * 0.12, 0), s + Vector2(-w * 0.3, h), s + Vector2(-w * 0.6, h)]), Color("#2e7a50"))
-	canvas.draw_rect(Rect2(s.x - w * 0.6, s.y + h - k, w * 1.2, k), Color("#4a9a6a"))
-	canvas.draw_rect(Rect2(s.x - w * 0.42, s.y + h, w * 0.84, maxf(1.0, k)), Color(1.0, 0.92, 0.65, 0.95))
+	# A lamp style from the Pawn Shop recolours the glass and the light.
+	var shade := Color(P.lamp.get("shade", "#1f5a3a"))
+	var light := Color(P.lamp.get("light", "#ffd180"))
+	canvas.draw_colored_polygon(cone, Color(light if not P.lamp.is_empty() else WARM, 0.05))
+	canvas.draw_colored_polygon(PackedVector2Array([s + Vector2(-w * 0.32, 0), s + Vector2(w * 0.32, 0), s + Vector2(w * 0.6, h), s + Vector2(-w * 0.6, h)]), shade)
+	canvas.draw_colored_polygon(PackedVector2Array([s + Vector2(-w * 0.32, 0), s + Vector2(-w * 0.12, 0), s + Vector2(-w * 0.3, h), s + Vector2(-w * 0.6, h)]), shade.lightened(0.2))
+	canvas.draw_rect(Rect2(s.x - w * 0.6, s.y + h - k, w * 1.2, k), shade.lightened(0.4))
+	canvas.draw_rect(Rect2(s.x - w * 0.42, s.y + h, w * 0.84, maxf(1.0, k)), Color(light.lerp(Color(1.0, 0.92, 0.65), 0.3), 0.95))
 	canvas.draw_rect(Rect2(s.x - w * 0.1, s.y - k, w * 0.2, k), Color("#b8924a"))   # the brass cap
 
 

@@ -24,7 +24,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	var B = w.board
 	var res := {
 		"pocket": pocket, "take": 0.0, "gross": 0.0, "lost": 0, "stack": 0, "cash": 0, "respins": 0,
-		"zero_tax": false, "red_streak": felt.red_streak, "hit_streak": felt.hit_streak, "effects": [], "events": [],
+		"zero_tax": false, "zero_sweep": false, "red_streak": felt.red_streak, "hit_streak": felt.hit_streak, "effects": [], "events": [],
 		"log": {"base": [], "upgrades": [], "chips": [], "rules": []},
 		"felt_after": w,
 	}
@@ -60,7 +60,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			mirrored = true
 		var outside: bool = B.is_outside(c.bet)
 		var dead: bool = (w.boss_is("no_outside") and outside) or (w.boss_is("no_inside") and B.is_line_bet(c.bet)) \
-				or c.id == w.frozen_id
+				or c.id == w.frozen_id or _marked(w, c)
 		if c.is_bet():
 			if covers and not dead:
 				var amt := _score(w, c, b, pocket, res)
@@ -550,6 +550,9 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		take *= 1.0 - Content.SKIM_CUT
 		res.log.rules.append("Silk Montague skims 15%")
 		_mult(res, 1.0 - Content.SKIM_CUT, "Skimmed")
+	if zero_hit and w.boss_is("zero_sweep"):
+		res.zero_sweep = true
+		res.log.rules.append("The Sweeper sweeps a fifth of the table's Take")
 	if zero_hit and w.boss_is("zero_tax"):
 		res.zero_tax = true
 		res.log.rules.append("Madame Oro takes her cut")
@@ -960,6 +963,11 @@ static func log_lines(res: Dictionary) -> Array:
 
 
 ## Score one covering chip: base payout, then felt upgrades, then Thirteen.
+## The Cardsharp: a chip on the number that hit last spin is marked and can't score.
+static func _marked(w, c) -> bool:
+	return w.boss_is("marked") and w.last_pocket > 0 and Board.is_straight(c.bet) and Board.straight_number(c.bet) == w.last_pocket
+
+
 static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	var B = w.board
 	var straight: bool = b.type == "straight"

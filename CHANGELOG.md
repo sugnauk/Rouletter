@@ -3,6 +3,72 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.96
+- **MEDIUM text is crisp.** Drawing the pixel font at 12px (off its 8px grid) made some strokes, like the "I", come out thin. MEDIUM now uses the game's title font, Press Start 2P, at 8px: every stroke a whole pixel, in upper and lower case, a clear step up in size from SMALL. SMALL and LARGE are unchanged.
+- The story box gives MEDIUM lines a little more room between them.
+
+## 0.0.95
+- **No more seam on the felt.** Each square's colour now runs right up under its printed line, so the hairline gap that showed in browsers (at their in-between zoom levels) is gone.
+- **Three text sizes: SMALL, MEDIUM and LARGE.** MEDIUM (12px) is the new default for everyone, between the old Normal (8px, now SMALL) and LARGE (16px). It sizes the story, Options, the Casebook, item cards and hints; the table's HUD and the felt stay compact. If you had LARGE on, it stays LARGE.
+- **A cleaner Cage.** The description strip between the vendors and the felt is gone; an item's card already says what it is and does. The felt moves up into the space (and gets a little bigger), and BUY sits with the PLACE / MOVE / SELL buttons. On a phone, the hint under the felt wraps onto two lines instead of being cut off.
+- **The Loan Shark is gone.** No more loans that made the next payment bigger. Older saves with his window or a loan on the counter load without them.
+
+## 0.0.94
+- **Three more kinds of Pawn Shop style**, beside cloths and wheel finishes (all looks only):
+  - **Betting chips:** Monte Carlo (pearl, lilac, teal, gold), Neon, Noir and Gold Rush recolour your 1 / 5 / 10 / 25 chips.
+  - **Ball trail:** Comet (blue), Ember and Rainbow trails behind the plain ball (special balls keep their own).
+  - **Table lamp:** Ruby, Amber, Tiffany and Neon glass for the lamp over the home table.
+  - The Styles tab now has five rows: stacked when the phone is upright, in two columns on a wide screen. Hover or tap a tile to preview it.
+- **Runs remember their build.** In the Casebook's Runs tab, each run's details include a little picture of its final felt: a gold dot on every number that held a chip (bigger for higher levels), and a count of chips on the outside boxes.
+- **Feats for how you won:**
+  - **Travelling Light:** win with 3 or fewer kinds of permanent chip.
+  - **Monochrome:** win with every number chip on one colour.
+  - **Monster Spin:** score 10,000 or more Take in one spin.
+  - **Five High:** score a spin with five or more multipliers.
+  - **Tall Order:** raise one chip to level 10.
+- Feats for beating the new Enforcers: **Odds On** (The Bookie), **Swept Up** (The Sweeper) and **Card Counter** (The Cardsharp).
+
+## 0.0.93
+- **A one-hand Cage on phones.** Held upright, PLACE / MOVE / SELL now sit in a bottom bar beside NEXT TABLE, right under your thumb, with your rack just under the felt.
+- **A busy Cage scrolls.** When more vendors are working than fit across a phone, arrows at the counter's edges slide it along. The description panel no longer spills over the felt with a long vendor list.
+- **Splits and corners without the fiddly lines.** On a phone, hold a number: a menu lists every split and corner it's part of ("Bet SPLIT 17/20", "Bet CORNER 16/17/19/20"), plus Inspect.
+- **Large text reaches the hints.** With Text size on LARGE, the one-line hints at the table and in the Cage use the bigger text on a phone held upright.
+- **Turn it upright.** A phone held sideways gets a one-time tip that the table fits better upright.
+- **Help for the hardest wheels.** The Zero Wheel starts with $9 (was $6), the Twin Ball and Carousel with $7 (was $4), and the Carousel's payments ease from x1.2 to x1.05. In the sim, the simple bot now wins Act I 12-27% on every wheel (the Carousel was 12%).
+
+## 0.0.92
+- **"Works well with" on chip cards.** Each chip's card names one or two chips it pairs well with. It only names chips you've already come across, and never explains why: working out the synergy is still up to you.
+- **Three new Enforcers**, one for each wheel that didn't have its own:
+  - **The Bookie** (Mini Wheel): every winning bet pays one less, never below evens.
+  - **The Sweeper** (Zero Wheel): any zero sweeps a fifth of the table's Take away.
+  - **The Cardsharp** (Cheater's Wheel): the last number that hit is marked, and chips on it can't score.
+- **Two new balls** that split into more balls:
+  - **Splitter Ball** (rare): lands on a zero and splits into 2 fresh balls, each scoring in full.
+  - **Relay Ball** (rare): a hit relaunches it once, and the fresh pocket scores in full.
+- **Daily mode** beside the Weekly: a new wheel and seed every day, the same for everyone, on the House Marker. It shares results with the same codes.
+
+## 0.0.91
+- **Hold a number to see what it would pay.** On a phone, a long press on a number shows "LANDS HERE: +X" for your layout as it stands, and lights up every spot that would pay.
+- **iPhones feel the hits.** Where the browser can't vibrate, wins add a tiny screen shake, and big wins also get a soft thunk you feel more than hear.
+
+## 0.0.90
+- **The slow-motion throws have variety.** A throw that would pay the table off now plays one of five staged moments, never the same one twice in a row:
+  - **Lean:** the wheel grows towards you and the room dims under a heartbeat (the original).
+  - **Spotlight:** the room goes dark except for a cone of light on the wheel, and the ball trails fire.
+  - **Felt cut-in:** the felt lights up beside the wheel, and every square that would pay pulses.
+  - **Freeze-frame:** everything stops dead for a breath before the drop, with a flash and a chime.
+  - **Wobble:** the wheel sways as it slows, under a drumroll.
+  - Enforcer tables always get a **red spotlight**.
+- **How the ball settles varies** on those throws and on near misses: it teeters on the fret, rattles between neighbouring pockets, or rides one pocket past and rolls back.
+- **The Take builds when multipliers stack.** Each multiplier slams the running total in ("x2.25", then "x4.5"...), bigger and hotter each time, with a beat between slams. Two or more land as a final "TOTAL xN".
+- All of it respects Big moments, Screen shake and game speed.
+
+## 0.0.89
+- **Levelling is cheaper than spreading wide.** The Cage's chip markup now counts different *kinds* of chip you own (+$1 per 3 kinds). Stacking a chip on its twin never adds to it.
+- **Night 4's Enforcer is the real wall.** On Act I's last night, the Floor and High Roller tables ask a little less (x0.85, x1.2) and the Enforcer a little more (x2.0).
+- **Selling a levelled chip is worth more:** +$1 per level above the first, up to +$6, on top of half its price.
+- **Interest:** what the game called "Comps" (+$1 per $5 you hold when a table clears, up to +$5) is now called **Interest** on the payout, so saving up is a visible choice.
+
 ## 0.0.88
 - **No more "The Gilded Ace" splash while the game loads.** The web page now shows the ROULETTER loading card while the game downloads. It's drawn at a phone's upright shape and size, so when the game starts its own card takes over in the same spot, with no visible switch.
 - The page behind it uses the loading card's dark gradient, so the edges blend on any screen shape.

@@ -27,6 +27,9 @@ var main
 var cage_view: Control
 var counter: Control          ## holds one token row per vendor window
 var windows: Array = []       ## [{rect, vendor}] for drawing
+var cage_scroll := 0.0        ## portrait: how far a counter too wide for the screen is scrolled
+var cage_overflow := 0.0      ## ...and how far it can go
+var cage_arrows: Array = []   ## the < > that scroll it
 var service_box: HBoxContainer
 var desc_title: Label
 var desc_body: Label
@@ -72,12 +75,13 @@ func setup() -> void:
 	P.place(service_box, Vector2(8, 184))
 	add_child(service_box)
 	dp = Panel.new()
+	dp.clip_contents = true   # a long vendor list stays inside the panel
 	Art.card_panel(dp, P.LINE.darkened(0.2), false)
 	P.place(dp, Vector2(8, 234), Vector2(288, 82))
 	add_child(dp)
 	desc_title = P.label(dp, "", P.FONT_SMALL, P.GOLD)
 	P.place(desc_title, Vector2(6, 4))
-	buy_btn = P.button(dp, "BUY", func():
+	buy_btn = P.button(self, "BUY", func():
 		if picked >= 0:
 			_buy(picked), Vector2(92, 18), P.FONT_SMALL)
 	P.place(buy_btn, Vector2(190, 60))
@@ -143,6 +147,14 @@ func setup() -> void:
 	status_lbl = P.label(self, "", P.FONT_SMALL, P.DIM)
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	P.place(status_lbl, Vector2(304, 300), Vector2(330, 50))
+	for d in [-1, 1]:   # portrait: scroll a counter with more windows than the screen is wide
+		var ab := P.button(self, "<" if d < 0 else ">", func():
+			cage_scroll = clampf(cage_scroll + d * 140.0, 0.0, cage_overflow)
+			Sfx.play("click")
+			refresh(), Vector2(16, 40), P.FONT_SMALL)
+		ab.visible = false
+		ab.z_index = 4
+		cage_arrows.append(ab)
 	for r in [Rect2(302, 184, 334, 112), Rect2(6, 182, 292, 50)]:
 		var z := Control.new()
 		P.place(z, r.position, r.size)
@@ -160,7 +172,9 @@ func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
 	# The felt is the star here too: it fills the width under the counter.
-	felt_view.fit = Vector2(352, 300) if tall else Vector2(624, 134)
+	felt_view.fit = Vector2(352, 330) if tall else Vector2(624, 152)
+	# No description panel any more: an item's tooltip card says what it is and does.
+	dp.visible = false
 	if felt_view.run != null:
 		felt_view.layout()
 	var fs: Vector2 = felt_view.size
@@ -175,15 +189,21 @@ func relayout(tall: bool) -> void:
 		P.place(dp, Vector2(8, 132), Vector2(624, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
-		P.place(buy_btn, Vector2(520, 6), Vector2(98, 18))
+		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
 		P.place(next_lbl, Vector2(290, 4), Vector2(168, 20))
 		P.place(nb, Vector2(462, 4), Vector2(96, 20))
 		P.place(mb, Vector2(594, 6))
 		P.place(speed_btn, Vector2(564, 6))
-		P.place(felt_view, Vector2(floor(8 + (624 - fs.x) / 2.0), 166))
-		var by: float = 166 + fs.y + 4
-		P.place(mode_box, Vector2(8, by), Vector2(330, 0))
+		P.place(felt_view, Vector2(floor(8 + (624 - fs.x) / 2.0), 134))
+		var by: float = 134 + fs.y + 4
+		P.place(mode_box, Vector2(8, by), Vector2(200, 0))
+		P.place(buy_btn, Vector2(214, by), Vector2(120, 16))
 		P.place(status_lbl, Vector2(8, by + 22), Vector2(330, 356 - by - 22))
+		status_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
+		status_lbl.add_theme_font_override("font", P.font())
+		status_lbl.clip_text = false
+		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status_lbl.max_lines_visible = -1
 		P.place(rack_lbl, Vector2(346, by))
 		P.place(rack, Vector2(346, by + 10), Vector2(288, 0))
 		P.place(buy_zones[0], Vector2(342, by - 2), Vector2(294, 358 - by))
@@ -196,18 +216,25 @@ func relayout(tall: bool) -> void:
 		P.place(dp, Vector2(8, 182), Vector2(344, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(232, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(232, 10))
-		P.place(buy_btn, Vector2(242, 6), Vector2(96, 18))
+		P.place(buy_btn, Vector2(214, 580), Vector2(142, 22))   # the bottom bar, over NEXT TABLE
 		P.place(mb, Vector2(314, 6))
 		P.place(speed_btn, Vector2(284, 6))
-		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), 216))
-		var by: float = 216 + fs.y + 4
-		P.place(mode_box, Vector2(8, by), Vector2(344, 0))
-		P.place(rack_lbl, Vector2(8, by + 22))
-		P.place(rack, Vector2(8, by + 32), Vector2(344, 0))
-		P.place(status_lbl, Vector2(8, 584), Vector2(344, 22))
-		P.place(next_lbl, Vector2(8, 610), Vector2(256, 28))
-		P.place(nb, Vector2(272, 608), Vector2(84, 28))
-		P.place(buy_zones[0], Vector2(4, by + 20), Vector2(352, 584 - by - 20))
+		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), 184))
+		var by: float = 184 + fs.y + 4
+		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
+		P.place(rack_lbl, Vector2(8, by))
+		P.place(rack, Vector2(8, by + 10), Vector2(344, 0))
+		P.place(status_lbl, Vector2(8, 542), Vector2(344, 40))
+		P.read_style(status_lbl)   # the reading size fits here on a phone
+		status_lbl.clip_text = false
+		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status_lbl.max_lines_visible = 2
+		P.place(next_lbl, Vector2(8, 584), Vector2(200, 18))
+		P.place(mode_box, Vector2(8, 610), Vector2(200, 0))
+		P.place(nb, Vector2(272, 606), Vector2(84, 28))
+		P.place(buy_zones[0], Vector2(4, by - 2), Vector2(352, 542 - by))
+		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
+		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
 		P.place(buy_zones[1], Vector2(4, 132), Vector2(352, 48))
 	if main != null and main.run != null and main.run.phase == RunState.Phase.SHOP:
 		refresh()
@@ -402,7 +429,7 @@ func _hint() -> String:
 		"move":
 			return "Click one of your chips on the felt to pick it up ($%d; free for chips placed since the last spin), then place it again." % Content.RELOCATE_PRICE
 		"sell":
-			return "Click one of your chips on the felt to sell it for half its price."
+			return "Click one of your chips on the felt to sell it: half its price, +$1 per level above 1 (up to +$6)."
 		"refine":
 			if not "cashier" in main.run.shop.get("vendors", []):
 				return "The Cashier handles refines, and the Cashier isn't on."
@@ -520,8 +547,6 @@ func refresh() -> void:
 	var nxt := "NEXT: Night %d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.current_target())]
 	if run.stack_owed > 0:
 		nxt += "  (stack %d, -%d to the Pit Boss)" % [run.stack_size - run.stack_owed, run.stack_owed]
-	if run.loan_pct > 0.0:
-		nxt += "  (+%d%% to the Loan Shark)" % int(round(run.loan_pct * 100))
 	for l in run.next_table_lines():
 		nxt += "\n" + l
 	next_lbl.text = nxt
@@ -789,7 +814,11 @@ func _build_windows(run) -> void:
 		widths.append(wv)
 		total += wv
 	var extra: float = maxf(0.0, (CAGE.size.x - total - GAP * (widths.size() - 1)) / widths.size())
-	var x := CAGE.position.x
+	cage_overflow = maxf(0.0, total + GAP * (widths.size() - 1) - CAGE.size.x) if portrait else 0.0
+	cage_scroll = clampf(cage_scroll, 0.0, cage_overflow)
+	cage_arrows[0].visible = cage_overflow > 0.0 and cage_scroll > 0.0
+	cage_arrows[1].visible = cage_overflow > 0.0 and cage_scroll < cage_overflow
+	var x := CAGE.position.x - cage_scroll
 	for wi in range(run.shop.vendors.size()):
 		var v: String = run.shop.vendors[wi]
 		var r := Rect2(x, CAGE.position.y, floor(widths[wi] + extra), CAGE.size.y)
@@ -899,7 +928,7 @@ func _describe_stock(i: int) -> void:
 			why.append("+$%d night %d" % [run.night * Content.NIGHT_PRICE_STEP, run.night + 1])
 		var crowd: int = mk - run.night * Content.NIGHT_PRICE_STEP
 		if crowd > 0:
-			why.append("+$%d for the %d chips you own" % [crowd, run.owned_chips()])
+			why.append("+$%d for the %d kinds of chip you own (levelling one never adds)" % [crowd, run.owned_kinds()])
 		body += "\nList $%d, %s." % [item.price, ", ".join(why)]
 	var rar: String = Content.rarity_of(item.id)
 	if item.type in ["chip", "upgrade", "rule"] and rar != "common":

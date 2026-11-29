@@ -17,6 +17,8 @@ const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights
 ## that compound (levelled multipliers, growth chips) outgrow them.
 const NIGHT_BASE := [8, 20, 55, 150, 300, 600, 1200, 2400]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
+## Act I's last night: the Floor and High Roller ease off so the Enforcer is the real wall.
+const FINALE_MULT := [0.85, 1.2, 2.0]
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
 const ARC_LEN := 7                      ## Carousel: pockets in the hot arc...
@@ -42,6 +44,8 @@ const EARLY_CLEAR_SPINS := 3            ## clear with this many balls left to pi
 const DIRECTIONS := {"numbers": "Numbers", "outside": "Outside bets", "even": "Even money",
 	"inside": "Inside bets", "zero": "Zeros", "multiplier": "Multipliers", "cash": "Cash"}
 const SELL_SHARE := 0.5
+const SELL_PER_LEVEL := 1                ## a levelled chip sells for +$1 per level above 1...
+const SELL_LEVEL_MAX := 6                ## ...up to +$6
 
 # --- Vendors (windows in the Cage) ---------------------------------------------------------
 ## Each vendor sells different things and takes a different currency:
@@ -54,9 +58,6 @@ const VENDORS := {
 	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "stack", "unlock": 0,
 		"blurb": "Sells House Rules for chips off your next stack. Every rule you own raises his price.", "desc": "House Rules, paid in chips off your next stack.",
 		"note": "The pit boss sets table rules and is paid in chips, not cash."},
-	"loan_shark": {"job": "patch the next table", "name": "Loan Shark", "currency": "loan", "unlock": 0,
-		"blurb": "Cash now. You pay him back by making the next payment bigger.", "desc": "Loans: cash now, a bigger payment at the next table.",
-		"note": "Casino markers are loans; this one is collected at the table."},
 	"dealer": {"job": "invest in the run", "name": "Dealer", "currency": "take", "unlock": 0,
 		"blurb": "Trades favours for spare Take: whatever you scored past the payment.", "desc": "Favours and vouchers, paid in spare Take.",
 		"note": "Croupiers trade in tokes and favours; here the currency is your surplus."},
@@ -67,7 +68,6 @@ const VENDORS := {
 		"blurb": "Chips at half price. They fell off a truck, and every one has a flaw.", "desc": "A Cage window selling chips at half price. Every one is cracked, hot or sticky.",
 		"note": "Stolen or doctored chips: cheap, but never quite right."},
 }
-## Loans the Loan Shark offers: cash now, the next table's payment grows by `pct`.
 ## The Dealer is paid in spare Take: what you scored past each payment. Prices scale with the
 ## night (x this night's first target / Night 1's).
 const FAVOURS := {
@@ -92,7 +92,6 @@ const FAT_STACK := 8
 const HEAD_START := 0.2
 const COMP_CARD_CASH := 2
 const ENDLESS_GROWTH := 2.0               ## endless mode: each night past 8 asks this much more
-const LOANS := [{"cash": 5, "pct": 0.15}, {"cash": 10, "pct": 0.35}]
 ## Flaws on the Fence's chips (`short` is the badge on the token).
 const FLAWS := {
 	"cracked": {"name": "Cracked", "short": "CRK", "desc": "Scores half."},
@@ -156,6 +155,10 @@ const BALLS := {
 		"desc": "Every hit pops a mini ball (at half), up to 3 pops."},
 	"firework": {"icon": "ball:firework", "name": "Firework Ball", "family": "multi", "price": 11, "rarity": "legendary", "tier": 5, "extra": 0.25,
 		"desc": "Bursts: 3 more numbers in its dozen score a quarter."},
+	"splitter": {"icon": "ball:splitter", "name": "Splitter Ball", "family": "multi", "price": 8, "rarity": "rare", "tier": 2, "extra": 1.0,
+		"desc": "Lands on a zero? Splits into 2 fresh balls, in full."},
+	"relay": {"icon": "ball:relay", "name": "Relay Ball", "family": "multi", "price": 10, "rarity": "rare", "tier": 3, "extra": 1.0,
+		"desc": "A hit relaunches it once: a fresh pocket scores in full."},
 	"bomb": {"icon": "ball:bomb", "name": "Bomb Ball", "family": "multi", "price": 11, "rarity": "legendary", "tier": 5, "extra": 0.5,
 		"desc": "Both neighbours score half; losing bets lose double."},
 }
@@ -595,6 +598,9 @@ const COUNTERS := {
 	"shifty": {"good": ["outside", "even"], "bad": []},
 	"reverse_arc": {"good": ["wheel", "multiplier"], "bad": []},
 	"zero_tax": {"good": ["zero"], "bad": []},
+	"short_odds": {"good": ["multiplier", "grow"], "bad": ["even"]},
+	"zero_sweep": {"good": ["zero", "multiplier"], "bad": []},
+	"marked": {"good": ["outside", "neighbours"], "bad": []},
 	"frozen": {"good": ["numbers", "inside"], "bad": []},
 	"called": {"good": ["numbers", "inside", "multiplier"], "bad": []},
 	"no_inside": {"good": ["numbers", "outside", "even"], "bad": ["inside"]},
@@ -662,7 +668,7 @@ const CHALLENGES := {
 	"gauntlet": {"name": "Enforcer Gauntlet", "wheel": "french",
 		"desc": "Every table is an Enforcer table."},
 	"shoestring": {"name": "Shoestring", "wheel": "european",
-		"desc": "A 12-chip stack, and no Pit Boss or Loan Shark to lean on."},
+		"desc": "A 12-chip stack, and no Pit Boss to lean on."},
 }
 const CHALLENGE_LEVELS := 3            ## each level adds two marker grades (I: base, II: grade 3, III: grade 5)
 const SHOESTRING_STACK := 12
@@ -728,6 +734,36 @@ static func tags_of(id: String) -> Array:
 static func rarity_of(id: String) -> String:
 	return RARITY.get(id, BALLS.get(id, {}).get("rarity", "common"))
 
+# --- "Works well with" ------------------------------------------------------------------
+## One hand-picked nudge per chip: chips that play off it. Cards name only ones the player has
+## already seen, and never say why; working out the synergy is the player's job.
+const PAIRS := {
+	"perm": ["kingmaker", "keystone"], "magnet": ["keystone", "spotlight"], "compounding": ["tall_stack", "ivory_tower"],
+	"croupier": ["tip_jar", "hedge"], "wildcard_zero": ["sentinel", "green_thumb"], "mint": ["golden_goose", "piggy_bank"],
+	"respin": ["wind_up", "night_owl"], "ledger": ["fuse", "block_party"], "collector": ["box_office", "pillar"],
+	"bridge": ["doorbell", "street_light"], "mirror": ["relay", "kingmaker"], "porch_light": ["clover", "block_party"],
+	"black_cat": ["true_colours", "red_herring"], "penny": ["signpost", "golden_goose"], "snowball": ["fuse", "tall_stack"],
+	"street_light": ["doorbell", "bridge"], "red_herring": ["true_colours", "black_cat"], "jar": ["seedling", "ivory_tower"],
+	"hedge": ["croupier", "amplifier"], "wheel_spoke": ["clover", "far_side"], "echo": ["fuse", "kingmaker"],
+	"ace": ["conductor", "black_cat"], "tip_jar": ["croupier", "hedge"], "green_thumb": ["sentinel", "spare_key"],
+	"signpost": ["penny", "coin_purse"], "sentinel": ["wildcard_zero", "green_thumb"], "crown": ["pillar", "conductor"],
+	"even_stevens": ["amplifier", "streak_rider"], "box_office": ["collector", "amplifier"], "coin_purse": ["amplifier", "streak_rider"],
+	"streak_rider": ["odds_maker", "even_stevens"], "odds_maker": ["streak_rider", "amplifier"], "keystone": ["magnet", "spotlight"],
+	"tall_stack": ["snowball", "compounding"], "wind_up": ["respin", "fuse"], "ivory_tower": ["compounding", "snowball"],
+	"odd_fellow": ["even_keel", "crescendo"], "even_keel": ["odd_fellow", "crescendo"], "low_roller": ["penthouse", "crescendo"],
+	"penthouse": ["low_roller", "crescendo"], "dozen_watch": ["collector", "box_office"], "pillar": ["crown", "collector"],
+	"night_owl": ["crescendo", "respin"], "piggy_bank": ["mint", "hedge"], "clover": ["porch_light", "block_party"],
+	"doorbell": ["street_light", "magnet"], "prime_time": ["fibonacci", "crescendo"], "square_deal": ["fibonacci", "prime_time"],
+	"teen_idol": ["seventh_heaven", "street_light"], "fibonacci": ["prime_time", "square_deal"], "nickel": ["last_digit", "crescendo"],
+	"seventh_heaven": ["teen_idol", "last_digit"], "last_digit": ["nickel", "seventh_heaven"], "far_side": ["wheel_spoke", "block_party"],
+	"seedling": ["jar", "fuse"], "golden_goose": ["mint", "penny"], "heart_of_gold": ["spotlight", "relay"],
+	"spare_key": ["sentinel", "green_thumb"], "conductor": ["kingmaker", "ace"], "relay": ["mirror", "heart_of_gold"],
+	"fuse": ["echo", "ledger"], "spotlight": ["keystone", "heart_of_gold"], "crescendo": ["night_owl", "odd_fellow"],
+	"block_party": ["clover", "porch_light"], "true_colours": ["red_herring", "black_cat"], "amplifier": ["box_office", "hedge"],
+	"kingmaker": ["conductor", "magnet"],
+}
+
+
 # --- Table styles (Pawn Shop cosmetics; no effect on play) ---------------------------
 ## Cloths re-cover every table's felt (colour, printed lines, weave). Pocket colours never change.
 const CLOTHS := {
@@ -757,6 +793,49 @@ const FINISHES := {
 	"chrome": {"name": "Chrome Wheel", "wood": "#8a96a6", "dark": "#4a525c", "turret": "#e8f0ff", "unlock": 3,
 		"desc": "Polished steel, cold and modern."},
 }
+
+
+## Chip skins: the betting chips' colours (1 / 5 / 10 / 25).
+const CHIP_SKINS := {
+	"monte_carlo": {"name": "Monte Carlo Chips", "cols": ["#efe6f5", "#a98bd6", "#3fb0a6", "#d8b04a"], "unlock": 1,
+		"desc": "Pearl, lilac, teal and gold: Riviera money."},
+	"neon": {"name": "Neon Chips", "cols": ["#f4f4f4", "#ff4fa3", "#4cc9f0", "#a8ff4f"], "unlock": 2,
+		"desc": "Strip-sign pink, cyan and lime."},
+	"noir": {"name": "Noir Chips", "cols": ["#c9ccd4", "#7a1f24", "#3a4250", "#1a1a1a"], "unlock": 2,
+		"desc": "Silver, oxblood, slate and black."},
+	"gold_rush": {"name": "Gold Rush Chips", "cols": ["#f4e3b0", "#e0b45a", "#c9922a", "#8a5a12"], "unlock": 3,
+		"desc": "Every chip a shade of gold."},
+}
+## Ball trails: the plain ball's trail as it rolls (special balls keep their own).
+const TRAILS := {
+	"comet_blue": {"name": "Comet Trail", "col": "#7fb8ff", "unlock": 1, "desc": "A cold blue streak behind the ball."},
+	"ember": {"name": "Ember Trail", "col": "#ff7a3d", "unlock": 2, "desc": "Sparks and embers behind the ball."},
+	"rainbow": {"name": "Rainbow Trail", "col": "rainbow", "unlock": 3, "desc": "Every colour of the strip, one after another."},
+}
+## Lamps: the shade and light of the lamp over the home table.
+const LAMPS := {
+	"ruby": {"name": "Ruby Lamp", "shade": "#7a1a24", "light": "#ff9a8a", "unlock": 1, "desc": "Red glass, a rosy glow."},
+	"amber": {"name": "Amber Lamp", "shade": "#8a5a12", "light": "#ffc46a", "unlock": 1, "desc": "Honey glass, a deep warm glow."},
+	"tiffany": {"name": "Tiffany Lamp", "shade": "#2a7a8a", "light": "#bff0ff", "unlock": 2, "desc": "Turquoise leaded glass, a cool glow."},
+	"neon_lamp": {"name": "Neon Lamp", "shade": "#3a1a5a", "light": "#ff6bd8", "unlock": 3, "desc": "A bar-sign pink hum."},
+}
+## Every kind of style the Pawn Shop sells: [settings key, row title, table].
+const STYLE_KINDS := [["cloth", "TABLE CLOTH"], ["finish", "WHEEL FINISH"], ["chip_skin", "BETTING CHIPS"], ["trail", "BALL TRAIL"], ["lamp", "TABLE LAMP"]]
+
+
+static func style_table(kind: String) -> Dictionary:
+	match kind:
+		"cloth":
+			return CLOTHS
+		"finish":
+			return FINISHES
+		"chip_skin":
+			return CHIP_SKINS
+		"trail":
+			return TRAILS
+		"lamp":
+			return LAMPS
+	return {}
 
 
 # --- Felt upgrades -------------------------------------------------------------------
@@ -911,6 +990,18 @@ const ENFORCERS := {
 		"desc": "The hot arc runs backwards, 2 pockets a spin.",
 		"intro": "Ladies and gentlemen, the carousel runs the other way tonight!",
 		"defeat": "...And the crowd goes home. Well done."},
+	"bookie": {"name": "The Bookie", "rule": "short_odds", "wheel": "mini", "trophy": "sals_whistle",
+		"desc": "Every winning bet pays one less (never below evens).",
+		"intro": "Small wheel, small odds, sweetheart. I set the prices round here.",
+		"defeat": "...I'll have to rewrite my book. In pencil."},
+	"sweeper": {"name": "The Sweeper", "rule": "zero_sweep", "wheel": "american", "trophy": "oros_coin",
+		"desc": "Any zero sweeps a fifth of this table's Take away.",
+		"intro": "Three zeros on this wheel, friend. Every one of them is my broom.",
+		"defeat": "Clean table. Not the way I like it, but clean."},
+	"cardsharp": {"name": "The Cardsharp", "rule": "marked", "wheel": "no_zero", "trophy": "klines_watch",
+		"desc": "The last number that hit is marked: chips on it can't score.",
+		"intro": "No zero on my wheel, so I keep my own edge. Watch the marked card.",
+		"defeat": "You read the deck better than I dealt it."},
 	"accountant": {"name": "The Accountant", "rule": "no_outside", "trophy": "accountants_book",
 		"desc": "Outside bets are off the books: they can't be placed and don't pay.",
 		"intro": "Mr. Vance doesn't like round numbers. Inside bets only tonight.",
@@ -984,6 +1075,7 @@ const ENFORCERS := {
 ## The Owner's table combines these Enforcer rules.
 const OWNER_RULES := ["zero_tax", "called"]
 const DRAIN_PER_SPIN := 2
+const ZERO_SWEEP := 0.2                  ## The Sweeper: a zero takes this share of the table's Take
 const SHORT_SPINS := 4
 
 
@@ -992,7 +1084,7 @@ static func targets_for(night: int) -> Array:
 	if night >= NIGHT_BASE.size():  # endless mode keeps climbing
 		base *= pow(ENDLESS_GROWTH, night - NIGHT_BASE.size() + 1)
 	var out := []
-	for m in TABLE_MULT:
+	for m in (FINALE_MULT if night == NIGHTS - 1 else TABLE_MULT):
 		out.append(int(round(base * m)))
 	return out
 

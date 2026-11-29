@@ -118,6 +118,12 @@ func pocket_chance(p: int) -> float:
 ## What a bet pays, x:1. Fair minus the zeros: the number pockets' width over the bet's width,
 ## minus one. With no crooked pockets this is the board's usual payout.
 func payout_of(key: String) -> float:
+	if boss_is("short_odds"):   # The Bookie: one less to 1, never below evens
+		return maxf(1.0, _payout_raw(key) - 1.0)
+	return _payout_raw(key)
+
+
+func _payout_raw(key: String) -> float:
 	var b: Dictionary = board.bet(key)
 	if weights.is_empty():
 		return b.payout

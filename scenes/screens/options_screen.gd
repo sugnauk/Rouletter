@@ -15,7 +15,7 @@ const ITEMS := [
 	["zoom_felt", "Tap-to-zoom felt", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens."],
 ]
 
-const TEXT_ITEM := ["big_text", "Text size", "LARGE makes the story, Options and the Casebook's pages twice the size. Phones start on LARGE."]
+const TEXT_ITEM := ["text_size", "Text size", "How big the reading text is: the story, Options, the Casebook, item cards and hints. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read."]
 
 var main
 var buttons: Dictionary = {}
@@ -93,15 +93,14 @@ func _explain(t: String) -> void:
 ## under the list, the buttons at the bottom. Large text (Options > Text size) makes the rows
 ## taller and the words 16px; the list scrolls when it runs out of room.
 func relayout(tall: bool) -> void:
-	var fs: int = P.read_size()
-	var rh: float = 30.0 if P.big_text else 22.0
+	var rh: float = lerpf(22.0, 30.0, P.text_k())
 	var lw: float = 328.0 if tall else 268.0
 	P.place(scroll, Vector2(16, 40), Vector2(lw, 330.0 if tall else 270.0))
 	var bw: float = lw - 12.0
-	var sb: float = 30.0 if P.big_text else 24.0
+	var sb: float = lerpf(24.0, 30.0, P.text_k())
 	for r in rows:
 		for k in r:
-			r[k].add_theme_font_size_override("font_size", fs)
+			P.read_style(r[k])
 			r[k].clip_text = k == "main"   # long labels stay inside the list
 		if r.has("minus"):
 			r.minus.custom_minimum_size = Vector2(sb, rh)
@@ -109,7 +108,7 @@ func relayout(tall: bool) -> void:
 			r.main.custom_minimum_size = Vector2(bw - 2.0 * (sb + 4.0), rh)
 		else:
 			r.main.custom_minimum_size = Vector2(bw, rh)
-	detail.add_theme_font_size_override("font_size", fs)
+	P.read_style(detail)
 	if tall:
 		P.place(keys_lbl, Vector2(16, 376), Vector2(328, 30))
 		P.place(panel, Vector2(16, 410), Vector2(328, 186))
@@ -140,8 +139,8 @@ func refresh() -> void:
 		elif k == "speed":
 			var sp: Dictionary = preload("res://core/profile.gd").SPEEDS[main.speed()]
 			buttons[k][0].text = "%s:  %s  %s" % [buttons[k][1], sp.name.to_upper(), sp.label]
-		elif k == "big_text":
-			buttons[k][0].text = "%s:  %s" % [buttons[k][1], "LARGE" if val else "NORMAL"]
+		elif k == "text_size":
+			buttons[k][0].text = "%s:  %s" % [buttons[k][1], ["SMALL", "MEDIUM", "LARGE"][clampi(int(val), 0, 2)]]
 		elif k == "big_fx":
 			buttons[k][0].text = "%s:  %s" % [buttons[k][1], "FULL" if val else "REDUCED"]
 		elif val is bool:
@@ -189,6 +188,10 @@ func _toggle(key: String) -> void:
 	if key == "motion":
 		Sfx.play("click")
 		main.set_option("motion", (int(main.profile.settings.get("motion", 0)) + 1) % 3)
+		return
+	if key == "text_size":   # SMALL -> MEDIUM -> LARGE -> SMALL
+		Sfx.play("click")
+		main.set_option("text_size", (int(main.profile.settings.get("text_size", 1)) + 1) % 3)
 		return
 	Sfx.play("click")
 	main.set_option(key, not main.profile.settings.get(key, false))

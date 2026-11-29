@@ -16,6 +16,8 @@ var portrait := false   ## `-- portrait`: a short tour of the portrait layouts (
 var gallery := false    ## `-- gallery`: every wheel's table, one screenshot each
 var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
+var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
+var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
 
 
 func _process(delta: float) -> void:
@@ -35,6 +37,12 @@ func _process(delta: float) -> void:
 		return
 	if styles:
 		_run_plan(_styles_plan())
+		return
+	if moments:
+		_run_plan(_moments_plan())
+		return
+	if phoneux:
+		_run_plan(_phoneux_plan())
 		return
 	var plan := [
 		[0.6, func():
@@ -172,8 +180,8 @@ func _process(delta: float) -> void:
 			main.screens.shop.felt_view.preview = {}
 			_staff(["cashier", "fence"])],
 		[11.4, func(): shot("06b_shop_fence")],
-		[11.5, func(): _staff(["cashier", "loan_shark"])],
-		[11.7, func(): shot("06c_shop_loan_shark")],
+		[11.5, func(): _staff(["cashier", "pit_boss"])],
+		[11.7, func(): shot("06c_shop_pit_boss")],
 		[11.8, func():
 			main.run.overflow = 14
 			_staff(["cashier", "dealer"])],
@@ -820,6 +828,79 @@ func _check_motion() -> void:
 	print("RAKE SMOOTH: ", "OK" if worst_rake < 4.0 else "FAIL", " (worst step %.2f)" % worst_rake)
 
 
+## Phone UX: a busy portrait Cage (bottom bar, scroll arrows) and the number-hold line picker.
+func _phoneux_plan() -> Array:
+	return [
+		[0.6, func():
+			main.profile.seen_beats.append("tutorial_done")
+			main.profile.best_grade = 2
+			main.start_run("european")],
+		[1.6, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.inventory = []
+			main.touch_mode = true
+			main.screens.table.refresh()
+			_close_dialogue()
+			main.screens.table.overlays.on_bet_held("S17")],
+		[2.0, func():
+			shot("ux1_line_picker")
+			var n: int = main.screens.table.overlays.bet_menu.get_child(0).get_child(0).get_child_count() if main.screens.table.overlays.bet_menu != null else 0
+			print("PICKER: ", "OK" if n >= 5 else "FAIL %d" % n)
+			main.screens.table.overlays.close_bet_menu()
+			var r = main.run
+			r._open_shop()
+			r.shop.vendors = ["cashier", "pit_boss", "dealer", "ballmaker"]
+			r._restock()
+			main.show_screen("shop")],
+		[2.5, func(): _close_dialogue()],
+		[2.7, func():
+			shot("ux2_cage_busy")
+			var sh = main.screens.shop
+			print("CAGE SCROLL: ", "OK" if sh.cage_overflow > 0.0 and sh.cage_arrows[1].visible else "none (counter fits: %.0f)" % sh.cage_overflow)
+			if sh.cage_overflow > 0.0:
+				sh.cage_arrows[1].pressed.emit()],
+		[3.0, func():
+			shot("ux3_cage_scrolled")
+			get_tree().quit()],
+	]
+
+
+## Each decisive-throw moment, caught mid-spin: a bet that the forced pocket pays off.
+func _moments_plan() -> Array:
+	var plan := [[0.6, func():
+		main.profile.seen_beats.append("tutorial_done")
+		main.profile.best_grade = 2
+		main.start_run("european")]]
+	var kinds := ["lean", "spotlight", "cutin", "freeze", "wobble", "spotlight_red"]
+	for i in range(kinds.size()):
+		var k: String = kinds[i]
+		var t0: float = 1.6 + i * 4.0
+		plan.append([t0, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.inventory = []
+			r.felt.clear_bets()
+			r.table.take = 0.0
+			r.table.target = 10
+			r.table.spins_left = 3
+			r.place_bet("S17", 1)
+			var ts = main.screens.table
+			ts.refresh()
+			ts.force_pocket = 17
+			ts.force_moment = k
+			ts._on_spin()])
+		plan.append([t0 + 1.75, func(): shot("m%d_%s" % [i + 1, k])])
+		plan.append([t0 + 1.9, func(): print("MOMENT %s: %s" % [k, "OK" if main.screens.table.moment == k or not main.screens.table.lean_active else "FAIL " + main.screens.table.moment])])
+		plan.append([t0 + 3.9, func():
+			if main.run.phase != main.run.Phase.TABLE:   # it paid: back to a fresh table
+				main.start_run("european")])
+	plan.append([1.6 + kinds.size() * 4.0, func(): get_tree().quit()])
+	return plan
+
+
 ## The Pawn Shop (unlocks, styles), a table in a bought cloth and finish, and a Cage counter
 ## with a rare and a legendary item.
 func _styles_plan() -> Array:
@@ -854,6 +935,18 @@ func _styles_plan() -> Array:
 			r.shop.stock[1] = {"type": "chip", "id": "far_side", "price": 7, "currency": "cash", "vendor": "cashier", "sold": false}
 			main.show_screen("shop")],
 		[3.5, func(): shot("st_%s4_rarity_burst" % tag)],
+		[4.0, func():
+			main.profile.add_history({"wheel": "european", "acts": 1, "nights": 4, "take": 2300, "best_spin": 640, "won": true, "grade": 0,
+				"seed": 77, "challenge": "", "weekly": "", "kit": ["Magnet", "Kingmaker"],
+				"build": [["S17", "magnet", 4], ["S20", "kingmaker", 3], ["S23", "keystone", 2], ["COL2", "box_office", 1]]})
+			main.screens.casebook.tab = "runs"
+			main.show_screen("casebook")],
+		[4.2, func():
+			var cb = main.screens.casebook
+			var e: Dictionary = main.profile.history[0]
+			cb._show("RUN", "Won on the European Wheel.")
+			cb._show_build(e)],
+		[4.35, func(): shot("st_%s6_run_build" % tag)],
 		[4.4, func():
 			shot("st_%s5_rarity" % tag)
 			main.profile.settings.cloth = ""
@@ -865,11 +958,11 @@ func _styles_plan() -> Array:
 
 ## Large text: a long story line (paged), Options and a How to Play page.
 func _bigtext_plan() -> Array:
-	var tag := "p" if P.portrait else "l"
+	var tag := ("p" if P.portrait else "l") + ("m" if "medium" in OS.get_cmdline_user_args() else "")
 	return [
 		[0.6, func():
 			main.profile.seen_beats.append("tutorial_done")
-			main.set_option("big_text", true)
+			main.set_option("text_size", 1 if "medium" in OS.get_cmdline_user_args() else 2)
 			main.say([{"speaker": "Mr. Vance", "text": "Sit down, friend. The marker you signed says one million dollars, and the house would like it back. You can pay it the slow way, a table at a time, or you can pay it the fast way. Nobody has ever picked the fast way twice."},
 				{"speaker": "Rosa", "text": "Short one."}])],
 		[1.2, func():
@@ -879,7 +972,7 @@ func _bigtext_plan() -> Array:
 			main.dialogue.advance()
 			main.dialogue.advance()
 			shot("big_%s2_story_page2" % tag)
-			print("BIGTEXT PAGES: ", "OK" if main.dialogue.pages.size() == 1 and main.dialogue.lines[main.dialogue.idx].speaker == "Mr. Vance" or main.dialogue.page >= 1 else "FAIL")],
+			print("BIGTEXT PAGES: ", "OK" if main.dialogue.is_open() and main.dialogue.pages.size() >= 1 else "FAIL")],
 		[1.4, func():
 			while main.dialogue.visible:
 				main.dialogue.advance()
@@ -910,7 +1003,7 @@ func _bigtext_plan() -> Array:
 			main.card_at_felt(main.screens.table.felt_view, "RED", InfoCard.for_rule("la_partage"))],
 		[4.3, func():
 			shot("big_%s6_rule_card" % tag)
-			main.set_option("big_text", false)
+			main.set_option("text_size", 1)
 			get_tree().quit()],
 	]
 

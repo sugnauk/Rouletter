@@ -170,6 +170,14 @@ static func weekly_preset(unix: int) -> Dictionary:
 		"grade": 1, "monday": Time.get_date_string_from_unix_time(monday)}
 
 
+## Today's Daily: a fresh seed and wheel every day (UTC), at the House Marker (grade 1).
+static func daily_preset(unix: int) -> Dictionary:
+	var day: int = int(floor(unix / 86400.0))
+	var wheels: Array = Wheels.ORDER
+	return {"id": "D%d" % day, "seed": day * 104729 + 7919, "wheel": wheels[(day * 3) % wheels.size()],
+		"grade": 0, "monday": Time.get_date_string_from_unix_time(day * 86400)}
+
+
 ## A short code for a weekly result, so friends can compare: RLT-W2917-N4-T1234-W-<check>.
 ## The check stops casual typos and edits; it isn't meant to be tamper-proof.
 static func share_code(week: String, nights: int, take: int, won: bool) -> String:
@@ -276,7 +284,10 @@ func from_dict(d_in: Dictionary) -> bool:
 	# Retired vouchers (Wide Felt, 0.0.82) drop out of older saves, and off the Cage counter.
 	vouchers = vouchers.filter(func(v): return Content.VOUCHERS.has(v))
 	if shop is Dictionary and shop.has("stock"):
-		shop.stock = shop.stock.filter(func(it): return it.get("type", "") != "voucher" or Content.VOUCHERS.has(it.get("id", "")))
+		shop.stock = shop.stock.filter(func(it): return (it.get("type", "") != "voucher" or Content.VOUCHERS.has(it.get("id", ""))) and it.get("type", "") != "loan")
+	# The Loan Shark is retired (0.0.95): his window closes in older saves too.
+	if shop is Dictionary and shop.has("vendors"):
+		shop.vendors = shop.vendors.filter(func(v): return Content.VENDORS.has(v))
 	felt = FeltState.from_dict(d.felt)
 	if balls.is_empty():
 		for i in range(Content.BAG_SIZE):
@@ -418,10 +429,8 @@ func table_enforcer(idx: int) -> String:
 
 func _start_table() -> void:
 	var target: int = current_target()
-	var loan := loan_pct
-	if loan > 0.0:
-		target = int(ceil(target * (1.0 + loan)))
-	loan_pct = 0.0
+	var loan := 0.0
+	loan_pct = 0.0   # the Loan Shark is retired (0.0.95); the field stays for older saves
 	var boss := table_is_boss(table_idx)
 	var enforcer: String = table_enforcer(table_idx) if boss else ""
 	felt.clear_bets()
@@ -488,8 +497,6 @@ func _start_table() -> void:
 		message = "Night %d, %s table. Payment due: %d." % [night + 1, table_name(), target]
 	if table.docked > 0:
 		message += " The Pit Boss takes %d chips off your stack." % table.docked
-	if table.loan > 0.0:
-		message += " The Loan Shark's cut: +%d%% on this payment." % int(round(table.loan * 100))
 	# Cracked Luck (grade 5): from night 2, each night one permanent chip cracks.
 	if graded(4) and night >= 1 and table_idx == 0:
 		var whole: Array = felt.perm_chips().filter(func(c): return c.flaw == "")
@@ -899,6 +906,8 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		felt.arc_start = arc
 	if res.zero_tax:
 		table.take *= 1.0 - Content.ZERO_TAX
+	if res.get("zero_sweep", false):   # The Sweeper: a zero sweeps a fifth of what you'd built
+		table.take = floor(table.take * (1.0 - Content.ZERO_SWEEP))
 	if felt.boss_is("tempo") and res.take <= 0.0 and table.take > 0.0:
 		var cut: float = floor(table.take * Content.TEMPO_CUT)
 		table.take -= cut
@@ -1024,7 +1033,7 @@ func _clear_table() -> void:
 	log_cash("Base pay", Content.CLEAR_CASH[table_idx])
 	if not pick:
 		log_cash("Balls left", table.spins_left * Content.CASH_PER_SPIN_LEFT)
-	log_cash("Comps", comps)
+	log_cash("Interest", comps)   # +$1 per $5 held, up to $5: a reason to save
 	if "comp_card" in vouchers:
 		reward += Content.COMP_CARD_CASH
 		log_cash("Comp Card", Content.COMP_CARD_CASH)
@@ -1074,7 +1083,7 @@ func _clear_table() -> void:
 		table_idx = 0
 	else:
 		table_idx += 1
-	message = "Paid! +$%d (%d base, %d spins left, %d comps)." % [reward, Content.CLEAR_CASH[info.table], info.spins_left, comps]
+	message = "Paid! +$%d (%d base, %d spins left, %d interest)." % [reward, Content.CLEAR_CASH[info.table], info.spins_left, comps]
 	_open_shop(info)
 	table_cleared.emit(info)
 

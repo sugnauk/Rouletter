@@ -160,15 +160,34 @@ func edit_pin(key: String) -> void:
 
 
 ## Touch: a long press on a square opens its edits (the mouse uses right-click / Shift / Ctrl / Alt).
+## Hold a number (phones have no hover): what the layout as it stands would score if the ball
+## landed there, and the spots that would pay light up.
+func show_landing(key: String) -> void:
+	var felt = t.main.run.felt
+	Preview.fill_spins(felt, 60000)
+	var f: Dictionary = Preview.fires_at(felt, Board.straight_number(key))
+	var at: Vector2 = t.main.fx.local(t.felt_view.key_global(key))
+	var txt: String = "LANDS HERE: +%s" % P.num(f.take) if f.take > 0.0 else "LANDS HERE: NOTHING"
+	if int(f.get("cash", 0)) > 0:
+		txt += "  +$%d" % int(f.cash)
+	t.main.fx.pop_text(at - Vector2(0, 16), txt, P.GOLD if f.take > 0.0 else P.DIM, 1.6)
+	for k in f.keys:
+		t.felt_view.flash(k, 0.7)
+
+
 func on_bet_held(key: String) -> void:
 	var run = t.main.run
 	if t.spinning or run.phase != RunState.Phase.TABLE or t.main.dialogue.is_open():
 		return
 	close_bet_menu()
+	if Board.is_straight(key):
+		show_landing(key)
 	var has_bet: bool = run.felt.chips_on(key).any(func(c): return c.is_bet())
 	var outside: bool = not Board.is_straight(key)
 	var has_fresh: bool = run.felt.chips_on(key).any(func(c): return not c.is_bet() and run.is_fresh(c.id))
-	if not has_bet and not outside and not has_fresh:
+	# Splits and corners are thin lines on a phone: holding a number lists the ones it's part of.
+	var lines := line_bets(key) if Board.is_straight(key) and t.main.touch_mode else []
+	if not has_bet and not outside and not has_fresh and lines.is_empty():
 		# Nothing to edit: a long press inspects instead (phones have no hover).
 		var perms: Array = run.felt.chips_on(key).filter(func(c): return not c.is_bet())
 		var d: Dictionary = InfoCard.for_chip(perms[0], run) if not perms.is_empty() \
@@ -194,10 +213,19 @@ func on_bet_held(key: String) -> void:
 		items.append(["Clear inside", func(): edit_clear_area(key)])
 	if has_fresh:
 		items.append(["Pick up chip", func(): t.unplace_at(key)])
+	if not lines.is_empty():
+		items.append(["Inspect", func():
+			var perms: Array = run.felt.chips_on(key).filter(func(c): return not c.is_bet())
+			var d: Dictionary = InfoCard.for_chip(perms[0], run) if not perms.is_empty() \
+				else InfoCard.for_text(run.felt.board.label(Board.straight_number(key)), "", t.felt_view.describe(key))
+			t.main.card_at_felt(t.felt_view, key, d)])
+		for lk in lines:
+			items.append(["Bet " + line_name(lk), func(): t.felt_view.bet_clicked.emit(lk, MOUSE_BUTTON_LEFT)])
 	var bg := Panel.new()
 	Art.card_panel(bg, P.GOLD)
 	var at: Vector2 = t.felt_view.position + t.felt_view.key_center(key)
-	var sz := Vector2(84, items.size() * 20 + 6)
+	var mw: float = 112.0 if not lines.is_empty() else 84.0
+	var sz := Vector2(mw, items.size() * 20 + 6)
 	at = Vector2(clampf(at.x - sz.x / 2.0, 4, P.W - 4 - sz.x), clampf(at.y + 10, 4, P.H - 4 - sz.y))
 	P.place(bg, at, sz)
 	bet_menu.add_child(bg)
@@ -207,8 +235,29 @@ func on_bet_held(key: String) -> void:
 		var cb: Callable = it[1]
 		P.button(box, it[0], func():
 			cb.call()
-			close_bet_menu(), Vector2(78, 18), P.FONT_SMALL)
+			close_bet_menu(), Vector2(mw - 6, 18), P.FONT_SMALL)
 	Sfx.play("click")
+
+
+## The splits and corners a number is part of that can take a bet now (for the line picker).
+func line_bets(key: String) -> Array:
+	var run = t.main.run
+	var B = run.felt.board
+	var n: int = Board.straight_number(key)
+	var out := []
+	for k in B.all_bet_keys():
+		if B.bet(k).type in ["split", "corner"] and n in B.bet(k).numbers and run.can_bet_on(k):
+			out.append(k)
+	return out
+
+
+## "SPLIT 17/20", "CORNER 16/17/19/20".
+func line_name(k: String) -> String:
+	var B = t.main.run.felt.board
+	var names := []
+	for n in B.bet(k).numbers:
+		names.append(B.label(n))
+	return "%s %s" % [B.bet(k).type.to_upper(), "/".join(names)]
 
 
 func close_bet_menu() -> void:

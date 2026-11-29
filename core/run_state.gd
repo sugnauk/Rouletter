@@ -272,14 +272,14 @@ func convert_chip(chip_id: int) -> String:
 ## Who is working the Cage this visit: the Cashier, plus others drawn from the unlocked pool.
 ## They stay for the whole visit (rerolls refresh their stock, not the staff).
 ## New players meet the Cage a window at a time: only the Cashier on night 1, the Pit Boss
-## from night 2, the Loan Shark and Dealer once an Enforcer has been beaten.
+## from night 2, the Dealer once an Enforcer has been beaten.
 func _vendor_open(v: String) -> bool:
 	if not new_player:
 		return true
 	match v:
 		"pit_boss":
 			return night >= 1
-		"loan_shark", "dealer":
+		"dealer":
 			return not beaten.is_empty()
 		"ballmaker":
 			return night >= 1
@@ -294,7 +294,7 @@ func _pick_vendors() -> Array:
 	var vendors := [Content.ALWAYS_VENDOR]
 	var pool := []
 	for v in Content.VENDORS:
-		if challenge == "shoestring" and v in ["pit_boss", "loan_shark"]:
+		if challenge == "shoestring" and v == "pit_boss":
 			continue
 		if v != Content.ALWAYS_VENDOR and v != "ballmaker" and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
 			pool.append(v)
@@ -378,9 +378,6 @@ func _vendor_stock(v: String) -> Array:
 				var r: String = _pick_rare(rules)
 				rules.erase(r)
 				out.append({"type": "rule", "id": r, "price": Content.HOUSE_RULES[r].price})
-		"loan_shark":
-			for l in Content.LOANS:
-				out.append({"type": "loan", "id": "loan", "price": l.cash, "pct": l.pct})
 		"ballmaker":
 			var brng = GameRng.new(hash([run_seed, night, table_idx, "ballmaker", shop.get("reroll", 0), cash]))
 			var pool := []
@@ -430,16 +427,26 @@ func price_of(item: Dictionary) -> int:
 	return p
 
 
-## What the Cage adds to an item's list price: +$1 a night after the first, and on chips +$1 for
-## every Content.CHIP_CROWD permanent chips you already own (so building wide costs more than
-## levelling up). Cash items only.
+## What the Cage adds to an item's list price: +$NIGHT_PRICE_STEP a night after the first, and on
+## chips +$1 for every Content.CHIP_CROWD different kinds of permanent chip you already own (so
+## building wide costs more; levelling a chip you have never adds to it). Cash items only.
 func price_markup(item: Dictionary) -> int:
 	if item.get("currency", "cash") != "cash" or item.get("type", "") in ["loan"]:
 		return 0
 	var m: int = night * Content.NIGHT_PRICE_STEP
 	if item.get("type", "") == "chip":
-		m += owned_chips() / Content.CHIP_CROWD
+		m += owned_kinds() / Content.CHIP_CROWD
 	return m
+
+
+## Different kinds of permanent chip you own (felt and rack). Twins and levels count once.
+func owned_kinds() -> int:
+	var kinds := {}
+	for c in felt.perm_chips():
+		kinds[c.kind] = true
+	for it in inventory:
+		kinds[it.kind] = true
+	return kinds.size()
 
 
 ## Permanent chips you own: on the felt and waiting in the rack (stacked copies count).
@@ -458,8 +465,6 @@ func stack_spare() -> int:
 
 
 func can_afford(item: Dictionary) -> bool:
-	if item.get("currency", "cash") == "loan":
-		return true
 	if item.get("currency", "cash") == "take":
 		return overflow >= price_of(item)
 	if item.get("currency", "cash") == "stack":
@@ -469,8 +474,6 @@ func can_afford(item: Dictionary) -> bool:
 
 ## "$6" or "8 chips", for price tags.
 func price_text(item: Dictionary) -> String:
-	if item.get("currency", "cash") == "loan":
-		return "+%d%% DUE" % int(round(item.pct * 100))
 	if item.get("currency", "cash") == "take":
 		return "%d TAKE" % price_of(item)
 	if item.get("currency", "cash") == "stack":
@@ -521,8 +524,6 @@ func item_name(item: Dictionary) -> String:
 		"chip":
 			var flaw: String = item.get("flaw", "")
 			return ("%s " % Content.FLAWS[flaw].name if flaw != "" else "") + Content.CHIPS[item.id].name + " chip"
-		"loan":
-			return "$%d loan" % item.price
 		"favour":
 			return Content.FAVOURS[item.id].name
 		"voucher":
@@ -541,8 +542,6 @@ func item_desc(item: Dictionary) -> String:
 		"chip":
 			var flaw: String = item.get("flaw", "")
 			return Content.CHIPS[item.id].desc + ("  FLAW: " + Content.FLAWS[flaw].desc if flaw != "" else "")
-		"loan":
-			return "+$%d now. Your next payment is %d%% bigger." % [item.price, int(round(item.pct * 100))]
 		"favour":
 			return Content.FAVOURS[item.id].desc
 		"voucher":
@@ -618,10 +617,6 @@ func buy(i: int) -> bool:
 	match item.get("currency", "cash"):
 		"stack":
 			stack_owed += price_of(item)
-		"loan":
-			cash += item.price
-			log_cash("Loan Shark", item.price)
-			loan_pct += item.pct
 		"take":
 			overflow -= price_of(item)
 		_:
@@ -747,12 +742,19 @@ func buy_stack() -> bool:
 	return true
 
 
+## What a chip sells for: half the price of each stacked copy (less if flawed), plus $1 for every
+## level above the first, up to $6, so trying a build and changing direction isn't all loss.
+static func sell_value(kind: String, copies: int, level: int, flaw: String) -> int:
+	var base: float = Content.CHIPS[kind].price * copies * Content.SELL_SHARE * (Content.FENCE_SHARE if flaw != "" else 1.0)
+	return int(base) + mini(Content.SELL_LEVEL_MAX, maxi(0, level - 1) * Content.SELL_PER_LEVEL)
+
+
 ## Sell a chip waiting in the rack (half its price, like one on the felt).
 func sell_rack(index: int) -> bool:
 	if phase != Phase.SHOP or index < 0 or index >= inventory.size():
 		return false
 	var it: Dictionary = inventory[index]
-	var got := int(Content.CHIPS[it.kind].price * int(it.get("copies", 1)) * Content.SELL_SHARE * (Content.FENCE_SHARE if it.get("flaw", "") != "" else 1.0))
+	var got := sell_value(it.kind, int(it.get("copies", 1)), int(it.get("value", 1)), str(it.get("flaw", "")))
 	cash += got
 	log_cash("Sold chips", got)
 	inventory.remove_at(index)
@@ -764,7 +766,7 @@ func sell_chip(chip_id: int) -> bool:
 	var c = felt.find(chip_id)
 	if phase != Phase.SHOP or c == null or c.is_bet() or c.flaw == "sticky":
 		return false
-	var got := int(Content.CHIPS[c.kind].price * c.copies * Content.SELL_SHARE * (Content.FENCE_SHARE if c.flaw != "" else 1.0))
+	var got := sell_value(c.kind, c.copies, c.value, c.flaw)
 	cash += got
 	log_cash("Sold chips", got)
 	fresh.erase(str(chip_id))

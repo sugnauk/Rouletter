@@ -13,6 +13,7 @@ const Art := preload("res://scenes/ui/art.gd")
 const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
 const Wheels := preload("res://core/wheels.gd")
+const Board := preload("res://core/board.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 
 const TABS := [["collection", "COLLECTION"], ["story", "STORY"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
@@ -21,7 +22,7 @@ const LIST_W := 372.0
 ## How to Play pages: [title, text, story keys Rosa can replay (TUTORIAL.<k> or TIPS.<k>)].
 const GUIDE := [
 	["The table", "Each table asks for a payment, in Take, within its balls (usually 6). Click a square, a split, a corner or an outside box to bet from your stack. Winning bets pay their odds into your Take and come back to your stack; losing bets cost their chips off that spin's Take. Covering everything scores nothing: pick your shots.", ["tut_table"]],
-	["The Cage", "Between tables you visit the Cage. Each window sells something different for a different currency: the Cashier takes cash, the Pit Boss takes chips off your next stack, the Loan Shark adds to your next payment, the Dealer takes spare Take, the Fence sells cheap flawed chips.", ["tut_shop"]],
+	["The Cage", "Between tables you visit the Cage. Each window sells something different for a different currency: the Cashier takes cash, the Pit Boss takes chips off your next stack, the Dealer takes spare Take, the Fence sells cheap flawed chips.", ["tut_shop"]],
 	["Chips and levels", "Permanent chips stay on the felt all run and score every time their spot hits. Put a chip on its twin and it levels up; a stack does everything all its chips would do apart, so you never lose by stacking.", ["level"]],
 	["Free chips", "Every table opens with a free special chip: pick one of three, each pointing your build a different way, or pass.", ["free_chip"]],
 	["Side jobs and conditions", "Tables can carry a side job (an optional goal that pays cash when you clear) and, from night 2, a condition: a twist like Tight Felt or Spread Out. Both show in the panel on the right of the table.", ["job", "condition"]],
@@ -93,15 +94,15 @@ func setup() -> void:
 
 ## Portrait: the tabs under the title, the list on top and the detail panel under it.
 func relayout(tall: bool) -> void:
-	var big: bool = P.big_text
-	list_w = 328.0 if tall else (272.0 if big else LIST_W)
+	var k: float = P.text_k()
+	list_w = 328.0 if tall else lerpf(LIST_W, 272.0, P.text_k())
 	var x := 16.0 if tall else 216.0
 	for t in TABS:
 		var w: float = 78.0 if tall else (96.0 if t[0] != "guide" else 104.0)
 		P.place(tab_btns[t[0]], Vector2(x, 28 if tall else 6), Vector2(w, 16))
 		x += w + 4
 	P.place(summary_lbl, Vector2(16, 50) if tall else Vector2(16, 30))
-	var lh: float = (220.0 if big else 290.0) if tall else 272.0
+	var lh: float = lerpf(290.0, 220.0, k) if tall else 272.0
 	P.place(scroll, Vector2(16, 64) if tall else Vector2(16, 46), Vector2(list_w, lh))
 	list.custom_minimum_size.x = list_w - 12
 	var px: float = 16.0 + list_w + 8.0
@@ -110,10 +111,9 @@ func relayout(tall: bool) -> void:
 	else:
 		P.place(panel, Vector2(px, 46), Vector2(640 - 16 - px, 272))
 	var iw: float = panel.size.x - 16
-	var fs: int = P.read_size()
-	detail_title.add_theme_font_size_override("font_size", fs)
-	detail.add_theme_font_size_override("font_size", fs)
-	var tt: float = 40.0 if big else 24.0
+	P.read_style(detail_title)
+	P.read_style(detail)
+	var tt: float = lerpf(24.0, 40.0, k)
 	P.place(detail_title, Vector2(8, 6), Vector2(iw, tt))
 	var ab: float = panel.size.y - 28.0
 	P.place(dscroll, Vector2(8, 6 + tt), Vector2(iw, ab - 4 - (6 + tt)))
@@ -126,13 +126,15 @@ func relayout(tall: bool) -> void:
 
 ## Rows on the reading tabs (Story, How to Play): the read size, taller at Large text.
 func _read_row(b: Button) -> void:
-	b.add_theme_font_size_override("font_size", P.read_size())
+	P.read_style(b)
 	b.clip_text = true   # a long title stays inside the list
-	if P.big_text:
-		b.custom_minimum_size.y = 28
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, [18.0, 24.0, 28.0][P.text_level])
 
 
 func _show(title: String, body: String, action_text: String = "", action: Callable = Callable()) -> void:
+	if mini_felt != null:   # only a run's details show its felt
+		mini_felt.visible = false
+		dscroll.size.y = action_btn.position.y - 4 - dscroll.position.y
 	detail_title.text = title
 	detail.text = body
 	dscroll.scroll_vertical = 0
@@ -326,7 +328,7 @@ func _runs() -> void:
 		if e.get("challenge", "") != "":
 			mode = " - " + Content.CHALLENGES[e.challenge].name
 		elif e.get("weekly", "") != "":
-			mode = " - weekly"
+			mode = " - daily" if str(e.weekly).begins_with("D") else " - weekly"
 		var txt := "%s  %s%s  -  %d night%s, Take %d" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", e.take]
 		var b = P.button(list, txt, func(): pass, Vector2(list_w - 12, 18), P.FONT_SMALL)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -338,7 +340,8 @@ func _runs() -> void:
 				lines.append("Key chips: " + ", ".join(e.kit) + ".")
 			if e.get("seed", 0) != 0:
 				lines.append("Seed %d: type it on the wheel screen to play this run again." % e.seed)
-			_show("RUN", "\n".join(lines)))
+			_show("RUN", "\n".join(lines))
+			_show_build(e))
 	var weekly: Array = prof.weekly_runs
 	if not weekly.is_empty():
 		_header("THIS WEEK'S CHALLENGE", "%d run%s" % [weekly.size(), "" if weekly.size() == 1 else "s"], 1.0, P.CYAN)
@@ -349,6 +352,52 @@ func _runs() -> void:
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %d" % [prof.runs, prof.wins, prof.best_night, prof.best_take]
 	_show("YOUR RUNS", "Your last 10 runs, newest first. Hover one for its details and seed. Weekly results can be clicked to copy their share code.")
+
+
+## The run's final felt as a little picture under its details: every number square, with a gold
+## dot (bigger for higher levels) where a chip sat. Chips on outside boxes are counted beside it.
+var mini_felt: Control
+var _build_run: Dictionary = {}
+
+
+func _show_build(e: Dictionary) -> void:
+	if mini_felt == null:
+		mini_felt = Control.new()
+		mini_felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mini_felt.draw.connect(_draw_build)
+		panel.add_child(mini_felt)
+	_build_run = e
+	var w: float = panel.size.x - 16
+	P.place(mini_felt, Vector2(8, action_btn.position.y - 50), Vector2(w, 46))
+	mini_felt.visible = not e.get("build", []).is_empty()
+	if mini_felt.visible:
+		dscroll.size.y = mini_felt.position.y - 2 - dscroll.position.y
+	mini_felt.queue_redraw()
+
+
+func _draw_build() -> void:
+	var e := _build_run
+	if e.is_empty() or not Wheels.WHEELS.has(e.get("wheel", "")):
+		return
+	var B = Board.new(e.wheel)
+	var cols: int = B.cols
+	var cw: float = floor((mini_felt.size.x - 40) / cols)
+	var ch: float = 11.0
+	var on := {}
+	var outside := 0
+	for c in e.get("build", []):
+		if Board.is_straight(c[0]):
+			on[Board.straight_number(c[0])] = maxi(int(on.get(Board.straight_number(c[0]), 0)), int(c[2]))
+		else:
+			outside += 1
+	for n in range(1, B.numbers + 1):
+		var r := Rect2(Board.grid_col(n) * cw, (2 - Board.grid_row(n)) * ch, cw - 1, ch - 1)
+		mini_felt.draw_rect(r, P.pocket_of(B, n).darkened(0.25))
+		if on.has(n):
+			mini_felt.draw_circle(r.get_center(), minf(4.5, 1.5 + on[n] * 0.6), P.GOLD, true, -1.0, false)
+	if outside > 0:
+		mini_felt.draw_string(P.font(), Vector2(cols * cw + 4, 20), "+%d" % outside, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.GOLD)
+		mini_felt.draw_string(P.font(), Vector2(cols * cw + 4, 30), "OUT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.DIM)
 
 
 func _play(lines: Array) -> void:

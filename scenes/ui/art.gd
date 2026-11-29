@@ -34,6 +34,9 @@ static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: Strin
 
 ## Denomination colours like a real casino.
 static func denom_color(v: int) -> Color:
+	if not P.chip_skin.is_empty():   # a chip skin from the Pawn Shop
+		var cols: Array = P.chip_skin.cols
+		return Color(cols[3 if v >= 25 else (2 if v >= 10 else (1 if v >= 5 else 0))])
 	if v >= 25:
 		return Color("#2f9e44")
 	if v >= 10:
@@ -654,6 +657,12 @@ static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String
 		"bomb":
 			base = Color("#1a1a22")
 			rim = Color("#000000")
+		"splitter":
+			base = Color("#1e8a46")
+			rim = Color("#0c3a1c")
+		"relay":
+			base = Color("#f4ead5")
+			rim = Color("#3a7ad8")
 	if kind in ["twin_balls", "triplets", "scatter"]:
 		var n: int = {"twin_balls": 2, "triplets": 3, "scatter": 5}[kind]
 		var rr: float = r * (0.62 if n == 2 else (0.52 if n == 3 else 0.4))
@@ -695,6 +704,10 @@ static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String
 				ci.draw_rect(Rect2(c + Vector2(-r * 0.6, -1), Vector2(r * 1.2, 2)), Color("#c0392b"))
 			"cue":
 				ci.draw_circle(c, r * 0.35, Color("#c0392b"), true, -1.0, false)
+			"splitter":   # a seam down the middle, ready to crack
+				ci.draw_rect(Rect2(c + Vector2(0, -r + 1), Vector2(1, r * 2 - 2)), Color("#f4ead5"))
+			"relay":   # a baton stripe
+				ci.draw_rect(Rect2(c + Vector2(-r + 1, -1), Vector2(r * 2 - 2, 2)), Color("#3a7ad8"))
 		# The shine, top left.
 		ci.draw_circle(c - Vector2(r * 0.35, r * 0.35), maxf(0.8, r * 0.28), Color(1, 1, 1, 0.75 if kind != "ghost" else 0.4), true, -1.0, false)
 	if eng != "":   # an engraving: a little gold band, and on big balls its own mark

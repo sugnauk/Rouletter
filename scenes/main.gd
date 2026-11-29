@@ -67,12 +67,9 @@ func _ready() -> void:
 	else:
 		run = RunState.new()
 		profile = Profile.new()
-	# Phones start on Large text, once; after that it's the player's choice.
-	if not profile.big_text_saved and DisplayServer.is_touchscreen_available():
-		profile.settings.big_text = true
-		profile.big_text_saved = true
-	P.big_text = bool(profile.settings.get("big_text", false))
+	P.text_level = int(profile.settings.get("text_size", 1))
 	apply_styles()
+	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
 	backdrop = Backdrop.new()
 	add_child(backdrop)
 	home_scene = TableScene.new()
@@ -192,6 +189,18 @@ func _set_portrait(on: bool) -> void:
 			o.relayout()
 	if card != null:
 		card.hide_card()
+	_upright_tip()
+
+
+var _tipped_upright := false   ## the "turn it upright" tip shows once a session
+
+
+## A phone held sideways gets the cramped landscape layout: suggest turning it upright, once.
+func _upright_tip() -> void:
+	if _tipped_upright or P.portrait or fx == null or not DisplayServer.is_touchscreen_available():
+		return
+	_tipped_upright = true
+	fx.toast("TIP", "Turn your phone upright: the table fits better.")
 
 
 ## Web only: ask the page how much of the canvas is actually visible.
@@ -448,7 +457,8 @@ func _on_run_ended(won: bool) -> void:
 	var paid: int = run.marker_paid()
 	profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
 		"take": int(run.total_take), "best_spin": int(run.best_spin), "won": won, "grade": run.grade,
-		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary()})
+		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(),
+		"build": run.felt.perm_chips().map(func(c): return [c.bet, c.kind, c.value])})   # the final felt, for the Casebook
 	var res: Dictionary = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
 	if run.weekly != "":
 		var wb: Dictionary = profile.weekly_best
@@ -564,11 +574,29 @@ func buzz(kind: String) -> void:
 			JavaScriptBridge.eval(HAPTICS_JS, true)
 		var ticks: int = 3 if kind == "jackpot" else (2 if kind == "big" else 1)
 		JavaScriptBridge.eval("window.__rlHaptic && window.__rlHaptic(%d, %d)" % [ms, ticks], true)
+		if _no_vibrate == -1:
+			_no_vibrate = 1 if bool(JavaScriptBridge.eval("typeof navigator.vibrate !== 'function'", true)) else 0
+		if _no_vibrate == 1:
+			_felt_buzz(kind)   # iPhones: the toggle tick is faint (and missing before iOS 18), so feel it too
 		return
 	Input.vibrate_handheld(ms)
 
 
 var _haptics_ready := false
+var _no_vibrate := -1   ## web: -1 not checked yet, 1 the browser can't vibrate (iPhone), 0 it can
+
+
+## Where a phone can't vibrate, a hit is felt another way: a tiny shake, and on big ones a soft thunk.
+func _felt_buzz(kind: String) -> void:
+	match kind:
+		"win":
+			shake(0.6, 0.06)
+		"big":
+			shake(1.4, 0.1)
+			Sfx.play("thunk")
+		"jackpot":
+			shake(2.4, 0.16)
+			Sfx.play("thunk", 0.8)
 const HAPTICS_JS := """(function(){
 if (window.__rlHaptic) return;
 var label = null;
@@ -727,13 +755,15 @@ func _apply_motion() -> void:
 func apply_styles() -> void:
 	P.cloth = Content.CLOTHS.get(str(profile.settings.get("cloth", "")), {})
 	P.finish = Content.FINISHES.get(str(profile.settings.get("finish", "")), {})
+	P.chip_skin = Content.CHIP_SKINS.get(str(profile.settings.get("chip_skin", "")), {})
+	P.trail = Content.TRAILS.get(str(profile.settings.get("trail", "")), {})
+	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})
 
 
 func set_option(key: String, value) -> void:
 	profile.settings[key] = value
-	if key == "big_text":
-		profile.big_text_saved = true
-		P.big_text = bool(value)
+	if key == "text_size":
+		P.text_level = int(value)
 		for k in screens:
 			if screens[k].has_method("relayout"):
 				screens[k].relayout(P.portrait)

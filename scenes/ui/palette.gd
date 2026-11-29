@@ -71,16 +71,36 @@ const FONT_SMALL := 8
 const FONT := 8
 const FONT_BIG := 16
 const FONT_HUGE := 24
-## Options > Text size: LARGE doubles the reading text (story, Options, the Casebook's pages) to
-## 16px, the next size this pixel font stays crisp at. Main sets it.
-static var big_text := false
+## Options > Text size: the reading text (story, Options, the Casebook, item cards, hints) at
+## SMALL 8px, MEDIUM 12px (the default) or LARGE 16px. Main sets it. The HUD and felt stay 8px.
+static var text_level := 1
 ## The equipped table styles (Pawn Shop): Content.CLOTHS / FINISHES entries, or {} for the house look.
 static var cloth: Dictionary = {}
 static var finish: Dictionary = {}
+static var chip_skin: Dictionary = {}   ## Content.CHIP_SKINS entry: betting chips' colours
+static var trail: Dictionary = {}       ## Content.TRAILS entry: the plain ball's trail
+static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's lamp
 
 
+## MEDIUM is the title font (Press Start 2P) at 8px: pixel-exact, with capitals about 7px tall,
+## between SMALL's 5 and LARGE's 10. (Silkscreen at 12px, off its 8px grid, drew thin strokes.)
 static func read_size() -> int:
-	return 16 if big_text else FONT
+	return [FONT, FONT, 16][clampi(text_level, 0, 2)]
+
+
+static func read_font() -> Font:
+	return title_font() if text_level == 1 else font()
+
+
+## Give a Label or Button the reading text's font and size.
+static func read_style(c: Control) -> void:
+	c.add_theme_font_override("font", read_font())
+	c.add_theme_font_size_override("font_size", read_size())
+
+
+## 0 at SMALL, 0.5 at MEDIUM, 1 at LARGE: layouts blend between their small and large sizes.
+static func text_k() -> float:
+	return clampi(text_level, 0, 2) / 2.0
 
 static var _font: FontFile
 static var _title_font: FontFile

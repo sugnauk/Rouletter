@@ -31,7 +31,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "big_text": false, "cloth": "", "finish": ""}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": ""}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -43,7 +43,6 @@ const SPEEDS := [
 const FIT_MIN := 0.7
 const FIT_STEP := 0.05
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
-var big_text_saved := false   ## has the player ever chosen a text size? (phones start on Large)
 var save_path: String = DEFAULT_PATH
 
 
@@ -74,7 +73,7 @@ static func content_ids() -> Array:
 static func catalogue() -> Array:
 	var out := []
 	var cats := {"wheel": Wheels.WHEELS, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS,
-		"cloth": Content.CLOTHS, "finish": Content.FINISHES}
+		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS}
 	for cat in cats:
 		var table: Dictionary = cats[cat]
 		for id in table:
@@ -90,7 +89,7 @@ static func catalogue() -> Array:
 static func tree() -> Array:
 	var by := {}
 	for e in catalogue():
-		if e.category in ["cloth", "finish"]:
+		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp"]:
 			continue   # styles aren't a chain: any can be bought (STYLES tab)
 		var cat: String = "wheel" if e.category == "wheel" else "extra"
 		by[cat] = by.get(cat, []) + [e.id]
@@ -143,7 +142,7 @@ func next_unlock() -> Dictionary:
 
 ## Wear a table style you own ("" puts the house look back). kind: "cloth" or "finish".
 func equip_style(kind: String, id: String) -> bool:
-	if id != "" and (not is_unlocked(id) or not (Content.CLOTHS if kind == "cloth" else Content.FINISHES).has(id)):
+	if id != "" and (not is_unlocked(id) or not Content.style_table(kind).has(id)):
 		return false
 	settings[kind] = id
 	return true
@@ -266,17 +265,21 @@ func from_dict(d_in: Dictionary) -> void:
 	act2_wins = int(d.get("act2_wins", 0))
 	settings = DEFAULT_SETTINGS.duplicate()
 	var saved: Dictionary = d.get("settings", {})
-	big_text_saved = saved.has("big_text")
 	for k in saved:
 		if settings.has(k):
 			if DEFAULT_SETTINGS[k] is bool:
 				settings[k] = bool(saved[k])
 			elif DEFAULT_SETTINGS[k] is String:
 				settings[k] = str(saved[k])
+			elif k == "text_size":
+				settings[k] = clampi(int(saved[k]), 0, 2)
 			elif DEFAULT_SETTINGS[k] is int:
 				settings[k] = clampi(int(saved[k]), 0, SPEEDS.size() - 1)
 			else:
 				settings[k] = clampf(float(saved[k]), 0.0, 1.0)
+	# The old Large-text toggle (0.0.83-0.0.94): on stays Large; off becomes the new Medium default.
+	if not saved.has("text_size") and bool(saved.get("big_text", false)):
+		settings.text_size = 2
 	# Older profiles had a Fast spins toggle; it became the fastest speed.
 	if not saved.has("speed") and bool(saved.get("fast_spins", false)):
 		settings.speed = 2

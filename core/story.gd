@@ -179,9 +179,6 @@ const VENDOR_INTROS := {
 	"pit_boss": {"id": "meet_pit_boss", "title": "The Pit Boss", "lines": [
 		{"speaker": "Pit Boss", "text": "I sell House Rules. I don't take dollars. I take chips, off your next stack."},
 		{"speaker": "Pit Boss", "text": "Every rule you own, the next one costs more. That's how I keep the floor honest."}]},
-	"loan_shark": {"id": "meet_loan_shark", "title": "The Loan Shark", "lines": [
-		{"speaker": "Loan Shark", "text": "Short? Everybody's short at four in the morning. I've got cash, no paperwork."},
-		{"speaker": "Loan Shark", "text": "You don't pay me back. You pay Vance a little extra at the next table. He passes it along. Clean."}]},
 	"dealer": {"id": "meet_dealer", "title": "The Dealer", "lines": [
 		{"speaker": "Dealer", "text": "Off shift, I deal in favours. A spin here, a stack there. I don't take money. Money's loud."},
 		{"speaker": "Dealer", "text": "Pay me in what you won past the payment. The spare Take. Vance never counts that."}]},
