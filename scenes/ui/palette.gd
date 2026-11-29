@@ -82,8 +82,20 @@ static var trail: Dictionary = {}       ## Content.TRAILS entry: the plain ball'
 static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's lamp
 
 
+## MEDIUM is the title font (Press Start 2P) at 8px: pixel-exact, with capitals about 7px tall,
+## between SMALL's 5 and LARGE's 10. (Silkscreen at 12px, off its 8px grid, drew thin strokes.)
 static func read_size() -> int:
-	return [FONT, 12, 16][clampi(text_level, 0, 2)]
+	return [FONT, FONT, 16][clampi(text_level, 0, 2)]
+
+
+static func read_font() -> Font:
+	return title_font() if text_level == 1 else font()
+
+
+## Give a Label or Button the reading text's font and size.
+static func read_style(c: Control) -> void:
+	c.add_theme_font_override("font", read_font())
+	c.add_theme_font_size_override("font_size", read_size())
 
 
 ## 0 at SMALL, 0.5 at MEDIUM, 1 at LARGE: layouts blend between their small and large sizes.

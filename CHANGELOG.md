@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.96
+- **MEDIUM text is crisp.** Drawing the pixel font at 12px (off its 8px grid) made some strokes, like the "I", come out thin. MEDIUM now uses the game's title font, Press Start 2P, at 8px: every stroke a whole pixel, in upper and lower case, a clear step up in size from SMALL. SMALL and LARGE are unchanged.
+- The story box gives MEDIUM lines a little more room between them.
+
 ## 0.0.95
 - **No more seam on the felt.** Each square's colour now runs right up under its printed line, so the hairline gap that showed in browsers (at their in-between zoom levels) is gone.
 - **Three text sizes: SMALL, MEDIUM and LARGE.** MEDIUM (12px) is the new default for everyone, between the old Normal (8px, now SMALL) and LARGE (16px). It sizes the story, Options, the Casebook, item cards and hints; the table's HUD and the felt stay compact. If you had LARGE on, it stays LARGE.

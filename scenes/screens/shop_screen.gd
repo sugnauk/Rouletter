@@ -200,6 +200,7 @@ func relayout(tall: bool) -> void:
 		P.place(buy_btn, Vector2(214, by), Vector2(120, 16))
 		P.place(status_lbl, Vector2(8, by + 22), Vector2(330, 356 - by - 22))
 		status_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
+		status_lbl.add_theme_font_override("font", P.font())
 		status_lbl.clip_text = false
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = -1
@@ -224,7 +225,7 @@ func relayout(tall: bool) -> void:
 		P.place(rack_lbl, Vector2(8, by))
 		P.place(rack, Vector2(8, by + 10), Vector2(344, 0))
 		P.place(status_lbl, Vector2(8, 542), Vector2(344, 40))
-		status_lbl.add_theme_font_size_override("font_size", P.read_size())   # the reading size fits here on a phone
+		P.read_style(status_lbl)   # the reading size fits here on a phone
 		status_lbl.clip_text = false
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = 2

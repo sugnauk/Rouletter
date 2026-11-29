@@ -2933,12 +2933,12 @@ func test_big_cards() -> void:
 			PP.H = 640.0 if tall else 360.0
 			var card = InfoCard.new()
 			var d: Dictionary = InfoCard.dims()
-			check(d.fs == [8, 12, 16][lvl] and d.w <= PP.W - 16, "card size follows Text size (level=%d tall=%s)" % [lvl, tall])
+			check(d.fs == [8, 8, 16][lvl] and d.w <= PP.W - 16, "card size follows Text size (level=%d tall=%s)" % [lvl, tall])
 			card.show_at(Vector2(PP.W - 20, PP.H - 20), InfoCard.for_id("magnet"))
 			check(card.position.x >= 0 and card.position.x + card.size.x <= PP.W and card.position.y >= 0 and card.position.y + card.size.y <= PP.H, "a chip card stays on screen (big=%s tall=%s)" % [big, tall])
 			for l in card._lines:
 				if l.size() == 2:
-					check(font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, d.fs).x <= d.w - InfoCard.PAD * 2 + 0.5 or not " " in l[0], "lines wrap inside the card: %s" % l[0])
+					check(PP.read_font().get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, d.fs).x <= d.w - InfoCard.PAD * 2 + 0.5 or not " " in l[0], "lines wrap inside the card: %s" % l[0])
 			# A crowded square: every chip still listed, and it fits.
 			var run = new_run()
 			var perms := []

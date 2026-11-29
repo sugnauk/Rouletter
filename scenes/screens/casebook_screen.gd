@@ -111,9 +111,8 @@ func relayout(tall: bool) -> void:
 	else:
 		P.place(panel, Vector2(px, 46), Vector2(640 - 16 - px, 272))
 	var iw: float = panel.size.x - 16
-	var fs: int = P.read_size()
-	detail_title.add_theme_font_size_override("font_size", fs)
-	detail.add_theme_font_size_override("font_size", fs)
+	P.read_style(detail_title)
+	P.read_style(detail)
 	var tt: float = lerpf(24.0, 40.0, k)
 	P.place(detail_title, Vector2(8, 6), Vector2(iw, tt))
 	var ab: float = panel.size.y - 28.0
@@ -127,7 +126,7 @@ func relayout(tall: bool) -> void:
 
 ## Rows on the reading tabs (Story, How to Play): the read size, taller at Large text.
 func _read_row(b: Button) -> void:
-	b.add_theme_font_size_override("font_size", P.read_size())
+	P.read_style(b)
 	b.clip_text = true   # a long title stays inside the list
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, [18.0, 24.0, 28.0][P.text_level])
 

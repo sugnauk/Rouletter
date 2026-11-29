@@ -93,7 +93,6 @@ func _explain(t: String) -> void:
 ## under the list, the buttons at the bottom. Large text (Options > Text size) makes the rows
 ## taller and the words 16px; the list scrolls when it runs out of room.
 func relayout(tall: bool) -> void:
-	var fs: int = P.read_size()
 	var rh: float = lerpf(22.0, 30.0, P.text_k())
 	var lw: float = 328.0 if tall else 268.0
 	P.place(scroll, Vector2(16, 40), Vector2(lw, 330.0 if tall else 270.0))
@@ -101,7 +100,7 @@ func relayout(tall: bool) -> void:
 	var sb: float = lerpf(24.0, 30.0, P.text_k())
 	for r in rows:
 		for k in r:
-			r[k].add_theme_font_size_override("font_size", fs)
+			P.read_style(r[k])
 			r[k].clip_text = k == "main"   # long labels stay inside the list
 		if r.has("minus"):
 			r.minus.custom_minimum_size = Vector2(sb, rh)
@@ -109,7 +108,7 @@ func relayout(tall: bool) -> void:
 			r.main.custom_minimum_size = Vector2(bw - 2.0 * (sb + 4.0), rh)
 		else:
 			r.main.custom_minimum_size = Vector2(bw, rh)
-	detail.add_theme_font_size_override("font_size", fs)
+	P.read_style(detail)
 	if tall:
 		P.place(keys_lbl, Vector2(16, 376), Vector2(328, 30))
 		P.place(panel, Vector2(16, 410), Vector2(328, 186))

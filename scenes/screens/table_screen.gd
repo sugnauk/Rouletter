@@ -306,6 +306,7 @@ func relayout(tall: bool) -> void:
 		felt_home = Vector2(floor(186 + (450 - fs.x) / 2.0), 50)
 		P.place(status_lbl, Vector2(186, felt_home.y + fs.y + 3), Vector2(450, 10))
 		status_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
+		status_lbl.add_theme_font_override("font", P.font())
 		var tr := Rect2(186, 248, 450, 108)
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
@@ -336,7 +337,7 @@ func relayout(tall: bool) -> void:
 		P.place(job_lbl, Vector2(6, 5), Vector2(340, 10))
 		felt_home = Vector2(floor(4 + (352 - fs.x) / 2.0), 196)
 		# Portrait has room for the hint at Large text (Options > Text size).
-		status_lbl.add_theme_font_size_override("font_size", P.read_size())
+		P.read_style(status_lbl)
 		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 3), Vector2(352, [10, 14, 18][P.text_level]))
 		var tr := Rect2(0, 506, 360, 134)
 		P.place(tray_view, tr.position, tr.size)

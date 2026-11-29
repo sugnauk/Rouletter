@@ -74,13 +74,14 @@ func relayout() -> void:
 	var fs: int = P.read_size()
 	var ph: float = lerpf(116.0, 200.0, k) if tall else lerpf(84.0, 130.0, k)
 	P.place(panel, Vector2(8 if tall else 12, P.H - ph - 10), Vector2(P.W - (16 if tall else 24), ph))
-	name_lbl.add_theme_font_size_override("font_size", fs)
-	text_lbl.add_theme_font_size_override("font_size", fs)
+	P.read_style(name_lbl)
+	P.read_style(text_lbl)
+	text_lbl.add_theme_constant_override("line_spacing", 3 if P.text_level == 1 else 0)   # Press Start sits tight
 	var top: float = lerpf(22.0, 30.0, k)
 	var th: float = ph - top - 16.0
 	P.place(name_lbl, Vector2(82, 6))
 	P.place(text_lbl, Vector2(82, top), Vector2(panel.size.x - 94, th))
-	var lh: float = P.font().get_height(fs) + text_lbl.get_theme_constant("line_spacing")
+	var lh: float = P.read_font().get_height(fs) + text_lbl.get_theme_constant("line_spacing")
 	page_lines = maxi(1, int(th / lh))
 	P.place(hint, Vector2(panel.size.x - 160, ph - 14), Vector2(152, 10))
 	P.place(skip_btn, Vector2(panel.size.x - 96, 4), Vector2(88, 14))

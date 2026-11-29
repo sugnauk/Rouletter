@@ -26,14 +26,14 @@ func _ready() -> void:
 	z_index = 50
 
 
-## Card sizes follow Options > Text size: SMALL is the classic 8px card, MEDIUM 12px and LARGE
-## 16px on wider cards. [font size, width, line height, header height, stacked-chip row height]
+## Card sizes follow Options > Text size: SMALL is the classic 8px card, MEDIUM the title font at
+## 8px on a wider card, LARGE 16px wider still. [font size, width, line height, header height, stacked-chip row height]
 static func dims() -> Dictionary:
 	match P.text_level:
 		2:
 			return {"fs": 16, "w": minf(P.W - 16.0, 320.0), "lh": 20.0, "head": 44.0, "row": 24.0, "icon": 2}
 		1:
-			return {"fs": 12, "w": minf(P.W - 16.0, 256.0), "lh": 15.0, "head": 36.0, "row": 21.0, "icon": 2}
+			return {"fs": 8, "w": minf(P.W - 16.0, 256.0), "lh": 12.0, "head": 34.0, "row": 20.0, "icon": 2}
 	return {"fs": 8, "w": W, "lh": 10.0, "head": 26.0, "row": 18.0, "icon": 1}
 
 
@@ -43,7 +43,7 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 		shown_at = Time.get_ticks_msec()
 	data = d
 	_d = dims()
-	var font := P.font()
+	var font := P.read_font()
 	_lines = []
 	if str(d.get("body", "")) != "":
 		for para in str(d.body).split("\n"):
@@ -127,7 +127,7 @@ func _draw() -> void:
 		return
 	var fs: int = _d.fs
 	var w: float = _d.w
-	var kz: float = (fs - 8) / 8.0   # 0 at 8px, 0.5 at 12px, 1 at 16px
+	var kz: float = P.text_k()   # 0 SMALL, 0.5 MEDIUM, 1 LARGE
 	var r := Rect2(Vector2.ZERO, size)
 	var col: Color = data.get("col", P.GOLD)
 	var rar: String = rarity_of_data(data)
@@ -151,7 +151,7 @@ func _draw() -> void:
 		Art.rbox(self, Rect2(PAD, PAD, it, it), Color("#0f2e20"), Color(col, 0.5), 3)
 		Art.icon(self, icon, Vector2(PAD + it / 2.0, PAD + it / 2.0), _d.icon)
 		tx = PAD + it + 6
-	var font := P.font()
+	var font := P.read_font()
 	var bw := 0.0
 	if rar in ["rare", "legendary"]:   # a RARE / LEGENDARY badge at the header's right
 		var bt: String = rar.to_upper()

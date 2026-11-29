@@ -132,7 +132,11 @@ func relayout(tall: bool) -> void:
 	var pv: float = panel.size.y - 8
 	P.place(style_preview, Vector2(panel.size.x - pv - 4, 4), Vector2(pv, pv))
 	P.place(detail, Vector2(6, 4), Vector2(panel.size.x - 12, panel.size.y - 8))
-	detail.add_theme_font_size_override("font_size", P.read_size() if tall else P.FONT_SMALL)
+	if tall:
+		P.read_style(detail)
+	else:
+		detail.add_theme_font_size_override("font_size", P.FONT_SMALL)
+		detail.add_theme_font_override("font", P.font())
 	P.place(back_btn, Vector2(16, 612) if tall else Vector2(16, 326))
 	if main != null and visible:
 		refresh()

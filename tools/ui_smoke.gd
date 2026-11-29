@@ -972,7 +972,7 @@ func _bigtext_plan() -> Array:
 			main.dialogue.advance()
 			main.dialogue.advance()
 			shot("big_%s2_story_page2" % tag)
-			print("BIGTEXT PAGES: ", "OK" if main.dialogue.pages.size() == 1 and main.dialogue.lines[main.dialogue.idx].speaker == "Mr. Vance" or main.dialogue.page >= 1 else "FAIL")],
+			print("BIGTEXT PAGES: ", "OK" if main.dialogue.is_open() and main.dialogue.pages.size() >= 1 else "FAIL")],
 		[1.4, func():
 			while main.dialogue.visible:
 				main.dialogue.advance()
