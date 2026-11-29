@@ -51,6 +51,8 @@ var last_rake := 0        ## how many losing spots the rake swept last spin (the
 var force_pocket := -99   ## screenshot runs only: where the next ball lands
 var force_moment := ""    ## screenshot runs only: which staged moment a decisive throw plays
 var _jobs: Array = []     ## where the hovered square's chips pay, worked out a few pockets a frame
+var _analysis_dirty := false   ## the HUD odds / rings for this layout still need working out
+var _pay_job: Dictionary = {}   ## a rack chip held over a square: where it pays, still being worked out
 var _jobs_key := ""
 var portrait := false     ## laid out for a phone held upright (see relayout)
 var felt_home := Vector2(MID_X, 32)
@@ -471,10 +473,15 @@ func _on_hover(k: String) -> void:
 	if selected_item >= 0 and selected_item < run.inventory.size():
 		var item: Dictionary = run.inventory[selected_item]
 		if run.can_place_chip(item.kind, k):
-			var ps := Preview.pays_on(run.felt, item.kind, k, item.value, item.get("flaw", ""))
-			for p in ps:
-				felt_view.preview[Board.straight_key(p)] = P.CYAN
-			txt = "%s here pays on %d of %d pockets" % [Content.CHIPS[item.kind].name, ps.size(), B.pockets.size()]
+			var ps = Preview.pays_on_try(run.felt, item.kind, k, item.value, item.get("flaw", ""), 2000)
+			if ps == null:   # still working: step it a few ms a frame, then show it
+				_pay_job = {"key": k, "kind": item.kind, "value": item.value, "flaw": item.get("flaw", "")}
+				txt = "%s here: working out where it pays..." % Content.CHIPS[item.kind].name
+			else:
+				_pay_job = {}
+				for p in ps:
+					felt_view.preview[Board.straight_key(p)] = P.CYAN
+				txt = "%s here pays on %d of %d pockets" % [Content.CHIPS[item.kind].name, ps.size(), B.pockets.size()]
 		else:
 			txt = "%s can't go here" % Content.CHIPS[item.kind].name
 	else:
@@ -489,13 +496,35 @@ func _on_hover(k: String) -> void:
 					felt_view.preview[Board.straight_key(p)] = P.CYAN
 		_jobs = Preview.jobs_for(run.felt, need)
 		_jobs_key = k
-		if Board.is_straight(k):
+		if Board.is_straight(k) and Preview.spins_ready(run.felt):
 			var f := Preview.fires_at(run.felt, Board.straight_number(k))
 			for fk in f.keys:
 				felt_view.preview[fk] = P.GOLD
 			if f.take > 0.0 or f.cash > 0:
 				txt += "   |   if %s hits: +%s Take%s" % [B.label(Board.straight_number(k)), P.num(f.take), ("  +$%d" % f.cash) if f.cash > 0 else ""]
 	_status(txt)
+	felt_view.queue_redraw()
+
+
+## Work out the HUD's odds, Take per spin and rings for this layout within `budget_usec`.
+func _run_analysis(budget_usec: int) -> void:
+	var run = main.run
+	if spinning or run.phase != RunState.Phase.TABLE or run.table.is_empty():
+		_analysis_dirty = false
+		return
+	var done: bool = Preview.fill_spins(run.felt, budget_usec)
+	if done and not run.felt.ball.is_empty() and not Balls.is_plain(run.felt.ball):
+		var plain = run.felt.copy()
+		plain.ball = {}
+		done = Preview.fill_spins(plain, budget_usec)
+	if not done:
+		return
+	_analysis_dirty = false
+	var t: Dictionary = run.table
+	take_per_spin = run.expected_value().take
+	chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left)
+	_mark_clearing()
+	hud.queue_redraw()
 	felt_view.queue_redraw()
 
 
@@ -595,6 +624,17 @@ func _process(delta: float) -> void:
 	hud.queue_redraw()
 	stack_view.queue_redraw()
 	balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
+	# The HUD's odds and rings for a new layout, a few milliseconds a frame.
+	if _analysis_dirty:
+		_run_analysis(4000)
+	# A rack chip held over a square: where it would pay, a few pockets a frame.
+	if not _pay_job.is_empty():
+		if felt_view.hover_key != _pay_job.key or spinning or selected_item < 0:
+			_pay_job = {}
+		elif Preview.pays_on_try(main.run.felt, _pay_job.kind, _pay_job.key, _pay_job.value, _pay_job.flaw, 4000) != null:
+			var hk: String = _pay_job.key
+			_pay_job = {}
+			_on_hover(hk)
 	# The hovered square's chips: where they pay, a few pockets a frame; then the card fills in.
 	if not _jobs.is_empty():
 		if felt_view.hover_key != _jobs_key or spinning:
@@ -660,15 +700,15 @@ func refresh() -> void:
 	var t: Dictionary = run.table
 	if not spinning:
 		shown_take = t.take
-		var ev: Dictionary = run.expected_value()
-		take_per_spin = ev.take
-		chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left)
+		# The odds, Take per spin and "could clear" rings need every pocket resolved: worked
+		# out a few milliseconds a frame (in _process) so a crowded felt never stalls a click.
+		_analysis_dirty = true
+		_run_analysis(3000)
 	spin_btn.disabled = spinning or run.phase != RunState.Phase.TABLE
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() else "SPIN"))
 	_refresh_tokens()
-	_mark_clearing()
 	speed_btn.text = Profile.SPEEDS[main.speed()].label
 	overlays.refresh_offer(run)
 	overlays.first_time_tips(run)

@@ -310,6 +310,28 @@ func float_text(key: String, text: String, col: Color = P.GOLD) -> void:
 	floaters.append({"text": text, "pos": r.get_center(), "t": 1.2, "col": col})
 
 
+## The chips on `k`. While drawing, from an index built at the start of the draw (a busy felt
+## asks for every square, several times, on each redraw); otherwise straight from the felt.
+var _index := {}
+var _drawing := false
+
+
+func _chips_at(k: String) -> Array:
+	if run == null:
+		return []
+	if _drawing:
+		return _index.get(k, [])
+	return run.felt.chips_on(k)
+
+
+func _build_index() -> void:
+	_index = {}
+	for c in run.felt.chips:
+		if not _index.has(c.bet):
+			_index[c.bet] = []
+		_index[c.bet].append(c)
+
+
 func _process(delta: float) -> void:
 	# Ambient shimmer (glowing legal spots, fresh chips, gold rings, legendary chips) only needs
 	# about 20 redraws a second; a busy felt is costly to draw every frame.
@@ -391,6 +413,13 @@ func key_at(pos: Vector2) -> String:
 func _draw() -> void:
 	if run == null or rects.is_empty():
 		return
+	_build_index()
+	_drawing = true
+	_draw_felt()
+	_drawing = false
+
+
+func _draw_felt() -> void:
 	var B = run.felt.board
 	var font := P.font()
 	# No frame: the felt is a cut-out cloth shape on the table, with a soft shadow under it.
@@ -481,7 +510,7 @@ func _draw() -> void:
 		if B.has_bet(k) and B.bet(k).type in Board.COLOURS and run.can_bet_on(k):   # a colour box reads in its colour
 			tcol = P.pocket(B.bet(k).type).lightened(0.45 if B.bet(k).type != "black" else 0.6)
 		var tx: float = floor(r.get_center().x - tw / 2.0)
-		if not Board.is_straight(k) and _is_strip(r) and not run.felt.chips_on(k).is_empty():
+		if not Board.is_straight(k) and _is_strip(r) and not _chips_at(k).is_empty():
 			tx = r.position.x + 3.0  # make room for the chips on the right of a strip
 		draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
 		_draw_chips(k, r, font)
@@ -586,7 +615,7 @@ func _draw_line_zones(font: Font) -> void:
 ## Chips on a bet area: a bet stack (count printed on the chip) and up to two permanent chips,
 ## fanned out so counts never fight the square's own label.
 func _draw_chips(k: String, r: Rect2, font: Font) -> void:
-	var chips: Array = run.felt.chips_on(k)
+	var chips: Array = _chips_at(k)
 	if chips.is_empty():
 		return
 	var bet_total := 0
@@ -743,7 +772,7 @@ func describe(k: String) -> String:
 	var B = run.felt.board
 	var b: Dictionary = B.bet(k)
 	var payout: float = run.felt.payout_of(k)
-	for om in run.felt.chips_on(k):   # an Odds Maker shortens the odds on its box
+	for om in _chips_at(k):   # an Odds Maker shortens the odds on its box
 		if om.kind == "odds_maker":
 			payout += Content.ODDS_STEP * om.value
 	var ptxt := str(int(payout)) if is_equal_approx(payout, round(payout)) else "%.2f" % payout
@@ -761,7 +790,7 @@ func describe(k: String) -> String:
 		up = run.felt.bet_upgrades.get(k, "")
 	if up != "":
 		s += "  |  " + Content.UPGRADES[up].name
-	for c in run.felt.chips_on(k):
+	for c in _chips_at(k):
 		s += "  |  %s%s x%d%s" % ["" if c.flaw == "" else Content.FLAWS[c.flaw].name + " ", "Bet" if c.is_bet() else Content.CHIPS[c.kind].name, c.value,
 			(" (%d stacked)" % c.copies) if c.copies > 1 else ""]
 	if not Board.is_straight(k) and not B.is_line_bet(k) and not run.can_bet_on(k):

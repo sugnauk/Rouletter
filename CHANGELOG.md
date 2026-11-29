@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.9
+- **No more lag on a crowded table.** The betting screen used to work out every pocket's result (for the pay-off chance, Take per spin and the gold "could clear" rings) in one go after every bet, and again for every square a held chip passed over: on a felt with 30+ chips that was a noticeable stall each click, worse on phones and in the browser. That work now runs a few milliseconds a frame, like the Cage already did; the HUD updates a moment later instead of freezing the screen. Holding a chip over the felt shows "working out where it pays..." for a beat on a busy felt.
+- The felt draws faster too: it looks each square's chips up once per redraw instead of scanning the whole felt for every square.
+
 ## 0.1.8
 - **Scaling you earn by placement, not by levelling.**
   - **Levels are linear again.** A level 5 chip pays 5x. Kingmaker is x1.5 +0.5 a level, Ace x2 +1 a level, Column Crown x1.25 +0.25 a level; Compound Interest, Crescendo, Block Party and True Colours add their bonus once per level instead of compounding.
