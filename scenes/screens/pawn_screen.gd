@@ -47,6 +47,8 @@ var styles_view: Control
 var style_preview: Control
 var preview_cloth: Dictionary = {}
 var preview_finish: Dictionary = {}
+var preview_kind := ""   ## a chip skin / trail / lamp being previewed (cloth and finish show as felt + wheel)
+var preview_id := ""
 
 
 func setup() -> void:
@@ -379,13 +381,22 @@ func _refresh_styles() -> void:
 		c.queue_free()
 	preview_cloth = P.cloth
 	preview_finish = P.finish
-	var rows := [["cloth", "TABLE CLOTH", Content.CLOTHS], ["finish", "WHEEL FINISH", Content.FINISHES]]
-	var step: float = TILE + (6.0 if portrait else 14.0)
-	for ri in range(rows.size()):
-		var kind: String = rows[ri][0]
-		var table: Dictionary = rows[ri][2]
-		var y: float = (top + ri * 150.0) if portrait else (top - 6 + ri * 96.0)
-		P.place(P.label(styles_view, rows[ri][1], P.FONT_SMALL, P.DIM), Vector2(16, y - 14))
+	preview_kind = ""
+	# Five rows: portrait stacks them; landscape puts the felt and wheel looks on the left and the
+	# chips, trail and lamp on the right, on smaller tiles.
+	var tile: float = TILE if portrait else 30.0
+	var step: float = tile + (6.0 if portrait else 8.0)
+	for ri in range(Content.STYLE_KINDS.size()):
+		var kind: String = Content.STYLE_KINDS[ri][0]
+		var table: Dictionary = Content.style_table(kind)
+		var x0: float = 16.0
+		var y: float
+		if portrait:
+			y = top + ri * 86.0
+		else:
+			x0 = 16.0 if ri < 3 else 330.0
+			y = top - 6 + (ri if ri < 3 else ri - 3) * 64.0
+		P.place(P.label(styles_view, Content.STYLE_KINDS[ri][1], P.FONT_SMALL, P.DIM), Vector2(x0, y - 12))
 		var ids: Array = [""] + table.keys()
 		for i in range(ids.size()):
 			var id: String = ids[i]
@@ -393,27 +404,32 @@ func _refresh_styles() -> void:
 			b.flat = true
 			b.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 			b.focus_mode = Control.FOCUS_NONE
-			P.place(b, Vector2(16 + i * step, y), Vector2(TILE, TILE))
+			P.place(b, Vector2(x0 + i * step, y), Vector2(tile, tile))
 			styles_view.add_child(b)
 			b.draw.connect(_draw_tile.bind(b, kind, id))
 			var nm := P.label(styles_view, "HOUSE" if id == "" else str(table[id].name).split(" ")[0].to_upper(), P.FONT_SMALL, P.DIM)
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			nm.clip_text = true
-			P.place(nm, Vector2(16 + i * step - 4, y + TILE + 2), Vector2(TILE + 8, 9))
+			P.place(nm, Vector2(x0 + i * step - 4, y + tile + 2), Vector2(tile + 8, 9))
 			b.mouse_entered.connect(_style_hover.bind(kind, id))
 			b.pressed.connect(_style_click.bind(kind, id))
 
 
 func _style_hover(kind: String, id: String) -> void:
 	var prof = main.profile
-	var table: Dictionary = Content.CLOTHS if kind == "cloth" else Content.FINISHES
+	var table: Dictionary = Content.style_table(kind)
 	if kind == "cloth":
 		preview_cloth = table.get(id, {})
-	else:
+		preview_kind = ""
+	elif kind == "finish":
 		preview_finish = table.get(id, {})
+		preview_kind = ""
+	else:
+		preview_kind = kind
+		preview_id = id
 	style_preview.queue_redraw()
 	if id == "":
-		detail.text = "House look: each table's own %s." % ("cloth" if kind == "cloth" else "wheel")
+		detail.text = "House look: the game's own %s." % Content.STYLE_KINDS.filter(func(k): return k[0] == kind)[0][1].to_lower()
 		return
 	var e: Dictionary = table[id]
 	var state: String = "WEARING" if prof.settings.get(kind, "") == id else ("OWNED - click to wear" if prof.is_unlocked(id) else "%d Markers" % e.unlock)
@@ -423,7 +439,7 @@ func _style_hover(kind: String, id: String) -> void:
 func _style_click(kind: String, id: String) -> void:
 	var prof = main.profile
 	if id != "" and not prof.is_unlocked(id):
-		var cost: int = (Content.CLOTHS if kind == "cloth" else Content.FINISHES)[id].unlock
+		var cost: int = Content.style_table(kind)[id].unlock
 		if not prof.buy_unlock(id):
 			detail.text = "Not enough Markers yet: %d more." % (cost - prof.markers)
 			Sfx.play("click")
@@ -439,26 +455,57 @@ func _style_click(kind: String, id: String) -> void:
 	_style_hover(kind, id)
 
 
-## A tile: a square of cloth (its weave and trim) or a little wheel in its finish.
+## A tile: cloth (its weave and trim), a wheel in its finish, four chips, a trailing ball or a lamp.
 func _draw_tile(b: Button, kind: String, id: String) -> void:
 	var prof = main.profile
 	var r := Rect2(Vector2.ZERO, b.size)
 	var worn: bool = str(prof.settings.get(kind, "")) == id
 	var owned: bool = id == "" or prof.is_unlocked(id)
-	if kind == "cloth":
-		var cl: Dictionary = Content.CLOTHS.get(id, {"felt": "#0f5233", "trim": "#f2c14e"})
-		_swatch(b, r.grow(-2), cl)
-	else:
-		var fi: Dictionary = Content.FINISHES.get(id, {})
-		_mini_wheel(b, r.get_center(), r.size.x / 2.0 - 3.0, fi)
+	_style_art(b, r, kind, id)
 	if not owned:
 		b.draw_rect(r.grow(-2), Color(0, 0, 0, 0.45))
-		var cost: int = (Content.CLOTHS if kind == "cloth" else Content.FINISHES)[id].unlock
+		var cost: int = Content.style_table(kind)[id].unlock
 		var t := "%dM" % cost
 		var w := P.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		Art.rbox(b, Rect2(r.size.x - w - 4, 0, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
 		b.draw_string(P.font(), Vector2(r.size.x - w - 2, 7), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
 	Art.rbox(b, r, Color(0, 0, 0, 0), P.GOLD if worn else (P.LINE.darkened(0.3) if owned else P.LINE.darkened(0.6)), 3, 2 if worn else 1)
+
+
+## The picture for one style in `r`.
+func _style_art(ci: CanvasItem, r: Rect2, kind: String, id: String) -> void:
+	var e: Dictionary = Content.style_table(kind).get(id, {})
+	match kind:
+		"cloth":
+			_swatch(ci, r.grow(-2), e if not e.is_empty() else {"felt": "#0f5233", "trim": "#f2c14e"})
+		"finish":
+			_mini_wheel(ci, r.get_center(), r.size.x / 2.0 - 3.0, e)
+		"chip_skin":
+			ci.draw_rect(r.grow(-2), Color("#0f2e20"))
+			var cols: Array = e.get("cols", [P.CREAM.to_html(), P.RED.to_html(), "#1c7ed6", "#2f9e44"])
+			var rad: float = r.size.x * 0.17
+			for k in range(4):
+				var cc := r.position + Vector2(r.size.x * (0.3 + 0.4 * (k % 2)), r.size.y * (0.3 + 0.4 * (k / 2)))
+				Art.chip(ci, cc, rad, Color(cols[k]))
+		"trail":
+			ci.draw_rect(r.grow(-2), Color("#120c08"))
+			var tc := str(e.get("col", "#f4ead5"))
+			var bp := r.position + Vector2(r.size.x * 0.72, r.size.y * 0.42)
+			for k in range(6):
+				var col: Color = Color.from_hsv(k / 6.0, 0.7, 1.0) if tc == "rainbow" else Color(tc)
+				ci.draw_circle(bp - Vector2(4 + k * r.size.x * 0.09, -k * 1.2), maxf(0.8, 2.6 - k * 0.35), Color(col, 0.85 - k * 0.12), true, -1.0, false)
+			Art.ball(ci, bp, r.size.x * 0.12, "ivory")
+		"lamp":
+			ci.draw_rect(r.grow(-2), Color("#0a0606"))
+			var shade := Color(e.get("shade", "#1f5a3a"))
+			var light := Color(e.get("light", "#ffd180"))
+			var cx: float = r.get_center().x
+			var ty: float = r.position.y + r.size.y * 0.25
+			ci.draw_line(Vector2(cx, r.position.y + 2), Vector2(cx, ty), Color("#2a1a10"), 1.0)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(cx - 3, ty), Vector2(cx + 3, ty),
+				Vector2(cx + r.size.x * 0.28, ty + r.size.y * 0.22), Vector2(cx - r.size.x * 0.28, ty + r.size.y * 0.22)]), shade)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(cx - r.size.x * 0.26, ty + r.size.y * 0.22), Vector2(cx + r.size.x * 0.26, ty + r.size.y * 0.22),
+				Vector2(cx + r.size.x * 0.42, r.end.y - 3), Vector2(cx - r.size.x * 0.42, r.end.y - 3)]), Color(light, 0.25))
 
 
 func _swatch(ci: CanvasItem, r: Rect2, cl: Dictionary) -> void:
@@ -493,9 +540,13 @@ func _mini_wheel(ci: CanvasItem, c: Vector2, rad: float, fi: Dictionary) -> void
 	ci.draw_circle(c, 2.0, tur, true, -1.0, false)
 
 
-## The detail panel's preview: a corner of felt under a wheel, in the hovered (or worn) styles.
+## The detail panel's preview: a corner of felt under a wheel, in the hovered (or worn) styles;
+## or, for chips, trails and lamps, the hovered one large.
 func _draw_preview() -> void:
 	var s: Vector2 = style_preview.size
+	if preview_kind != "":
+		_style_art(style_preview, Rect2(Vector2.ZERO, s), preview_kind, preview_id)
+		return
 	_swatch(style_preview, Rect2(Vector2.ZERO, s), preview_cloth if not preview_cloth.is_empty() else {"felt": "#0f5233", "trim": "#f2c14e"})
 	_mini_wheel(style_preview, s / 2.0, s.x * 0.36, preview_finish)
 

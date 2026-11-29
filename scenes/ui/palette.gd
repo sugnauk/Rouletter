@@ -77,6 +77,9 @@ static var big_text := false
 ## The equipped table styles (Pawn Shop): Content.CLOTHS / FINISHES entries, or {} for the house look.
 static var cloth: Dictionary = {}
 static var finish: Dictionary = {}
+static var chip_skin: Dictionary = {}   ## Content.CHIP_SKINS entry: betting chips' colours
+static var trail: Dictionary = {}       ## Content.TRAILS entry: the plain ball's trail
+static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's lamp
 
 
 static func read_size() -> int:

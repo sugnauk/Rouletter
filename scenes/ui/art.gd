@@ -34,6 +34,9 @@ static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: Strin
 
 ## Denomination colours like a real casino.
 static func denom_color(v: int) -> Color:
+	if not P.chip_skin.is_empty():   # a chip skin from the Pawn Shop
+		var cols: Array = P.chip_skin.cols
+		return Color(cols[3 if v >= 25 else (2 if v >= 10 else (1 if v >= 5 else 0))])
 	if v >= 25:
 		return Color("#2f9e44")
 	if v >= 10:

@@ -325,9 +325,14 @@ func _draw_trail() -> void:
 			var sk: float = 1.0 - float(i) / trail.size()
 			draw_circle(trail[i], 4.0 * sk + 1.0, Color(1.0, 0.8, 0.35, 0.35 * sk * spot), true, -1.0, false)
 			draw_circle(trail[i], 2.0 * sk + 0.5, Color(1.0, 0.95, 0.75, 0.8 * sk * spot), true, -1.0, false)
+	var custom: String = str(P.trail.get("col", "")) if ball_kind == "ivory" else ""   # a Pawn Shop trail
+	if custom != "":
+		col = Color(custom, 0.8) if custom != "rainbow" else col
 	for i in range(1, trail.size()):
 		var k: float = 1.0 - float(i) / trail.size()
 		var tp: Vector2 = trail[i]
+		if custom == "rainbow":
+			col = Color.from_hsv(fmod(i * 0.11 + Time.get_ticks_msec() / 900.0, 1.0), 0.7, 1.0, 0.8)
 		if ball_kind in ["gold", "glass", "prism", "firework", "avalanche"] and i % 2 == 0:
 			draw_rect(Rect2(tp.round() + Vector2(randi() % 3 - 1, randi() % 3 - 1), Vector2(1, 1)), Color(col, col.a * k))
 		else:

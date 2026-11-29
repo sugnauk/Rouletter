@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2958,7 +2958,7 @@ func test_free_pool() -> void:
 	var p = Profile.new()
 	for id in ["far_side", "fibonacci", "momentum", "triplets", "sweet_spot", "bomb"]:
 		check(p.is_unlocked(id), "%s is open from the first run" % id)
-	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish"]), "the Pawn Shop sells wheels, extras and styles")
+	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp"]), "the Pawn Shop sells wheels, extras and styles")
 	# Every chip, upgrade, rule and ball can turn up in a fresh profile's runs.
 	var seen := {}
 	for sd in range(60):
@@ -3087,3 +3087,22 @@ func test_daily_and_balls() -> void:
 	check(Balls.extras({"kind": "splitter"}, 5, B, draw, rnd, yes, true, {}).is_empty(), "...and not on a number")
 	check(Balls.extras({"kind": "relay"}, 5, B, draw, rnd, yes, true, {}).size() == 1, "the Relay relaunches on a hit")
 	check(Balls.extras({"kind": "relay"}, 5, B, draw, rnd, yes, false, {}).is_empty(), "...not on a miss")
+
+
+func test_build_feats() -> void:
+	var run = new_run()
+	for c in run.felt.perm_chips():
+		run.felt.remove(c.id)
+	run.felt.add_chip("magnet", "S1", 3)
+	run.felt.add_chip("kingmaker", "S3", 2)
+	var got: Array = Feats.check("end", {"won": true, "run": run}, [])
+	check("lean_build" in got and "one_colour" in got, "a two-kind, all-red win earns Travelling Light and Monochrome")
+	run.felt.add_chip("mint", "S2", 1)
+	run.felt.add_chip("penny", "S4", 1)
+	got = Feats.check("end", {"won": true, "run": run}, [])
+	check(not "lean_build" in got and not "one_colour" in got, "...four kinds over two colours doesn't")
+	var res := {"take": 12000.0, "events": [], "pocket": 5}
+	for i in range(5):
+		res.events.append({"kind": "mult", "amount": 1.5})
+	got = Feats.check("spin", {"res": res, "run": run, "staked": 0, "target": 10, "before": 0, "spins_before": 3, "cleared": false}, [])
+	check("monster_spin" in got and "stack_of_five" in got, "a 12,000 spin with five multipliers earns both")

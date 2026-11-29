@@ -935,6 +935,18 @@ func _styles_plan() -> Array:
 			r.shop.stock[1] = {"type": "chip", "id": "far_side", "price": 7, "currency": "cash", "vendor": "cashier", "sold": false}
 			main.show_screen("shop")],
 		[3.5, func(): shot("st_%s4_rarity_burst" % tag)],
+		[4.0, func():
+			main.profile.add_history({"wheel": "european", "acts": 1, "nights": 4, "take": 2300, "best_spin": 640, "won": true, "grade": 0,
+				"seed": 77, "challenge": "", "weekly": "", "kit": ["Magnet", "Kingmaker"],
+				"build": [["S17", "magnet", 4], ["S20", "kingmaker", 3], ["S23", "keystone", 2], ["COL2", "box_office", 1]]})
+			main.screens.casebook.tab = "runs"
+			main.show_screen("casebook")],
+		[4.2, func():
+			var cb = main.screens.casebook
+			var e: Dictionary = main.profile.history[0]
+			cb._show("RUN", "Won on the European Wheel.")
+			cb._show_build(e)],
+		[4.35, func(): shot("st_%s6_run_build" % tag)],
 		[4.4, func():
 			shot("st_%s5_rarity" % tag)
 			main.profile.settings.cloth = ""

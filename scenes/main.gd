@@ -461,7 +461,8 @@ func _on_run_ended(won: bool) -> void:
 	var paid: int = run.marker_paid()
 	profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
 		"take": int(run.total_take), "best_spin": int(run.best_spin), "won": won, "grade": run.grade,
-		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary()})
+		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(),
+		"build": run.felt.perm_chips().map(func(c): return [c.bet, c.kind, c.value])})   # the final felt, for the Casebook
 	var res: Dictionary = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
 	if run.weekly != "":
 		var wb: Dictionary = profile.weekly_best
@@ -758,6 +759,9 @@ func _apply_motion() -> void:
 func apply_styles() -> void:
 	P.cloth = Content.CLOTHS.get(str(profile.settings.get("cloth", "")), {})
 	P.finish = Content.FINISHES.get(str(profile.settings.get("finish", "")), {})
+	P.chip_skin = Content.CHIP_SKINS.get(str(profile.settings.get("chip_skin", "")), {})
+	P.trail = Content.TRAILS.get(str(profile.settings.get("trail", "")), {})
+	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})
 
 
 func set_option(key: String, value) -> void:

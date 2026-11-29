@@ -3,6 +3,21 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.94
+- **Three more kinds of Pawn Shop style**, beside cloths and wheel finishes (all looks only):
+  - **Betting chips:** Monte Carlo (pearl, lilac, teal, gold), Neon, Noir and Gold Rush recolour your 1 / 5 / 10 / 25 chips.
+  - **Ball trail:** Comet (blue), Ember and Rainbow trails behind the plain ball (special balls keep their own).
+  - **Table lamp:** Ruby, Amber, Tiffany and Neon glass for the lamp over the home table.
+  - The Styles tab now has five rows: stacked when the phone is upright, in two columns on a wide screen. Hover or tap a tile to preview it.
+- **Runs remember their build.** In the Casebook's Runs tab, each run's details include a little picture of its final felt: a gold dot on every number that held a chip (bigger for higher levels), and a count of chips on the outside boxes.
+- **Feats for how you won:**
+  - **Travelling Light:** win with 3 or fewer kinds of permanent chip.
+  - **Monochrome:** win with every number chip on one colour.
+  - **Monster Spin:** score 10,000 or more Take in one spin.
+  - **Five High:** score a spin with five or more multipliers.
+  - **Tall Order:** raise one chip to level 10.
+- Feats for beating the new Enforcers: **Odds On** (The Bookie), **Swept Up** (The Sweeper) and **Card Counter** (The Cardsharp).
+
 ## 0.0.93
 - **A one-hand Cage on phones.** Held upright, PLACE / MOVE / SELL now sit in a bottom bar beside NEXT TABLE, right under your thumb, with your rack just under the felt.
 - **A busy Cage scrolls.** When more vendors are working than fit across a phone, arrows at the counter's edges slide it along. The description panel no longer spills over the felt with a long vendor list.

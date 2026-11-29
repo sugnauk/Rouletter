@@ -800,6 +800,49 @@ const FINISHES := {
 }
 
 
+## Chip skins: the betting chips' colours (1 / 5 / 10 / 25).
+const CHIP_SKINS := {
+	"monte_carlo": {"name": "Monte Carlo Chips", "cols": ["#efe6f5", "#a98bd6", "#3fb0a6", "#d8b04a"], "unlock": 1,
+		"desc": "Pearl, lilac, teal and gold: Riviera money."},
+	"neon": {"name": "Neon Chips", "cols": ["#f4f4f4", "#ff4fa3", "#4cc9f0", "#a8ff4f"], "unlock": 2,
+		"desc": "Strip-sign pink, cyan and lime."},
+	"noir": {"name": "Noir Chips", "cols": ["#c9ccd4", "#7a1f24", "#3a4250", "#1a1a1a"], "unlock": 2,
+		"desc": "Silver, oxblood, slate and black."},
+	"gold_rush": {"name": "Gold Rush Chips", "cols": ["#f4e3b0", "#e0b45a", "#c9922a", "#8a5a12"], "unlock": 3,
+		"desc": "Every chip a shade of gold."},
+}
+## Ball trails: the plain ball's trail as it rolls (special balls keep their own).
+const TRAILS := {
+	"comet_blue": {"name": "Comet Trail", "col": "#7fb8ff", "unlock": 1, "desc": "A cold blue streak behind the ball."},
+	"ember": {"name": "Ember Trail", "col": "#ff7a3d", "unlock": 2, "desc": "Sparks and embers behind the ball."},
+	"rainbow": {"name": "Rainbow Trail", "col": "rainbow", "unlock": 3, "desc": "Every colour of the strip, one after another."},
+}
+## Lamps: the shade and light of the lamp over the home table.
+const LAMPS := {
+	"ruby": {"name": "Ruby Lamp", "shade": "#7a1a24", "light": "#ff9a8a", "unlock": 1, "desc": "Red glass, a rosy glow."},
+	"amber": {"name": "Amber Lamp", "shade": "#8a5a12", "light": "#ffc46a", "unlock": 1, "desc": "Honey glass, a deep warm glow."},
+	"tiffany": {"name": "Tiffany Lamp", "shade": "#2a7a8a", "light": "#bff0ff", "unlock": 2, "desc": "Turquoise leaded glass, a cool glow."},
+	"neon_lamp": {"name": "Neon Lamp", "shade": "#3a1a5a", "light": "#ff6bd8", "unlock": 3, "desc": "A bar-sign pink hum."},
+}
+## Every kind of style the Pawn Shop sells: [settings key, row title, table].
+const STYLE_KINDS := [["cloth", "TABLE CLOTH"], ["finish", "WHEEL FINISH"], ["chip_skin", "BETTING CHIPS"], ["trail", "BALL TRAIL"], ["lamp", "TABLE LAMP"]]
+
+
+static func style_table(kind: String) -> Dictionary:
+	match kind:
+		"cloth":
+			return CLOTHS
+		"finish":
+			return FINISHES
+		"chip_skin":
+			return CHIP_SKINS
+		"trail":
+			return TRAILS
+		"lamp":
+			return LAMPS
+	return {}
+
+
 # --- Felt upgrades -------------------------------------------------------------------
 ## target: "number" (any pocket) or "outside" (column/dozen)
 const UPGRADES := {

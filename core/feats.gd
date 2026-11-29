@@ -50,6 +50,15 @@ const FEATS := {
 	"ch_shoestring": {"name": "On a Shoestring", "desc": "Win the Shoestring challenge.", "reward": 3, "on": "end", "challenge": "shoestring"},
 	"ch_master": {"name": "Hard Way Round", "desc": "Win any challenge at Level III.", "reward": 4, "on": "end"},
 	"weekly_win": {"name": "Weekly Winner", "desc": "Win a weekly challenge run.", "reward": 2, "on": "end"},
+	# Builds: how you won, not just that you did.
+	"lean_build": {"name": "Travelling Light", "desc": "Win a run with 3 or fewer kinds of permanent chip.", "reward": 3, "on": "end"},
+	"monster_spin": {"name": "Monster Spin", "desc": "Score 10,000 or more Take in a single spin.", "reward": 3, "on": "spin"},
+	"tall_order": {"name": "Tall Order", "desc": "Raise one permanent chip to level 10.", "reward": 2, "on": "clear"},
+	"one_colour": {"name": "Monochrome", "desc": "Win a run with every number chip on one colour.", "reward": 2, "on": "end"},
+	"stack_of_five": {"name": "Five High", "desc": "Score a spin with five or more multipliers.", "reward": 3, "on": "spin"},
+	"beat_bookie": {"name": "Odds On", "desc": "Beat The Bookie.", "reward": 1, "on": "clear", "enforcer": "bookie"},
+	"beat_sweeper": {"name": "Swept Up", "desc": "Beat The Sweeper.", "reward": 1, "on": "clear", "enforcer": "sweeper"},
+	"beat_cardsharp": {"name": "Card Counter", "desc": "Beat The Cardsharp.", "reward": 1, "on": "clear", "enforcer": "cardsharp"},
 }
 
 const LINE_TYPES := ["split", "corner", "street", "line"]
@@ -137,6 +146,23 @@ static func _met(id: String, f: Dictionary, ctx: Dictionary) -> bool:
 			return run.felt.perm_chips().any(func(c): return c.value >= 5)
 		"no_outside_win":
 			return ctx.won and not run.used_outside
+		"lean_build":
+			var kinds := {}
+			for c in run.felt.perm_chips():
+				kinds[c.kind] = true
+			return ctx.won and kinds.size() <= 3
+		"monster_spin":
+			return ctx.res.take >= 10000.0
+		"tall_order":
+			return run.felt.perm_chips().any(func(c): return c.value >= 10)
+		"one_colour":
+			var cols := {}
+			for c in run.felt.perm_chips():
+				if Board.is_straight(c.bet) and Board.straight_number(c.bet) > 0:
+					cols[run.felt.board.colour_of(Board.straight_number(c.bet))] = true
+			return ctx.won and cols.size() == 1
+		"stack_of_five":
+			return ctx.res.events.filter(func(e): return e.kind == "mult").size() >= 5
 		"paid_in_full":
 			return ctx.won
 		"graded":

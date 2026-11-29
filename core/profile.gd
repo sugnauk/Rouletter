@@ -31,7 +31,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "big_text": false, "cloth": "", "finish": ""}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "big_text": false, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": ""}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -74,7 +74,7 @@ static func content_ids() -> Array:
 static func catalogue() -> Array:
 	var out := []
 	var cats := {"wheel": Wheels.WHEELS, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS,
-		"cloth": Content.CLOTHS, "finish": Content.FINISHES}
+		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS}
 	for cat in cats:
 		var table: Dictionary = cats[cat]
 		for id in table:
@@ -90,7 +90,7 @@ static func catalogue() -> Array:
 static func tree() -> Array:
 	var by := {}
 	for e in catalogue():
-		if e.category in ["cloth", "finish"]:
+		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp"]:
 			continue   # styles aren't a chain: any can be bought (STYLES tab)
 		var cat: String = "wheel" if e.category == "wheel" else "extra"
 		by[cat] = by.get(cat, []) + [e.id]
@@ -143,7 +143,7 @@ func next_unlock() -> Dictionary:
 
 ## Wear a table style you own ("" puts the house look back). kind: "cloth" or "finish".
 func equip_style(kind: String, id: String) -> bool:
-	if id != "" and (not is_unlocked(id) or not (Content.CLOTHS if kind == "cloth" else Content.FINISHES).has(id)):
+	if id != "" and (not is_unlocked(id) or not Content.style_table(kind).has(id)):
 		return false
 	settings[kind] = id
 	return true
