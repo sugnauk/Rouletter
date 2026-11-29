@@ -139,7 +139,13 @@ static func num(x: float) -> String:
 		return sg + "%.1fK" % (n / 1000.0) if n < 999950.0 else sg + "1.00M"
 	if n < 1000000000.0:
 		return sg + "%.2fM" % (n / 1000000.0)
-	return sg + "%.2fB" % (n / 1000000000.0)
+	if n < 1e12:
+		return sg + "%.2fB" % (n / 1e9)
+	if n < 1e15:
+		return sg + "%.2fT" % (n / 1e12)
+	if n < 1e18:
+		return sg + "%.2fQ" % (n / 1e15)
+	return sg + "%.2e" % n
 
 
 static func money(n: int) -> String:

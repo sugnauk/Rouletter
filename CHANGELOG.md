@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.7
+- **The sky's the limit again.** Levels compound with no ceiling (a level 20 chip pays x69, level 30 x650), and Landslide doubles up to level 64. The best late-game builds can reach the quadrillions.
+- Huge numbers read cleanly: past billions they show as T (trillions) and Q (quadrillions).
+- Kept from 0.1.6: rare and legendary chips cost $1 / $2 more, and nights 3 and 4 ask 70 / 200.
+
 ## 0.1.6
 - **Rein in the runaway late game, and tighten Act I.**
   - Levels compound up to level 10 (x7.45); each level past that adds a flat +25% instead of multiplying again. Deep chips still snowball, without one chip reaching x1,000,000.

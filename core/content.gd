@@ -228,7 +228,7 @@ const SIGNATURE_BONUS := 0.5
 const ZERO_TAX := 0.10
 const BRIDGE_PER_NUMBER := 1.0            ## Bridge: +Take per number its bet covers
 const COMPOUND_MULT := 1.1               ## Compound Interest: any win x1.1 per level
-const LANDSLIDE_CAP := 32
+const LANDSLIDE_CAP := 64
 const BELL_STEP := 0.25                  ## Jackpot Bell: x(1 + 0.25 per level) when it rings
 const WAR_CHEST_PER := 30.0              ## War Chest: x(1 + cash/30) per level
 const KINGMAKER_MULT := 1.5               ## Kingmaker: the spin's Take x1.5 when it hits, x1.5 more per level
@@ -464,7 +464,7 @@ const CHIPS := {
 		"more": "Levels compound: 12 tables in, it's x3.1; 24 in, x9.8.",
 		"price": 7, "tier": 1,
 		"note": "The house's own trick, turned round: money that makes money."},
-	"landslide": {"name": "Landslide", "desc": "Hit: its level doubles (up to 32).", "per": "stack",
+	"landslide": {"name": "Landslide", "desc": "Hit: its level doubles (up to 64).", "per": "stack",
 		"price": 6, "tier": 0,
 		"note": "One pebble, then the whole mountainside."},
 	"jackpot_bell": {"name": "Jackpot Bell", "desc": "Grows each miss. Hit: spin x(1 + level/4), resets.", "per": "stack",
@@ -526,8 +526,7 @@ const BLACK_CAT_BONUS := 2.0
 const RAINY_DAY_CASH := 2
 const CROWD_STEP := 0.05
 ## Each level past the first multiplies a permanent chip's payout by this much again (level 3 = x1.56).
-const LEVEL_BONUS := 0.25   ## compounding: level n pays x1.25^(n-1) on top of its linear step...
-const DEPTH_COMPOUND_MAX := 10   ## ...up to level 10 (x7.45); each level past that adds a flat +25%
+const LEVEL_BONUS := 0.25   ## compounding: level n pays x1.25^(n-1) on top of its linear step, with no ceiling
 const SKIM_CUT := 0.15
 const OROS_COIN_TAKE := 10.0
 const OROS_COIN_MULT := 2.0   ## ...and then the zero's spin doubles (a flat +10 was worth less than a $5 chip on 0)

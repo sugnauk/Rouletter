@@ -1079,8 +1079,7 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	if not c.is_bet() and c.value >= 2:
 		# Depth pays: every level past the first multiplies the payout again (compounding),
 		# so a chip levelled from early on snowballs into the late game.
-		var deep: int = mini(c.value, Content.DEPTH_COMPOUND_MAX)
-		var depth: float = pow(1.0 + level_bonus, deep - 1) * (1.0 + level_bonus * (c.value - deep))
+		var depth: float = pow(1.0 + level_bonus, c.value - 1)
 		amount *= depth
 		res.log.chips.append("Level %d chip on %s: x%s" % [c.value, c.bet, _fmt(depth)])
 	if up == "sweet_spot":

@@ -69,6 +69,12 @@ func _initialize() -> void:
 
 
 func _big(x: float) -> String:
+	if x >= 1e15:
+		return "%.1fQ" % (x / 1e15)
+	if x >= 1e12:
+		return "%.1fT" % (x / 1e12)
+	if x >= 1e9:
+		return "%.1fB" % (x / 1e9)
 	if x >= 1e6:
 		return "%.2fM" % (x / 1e6)
 	if x >= 1e3:
