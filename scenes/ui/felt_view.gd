@@ -83,10 +83,11 @@ func _enter_tree() -> void:
 
 func layout() -> void:
 	var wd: Dictionary = run.felt.board.def
-	felt_col = Color(wd.get("felt", "#0f5233"))
+	var cl: Dictionary = P.cloth if not P.cloth.is_empty() else wd   # an equipped cloth re-covers the felt
+	felt_col = Color(cl.get("felt", "#0f5233"))
 	rail_col = Color(wd.get("rail", "#7a5a2a"))
-	trim_col = Color(wd.get("trim", "#f2c14e"))
-	weave = wd.get("weave", "plain")
+	trim_col = Color(cl.get("trim", "#f2c14e"))
+	weave = cl.get("weave", "plain")
 	rects.clear()
 	line_rects.clear()
 	# Landscape: numbers run left to right. Vertical (portrait screens): the same layout is built

@@ -15,6 +15,7 @@ var main
 var portrait := false   ## `-- portrait`: a short tour of the portrait layouts (run at a tall window)
 var gallery := false    ## `-- gallery`: every wheel's table, one screenshot each
 var bigtext := false    ## `-- bigtext`: the reading screens at Large text
+var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
 
 
 func _process(delta: float) -> void:
@@ -31,6 +32,9 @@ func _process(delta: float) -> void:
 		return
 	if bigtext:
 		_run_plan(_bigtext_plan())
+		return
+	if styles:
+		_run_plan(_styles_plan())
 		return
 	var plan := [
 		[0.6, func():
@@ -814,6 +818,49 @@ func _check_motion() -> void:
 				wrong.append([rnd, ph, want, got])
 	print("BALL POCKET: ", "OK" if wrong.is_empty() else "FAIL %s" % [wrong.slice(0, 4)])
 	print("RAKE SMOOTH: ", "OK" if worst_rake < 4.0 else "FAIL", " (worst step %.2f)" % worst_rake)
+
+
+## The Pawn Shop (unlocks, styles), a table in a bought cloth and finish, and a Cage counter
+## with a rare and a legendary item.
+func _styles_plan() -> Array:
+	var tag := "p" if P.portrait else "l"
+	return [
+		[0.6, func():
+			main.profile.seen_beats.append("tutorial_done")
+			main.profile.markers = 6
+			main.screens.pawn.tab = "unlocks"
+			main.show_screen("pawn")],
+		[1.2, func():
+			shot("st_%s1_unlocks" % tag)
+			main.screens.pawn.tab = "styles"
+			main.screens.pawn.refresh()],
+		[1.5, func():
+			main.screens.pawn._style_click("cloth", "midnight")
+			main.screens.pawn._style_click("finish", "walnut")],
+		[1.8, func():
+			shot("st_%s2_styles" % tag)
+			print("STYLES: ", "OK" if main.profile.settings.cloth == "midnight" and main.profile.settings.finish == "walnut" else "FAIL")
+			main.profile.best_grade = 2
+			main.start_run("european")],
+		[2.8, func():
+			_close_dialogue()
+			main.run.skip_table_offer()
+			main.screens.table.refresh()],
+		[3.1, func():
+			shot("st_%s3_styled_table" % tag)
+			var r = main.run
+			r._open_shop()
+			r.shop.stock[0] = {"type": "chip", "id": "kingmaker", "price": 9, "currency": "cash", "vendor": "cashier", "sold": false}
+			r.shop.stock[1] = {"type": "chip", "id": "far_side", "price": 7, "currency": "cash", "vendor": "cashier", "sold": false}
+			main.show_screen("shop")],
+		[3.5, func(): shot("st_%s4_rarity_burst" % tag)],
+		[4.4, func():
+			shot("st_%s5_rarity" % tag)
+			main.profile.settings.cloth = ""
+			main.profile.settings.finish = ""
+			main.apply_styles()
+			get_tree().quit()],
+	]
 
 
 ## Large text: a long story line (paged), Options and a How to Play page.

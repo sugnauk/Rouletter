@@ -386,9 +386,9 @@ func _vendor_stock(v: String) -> Array:
 			var pool := []
 			var wts := []
 			for k in Content.BALLS:
-				if k != "ivory" and (Content.BALLS[k].unlock == 0 or k in unlocked):
+				if k != "ivory":
 					pool.append(k)
-					wts.append(Content.BALL_RARITY_WEIGHT[Content.BALLS[k].rarity])
+					wts.append(Content.BALL_RARITY_WEIGHT[Content.BALLS[k].rarity] * Content.tier_weight(int(Content.BALLS[k].get("tier", 0)), night))
 			for i in range(Content.BALLMAKER_BALLS):
 				if pool.is_empty():
 					break

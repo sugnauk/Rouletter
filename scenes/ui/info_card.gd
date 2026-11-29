@@ -127,11 +127,19 @@ func _draw() -> void:
 	var big: bool = fs > 8
 	var r := Rect2(Vector2.ZERO, size)
 	var col: Color = data.get("col", P.GOLD)
+	var rar: String = rarity_of_data(data)
 	Art.rbox(self, r.grow(2), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 6)
 	Art.card(self, r, col, 1.0, 5, false)
+	if rar == "legendary":   # the frame shimmers while the card is open
+		var tt := Time.get_ticks_msec() / 1000.0
+		Art.rbox(self, r.grow(1), Color(0, 0, 0, 0), P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(tt * 4.0)), 6, 1)
+		var per: float = 2.0 * (size.x + size.y)
+		var dd: float = fmod(tt * 120.0, per)
+		var sp := Vector2(dd, -1) if dd < size.x else (Vector2(size.x, dd - size.x) if dd < size.x + size.y else (Vector2(size.x - (dd - size.x - size.y), size.y) if dd < 2 * size.x + size.y else Vector2(-1, per - dd)))
+		draw_rect(Rect2(sp - Vector2(1.5, 1.5), Vector2(3, 3)), Color.WHITE)
 	# The header: a soft band in the card's colour behind the icon, name and facts.
 	var hb: float = _d.head + 2
-	Art.rbox(self, Rect2(3, 3, size.x - 6, hb), Color(col, 0.08), Color(0, 0, 0, 0), 3)
+	Art.rbox(self, Rect2(3, 3, size.x - 6, hb), Color(col, 0.16 if rar in ["rare", "legendary"] else 0.08), Color(0, 0, 0, 0), 3)
 	draw_rect(Rect2(PAD, hb + 4, size.x - PAD * 2, 1), Color(col, 0.35))
 	var icon: String = data.get("icon", "")
 	var tx := PAD
@@ -141,7 +149,15 @@ func _draw() -> void:
 		Art.icon(self, icon, Vector2(PAD + it / 2.0, PAD + it / 2.0), _d.icon)
 		tx = PAD + it + 6
 	var font := P.font()
-	draw_string(font, Vector2(tx, PAD + (17 if big else 9)), str(data.get("title", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD, fs, col)
+	var bw := 0.0
+	if rar in ["rare", "legendary"]:   # a RARE / LEGENDARY badge at the header's right
+		var bt: String = rar.to_upper()
+		bw = font.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6
+		var bc: Color = P.CYAN if rar == "rare" else P.GOLD
+		Art.rbox(self, Rect2(w - PAD - bw, PAD, bw, 10), bc, bc.lightened(0.4), 2)
+		draw_string(font, Vector2(w - PAD - bw + 3, PAD + 8), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#120a06"))
+		bw += 4
+	draw_string(font, Vector2(tx, PAD + (17 if big else 9)), str(data.get("title", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD - bw, fs, col)
 	draw_string(font, Vector2(tx, PAD + (37 if big else 20)), str(data.get("sub", "")), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD, fs, P.CYAN)
 	var y: float = PAD + _d.head + (16 if big else 9)
 	for l in _lines:
@@ -156,6 +172,23 @@ func _draw() -> void:
 			continue
 		draw_string(font, Vector2(PAD, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, l[1])
 		y += _d.lh
+
+
+## The rarity of what a card shows (its icon's item), "" when it isn't an item with one.
+static func rarity_of_data(d: Dictionary) -> String:
+	var id: String = str(d.get("icon", ""))
+	if d.has("others"):
+		return ""
+	if id.begins_with("ball:"):
+		return Content.BALLS.get(id.substr(5), {}).get("rarity", "")
+	if Content.CHIPS.has(id) or Content.UPGRADES.has(id) or Content.HOUSE_RULES.has(id):
+		return Content.rarity_of(id)
+	return ""
+
+
+func _process(_delta: float) -> void:
+	if visible and rarity_of_data(data) == "legendary":
+		queue_redraw()
 
 
 # --- Builders -------------------------------------------------------------------------------

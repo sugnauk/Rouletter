@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -1409,7 +1409,7 @@ func test_meta() -> void:
 	var p = Profile.new()
 	p.markers = 100
 	var lanes := Profile.tree()
-	check(lanes.size() >= 5 and lanes.all(func(l): return l.ids.size() <= 6), "the Pawn Shop is a tree of short lanes")
+	check(lanes.size() == 2 and lanes.all(func(l): return l.ids.size() <= 6), "the Pawn Shop is two short lanes: wheels and extras")
 	var lane: Array = lanes[0].ids
 	check(not p.buy_unlock(lane[1]) and p.buy_unlock(lane[0]) and p.buy_unlock(lane[1]), "unlocks open top to bottom")
 	check(p.next_unlock().is_empty() or p.can_unlock(p.next_unlock().id), "the next unlock is always buyable")
@@ -2515,7 +2515,7 @@ func test_ballmaker() -> void:
 	v.night = 1
 	v.table_idx = 1
 	check("ballmaker" in v._pick_vendors(), "the Ballmaker works the Cage after the Floor")
-	check(Profile.tree().any(func(l): return l.title.begins_with("BALLS")), "the Pawn Shop has a BALLS lane")
+	check(not Profile.catalogue().any(func(e): return Content.BALLS.has(e.id)), "balls are never locked")
 
 
 func test_bag_enforcers() -> void:
@@ -2944,3 +2944,63 @@ func test_big_cards() -> void:
 	PP.portrait = false
 	PP.W = 640.0
 	PP.H = 360.0
+
+
+func test_free_pool() -> void:
+	# Chips, upgrades, rules and balls are never locked; the Pawn Shop sells wheels, extras and styles.
+	var p = Profile.new()
+	for id in ["far_side", "fibonacci", "momentum", "triplets", "sweet_spot", "bomb"]:
+		check(p.is_unlocked(id), "%s is open from the first run" % id)
+	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish"]), "the Pawn Shop sells wheels, extras and styles")
+	# Every chip, upgrade, rule and ball can turn up in a fresh profile's runs.
+	var seen := {}
+	for sd in range(60):
+		var run = RunState.new()
+		run.start_run(1000 + sd, "european", p.unlocked)
+		run.night = 4
+		for i in range(12):
+			run._restock()
+			for item in run.shop.stock:
+				seen[item.id] = true
+	var missing := []
+	for k in Content.CHIPS:
+		if k != "perm" and not seen.has(k) and not Content.CHIPS[k].get("zero_only", false):
+			missing.append(k)
+	check(missing.size() <= 3, "nearly every chip shows up by night 5 (missing %s)" % [missing])
+	# Early nights lean simple.
+	var tiers := [0.0, 0.0]
+	for ni in range(2):
+		var n := 0
+		for sd in range(40):
+			var run = RunState.new()
+			run.start_run(500 + sd, "european", p.unlocked)
+			run.night = [0, 4][ni]
+			for i in range(5):
+				run._restock()
+				for item in run.shop.stock:
+					if item.type in ["chip", "rule", "upgrade", "ball"]:
+						tiers[ni] += Content.tier_of(item.id)
+						n += 1
+		tiers[ni] /= maxf(1.0, n)
+	check(tiers[0] < tiers[1], "night 1 stocks simpler things than night 5 (avg tier %.2f vs %.2f)" % tiers)
+	check(Content.tier_weight(0, 0) == 1.0 and Content.tier_weight(3, 0) < 0.5 and Content.tier_weight(3, 4) == 1.0, "tier weights")
+	# Styles: buy, equip, and a felt wears it.
+	p.markers = 10
+	check(not p.equip_style("cloth", "midnight"), "can't wear a cloth you don't own")
+	check(p.buy_unlock("midnight") and p.equip_style("cloth", "midnight"), "buy and wear Midnight")
+	var PP := preload("res://scenes/ui/palette.gd")
+	PP.cloth = Content.CLOTHS[p.settings.cloth]
+	var fv = preload("res://scenes/ui/felt_view.gd").new()
+	fv.run = new_run()
+	fv.layout()
+	check(fv.felt_col == Color(Content.CLOTHS.midnight.felt) and fv.weave == "pinstripe", "the felt wears the cloth")
+	PP.cloth = {}
+	fv.free()
+	var q = Profile.new()
+	q.from_dict(p.to_dict())
+	check(q.settings.cloth == "midnight" and q.is_unlocked("midnight"), "styles round-trip")
+	var Tok := preload("res://scenes/ui/token_button.gd")
+	check(Tok.ribbon_text("rare") == "RARE" and Tok.ribbon_text("legendary") == "LEGENDARY" and Tok.ribbon_text("common") == "", "rarity ribbons")
+	check(InfoCard.rarity_of_data(InfoCard.for_id("kingmaker")) == "legendary", "a legendary card knows it")
+	var Sfx := preload("res://scenes/ui/sfx.gd")
+	check(Sfx.synth("rare").data.size() > 0 and Sfx.synth("legendary").data.size() > 0, "rare / legendary chimes")

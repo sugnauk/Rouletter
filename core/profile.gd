@@ -31,7 +31,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "big_text": false}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "big_text": false, "cloth": "", "finish": ""}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -51,21 +51,30 @@ func _init() -> void:
 	unlocked = default_unlocks()
 
 
-## Everything with unlock cost 0.
+## What a fresh profile owns: the free wheels and extras, and every chip, upgrade, rule and ball
+## (those are never locked; the Pawn Shop sells wheels, extras and table styles).
 static func default_unlocks() -> Array:
 	var out := []
-	for table in [Wheels.WHEELS, Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES, Content.FEATURES, Content.VENDORS, Content.BALLS]:
+	for table in [Wheels.WHEELS, Content.FEATURES, Content.VENDORS]:
 		for id in table:
 			if table[id].get("unlock", 0) == 0:
 				out.append(id)
+	return out + content_ids()
+
+
+## Every chip, felt upgrade, House Rule and ball.
+static func content_ids() -> Array:
+	var out := []
+	for table in [Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES, Content.BALLS]:
+		out.append_array(table.keys())
 	return out
 
 
 ## Every unlockable entry with its cost and category, cheapest first.
 static func catalogue() -> Array:
 	var out := []
-	var cats := {"wheel": Wheels.WHEELS, "chip": Content.CHIPS, "upgrade": Content.UPGRADES,
-		"rule": Content.HOUSE_RULES, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS, "ball": Content.BALLS}
+	var cats := {"wheel": Wheels.WHEELS, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS,
+		"cloth": Content.CLOTHS, "finish": Content.FINISHES}
 	for cat in cats:
 		var table: Dictionary = cats[cat]
 		for id in table:
@@ -81,23 +90,15 @@ static func catalogue() -> Array:
 static func tree() -> Array:
 	var by := {}
 	for e in catalogue():
-		var cat: String = e.category if e.category in ["wheel", "chip", "upgrade", "rule", "ball"] else "extra"
+		if e.category in ["cloth", "finish"]:
+			continue   # styles aren't a chain: any can be bought (STYLES tab)
+		var cat: String = "wheel" if e.category == "wheel" else "extra"
 		by[cat] = by.get(cat, []) + [e.id]
 	var lanes := []
-	for cat in ["wheel", "chip", "upgrade", "rule", "ball", "extra"]:
+	for cat in ["wheel", "extra"]:
 		var ids: Array = by.get(cat, [])
-		if ids.is_empty():
-			continue
-		var title: String = {"wheel": "WHEELS", "chip": "CHIPS", "upgrade": "FELT", "rule": "RULES", "ball": "BALLS", "extra": "EXTRAS"}[cat]
-		if ids.size() > 6:
-			var a: Array = []
-			var b: Array = []
-			for i in range(ids.size()):
-				(a if i % 2 == 0 else b).append(ids[i])
-			lanes.append({"title": title + " I", "ids": a})
-			lanes.append({"title": title + " II", "ids": b})
-		else:
-			lanes.append({"title": title, "ids": ids})
+		if not ids.is_empty():
+			lanes.append({"title": {"wheel": "WHEELS", "extra": "EXTRAS"}[cat], "ids": ids})
 	return lanes
 
 
@@ -116,7 +117,7 @@ func can_unlock(id: String) -> bool:
 
 
 func is_unlocked(id: String) -> bool:
-	return id in unlocked
+	return id in unlocked or Content.CHIPS.has(id) or Content.UPGRADES.has(id) or Content.HOUSE_RULES.has(id) or Content.BALLS.has(id)
 
 
 func buy_unlock(id: String) -> bool:
@@ -138,6 +139,14 @@ func next_unlock() -> Dictionary:
 		if can_unlock(e.id):
 			return e
 	return {}
+
+
+## Wear a table style you own ("" puts the house look back). kind: "cloth" or "finish".
+func equip_style(kind: String, id: String) -> bool:
+	if id != "" and (not is_unlocked(id) or not (Content.CLOTHS if kind == "cloth" else Content.FINISHES).has(id)):
+		return false
+	settings[kind] = id
+	return true
 
 
 ## The highest marker grade you may pick: one above your best win.
@@ -262,6 +271,8 @@ func from_dict(d_in: Dictionary) -> void:
 		if settings.has(k):
 			if DEFAULT_SETTINGS[k] is bool:
 				settings[k] = bool(saved[k])
+			elif DEFAULT_SETTINGS[k] is String:
+				settings[k] = str(saved[k])
 			elif DEFAULT_SETTINGS[k] is int:
 				settings[k] = clampi(int(saved[k]), 0, SPEEDS.size() - 1)
 			else:

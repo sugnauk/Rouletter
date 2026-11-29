@@ -2,17 +2,22 @@ extends Control
 ## The Pawn Shop: where Markers are earned and spent, in one place.
 ##   - the top bar: your Markers, progress to the next unlock you can buy, and the Feats that
 ##     would get you there
-##   - UNLOCKS: the tree (lanes of unlocks, cheapest at the top; each needs the one above it)
+##   - UNLOCKS: two chains, wheels and extras (each needs the one before it). Landscape runs
+##     them left to right, portrait top to bottom.
+##   - STYLES: table cloths and wheel finishes to buy and wear (cosmetic only)
 ##   - GOALS: every Feat, grouped, with what each pays and which unlock it would bring in reach
 
 const P := preload("res://scenes/ui/palette.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Profile := preload("res://core/profile.gd")
+const Content := preload("res://core/content.gd")
 const Feats := preload("res://core/feats.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 
+const TABS := [["unlocks", "UNLOCKS"], ["styles", "STYLES"], ["goals", "GOALS"]]
 const LANE_W := 86.0
+const TILE := 40.0
 const ROW_H := 44.0
 const TOP := 70.0
 const NODE := Vector2(30, 30)
@@ -38,18 +43,21 @@ var nodes: Control
 var goals_scroll: ScrollContainer
 var goals_list: VBoxContainer
 var catalogue := {}
+var styles_view: Control
+var style_preview: Control
+var preview_cloth: Dictionary = {}
+var preview_finish: Dictionary = {}
 
 
 func setup() -> void:
 	P.place(P.label(self, "PAWN SHOP", P.FONT_BIG, P.GOLD), Vector2(16, 6))
 	sub_lbl = P.label(self, "Markers buy what the house won't sell.", P.FONT_SMALL, P.DIM)
 	P.place(sub_lbl, Vector2(176, 12))
-	for t in [["unlocks", "UNLOCKS"], ["goals", "GOALS"]]:
+	for t in TABS:
 		var b := P.button(self, t[1], func():
 			tab = t[0]
 			Sfx.play("click")
-			refresh(), Vector2(86, 16), P.FONT_SMALL)
-		P.place(b, Vector2(448 + (0 if t[0] == "unlocks" else 92), 6))
+			refresh(), Vector2(70, 16), P.FONT_SMALL)
 		tab_btns[t[0]] = b
 	bar_view = Control.new()
 	bar_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -79,47 +87,61 @@ func setup() -> void:
 	goals_list.custom_minimum_size = Vector2(596, 0)
 	goals_list.add_theme_constant_override("separation", 2)
 	goals_scroll.add_child(goals_list)
+	# STYLES: cloth and wheel-finish tiles.
+	styles_view = Control.new()
+	styles_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(styles_view)
 	panel = Panel.new()
 	P.place(panel, Vector2(104, 296), Vector2(520, 56))
 	add_child(panel)
+	style_preview = Control.new()
+	style_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	style_preview.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	style_preview.draw.connect(_draw_preview)
+	panel.add_child(style_preview)
 	detail = P.label(panel, "", P.FONT_SMALL, P.CREAM)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	P.place(detail, Vector2(6, 4), Vector2(508, 48))
 	back_btn = P.button(self, "Back", func(): main.show_screen("title"), Vector2(80, 22))
 	P.place(back_btn, Vector2(16, 326))
+	relayout(P.portrait)
 
 
 ## Portrait: narrower lanes with more room between rows, the Feats list two lines a row, and
 ## the detail panel above Back.
 func relayout(tall: bool) -> void:
 	portrait = tall
-	var lanes: int = Profile.tree().size()
-	lane_w = minf(LANE_W, floor((P.W - 8.0) / maxf(1.0, lanes))) if tall else LANE_W
-	row_h = 58.0 if tall else ROW_H
-	top = 100.0 if tall else TOP
-	for i in range(2):
-		var b = tab_btns.values()[i]
-		P.place(b, Vector2((176 if tall else 448) + i * 92, 6))
-	P.place(sub_lbl, Vector2(16, 26) if tall else Vector2(176, 12))
-	P.place(bar_view, Vector2(16, 40) if tall else Vector2(16, 28), Vector2(328, 36) if tall else Vector2(608, 22))
-	for v in [unlocks_view, lines_view, nodes]:
+	lane_w = floor((P.W - 32.0) / 2.0) if tall else 100.0
+	row_h = 58.0 if tall else 76.0
+	top = 106.0 if tall else 82.0
+	for i in range(TABS.size()):   # portrait: the tabs get their own row under the title
+		if tall:
+			P.place(tab_btns[TABS[i][0]], Vector2(16 + i * 112, 28), Vector2(104, 16))
+		else:
+			P.place(tab_btns[TABS[i][0]], Vector2(400 + i * 74, 6), Vector2(70, 16))
+	sub_lbl.visible = not tall
+	P.place(sub_lbl, Vector2(176, 12))
+	P.place(bar_view, Vector2(16, 48) if tall else Vector2(16, 28), Vector2(328, 36) if tall else Vector2(608, 22))
+	for v in [unlocks_view, lines_view, nodes, styles_view]:
 		P.place(v, Vector2.ZERO, Vector2(P.W, 520 if tall else 296))
-	P.place(goals_scroll, Vector2(16, 82) if tall else Vector2(16, 56), Vector2(328, 436) if tall else Vector2(608, 236))
+	P.place(goals_scroll, Vector2(16, 90) if tall else Vector2(16, 56), Vector2(328, 428) if tall else Vector2(608, 236))
 	goals_list.custom_minimum_size.x = 316 if tall else 596
 	P.place(panel, Vector2(16, 524) if tall else Vector2(104, 296), Vector2(328, 80) if tall else Vector2(520, 56))
-	P.place(detail, Vector2(6, 4), Vector2(316, 72) if tall else Vector2(508, 48))
+	var pv: float = panel.size.y - 8
+	P.place(style_preview, Vector2(panel.size.x - pv - 4, 4), Vector2(pv, pv))
+	P.place(detail, Vector2(6, 4), Vector2(panel.size.x - 12, panel.size.y - 8))
+	detail.add_theme_font_size_override("font_size", P.read_size() if tall else P.FONT_SMALL)
 	P.place(back_btn, Vector2(16, 612) if tall else Vector2(16, 326))
 	if main != null and visible:
 		refresh()
 
 
-func _lane_x(i: int, n: int) -> float:
-	var total: float = n * lane_w
-	return (P.W - total) / 2.0 + i * lane_w + lane_w / 2.0
-
-
+## Landscape: each chain is a row, left to right. Portrait: each chain is a column, top to bottom.
 func _node_pos(lane: int, row: int, n: int) -> Vector2:
-	return Vector2(_lane_x(lane, n), top + 14 + row * row_h)
+	if portrait:
+		var total: float = n * lane_w
+		return Vector2((P.W - total) / 2.0 + lane * lane_w + lane_w / 2.0, top + 14 + row * row_h)
+	return Vector2(16 + lane_w / 2.0 + row * lane_w, top + 20 + lane * row_h)
 
 
 ## Feats not yet earned whose Markers would cover `need`, easiest first.
@@ -149,9 +171,15 @@ func refresh() -> void:
 		tab_btns[k].pulse = k == tab
 	unlocks_view.visible = tab == "unlocks"
 	goals_scroll.visible = tab == "goals"
+	styles_view.visible = tab == "styles"
+	style_preview.visible = tab == "styles"
+	detail.size.x = panel.size.x - 12 - (style_preview.size.x + 6 if tab == "styles" else 0)
 	if tab == "unlocks":
 		_refresh_unlocks()
-		detail.text = "Hover an unlock. Each one needs the one above it in its lane. Short of Markers? The GOALS tab shows how to earn them."
+		detail.text = "Every chip, House Rule and ball is in the Cage from your first run. Markers buy new wheels and extras here, each after the one before it."
+	elif tab == "styles":
+		_refresh_styles()
+		detail.text = "Re-cover the felt and re-wood the wheel on every table. Looks only: the game plays the same."
 	else:
 		_refresh_goals()
 		detail.text = "Feats pay Markers the first time you pull them off. A gold arrow marks a Feat that would bring an unlock within reach."
@@ -196,8 +224,11 @@ func _refresh_unlocks() -> void:
 	for li in range(lanes.size()):
 		var lane: Dictionary = lanes[li]
 		var head := P.label(nodes, lane.title, P.FONT_SMALL, P.DIM)
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		P.place(head, Vector2(_lane_x(li, lanes.size()) - lane_w / 2.0, top - 12), Vector2(lane_w, 10))
+		if portrait:
+			head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			P.place(head, Vector2(_node_pos(li, 0, lanes.size()).x - lane_w / 2.0, top - 12), Vector2(lane_w, 10))
+		else:
+			P.place(head, Vector2(16, _node_pos(li, 0, lanes.size()).y - NODE.y / 2.0 - 12), Vector2(200, 10))
 		head.clip_text = true
 		for ri in range(lane.ids.size()):
 			var id: String = lane.ids[ri]
@@ -211,12 +242,13 @@ func _refresh_unlocks() -> void:
 			var at: Vector2 = _node_pos(li, ri, lanes.size()) - NODE / 2.0
 			P.place(tok, at)
 			nodes.add_child(tok)
-			var max_chars: int = 13 if lane_w >= 80.0 else 7
-			var nm := P.label(nodes, e.name if e.name.length() <= max_chars else e.name.substr(0, max_chars - 1) + ".", P.FONT_SMALL, P.CREAM if owned else (P.GOLD if open else P.DIM))
+			var nm := P.label(nodes, e.name, P.FONT_SMALL, P.CREAM if owned else (P.GOLD if open else P.DIM))
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			P.place(nm, Vector2(at.x + NODE.x / 2.0 - lane_w / 2.0, at.y + NODE.y + 1), Vector2(lane_w, 9))
+			nm.clip_text = true
+			P.place(nm, Vector2(at.x + NODE.x / 2.0 - lane_w / 2.0 + 2, at.y + NODE.y + 1), Vector2(lane_w - 4, 9))
 			tok.hover_target = func(_s):
 				var req := Profile.requires(id)
+				detail.size.x = panel.size.x - 12
 				var state := "OWNED" if owned else ("%d Markers" % e.cost if open else "Needs %s first" % catalogue[req].name)
 				var txt := "%s  [%s]  -  %s\n%s" % [e.name, e.category.to_upper(), state, e.desc]
 				if not owned and prof.markers < e.cost:
@@ -308,10 +340,138 @@ func _draw_lines() -> void:
 	for li in range(lanes.size()):
 		var ids: Array = lanes[li].ids
 		for ri in range(1, ids.size()):
-			var a := _node_pos(li, ri - 1, lanes.size()) + Vector2(0, NODE.y / 2.0 + 10)
-			var b := _node_pos(li, ri, lanes.size()) - Vector2(0, NODE.y / 2.0)
+			var a := _node_pos(li, ri - 1, lanes.size()) + (Vector2(0, NODE.y / 2.0 + 10) if portrait else Vector2(NODE.x / 2.0 + 2, 0))
+			var b := _node_pos(li, ri, lanes.size()) - (Vector2(0, NODE.y / 2.0) if portrait else Vector2(NODE.x / 2.0 + 2, 0))
 			var lit: bool = main.profile.is_unlocked(ids[ri - 1])
 			lines_view.draw_line(a, b, P.GOLD if lit else P.LINE.darkened(0.4), 1.0)
+
+
+# --- STYLES --------------------------------------------------------------------------------------
+
+func _refresh_styles() -> void:
+	for c in styles_view.get_children():
+		c.queue_free()
+	preview_cloth = P.cloth
+	preview_finish = P.finish
+	var rows := [["cloth", "TABLE CLOTH", Content.CLOTHS], ["finish", "WHEEL FINISH", Content.FINISHES]]
+	var step: float = TILE + (6.0 if portrait else 14.0)
+	for ri in range(rows.size()):
+		var kind: String = rows[ri][0]
+		var table: Dictionary = rows[ri][2]
+		var y: float = (top + ri * 150.0) if portrait else (top - 6 + ri * 96.0)
+		P.place(P.label(styles_view, rows[ri][1], P.FONT_SMALL, P.DIM), Vector2(16, y - 14))
+		var ids: Array = [""] + table.keys()
+		for i in range(ids.size()):
+			var id: String = ids[i]
+			var b := Button.new()
+			b.flat = true
+			b.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			b.focus_mode = Control.FOCUS_NONE
+			P.place(b, Vector2(16 + i * step, y), Vector2(TILE, TILE))
+			styles_view.add_child(b)
+			b.draw.connect(_draw_tile.bind(b, kind, id))
+			var nm := P.label(styles_view, "HOUSE" if id == "" else str(table[id].name).split(" ")[0].to_upper(), P.FONT_SMALL, P.DIM)
+			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nm.clip_text = true
+			P.place(nm, Vector2(16 + i * step - 4, y + TILE + 2), Vector2(TILE + 8, 9))
+			b.mouse_entered.connect(_style_hover.bind(kind, id))
+			b.pressed.connect(_style_click.bind(kind, id))
+
+
+func _style_hover(kind: String, id: String) -> void:
+	var prof = main.profile
+	var table: Dictionary = Content.CLOTHS if kind == "cloth" else Content.FINISHES
+	if kind == "cloth":
+		preview_cloth = table.get(id, {})
+	else:
+		preview_finish = table.get(id, {})
+	style_preview.queue_redraw()
+	if id == "":
+		detail.text = "House look: each table's own %s." % ("cloth" if kind == "cloth" else "wheel")
+		return
+	var e: Dictionary = table[id]
+	var state: String = "WEARING" if prof.settings.get(kind, "") == id else ("OWNED - click to wear" if prof.is_unlocked(id) else "%d Markers" % e.unlock)
+	detail.text = "%s  [%s]\n%s" % [e.name, state, e.desc]
+
+
+func _style_click(kind: String, id: String) -> void:
+	var prof = main.profile
+	if id != "" and not prof.is_unlocked(id):
+		var cost: int = (Content.CLOTHS if kind == "cloth" else Content.FINISHES)[id].unlock
+		if not prof.buy_unlock(id):
+			detail.text = "Not enough Markers yet: %d more." % (cost - prof.markers)
+			Sfx.play("click")
+			return
+		Sfx.play("unlock")
+		main.fx.burst(main.fx.get_local_mouse_position(), 24, [P.GOLD, P.CREAM], 120.0)
+	else:
+		Sfx.play("click")
+	prof.equip_style(kind, id)
+	main.apply_styles()
+	main.save_profile()
+	refresh()
+	_style_hover(kind, id)
+
+
+## A tile: a square of cloth (its weave and trim) or a little wheel in its finish.
+func _draw_tile(b: Button, kind: String, id: String) -> void:
+	var prof = main.profile
+	var r := Rect2(Vector2.ZERO, b.size)
+	var worn: bool = str(prof.settings.get(kind, "")) == id
+	var owned: bool = id == "" or prof.is_unlocked(id)
+	if kind == "cloth":
+		var cl: Dictionary = Content.CLOTHS.get(id, {"felt": "#0f5233", "trim": "#f2c14e"})
+		_swatch(b, r.grow(-2), cl)
+	else:
+		var fi: Dictionary = Content.FINISHES.get(id, {})
+		_mini_wheel(b, r.get_center(), r.size.x / 2.0 - 3.0, fi)
+	if not owned:
+		b.draw_rect(r.grow(-2), Color(0, 0, 0, 0.45))
+		var cost: int = (Content.CLOTHS if kind == "cloth" else Content.FINISHES)[id].unlock
+		var t := "%dM" % cost
+		var w := P.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		Art.rbox(b, Rect2(r.size.x - w - 4, 0, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
+		b.draw_string(P.font(), Vector2(r.size.x - w - 2, 7), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
+	Art.rbox(b, r, Color(0, 0, 0, 0), P.GOLD if worn else (P.LINE.darkened(0.3) if owned else P.LINE.darkened(0.6)), 3, 2 if worn else 1)
+
+
+func _swatch(ci: CanvasItem, r: Rect2, cl: Dictionary) -> void:
+	var felt := Color(cl.get("felt", "#0f5233"))
+	ci.draw_rect(r, felt)
+	ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), felt.lightened(0.1))
+	var wv: String = cl.get("weave", "plain")
+	if wv != "plain":
+		ci.draw_texture_rect(preload("res://scenes/ui/felt_view.gd")._weave_tile(wv), r.grow(-2), true, Color(felt.lightened(0.5), 0.25))
+	var trim := Color(cl.get("trim", "#f2c14e"), 0.7)
+	ci.draw_rect(Rect2(r.position + Vector2(r.size.x * 0.5, 0), Vector2(1, r.size.y)), trim)
+	ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.5), Vector2(r.size.x, 1)), trim)
+
+
+func _mini_wheel(ci: CanvasItem, c: Vector2, rad: float, fi: Dictionary) -> void:
+	var wood := Color(fi.get("wood", P.WOOD.to_html()))
+	var dark := Color(fi.get("dark", P.WOOD_DARK.to_html()))
+	var tur := Color(fi.get("turret", P.GOLD.to_html()))
+	ci.draw_circle(c, rad + 1, dark, true, -1.0, false)
+	ci.draw_circle(c, rad, wood, true, -1.0, false)
+	for k in range(12):
+		var a0: float = k * TAU / 12.0
+		var col: Color = P.RED if k % 2 == 0 else P.BLACK
+		var pts := PackedVector2Array([c + Vector2(cos(a0), sin(a0)) * rad * 0.55, c + Vector2(cos(a0), sin(a0)) * rad * 0.9,
+			c + Vector2(cos(a0 + TAU / 12.0), sin(a0 + TAU / 12.0)) * rad * 0.9, c + Vector2(cos(a0 + TAU / 12.0), sin(a0 + TAU / 12.0)) * rad * 0.55])
+		ci.draw_colored_polygon(pts, col)
+	ci.draw_circle(c, rad * 0.5, dark, true, -1.0, false)
+	ci.draw_circle(c, rad * 0.4, wood, true, -1.0, false)
+	for k in range(4):
+		var a: float = k * PI / 2.0 + 0.3
+		ci.draw_line(c, c + Vector2(cos(a), sin(a)) * rad * 0.38, tur.darkened(0.2), 1.0)
+	ci.draw_circle(c, 2.0, tur, true, -1.0, false)
+
+
+## The detail panel's preview: a corner of felt under a wheel, in the hovered (or worn) styles.
+func _draw_preview() -> void:
+	var s: Vector2 = style_preview.size
+	_swatch(style_preview, Rect2(Vector2.ZERO, s), preview_cloth if not preview_cloth.is_empty() else {"felt": "#0f5233", "trim": "#f2c14e"})
+	_mini_wheel(style_preview, s / 2.0, s.x * 0.36, preview_finish)
 
 
 func _buy(id: String) -> void:

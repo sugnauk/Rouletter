@@ -189,8 +189,11 @@ func _draw() -> void:
 		draw_set_transform(c * (1.0 - zoom), 0.0, Vector2(zoom, zoom))
 		draw_circle(c, r + 6.0, Color(P.GOLD, 0.18 * (zoom - 1.0) / 0.15), true, -1.0, false)
 	var n: int = board.order.size()
-	draw_circle(c, r + 2.0, P.WOOD_DARK, true, -1.0, false)
-	draw_circle(c, r, P.WOOD, true, -1.0, false)
+	var wood: Color = Color(P.finish.get("wood", P.WOOD.to_html()))   # an equipped finish re-woods the wheel
+	var dark: Color = Color(P.finish.get("dark", P.WOOD_DARK.to_html()))
+	var turret: Color = Color(P.finish.get("turret", P.GOLD.to_html()))
+	draw_circle(c, r + 2.0, dark, true, -1.0, false)
+	draw_circle(c, r, wood, true, -1.0, false)
 	var glow := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 180.0)
 	for i in range(n):
 		var p: int = board.order[i]
@@ -212,13 +215,13 @@ func _draw() -> void:
 		draw_line((c + Vector2(cos(a), sin(a)) * r * 0.56).floor(), (c + Vector2(cos(a), sin(a)) * r * 0.93).floor(), P.LINE.darkened(0.3), 1.0, false)
 	if r >= 70.0:
 		_draw_numbers(c, r)
-	draw_circle(c, r * 0.54, P.WOOD_DARK, true, -1.0, false)
-	draw_circle(c, r * 0.42, P.WOOD, true, -1.0, false)
+	draw_circle(c, r * 0.54, dark, true, -1.0, false)
+	draw_circle(c, r * 0.42, wood, true, -1.0, false)
 	# Turret: spokes that turn with the wheel.
 	for k in range(4):
 		var a := wheel_rot + k * PI / 2.0
-		draw_line(c, (c + Vector2(cos(a), sin(a)) * r * 0.4).floor(), P.GOLD.darkened(0.2), 2.0, false)
-	draw_circle(c, 4.0, P.GOLD, true, -1.0, false)
+		draw_line(c, (c + Vector2(cos(a), sin(a)) * r * 0.4).floor(), turret.darkened(0.2), 2.0, false)
+	draw_circle(c, 4.0, turret, true, -1.0, false)
 	if result != -99:
 		var font := P.title_font()
 		var txt: String = board.label(result)
