@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy",
 	]:
 		Resolver.level_bonus = 0.0
 		call(t)
@@ -903,10 +903,10 @@ func test_trigger_chips() -> void:
 		if t[5] != -99:
 			var q := Resolver.resolve_spin(f, t[5])
 			near(q.take, 0.0, "%s stays quiet on %d" % [t[0], t[5]])
-	var sd = felt("european", [["seedling", "S1", 4]])
+	var sd = felt("european", [["seedling", "S1", 19]])
 	var s1 := Resolver.resolve_spin(sd, 20)
-	check(s1.felt_after.chips[0].value == 5, "Seedling grows on a miss")
-	check(Resolver.resolve_spin(s1.felt_after, 20).felt_after.chips[0].value == 5, "...up to level 5")
+	check(s1.felt_after.chips[0].value == 20, "Seedling grows on a miss")
+	check(Resolver.resolve_spin(s1.felt_after, 20).felt_after.chips[0].value == 20, "...up to level 20")
 	var lv = felt("european", [["odd_fellow", "S10", 3]])
 	near(Resolver.resolve_spin(lv, 3).take, 6.0, "trigger rewards scale with level")
 	check(Content.CHIPS.size() >= 50, "50 chips (%d)" % Content.CHIPS.size())
@@ -1578,7 +1578,7 @@ func test_box_chips() -> void:
 	check(cp.cash == 2 and is_equal_approx(cp.take, 4.0), "Coin Purse: +$1 per level and its odds")
 	var sr := Resolver.resolve_spin(felt("european", [["streak_rider", "ODD", 1]]), 3)
 	check(sr.felt_after.chips[0].value == 2, "Streak Rider grows when its box wins")
-	check(Resolver.resolve_spin(felt("european", [["streak_rider", "ODD", 8]]), 3).felt_after.chips[0].value == 8, "...up to 8")
+	check(Resolver.resolve_spin(felt("european", [["streak_rider", "ODD", 30]]), 3).felt_after.chips[0].value == 30, "...up to 30")
 	check(Resolver.resolve_spin(felt("european", [["streak_rider", "ODD", 1]]), 4).felt_after.chips[0].value == 1, "...not on a loss")
 	var run = new_run()
 	check(run.can_place_chip("box_office", "COL2") and run.can_place_chip("box_office", "DOZ3"), "Box Office on columns and dozens")
@@ -2787,7 +2787,7 @@ func test_chip_descriptions() -> void:
 	d.seventh_heaven = T.call([["seventh_heaven", "S7", 1]], 27) == 4.0
 	d.last_digit = T.call([["last_digit", "S17", 1]], 7) == 4.0 and T.call([["last_digit", "S17", 1]], 27) == 4.0 and T.call([["last_digit", "S17", 1]], 17) == 35.0
 	d.far_side = T.call([["far_side", "S17", 1]], _wheel(B, 17, B.order.size() / 2)) == 10.0
-	d.seedling = G.call([["seedling", "S17", 1]], 5, "seedling") == 1 and G.call([["seedling", "S17", 5]], 5, "seedling") == 0
+	d.seedling = G.call([["seedling", "S17", 1]], 5, "seedling") == 1 and G.call([["seedling", "S17", 20]], 5, "seedling") == 0
 	d.golden_goose = C.call([["golden_goose", "S17", 1]], 17) == 5
 	d.heart_of_gold = T.call([["heart_of_gold", "S17", 1]], 17) == 35.0 + 10.0
 	d.spare_key = C.call([["spare_key", "S17", 1]], 0) == 4
@@ -2800,6 +2800,13 @@ func test_chip_descriptions() -> void:
 	d.block_party = is_equal_approx(T.call([["block_party", "S17", 1], ["perm", "S%d" % _wheel(B, 17, 1), 1]], 17), 35.0 * 1.4)
 	d.true_colours = is_equal_approx(T.call([["true_colours", "S1", 1], ["perm", "S3", 1]], 1), 35.0 * 1.5) and T.call([["true_colours", "S1", 1], ["perm", "S2", 1]], 1) == 35.0
 	d.amplifier = T.call([["amplifier", "DOZ1", 1], ["even_stevens", "RED", 1]], 1) == 2.0 + 1.0 + 4.0 and T.call([["even_stevens", "RED", 1]], 1) == 3.0
+	d.compound = is_equal_approx(T.call([["compound", "S17", 1], ["perm", "S5", 1]], 5), 35.0 * 1.1) and is_equal_approx(T.call([["compound", "S17", 3], ["perm", "S5", 1]], 5), 35.0 * pow(1.1, 3))
+	d.landslide = G.call([["landslide", "S17", 2]], 17, "landslide") == 2 and G.call([["landslide", "S17", 64]], 17, "landslide") == 0 and G.call([["landslide", "S17", 2]], 5, "landslide") == 0
+	d.jackpot_bell = G.call([["jackpot_bell", "S17", 1]], 5, "jackpot_bell") == 1 and is_equal_approx(T.call([["jackpot_bell", "S17", 4]], 17), 140.0 * 2.0) and G.call([["jackpot_bell", "S17", 4]], 17, "jackpot_bell") == -3
+	var wc = felt(E, [["war_chest", "S17", 2], ["perm", "S5", 1]])
+	wc.purse = 30
+	d.war_chest = is_equal_approx(Resolver.resolve_spin(wc, 5).take, 35.0 * 3.0) and T.call([["war_chest", "S17", 1], ["perm", "S5", 1]], 5) == 35.0
+	d.fractal = is_equal_approx(T.call([["fractal", "S17", 1], ["kingmaker", "S17", 1]], 17), 70.0 * 2.25)
 	var missing := Content.CHIPS.keys().filter(func(k): return not d.has(k))
 	check(missing.is_empty(), "every chip has a behaviour check %s" % [missing])
 	for k in d:
@@ -3195,5 +3202,22 @@ func test_level_depth() -> void:
 	var one: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 1]]), 5).take
 	var three: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 3]]), 5).take
 	near(one, 35.0, "a level 1 chip pays plain odds")
-	near(three, 105.0 * (1.0 + 2.0 * Content.LEVEL_BONUS), "a level 3 chip pays its depth bonus")
+	near(three, 105.0 * pow(1.0 + Content.LEVEL_BONUS, 2), "a level 3 chip pays its compounding depth bonus")
+	var ten: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 10]]), 5).take
+	near(ten, 350.0 * pow(1.0 + Content.LEVEL_BONUS, 9), "a level 10 chip compounds (x7.45)", 1e-3)
 	Resolver.level_bonus = 0.0
+
+
+func test_scaling_economy() -> void:
+	var r = new_run()
+	r.felt.add_chip("compound", "S17", 1)
+	r.night = 2
+	r.table_idx = 0
+	r._start_table()
+	var cash0: int = r.cash
+	r.table.take = r.table.target
+	r.place_bet("S17", 1)
+	r.spin(17)
+	var ci = r.felt.perm_chips().filter(func(c): return c.kind == "compound")
+	check(not ci.is_empty() and ci[0].value == 2, "Compound Interest grows a level per table cleared")
+	check(r.cash - cash0 >= Content.CLEAR_CASH[0] + 2 * Content.CLEAR_CASH_STEP, "table pay keeps pace with the night")

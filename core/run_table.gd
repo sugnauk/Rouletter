@@ -884,6 +884,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 				last_bets[c.bet] = last_bets.get(c.bet, 0) + c.value
 	felt.final_spin = table.spins_left <= 1
 	felt.spin_no = table.spins_used + 1
+	felt.purse = cash
 	felt.extra_ball = table.spins_used >= table.get("base_spins", 99)
 	var keys := {}
 	for c in felt.chips:
@@ -1047,8 +1048,9 @@ func _clear_table() -> void:
 	var comps := mini(cash / Content.COMPS_PER, Content.COMPS_MAX)
 	# Cleared with balls to spare: the balls-left cash becomes one option of a bonus pick.
 	var pick: bool = table.spins_left >= Content.EARLY_CLEAR_SPINS
-	var reward: int = Content.CLEAR_CASH[table_idx] + (0 if pick else table.spins_left * Content.CASH_PER_SPIN_LEFT) + comps
-	log_cash("Base pay", Content.CLEAR_CASH[table_idx])
+	var base_pay: int = Content.CLEAR_CASH[table_idx] + night * Content.CLEAR_CASH_STEP   # pay keeps pace with prices
+	var reward: int = base_pay + (0 if pick else table.spins_left * Content.CASH_PER_SPIN_LEFT) + comps
+	log_cash("Base pay", base_pay)
 	if not pick:
 		log_cash("Balls left", table.spins_left * Content.CASH_PER_SPIN_LEFT)
 	log_cash("Interest", comps)   # +$1 per $5 held, up to $5: a reason to save
@@ -1084,6 +1086,9 @@ func _clear_table() -> void:
 		log_cash("Side jobs" if x[0] in Content.OBJECTIVES.values().map(func(o): return o.name.to_upper()) else x[0].capitalize(), x[1])
 	cash += reward
 	note_table("cleared", t)
+	for ci in felt.perm_chips():   # Compound Interest: a level for every table cleared
+		if ci.kind == "compound":
+			ci.value += ci.copies
 	overflow += maxi(0, int(t - table.target))
 	total_take += t
 	felt.clear_bets()
@@ -1104,7 +1109,7 @@ func _clear_table() -> void:
 		table_idx = 0
 	else:
 		table_idx += 1
-	message = "Paid! +$%d (%d base, %d spins left, %d interest)." % [reward, Content.CLEAR_CASH[info.table], info.spins_left, comps]
+	message = "Paid! +$%d (%d base, %d spins left, %d interest)." % [reward, Content.CLEAR_CASH[info.table] + info.night * Content.CLEAR_CASH_STEP, info.spins_left, comps]
 	_open_shop(info)
 	table_cleared.emit(info)
 

@@ -3,6 +3,20 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.4
+- **Builds scale all run long, so the best ones reach the millions.**
+  - **Pay keeps pace with prices.** Clearing a table now pays $1 more for each night after the first (Cage prices already rise $2 a night), so you can still afford to grow your build on the later nights. Night 1 is unchanged.
+  - **Levels compound.** Each level past the first multiplies a chip's payout by 1.25 again (was +25% each, added up). Levels 2 and 3 feel the same as before; a level 10 chip now pays x7.5 its normal rate instead of x3.25, and a level 15 chip x28.
+  - **Growing chips grow further.** Streak Rider now grows up to level 30 (was 8), Seedling up to 20 (was 5).
+- **Five new scaling chips**, small when you buy them and big if you keep them all run (they're in the Almanac under SCALING CHIPS):
+  - **Compound Interest** (legendary): any win multiplies the spin x1.1 per level, and it gains a level every table you clear.
+  - **Landslide** (rare): every hit doubles its level, up to 64.
+  - **Jackpot Bell** (legendary): grows a level every miss; when it hits, the spin is x(1 + level/4), then it resets.
+  - **War Chest** (rare): any win multiplies the spin by 1 + (your cash / 30) per level. Saving pays.
+  - **Fractal** (legendary): when it hits, your Kingmaker, Ace, Crown and Compound Interest count one level higher that spin.
+- **New Feat: Millionaire.** Score 1,000,000 Take in a single spin.
+- Big totals read as K / M / B everywhere: the end screen, losses in the count, and the spin preview.
+
 ## 0.1.3
 - (Testing tool) The balance sim has a `playon` mode: runs keep going past the marker until a table is lost, and it reports how many nights builds last, their biggest spin and their biggest table Take.
 

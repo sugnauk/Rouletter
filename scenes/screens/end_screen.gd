@@ -159,7 +159,7 @@ func refresh() -> void:
 		var bets := []
 		for b in ll.layout:
 			bets.append("%s x%d" % [_bet_label(b[0]), b[1]])
-		msg_lbl.text += "  Short by %d Take (%d of %d).  Your layout: %s." % [ll.short, ll.take, ll.target, ", ".join(bets) if not bets.is_empty() else "no bets"]
+		msg_lbl.text += "  Short by %d Take (%d of %d).  Your layout: %s." % [P.num(ll.short), P.num(ll.take), P.num(ll.target), ", ".join(bets) if not bets.is_empty() else "no bets"]
 	felt_view.run = main.run
 	felt_view.layout()
 	felt_view.queue_redraw()
@@ -178,7 +178,7 @@ func refresh() -> void:
 	vals = [
 		main.run.felt.board.def.name,
 		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else ("%d  (paid off on %d)" % [s.get("nights", 0), main.run.paid_off_night + 1] if main.run.paid_off() else "%d / %d" % [s.get("nights", 0), main.run.nights_total()]),
-		str(int(s.get("take", 0.0))),
+		P.num(s.get("take", 0.0)),
 		"+" + P.num(s.get("best_spin", 0.0)),
 		_star_text(),
 		"$%s of $%s" % [P.money(s.get("paid", 0)), P.money(s.get("marker", 0))],
@@ -204,7 +204,7 @@ func _show_values() -> void:
 	var s: Dictionary = main.last_summary
 	var shown := vals.duplicate()
 	if count_k < 1.0 and shown.size() > 8:
-		shown[2] = str(int(float(s.get("take", 0.0)) * count_k))
+		shown[2] = P.num(float(s.get("take", 0.0)) * count_k)
 		var mk: int = s.get("markers", 0) + _feat_markers(s.get("feats", []))
 		shown[8] = "%d" % int(round(mk * count_k))
 	values_lbl.text = "\n".join(shown)

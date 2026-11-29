@@ -53,6 +53,7 @@ const FEATS := {
 	# Builds: how you won, not just that you did.
 	"lean_build": {"name": "Travelling Light", "desc": "Win a run with 3 or fewer kinds of permanent chip.", "reward": 3, "on": "end"},
 	"monster_spin": {"name": "Monster Spin", "desc": "Score 10,000 or more Take in a single spin.", "reward": 3, "on": "spin"},
+	"millionaire": {"name": "Millionaire", "desc": "Score 1,000,000 or more Take in a single spin.", "reward": 5, "on": "spin"},
 	"tall_order": {"name": "Tall Order", "desc": "Raise one permanent chip to level 10.", "reward": 2, "on": "clear"},
 	"one_colour": {"name": "Monochrome", "desc": "Win a run with every number chip on one colour.", "reward": 2, "on": "end"},
 	"stack_of_five": {"name": "Five High", "desc": "Score a spin with five or more multipliers.", "reward": 3, "on": "spin"},
@@ -153,6 +154,8 @@ static func _met(id: String, f: Dictionary, ctx: Dictionary) -> bool:
 			return ctx.won and kinds.size() <= 3
 		"monster_spin":
 			return ctx.res.take >= 10000.0
+		"millionaire":
+			return ctx.res.take >= 1000000.0
 		"tall_order":
 			return run.felt.perm_chips().any(func(c): return c.value >= 10)
 		"one_colour":

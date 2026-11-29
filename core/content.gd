@@ -30,6 +30,7 @@ const UPSTAIRS_SPINS := 7               ## Act II tables (the floor above) and e
 const START_STACK := 25                 ## betting chips handed out at each table
 const START_CASH := 4
 const CLEAR_CASH := [3, 4, 6]            ## base cash for clearing each table type
+const CLEAR_CASH_STEP := 1               ## ...plus this much per night after the first, so pay keeps pace with prices
 const CASH_PER_SPIN_LEFT := 1
 const COMPS_PER := 5                     ## +$1 per $5 held when a table clears...
 const COMPS_MAX := 5                     ## ...up to $5
@@ -226,6 +227,10 @@ const SIGNATURE_RANGE := 3
 const SIGNATURE_BONUS := 0.5
 const ZERO_TAX := 0.10
 const BRIDGE_PER_NUMBER := 1.0            ## Bridge: +Take per number its bet covers
+const COMPOUND_MULT := 1.1               ## Compound Interest: any win x1.1 per level
+const LANDSLIDE_CAP := 64
+const BELL_STEP := 0.25                  ## Jackpot Bell: x(1 + 0.25 per level) when it rings
+const WAR_CHEST_PER := 30.0              ## War Chest: x(1 + cash/30) per level
 const KINGMAKER_MULT := 1.5               ## Kingmaker: the spin's Take x1.5 when it hits, x1.5 more per level
 const ACE_MULT := 2.0                     ## Ace of Spades: x2 when it hits...
 const ACE_PER_LEVEL := 1.75               ## ...and x1.75 more per level
@@ -348,8 +353,8 @@ const CHIPS := {
 	"coin_purse": {"name": "Coin Purse", "desc": "Its box wins: +$1.", "per": "level",
 		"price": 4, "tier": 0, "box_only": true, "trigger": {"on": "hit", "cash": 1},
 		"note": "Small change from the outside boxes, every time they come in."},
-	"streak_rider": {"name": "Streak Rider", "desc": "Its box wins: grows a level (up to 8).", "more": "Up to 8 levels per chip stacked.",
-		"price": 5, "tier": 0, "even_only": true, "trigger": {"on": "hit", "grow": 1, "cap": 8},
+	"streak_rider": {"name": "Streak Rider", "desc": "Its box wins: grows a level (up to 30).", "more": "Up to 30 levels per chip stacked.",
+		"price": 5, "tier": 0, "even_only": true, "trigger": {"on": "hit", "grow": 1, "cap": 30},
 		"note": "Rides a colour or a parity streak, the run gamblers swear by at the wheel."},
 	"odds_maker": {"name": "Odds Maker", "desc": "Bets on its box pay +0.25x per level.", "per": "level",
 		"more": "Your betting chips there too: at level 4, red pays 2 to 1.",
@@ -422,8 +427,8 @@ const CHIPS := {
 	"far_side": {"name": "Far Side", "desc": "Ball lands opposite it on the wheel: +10 Take.", "per": "level",
 		"price": 6, "tier": 2, "trigger": {"on": "opposite", "take": 10.0},
 		"note": "Bets on the pocket opposite on the wheel, the farthest one."},
-	"seedling": {"name": "Seedling", "desc": "Grows a level each miss (up to 5).", "per": "stack",
-		"price": 5, "tier": 0, "trigger": {"on": "miss", "grow": 1, "cap": 5},
+	"seedling": {"name": "Seedling", "desc": "Grows a level each miss (up to 20).", "per": "stack",
+		"price": 5, "tier": 0, "trigger": {"on": "miss", "grow": 1, "cap": 20},
 		"note": "Plant it early; it pays later."},
 	"golden_goose": {"name": "Golden Goose", "desc": "Hit: +$5.", "per": "level",
 		"price": 7, "tier": 0, "trigger": {"on": "hit", "cash": 5},
@@ -455,6 +460,24 @@ const CHIPS := {
 	"amplifier": {"name": "Amplifier", "desc": "Your other box chips pay their bonuses double.", "per": "stack",
 		"more": "Bonuses and cash from chips on columns, dozens and even-money boxes, Hedge included.",
 		"price": 6, "tier": 0, "box_only": true, "note": "Turns up the volume on the outside boxes."},
+	"compound": {"name": "Compound Interest", "desc": "Any win: spin x1.1 per level. +1 level per table cleared.", "per": "stack",
+		"more": "Levels compound: 12 tables in, it's x3.1; 24 in, x9.8.",
+		"price": 7, "tier": 1,
+		"note": "The house's own trick, turned round: money that makes money."},
+	"landslide": {"name": "Landslide", "desc": "Hit: its level doubles (up to 64).", "per": "stack",
+		"price": 6, "tier": 0,
+		"note": "One pebble, then the whole mountainside."},
+	"jackpot_bell": {"name": "Jackpot Bell", "desc": "Grows each miss. Hit: spin x(1 + level/4), resets.", "per": "stack",
+		"price": 7, "tier": 1,
+		"note": "The longer it stays quiet, the louder it rings."},
+	"war_chest": {"name": "War Chest", "desc": "Any win: spin x(1 + your cash/30) per level.", "per": "level",
+		"more": "Counts the cash you hold as the ball is thrown.",
+		"price": 6, "tier": 0,
+		"note": "Money in the pocket makes a player bold."},
+	"fractal": {"name": "Fractal", "desc": "Hit: your multiplier chips count +1 level this spin.", "per": "stack",
+		"more": "Lifts Kingmaker, Ace, Crown and Compound Interest.",
+		"price": 8, "tier": 2,
+		"note": "A pattern inside the pattern."},
 	"kingmaker": {"name": "Kingmaker", "desc": "Hit: the whole spin's Take x1.5 per level.", "more": "Levels compound: level 4 is x1.5^4 = x5.1.",
 		"price": 7, "tier": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
@@ -471,7 +494,8 @@ const RARITY := {
 	"ivory_tower": "legendary", "standing_ovation": "legendary", "house_odds": "legendary",
 	"keystone": "rare", "tall_stack": "rare", "wind_up": "rare", "high_rise": "rare", "encore": "rare", "second_wind": "rare",
 	"zero_tolerance": "rare", "double_down": "rare", "patron": "rare", "late_bloomer": "rare", "veterans": "legendary",
-	"jar": "rare", "wheel_spoke": "rare", "echo": "legendary", "ace": "legendary", "green_thumb": "rare",
+	"jar": "rare", "wheel_spoke": "rare", "echo": "legendary", "ace": "legendary",
+	"compound": "legendary", "landslide": "rare", "jackpot_bell": "legendary", "war_chest": "rare", "fractal": "legendary", "green_thumb": "rare",
 	"diamond": "rare", "magnetized": "rare", "twin_square": "rare", "spoke": "rare", "repeat_box": "rare", "lucky_colour": "rare",
 	"mirror": "rare", "kingmaker": "legendary", "snowball": "rare", "crown": "legendary", "sentinel": "rare",
 	"sweet_spot": "rare", "silk": "rare", "last_call": "rare", "insurance": "rare", "high_society": "rare",
@@ -501,8 +525,8 @@ const PORCH_SHARE := 0.5
 const BLACK_CAT_BONUS := 2.0
 const RAINY_DAY_CASH := 2
 const CROWD_STEP := 0.05
-## Each level past the first multiplies a permanent chip's payout by this much more (level 3 = x1.5).
-const LEVEL_BONUS := 0.25
+## Each level past the first multiplies a permanent chip's payout by this much again (level 3 = x1.56).
+const LEVEL_BONUS := 0.25   ## compounding: level n pays x1.25^(n-1) on top of its linear step
 const SKIM_CUT := 0.15
 const OROS_COIN_TAKE := 10.0
 const OROS_COIN_MULT := 2.0   ## ...and then the zero's spin doubles (a flat +10 was worth less than a $5 chip on 0)
@@ -553,6 +577,8 @@ const HIGH_RISE_LEVEL := 5
 ## Build families, for "works with your ..." hints in the Cage.
 const TAGS := {
 	"perm": ["numbers"], "magnet": ["numbers"], "mirror": ["numbers"], "kingmaker": ["numbers", "multiplier"],
+	"compound": ["multiplier", "grow"], "landslide": ["numbers", "grow"], "jackpot_bell": ["multiplier", "grow"],
+	"war_chest": ["multiplier", "cash"], "fractal": ["multiplier"],
 	"gilded": ["numbers"], "double_felt": ["numbers"], "link": ["numbers", "neighbours"], "thirteen": ["numbers"],
 	"sevens": ["numbers"], "ledger": ["numbers", "neighbours"], "collector": ["numbers"], "compounding": ["numbers"],
 	"bridge": ["inside"], "cornerstone": ["inside"], "split_decision": ["inside"],
@@ -711,6 +737,7 @@ const ALMANAC := [
 	["SCORING CHIPS", "CHIPS", ["perm", "magnet", "mirror", "porch_light", "black_cat", "red_herring", "street_light", "wheel_spoke", "hedge", "croupier", "collector", "ledger"]],
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
+	["SCALING CHIPS", "CHIPS", ["compound", "landslide", "jackpot_bell", "war_chest", "fractal"]],
 	["CHAIN CHIPS", "CHIPS", ["conductor", "relay", "fuse", "spotlight", "crescendo", "block_party", "true_colours", "amplifier"]],
 	["ZERO CHIPS", "CHIPS", ["wildcard_zero", "sentinel", "green_thumb"]],
 	["PATTERN CHIPS", "CHIPS", ["odd_fellow", "even_keel", "low_roller", "penthouse", "prime_time", "square_deal", "teen_idol", "fibonacci", "nickel", "seventh_heaven", "last_digit"]],
@@ -780,6 +807,8 @@ const PAIRS := {
 	"fuse": ["echo", "ledger"], "spotlight": ["keystone", "heart_of_gold"], "crescendo": ["night_owl", "odd_fellow"],
 	"block_party": ["clover", "porch_light"], "true_colours": ["red_herring", "black_cat"], "amplifier": ["box_office", "hedge"],
 	"kingmaker": ["conductor", "magnet"],
+	"compound": ["kingmaker", "fractal"], "landslide": ["snowball", "echo"], "jackpot_bell": ["seedling", "jar"],
+	"war_chest": ["piggy_bank", "golden_goose"], "fractal": ["kingmaker", "ace"],
 }
 
 

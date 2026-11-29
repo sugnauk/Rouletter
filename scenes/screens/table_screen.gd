@@ -494,7 +494,7 @@ func _on_hover(k: String) -> void:
 			for fk in f.keys:
 				felt_view.preview[fk] = P.GOLD
 			if f.take > 0.0 or f.cash > 0:
-				txt += "   |   if %s hits: +%d Take%s" % [B.label(Board.straight_number(k)), int(f.take), ("  +$%d" % f.cash) if f.cash > 0 else ""]
+				txt += "   |   if %s hits: +%s Take%s" % [B.label(Board.straight_number(k)), P.num(f.take), ("  +$%d" % f.cash) if f.cash > 0 else ""]
 	_status(txt)
 	felt_view.queue_redraw()
 
