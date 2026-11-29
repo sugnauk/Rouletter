@@ -31,7 +31,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "big_text": false}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -43,6 +43,7 @@ const SPEEDS := [
 const FIT_MIN := 0.7
 const FIT_STEP := 0.05
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
+var big_text_saved := false   ## has the player ever chosen a text size? (phones start on Large)
 var save_path: String = DEFAULT_PATH
 
 
@@ -256,6 +257,7 @@ func from_dict(d_in: Dictionary) -> void:
 	act2_wins = int(d.get("act2_wins", 0))
 	settings = DEFAULT_SETTINGS.duplicate()
 	var saved: Dictionary = d.get("settings", {})
+	big_text_saved = saved.has("big_text")
 	for k in saved:
 		if settings.has(k):
 			if DEFAULT_SETTINGS[k] is bool:

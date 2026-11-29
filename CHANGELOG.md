@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.83
+- **Large text for reading.** A new first option, **Text size: NORMAL / LARGE**, doubles the reading text to 16px, the next size the pixel font stays crisp at. Phones start on LARGE; desktops on NORMAL. Either can switch it any time.
+  - **Story:** the dialogue box grows taller, and a long line shows a page at a time ("more >").
+  - **Options:** taller rows and a bigger explanation panel. The list scrolls when it runs out of room. Tapping an option also shows what it does, since phones can't hover.
+  - **Casebook:** the Story and How to Play lists, and the page you're reading, use the large text. Long pages scroll.
+  - The table, felt and Cage keep their sizes, so play layouts don't change.
+- "Colour-blind marks" is now "Colour-blind aid".
+
 ## 0.0.82
 - **No more felt limit.** Put as many different permanent chips on the felt as you like. The 6-chip cap (7 in Act II) is gone, along with the "felt is full" refusals and the FELT n/6 counter on the rack. Stacking a chip on its twin still levels it.
 - The free pick offers any chip again, not just ones you own.

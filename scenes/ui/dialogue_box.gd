@@ -16,6 +16,9 @@ var text_lbl: Label
 var hint: Label
 var skip_btn: Button      ## shown while the guided first run is talking (main.tutorial)
 var on_skip: Callable
+var page := 0             ## which page of a long line is showing
+var pages: Array = [""]   ## the line, split to fit the box
+var page_lines := 3       ## lines that fit in the text box
 
 
 func _ready() -> void:
@@ -63,14 +66,26 @@ func _ready() -> void:
 	relayout()
 
 
-## Sit along the bottom of the play area, whichever way up the screen is.
+## Sit along the bottom of the play area, whichever way up the screen is. Large text (Options)
+## makes the box taller and the words 16px; a line too long for it shows a page at a time.
 func relayout() -> void:
 	var tall: bool = P.portrait
-	var ph: float = 116.0 if tall else 84.0
+	var big: bool = P.big_text
+	var fs: int = P.read_size()
+	var ph: float = (200.0 if big else 116.0) if tall else (130.0 if big else 84.0)
 	P.place(panel, Vector2(8 if tall else 12, P.H - ph - 10), Vector2(P.W - (16 if tall else 24), ph))
-	P.place(text_lbl, Vector2(82, 22), Vector2(panel.size.x - 94, ph - 34))
-	P.place(hint, Vector2(panel.size.x - 160, ph - 16), Vector2(152, 10))
+	name_lbl.add_theme_font_size_override("font_size", fs)
+	text_lbl.add_theme_font_size_override("font_size", fs)
+	var top: float = 30.0 if big else 22.0
+	var th: float = ph - top - 16.0
+	P.place(name_lbl, Vector2(82, 6))
+	P.place(text_lbl, Vector2(82, top), Vector2(panel.size.x - 94, th))
+	var lh: float = P.font().get_height(fs) + text_lbl.get_theme_constant("line_spacing")
+	page_lines = maxi(1, int(th / lh))
+	P.place(hint, Vector2(panel.size.x - 160, ph - 14), Vector2(152, 10))
 	P.place(skip_btn, Vector2(panel.size.x - 96, 4), Vector2(88, 14))
+	if visible and not lines.is_empty():
+		_paginate()
 
 
 func say(new_lines: Array, done: Callable = Callable()) -> void:
@@ -91,12 +106,41 @@ func is_open() -> bool:
 
 
 func _show_line() -> void:
-	shown = 0.0
-	var l: Dictionary = lines[idx]
-	name_lbl.text = l.speaker
-	text_lbl.text = l.text
-	text_lbl.visible_characters = 0
+	page = 0
+	name_lbl.text = lines[idx].speaker
+	_paginate()
 	portrait.queue_redraw()
+
+
+## Split the line into pages that fit the box (one page when it fits) and show the current one.
+func _paginate() -> void:
+	var font: Font = text_lbl.get_theme_font("font")
+	var fs: int = text_lbl.get_theme_font_size("font_size")
+	pages = split_pages(str(lines[idx].text), font, fs, text_lbl.size.x - 4.0, page_lines)
+	page = mini(page, pages.size() - 1)
+	text_lbl.text = pages[page]
+	shown = 0.0
+	text_lbl.visible_characters = 0
+	hint.text = "more  >" if page + 1 < pages.size() else "click / space"
+
+
+## Word-wrap `text` at `width` and group the wrapped lines `per` to a page.
+static func split_pages(text: String, font: Font, fs: int, width: float, per: int) -> Array:
+	var wrapped: Array = []
+	for para in text.split("\n"):
+		var cur := ""
+		for wd in para.split(" "):
+			var trial: String = wd if cur == "" else cur + " " + wd
+			if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+				wrapped.append(cur)
+				cur = wd
+			else:
+				cur = trial
+		wrapped.append(cur)
+	var out: Array = []
+	for k in range(0, wrapped.size(), maxi(1, per)):
+		out.append(" ".join(wrapped.slice(k, k + per)))
+	return out if not out.is_empty() else [""]
 
 
 func _process(delta: float) -> void:
@@ -122,6 +166,10 @@ func advance() -> void:
 	if shown < text_lbl.text.length():
 		shown = 9999.0
 		text_lbl.visible_characters = -1
+		return
+	if page + 1 < pages.size():
+		page += 1
+		_paginate()
 		return
 	idx += 1
 	if idx >= lines.size():

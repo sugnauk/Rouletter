@@ -39,6 +39,7 @@ var list: VBoxContainer
 var scroll: ScrollContainer
 var detail_title: Label
 var detail: Label
+var dscroll: ScrollContainer   ## long pages scroll (Large text especially)
 var action_btn
 var list_w := LIST_W
 var panel: Panel
@@ -74,41 +75,67 @@ func setup() -> void:
 	detail_title = P.label(panel, "", P.FONT, P.GOLD)
 	detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	P.place(detail_title, Vector2(8, 6), Vector2(212, 24))
-	detail = P.label(panel, "", P.FONT_SMALL, P.CREAM)
+	dscroll = ScrollContainer.new()
+	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	P.place(dscroll, Vector2(8, 30), Vector2(212, 206))
+	panel.add_child(dscroll)
+	detail = P.label(dscroll, "", P.FONT_SMALL, P.CREAM)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	P.place(detail, Vector2(8, 30), Vector2(212, 206))
+	detail.custom_minimum_size = Vector2(200, 0)
 	action_btn = P.button(panel, "", func():
 		if _action.is_valid():
 			_action.call(), Vector2(212, 20), P.FONT_SMALL)
 	P.place(action_btn, Vector2(8, 244))
 	back_btn = P.button(self, "Back", func(): main.show_screen("title"), Vector2(80, 22))
 	P.place(back_btn, Vector2(16, 326))
+	relayout(P.portrait)
 
 
 ## Portrait: the tabs under the title, the list on top and the detail panel under it.
 func relayout(tall: bool) -> void:
-	list_w = 328.0 if tall else LIST_W
+	var big: bool = P.big_text
+	list_w = 328.0 if tall else (272.0 if big else LIST_W)
 	var x := 16.0 if tall else 216.0
 	for t in TABS:
 		var w: float = 78.0 if tall else (96.0 if t[0] != "guide" else 104.0)
 		P.place(tab_btns[t[0]], Vector2(x, 28 if tall else 6), Vector2(w, 16))
 		x += w + 4
 	P.place(summary_lbl, Vector2(16, 50) if tall else Vector2(16, 30))
-	P.place(scroll, Vector2(16, 64) if tall else Vector2(16, 46), Vector2(list_w, 290) if tall else Vector2(list_w, 272))
+	var lh: float = (220.0 if big else 290.0) if tall else 272.0
+	P.place(scroll, Vector2(16, 64) if tall else Vector2(16, 46), Vector2(list_w, lh))
 	list.custom_minimum_size.x = list_w - 12
-	P.place(panel, Vector2(16, 360) if tall else Vector2(396, 46), Vector2(328, 244) if tall else Vector2(228, 272))
+	var px: float = 16.0 + list_w + 8.0
+	if tall:
+		P.place(panel, Vector2(16, 64 + lh + 6), Vector2(328, 604 - (64 + lh + 6)))
+	else:
+		P.place(panel, Vector2(px, 46), Vector2(640 - 16 - px, 272))
 	var iw: float = panel.size.x - 16
-	P.place(detail_title, Vector2(8, 6), Vector2(iw, 24))
-	P.place(detail, Vector2(8, 30), Vector2(iw, 180 if tall else 206))
-	P.place(action_btn, Vector2(8, 216 if tall else 244), Vector2(iw, 20))
+	var fs: int = P.read_size()
+	detail_title.add_theme_font_size_override("font_size", fs)
+	detail.add_theme_font_size_override("font_size", fs)
+	var tt: float = 40.0 if big else 24.0
+	P.place(detail_title, Vector2(8, 6), Vector2(iw, tt))
+	var ab: float = panel.size.y - 28.0
+	P.place(dscroll, Vector2(8, 6 + tt), Vector2(iw, ab - 4 - (6 + tt)))
+	detail.custom_minimum_size = Vector2(iw - 12, 0)
+	P.place(action_btn, Vector2(8, ab), Vector2(iw, 20))
 	P.place(back_btn, Vector2(16, 612) if tall else Vector2(16, 326))
 	if main != null and visible:
 		refresh()
 
 
+## Rows on the reading tabs (Story, How to Play): the read size, taller at Large text.
+func _read_row(b: Button) -> void:
+	b.add_theme_font_size_override("font_size", P.read_size())
+	b.clip_text = true   # a long title stays inside the list
+	if P.big_text:
+		b.custom_minimum_size.y = 28
+
+
 func _show(title: String, body: String, action_text: String = "", action: Callable = Callable()) -> void:
 	detail_title.text = title
 	detail.text = body
+	dscroll.scroll_vertical = 0
 	_action = action
 	action_btn.text = action_text
 	action_btn.visible = action_text != ""
@@ -240,6 +267,7 @@ func _story() -> void:
 			var known: bool = sc.id in seen
 			var b := P.button(list, sc.title if known else "? ? ?", func(): _play(sc.lines), Vector2(list_w - 12, 18), P.FONT_SMALL)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			_read_row(b)
 			b.disabled = not known
 			if known:
 				b.mouse_entered.connect(func():
@@ -255,6 +283,7 @@ func _guide() -> void:
 		var g: Array = GUIDE[i]
 		var b := P.button(list, "%d.  %s" % [i + 1, g[0].to_upper()], func(): _guide_page(g), Vector2(list_w - 12, 20), P.FONT_SMALL)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_read_row(b)
 		b.mouse_entered.connect(func(): _guide_page(g))
 	var rb := P.button(list, "REPLAY THE GUIDED FIRST RUN", func():
 		while "tutorial_done" in main.profile.seen_beats:
@@ -264,6 +293,7 @@ func _guide() -> void:
 		_show("GUIDED FIRST RUN", "Done: your next run on the European wheel will be guided again, step by step. You can skip it from any of Rosa's lines."),
 		Vector2(list_w - 12, 20), P.FONT_SMALL)
 	rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_read_row(rb)
 	summary_lbl.text = "HOW TO PLAY  -  short pages on every part of the game. Rosa can talk you through any of them again."
 	_guide_page(GUIDE[0])
 

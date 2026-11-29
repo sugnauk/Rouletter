@@ -67,6 +67,11 @@ func _ready() -> void:
 	else:
 		run = RunState.new()
 		profile = Profile.new()
+	# Phones start on Large text, once; after that it's the player's choice.
+	if not profile.big_text_saved and DisplayServer.is_touchscreen_available():
+		profile.settings.big_text = true
+		profile.big_text_saved = true
+	P.big_text = bool(profile.settings.get("big_text", false))
 	backdrop = Backdrop.new()
 	add_child(backdrop)
 	home_scene = TableScene.new()
@@ -719,6 +724,13 @@ func _apply_motion() -> void:
 
 func set_option(key: String, value) -> void:
 	profile.settings[key] = value
+	if key == "big_text":
+		profile.big_text_saved = true
+		P.big_text = bool(value)
+		for k in screens:
+			if screens[k].has_method("relayout"):
+				screens[k].relayout(P.portrait)
+		dialogue.relayout()
 	_apply_motion()
 	crt.visible = profile.settings.crt
 	_recenter()

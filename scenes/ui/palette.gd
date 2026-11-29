@@ -71,6 +71,13 @@ const FONT_SMALL := 8
 const FONT := 8
 const FONT_BIG := 16
 const FONT_HUGE := 24
+## Options > Text size: LARGE doubles the reading text (story, Options, the Casebook's pages) to
+## 16px, the next size this pixel font stays crisp at. Main sets it.
+static var big_text := false
+
+
+static func read_size() -> int:
+	return 16 if big_text else FONT
 
 static var _font: FontFile
 static var _title_font: FontFile

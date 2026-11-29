@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2882,3 +2882,33 @@ func test_wheel_colours() -> void:
 	check(Resolver.resolve_spin(her, red_n).events.any(func(e): return e.get("label", "") == "red herring"), "Red Herring pays on red")
 	# Old saves: a Mini chip on DOZ3 still has a home.
 	check(m.has_bet("DOZ3"), "mini DOZ3 still exists for old saves")
+
+
+func test_big_text() -> void:
+	var pr = Profile.new()
+	check(pr.settings.big_text == false, "Text size starts NORMAL")
+	pr.from_dict({"settings": {"crt": false}})
+	check(not pr.big_text_saved and not pr.settings.big_text, "an old profile hasn't chosen a text size (a phone will start it LARGE)")
+	pr.settings.big_text = true
+	var pr2 = Profile.new()
+	pr2.from_dict(pr.to_dict())
+	check(pr2.big_text_saved and pr2.settings.big_text, "Text size round-trips")
+	var DB := preload("res://scenes/ui/dialogue_box.gd")
+	var font: Font = preload("res://scenes/ui/palette.gd").font()
+	var text := "Mr. Vance leans over the rail and smiles like a man who has never once lost a bet he cared about, and tonight he cares about yours."
+	var one: Array = DB.split_pages("Short line.", font, 16, 260.0, 3)
+	check(one == ["Short line."], "a short line is one page")
+	var many: Array = DB.split_pages(text, font, 16, 260.0, 3)
+	check(many.size() >= 2, "a long line at 16px splits into pages (%d)" % many.size())
+	check(" ".join(many) == text, "...and no words are lost")
+	for pg in many:
+		var lines := 0
+		var cur := ""
+		for w in pg.split(" "):
+			var t: String = w if cur == "" else cur + " " + w
+			if cur != "" and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > 260.0:
+				lines += 1
+				cur = w
+			else:
+				cur = t
+		check(lines + 1 <= 3, "each page fits 3 lines")

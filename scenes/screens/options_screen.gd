@@ -5,7 +5,7 @@ const P := preload("res://scenes/ui/palette.gd")
 
 const ITEMS := [
 	["crt", "CRT filter", "Scanlines and a soft vignette over the whole screen (F2 toggles it anywhere)."],
-	["cb_marks", "Colour-blind marks", "A small cross on every red square of the felt, so red and black don't rely on colour alone."],
+	["cb_marks", "Colour-blind aid", "A small cross on every red square of the felt, so red and black don't rely on colour alone."],
 	["cards", "Loading cards", "The themed cards between screens. Off switches screens instantly."],
 	["shake", "Screen shake", "Shake on big wins and busts."],
 	["big_fx", "Big moments", "FULL: a throw that could pay the table leans in (the wheel grows, the room dims, a heartbeat), chips rain and rakes sweep, streaks warm the room. REDUCED keeps the count and the sounds, without the lean, the dimming or the slow motion."],
@@ -15,87 +15,118 @@ const ITEMS := [
 	["zoom_felt", "Tap-to-zoom felt", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens."],
 ]
 
+const TEXT_ITEM := ["big_text", "Text size", "LARGE makes the story, Options and the Casebook's pages twice the size. Phones start on LARGE."]
+
 var main
 var buttons: Dictionary = {}
+var rows: Array = []          ## each row's buttons, resized by relayout
+var scroll: ScrollContainer
+var list: VBoxContainer
 var detail: Label
 var reset_btn: Button
 var reset_confirm := false
 var fit_lbl: Button
 var panel: Panel
 var keys_lbl: Label
-var keys_y := 0
 var back_btn
 var credits_btn
 
 
 func setup() -> void:
 	P.place(P.label(self, "OPTIONS", P.FONT_BIG, P.GOLD), Vector2(16, 8))
-	var y := 46
-	for it in ITEMS:
-		var b := P.button(self, "", _toggle.bind(it[0]), Vector2(260, 22))
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	list = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 0)
+	scroll.add_child(list)
+	for it in [TEXT_ITEM] + ITEMS:
+		var b := P.button(list, "", _toggle.bind(it[0]), Vector2(260, 22))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.mouse_entered.connect(func(): detail.text = it[2])
-		P.place(b, Vector2(16, y))
+		b.clip_text = true
+		b.mouse_entered.connect(func(): _explain(it[2]))
 		buttons[it[0]] = [b, it[1]]
-		y += 22
+		rows.append({"main": b})
 	panel = Panel.new()
-	P.place(panel, Vector2(292, 50), Vector2(332, 114))
 	add_child(panel)
-	detail = P.label(panel, "Hover an option.", P.FONT_SMALL, P.CREAM)
+	var dscroll := ScrollContainer.new()
+	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dscroll.name = "dscroll"
+	panel.add_child(dscroll)
+	detail = P.label(dscroll, "Tap or hover an option to see what it does.", P.FONT_SMALL, P.CREAM)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	P.place(detail, Vector2(8, 8), Vector2(316, 100))
 	for v in [["music", "Music volume", "The lounge band (and its darker cousin at Enforcer tables)."], ["sfx", "Sound volume", "Chips, the wheel, coins and fanfares."]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
-		P.place(row, Vector2(16, y))
-		add_child(row)
+		list.add_child(row)
 		var minus := P.button(row, "-", _nudge.bind(v[0], -0.1), Vector2(24, 22))
-		var lbl := P.button(row, "", func(): pass, Vector2(204, 22))
-		lbl.mouse_entered.connect(func(): detail.text = v[2])
-		minus.mouse_entered.connect(func(): detail.text = v[2])
-		P.button(row, "+", _nudge.bind(v[0], 0.1), Vector2(24, 22))
+		var lbl := P.button(row, "", func(): _explain(v[2]), Vector2(204, 22))
+		lbl.mouse_entered.connect(func(): _explain(v[2]))
+		minus.mouse_entered.connect(func(): _explain(v[2]))
+		var plus := P.button(row, "+", _nudge.bind(v[0], 0.1), Vector2(24, 22))
 		buttons[v[0]] = [lbl, v[1]]
-		y += 22
+		rows.append({"minus": minus, "main": lbl, "plus": plus})
 	# Screen fit: for phone browsers that hide part of the page under their bars.
 	var fit_tip := "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen."
 	var frow := HBoxContainer.new()
 	frow.add_theme_constant_override("separation", 4)
-	P.place(frow, Vector2(16, y))
-	add_child(frow)
+	list.add_child(frow)
 	var fminus := P.button(frow, "-", _nudge_fit.bind(-1), Vector2(24, 22))
-	fit_lbl = P.button(frow, "", func(): pass, Vector2(204, 22))
-	P.button(frow, "+", _nudge_fit.bind(1), Vector2(24, 22))
+	fit_lbl = P.button(frow, "", func(): _explain(fit_tip), Vector2(204, 22))
+	var fplus := P.button(frow, "+", _nudge_fit.bind(1), Vector2(24, 22))
 	for c in [fminus, fit_lbl]:
-		c.mouse_entered.connect(func(): detail.text = fit_tip)
-	y += 22
+		c.mouse_entered.connect(func(): _explain(fit_tip))
+	rows.append({"minus": fminus, "main": fit_lbl, "plus": fplus})
 	keys_lbl = P.label(self, "F11: fullscreen    Keys at the table: 1/2/3 chip size, Z undo, C clear, Space spin", P.FONT_SMALL, P.DIM)
-	keys_y = y + 2
-	P.place(keys_lbl, Vector2(16, keys_y))
+	keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	back_btn = P.button(self, "Back", func(): main.close_options(), Vector2(80, 22))
-	P.place(back_btn, Vector2(16, 326))
 	credits_btn = P.button(self, "Credits", func(): main.show_screen("credits"), Vector2(80, 22))
-	P.place(credits_btn, Vector2(104, 326))
 	reset_btn = P.button(self, "Reset progress", _reset, Vector2(140, 22))
-	P.place(reset_btn, Vector2(484, 326))
+	relayout(P.portrait)
 
 
-## Portrait: the explanation panel moves under the list, the buttons to the bottom.
+func _explain(t: String) -> void:
+	detail.text = t
+
+
+## Landscape: the list on the left, the explanation on the right. Portrait: the explanation
+## under the list, the buttons at the bottom. Large text (Options > Text size) makes the rows
+## taller and the words 16px; the list scrolls when it runs out of room.
 func relayout(tall: bool) -> void:
-	keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if tall else TextServer.AUTOWRAP_OFF
+	var fs: int = P.read_size()
+	var rh: float = 30.0 if P.big_text else 22.0
+	var lw: float = 328.0 if tall else 268.0
+	P.place(scroll, Vector2(16, 40), Vector2(lw, 330.0 if tall else 270.0))
+	var bw: float = lw - 12.0
+	var sb: float = 30.0 if P.big_text else 24.0
+	for r in rows:
+		for k in r:
+			r[k].add_theme_font_size_override("font_size", fs)
+			r[k].clip_text = k == "main"   # long labels stay inside the list
+		if r.has("minus"):
+			r.minus.custom_minimum_size = Vector2(sb, rh)
+			r.plus.custom_minimum_size = Vector2(sb, rh)
+			r.main.custom_minimum_size = Vector2(bw - 2.0 * (sb + 4.0), rh)
+		else:
+			r.main.custom_minimum_size = Vector2(bw, rh)
+	detail.add_theme_font_size_override("font_size", fs)
 	if tall:
-		P.place(panel, Vector2(16, keys_y + 40), Vector2(328, 114))
-		P.place(detail, Vector2(8, 8), Vector2(312, 100))
-		P.place(keys_lbl, Vector2(16, keys_y), Vector2(328, 30))
+		P.place(keys_lbl, Vector2(16, 376), Vector2(328, 30))
+		P.place(panel, Vector2(16, 410), Vector2(328, 186))
 		P.place(back_btn, Vector2(16, 606))
 		P.place(credits_btn, Vector2(104, 606))
 		P.place(reset_btn, Vector2(204, 606))
 	else:
-		P.place(panel, Vector2(292, 50), Vector2(332, 114))
-		P.place(detail, Vector2(8, 8), Vector2(316, 100))
-		P.place(keys_lbl, Vector2(16, keys_y), Vector2(600, 10))
+		P.place(panel, Vector2(292, 40), Vector2(332, 252))
+		P.place(keys_lbl, Vector2(292, 298), Vector2(332, 24))
 		P.place(back_btn, Vector2(16, 326))
 		P.place(credits_btn, Vector2(104, 326))
 		P.place(reset_btn, Vector2(484, 326))
+	var ds: ScrollContainer = panel.get_node("dscroll")
+	P.place(ds, Vector2(8, 8), panel.size - Vector2(16, 16))
+	detail.custom_minimum_size = Vector2(panel.size.x - 28, 0)
+	if main != null and visible:
+		refresh()
 
 
 func refresh() -> void:
@@ -109,6 +140,8 @@ func refresh() -> void:
 		elif k == "speed":
 			var sp: Dictionary = preload("res://core/profile.gd").SPEEDS[main.speed()]
 			buttons[k][0].text = "%s:  %s  %s" % [buttons[k][1], sp.name.to_upper(), sp.label]
+		elif k == "big_text":
+			buttons[k][0].text = "%s:  %s" % [buttons[k][1], "LARGE" if val else "NORMAL"]
 		elif k == "big_fx":
 			buttons[k][0].text = "%s:  %s" % [buttons[k][1], "FULL" if val else "REDUCED"]
 		elif val is bool:
@@ -147,6 +180,9 @@ func _nudge_fit(d: int) -> void:
 
 
 func _toggle(key: String) -> void:
+	for it in [TEXT_ITEM] + ITEMS:   # a tap shows what it does (touch screens can't hover)
+		if it[0] == key:
+			_explain(it[2])
 	if key == "speed":
 		main.cycle_speed()
 		return
