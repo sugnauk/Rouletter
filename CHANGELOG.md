@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.2
+- **Paying off the marker is a moment.** When the last payment clears, the room goes dark, your marker (the IOU to Mr. Vance) slides in and a red **PAID** stamp slams onto it, with a flash, a shake, a coin shower and fireworks over a gold sunburst, then "PAID IN FULL" and the victory music. Tap to skip; then you play on.
+- **The winning end screen looks like a win**, not a recoloured loss:
+  - a slow gold sunburst behind the title and marquee bulbs chasing round the edge;
+  - the title drops in and lands with a coin shower and a jackpot sting, then a few seconds of fireworks;
+  - your Total Take and Markers earned count up from zero;
+  - your marker, stamped PAID, pinned up beside the title (on a wide screen).
+
 ## 0.1.1
 - **Every run plays on.** Paying off the marker no longer ends the run, in Act I, Act II, the Daily, the Weekly and challenges alike. A "PAID IN FULL" card marks the moment (the wheel counts as beaten right then), and the nights carry on until a table's Take beats you. The run still counts as a win however it ends, and the end screen shows the night you paid off and how many nights you lasted after it. The HUD's marker reads "PAID +N" while you play on.
 - **ENDLESS is gone from wheel select**, since every run is now endless once it's paid off.

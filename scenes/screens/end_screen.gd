@@ -26,9 +26,21 @@ var tab_btn: Button
 var btns := []   ## Continue, Save image, Copy summary
 var replay_btn: Button
 var shown_parts := 99   ## the best-spin replay: how many of its parts are showing so far
+var backdrop: Control   ## behind everything: a won run's sunburst, marquee bulbs and PAID marker
+var won_now := false
+var tall_now := false
+var t := 0.0
+var vals: Array = []    ## the stat values, as shown
+var count_k := 1.0      ## 0 -> 1 while a won run's Take and Markers count up
+var next_pop := 0.0
 
 
 func setup() -> void:
+	backdrop = Control.new()
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.draw.connect(_draw_backdrop)
+	add_child(backdrop)
 	title_lbl = P.label(self, "", P.FONT_HUGE, P.GOLD)
 	P.place(title_lbl, Vector2(40, 50))
 	msg_lbl = P.label(self, "", P.FONT, P.CREAM)
@@ -82,6 +94,7 @@ func setup() -> void:
 
 ## Portrait: the verdict and stats on top, your build under them, the buttons at the bottom.
 func relayout(tall: bool) -> void:
+	tall_now = tall
 	title_lbl.add_theme_font_size_override("font_size", P.FONT_BIG if tall else P.FONT_HUGE)
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if tall else TextServer.AUTOWRAP_OFF
 	if tall:
@@ -109,6 +122,33 @@ func refresh() -> void:
 	var won: bool = s.get("won", false)
 	title_lbl.text = ("THE OWNER FALLS" if main.run.acts == 2 else "PAID IN FULL") if won else "THE HOUSE COLLECTS"
 	title_lbl.add_theme_color_override("font_color", P.GOLD if won else P.DANGER)
+	won_now = won
+	t = 0.0
+	next_pop = 0.6
+	set_process(won)
+	backdrop.queue_redraw()
+	if won and not main.fast_ui:
+		# The title drops in big and lands, coins rain and the Take counts up.
+		title_lbl.pivot_offset = title_lbl.size / 2.0
+		title_lbl.scale = Vector2(2.2, 2.2)
+		title_lbl.modulate.a = 0.0
+		var tw := create_tween().set_parallel()
+		tw.tween_property(title_lbl, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(title_lbl, "modulate:a", 1.0, 0.2)
+		get_tree().create_timer(0.3).timeout.connect(func():
+			if is_visible_in_tree():
+				main.shake(4.0, 0.2)
+				main.fx.coin_rain(70)
+				main.buzz("big")
+				Sfx.play("jackpot"))
+		count_k = 0.0
+		var ct := create_tween()
+		ct.tween_interval(0.5)
+		ct.tween_method(_set_count, 0.0, 1.0, 1.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	else:
+		title_lbl.scale = Vector2.ONE
+		title_lbl.modulate.a = 1.0
+		count_k = 1.0
 	msg_lbl.text = main.run.message
 	if won and main.run.paid_off():
 		var past: int = main.run.nights_past_marker()
@@ -135,7 +175,7 @@ func refresh() -> void:
 	if main.run.weekly != "" and main.last_share_code != "":
 		share_lbl.text = "Weekly code (copied): %s" % main.last_share_code
 	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Marker paid", "Left unpaid", "Enforcers beaten", "Markers earned", "Feats", "Next unlock"])
-	values_lbl.text = "\n".join([
+	vals = [
 		main.run.felt.board.def.name,
 		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else ("%d  (paid off on %d)" % [s.get("nights", 0), main.run.paid_off_night + 1] if main.run.paid_off() else "%d / %d" % [s.get("nights", 0), main.run.nights_total()]),
 		str(int(s.get("take", 0.0))),
@@ -147,7 +187,105 @@ func refresh() -> void:
 		"%d   (now %d)" % [s.get("markers", 0) + _feat_markers(s.get("feats", [])), main.profile.markers],
 		_names(s.get("feats", []), func(f): return Feats.FEATS[f].name),
 		_next_unlock(),
-	])
+	]
+	_show_values()
+
+
+## A won run's Take and Markers tick up from zero (with a chip click as they climb).
+func _set_count(k: float) -> void:
+	var before := int(float(main.last_summary.get("take", 0.0)) * count_k)
+	count_k = k
+	if int(float(main.last_summary.get("take", 0.0)) * k) != before and Engine.get_process_frames() % 3 == 0:
+		Sfx.play("chip_place", 1.0 + k * 0.8)
+	_show_values()
+
+
+func _show_values() -> void:
+	var s: Dictionary = main.last_summary
+	var shown := vals.duplicate()
+	if count_k < 1.0 and shown.size() > 8:
+		shown[2] = str(int(float(s.get("take", 0.0)) * count_k))
+		var mk: int = s.get("markers", 0) + _feat_markers(s.get("feats", []))
+		shown[8] = "%d" % int(round(mk * count_k))
+	values_lbl.text = "\n".join(shown)
+
+
+func _process(delta: float) -> void:
+	if not won_now or not is_visible_in_tree():
+		return
+	t += delta
+	if t >= next_pop and t < 4.0 and not main.fast_ui:
+		# Fireworks over the room for the first few seconds.
+		next_pop = t + randf_range(0.4, 0.75)
+		var at := Vector2(randf_range(0.1, 0.9) * P.W, randf_range(0.08, 0.35) * P.H)
+		main.fx.burst(at, 24, [[P.GOLD, P.CREAM], [P.VIOLET, P.CREAM], [P.CYAN, P.GOLD], [P.GOOD, P.CREAM]][randi() % 4], 130.0)
+		Sfx.play("win", randf_range(1.3, 1.7))
+	backdrop.queue_redraw()
+
+
+## A won run: a slow gold sunburst from the title, warm light, chasing marquee bulbs round the
+## edge, and (on a wide screen) the run's marker stamped PAID beside the title.
+func _draw_backdrop() -> void:
+	if not won_now:
+		return
+	var c := backdrop
+	var w: float = c.size.x
+	var h: float = c.size.y
+	var o := Vector2(w * (0.5 if tall_now else 0.36), 60.0 if not tall_now else 44.0)
+	for i in range(18):
+		var a: float = TAU * i / 18.0 + t * 0.12
+		var a2: float = a + TAU / 44.0
+		c.draw_colored_polygon(PackedVector2Array([o, o + Vector2(cos(a), sin(a)) * 900.0, o + Vector2(cos(a2), sin(a2)) * 900.0]), Color(P.GOLD, 0.06))
+	for r in range(4):
+		c.draw_circle(o, 40.0 + r * 30.0, Color(P.GOLD, 0.035), true, -1.0, false)
+	# Marquee bulbs: every third one lit, chasing round the edge.
+	var step := 16.0
+	var pts := []
+	var x := 6.0
+	while x < w - 6.0:
+		pts.append(Vector2(x, 5))
+		x += step
+	var y := 5.0 + step
+	while y < h - 6.0:
+		pts.append(Vector2(w - 5, y))
+		y += step
+	x = w - 6.0
+	while x > 6.0:
+		pts.append(Vector2(x, h - 5))
+		x -= step
+	y = h - 5.0 - step
+	while y > 6.0:
+		pts.append(Vector2(5, y))
+		y -= step
+	var phase := int(t * 8.0)
+	for i in range(pts.size()):
+		var lit: bool = (i + phase) % 3 == 0
+		c.draw_circle(pts[i], 2.5, Color("#3b2414"), true, -1.0, false)
+		c.draw_circle(pts[i], 1.8, P.GOLD.lightened(0.4) if lit else Color(P.GOLD, 0.25), true, -1.0, false)
+		if lit:
+			c.draw_circle(pts[i], 5.0, Color(P.GOLD, 0.18), true, -1.0, false)
+	if tall_now:
+		return
+	# The marker, stamped PAID, pinned to the top right.
+	var nr := Rect2(Vector2(w - 150, 18), Vector2(120, 64))
+	c.draw_set_transform(nr.get_center(), deg_to_rad(4.0), Vector2.ONE)
+	var lr := Rect2(-nr.size / 2.0, nr.size)
+	c.draw_rect(lr.grow(2), Color(0, 0, 0, 0.5))
+	c.draw_rect(lr, Color("#efe2c0"))
+	c.draw_rect(lr.grow(-3), Color("#8a6a3a"), false, 1.0)
+	var font := P.font()
+	var tf := P.title_font()
+	var ink := Color("#3a2414")
+	Art.text(c, font, Vector2(0, lr.position.y + 14), "MARKER", 8, ink, true)
+	Art.text(c, font, Vector2(0, lr.position.y + 28), "$" + P.money(int(main.last_summary.get("marker", 0))), 8, Color("#6b1a14"), true)
+	c.draw_line(Vector2(lr.position.x + 16, lr.end.y - 12), Vector2(lr.end.x - 16, lr.end.y - 12), Color(ink, 0.6), 1.0)
+	c.draw_set_transform(nr.get_center() + Vector2(26, 16), deg_to_rad(-12.0), Vector2(0.8, 0.8))
+	var red := Color("#c8302a")
+	var sw: float = tf.get_string_size("PAID", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var box := Rect2(Vector2(-sw / 2.0 - 6, -14), Vector2(sw + 12, 22))
+	c.draw_rect(box, red, false, 2.0)
+	c.draw_string(tf, Vector2(-sw / 2.0, 3), "PAID", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, red)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_build() -> void:

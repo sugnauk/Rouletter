@@ -8,6 +8,7 @@ const DialogueBox := preload("res://scenes/ui/dialogue_box.gd")
 const Backdrop := preload("res://scenes/ui/backdrop.gd")
 const TableScene := preload("res://scenes/ui/table_scene.gd")
 const FxLayer := preload("res://scenes/ui/fx.gd")
+const Payoff := preload("res://scenes/ui/payoff.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
@@ -42,6 +43,7 @@ var dialogue
 var fx
 var crt: CanvasLayer
 var transition
+var payoff               ## the "paid in full" ceremony (scenes/ui/payoff.gd)
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
@@ -92,6 +94,9 @@ func _ready() -> void:
 		stage.add_child(s)
 		s.call("setup")
 		screens[k] = s
+	payoff = Payoff.new()
+	frame.add_child(payoff)
+	payoff.setup(self)
 	fx = FxLayer.new()
 	frame.add_child(fx)
 	card = InfoCard.new()
@@ -342,9 +347,15 @@ func route() -> void:
 				tip("flaw")
 			if run.shop.stock.any(func(it): return it.type in ["chip", "upgrade", "rule"] and Content.rarity_of(it.id) != "common"):
 				tip("rarity")
-			if run.just_paid_off:   # the marker's clear: the house lets you play on
+			if run.just_paid_off:   # the marker's clear: stamp it PAID, then the house lets you play on
 				run.just_paid_off = false
-				go("shop", "PAID IN FULL", "The marker's clear. Play on until a table beats you", P.GOOD)
+				var cage_line := " and ".join(names) + (" is open" if names.size() == 1 else " are open")
+				var on_done := func(): go("shop", "PLAY ON", cage_line, P.GOOD)
+				if fast_ui:
+					on_done.call()
+				else:
+					Sfx.play_music("victory")
+					payoff.play(run.marker_total(), run.felt.board.def.name, "The house lets you play on, until a table beats you.", on_done)
 			else:
 				go("shop", "THE CAGE", " and ".join(names) + (" is open" if names.size() == 1 else " are open"), P.GOLD)
 		_:
