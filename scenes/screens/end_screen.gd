@@ -7,6 +7,7 @@ const Content := preload("res://core/content.gd")
 const Feats := preload("res://core/feats.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const Art := preload("res://scenes/ui/art.gd")
+const RunState := preload("res://core/run_state.gd")
 
 var main
 var title_lbl: Label
@@ -22,10 +23,24 @@ var show_money := false
 var tab_btn: Button
 
 
-var btns := []   ## Continue, Save image, Copy report
+var btns := []   ## Continue, Save image, Copy summary
+var replay_btn: Button
+var shown_parts := 99   ## the best-spin replay: how many of its parts are showing so far
+var backdrop: Control   ## behind everything: a won run's sunburst, marquee bulbs and PAID marker
+var won_now := false
+var tall_now := false
+var t := 0.0
+var vals: Array = []    ## the stat values, as shown
+var count_k := 1.0      ## 0 -> 1 while a won run's Take and Markers count up
+var next_pop := 0.0
 
 
 func setup() -> void:
+	backdrop = Control.new()
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.draw.connect(_draw_backdrop)
+	add_child(backdrop)
 	title_lbl = P.label(self, "", P.FONT_HUGE, P.GOLD)
 	P.place(title_lbl, Vector2(40, 50))
 	msg_lbl = P.label(self, "", P.FONT, P.CREAM)
@@ -37,10 +52,10 @@ func setup() -> void:
 	P.place(values_lbl, Vector2(160, 136))
 	btns.append(P.button(self, "Continue", _continue, Vector2(120, 24)))
 	btns.append(P.button(self, "Save image", _save_image, Vector2(100, 24)))
-	# Playtesting: the whole run as text, ready to paste to the developer.
-	btns.append(P.button(self, "Copy report", func():
-		DisplayServer.clipboard_set(main.run.run_report())
-		share_lbl.text = "Run report copied: paste it with your playtest notes."
+	# A short summary to share, with the whole run as text under it (for playtest notes).
+	btns.append(P.button(self, "Copy summary", func():
+		DisplayServer.clipboard_set(summary_text() + "\n\n" + main.run.run_report())
+		share_lbl.text = "Summary copied: paste it to a friend (the full run report is under it)."
 		Sfx.play("click"), Vector2(100, 24)))
 	for i in range(3):
 		P.place(btns[i], Vector2([42, 170, 278][i], 300))
@@ -63,6 +78,8 @@ func setup() -> void:
 		build_canvas.queue_redraw()
 		Sfx.play("click"), Vector2(56, 12), P.FONT_SMALL)
 	P.place(tab_btn, Vector2(180, 2))
+	replay_btn = P.button(build_panel, "REPLAY", func(): replay_best(), Vector2(50, 12), P.FONT_SMALL)
+	P.place(replay_btn, Vector2(126, 2))
 	felt_view = FeltView.new()
 	felt_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	felt_view.scale = Vector2(0.68, 0.68)
@@ -77,6 +94,7 @@ func setup() -> void:
 
 ## Portrait: the verdict and stats on top, your build under them, the buttons at the bottom.
 func relayout(tall: bool) -> void:
+	tall_now = tall
 	title_lbl.add_theme_font_size_override("font_size", P.FONT_BIG if tall else P.FONT_HUGE)
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if tall else TextServer.AUTOWRAP_OFF
 	if tall:
@@ -104,14 +122,44 @@ func refresh() -> void:
 	var won: bool = s.get("won", false)
 	title_lbl.text = ("THE OWNER FALLS" if main.run.acts == 2 else "PAID IN FULL") if won else "THE HOUSE COLLECTS"
 	title_lbl.add_theme_color_override("font_color", P.GOLD if won else P.DANGER)
+	won_now = won
+	t = 0.0
+	next_pop = 0.6
+	set_process(won)
+	backdrop.queue_redraw()
+	if won and not main.fast_ui:
+		# The title drops in big and lands, coins rain and the Take counts up.
+		title_lbl.pivot_offset = title_lbl.size / 2.0
+		title_lbl.scale = Vector2(2.2, 2.2)
+		title_lbl.modulate.a = 0.0
+		var tw := create_tween().set_parallel()
+		tw.tween_property(title_lbl, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(title_lbl, "modulate:a", 1.0, 0.2)
+		get_tree().create_timer(0.3).timeout.connect(func():
+			if is_visible_in_tree():
+				main.shake(4.0, 0.2)
+				main.fx.coin_rain(70)
+				main.buzz("big")
+				Sfx.play("jackpot"))
+		count_k = 0.0
+		var ct := create_tween()
+		ct.tween_interval(0.5)
+		ct.tween_method(_set_count, 0.0, 1.0, 1.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	else:
+		title_lbl.scale = Vector2.ONE
+		title_lbl.modulate.a = 1.0
+		count_k = 1.0
 	msg_lbl.text = main.run.message
+	if won and main.run.paid_off():
+		var past: int = main.run.nights_past_marker()
+		msg_lbl.text = "Marker paid in full on night %d, then %d more night%s before a table beat you." % [main.run.paid_off_night + 1, past, "" if past == 1 else "s"]
 	# A clean read of a missed payment: how far short, and what was on the felt.
 	var ll: Dictionary = main.last_layout
-	if not won and not ll.is_empty():
+	if not ll.is_empty() and main.run.phase == RunState.Phase.GAME_OVER:
 		var bets := []
 		for b in ll.layout:
 			bets.append("%s x%d" % [_bet_label(b[0]), b[1]])
-		msg_lbl.text += "  Short by %d Take (%d of %d).  Your layout: %s." % [ll.short, ll.take, ll.target, ", ".join(bets) if not bets.is_empty() else "no bets"]
+		msg_lbl.text += "  Short by %d Take (%d of %d).  Your layout: %s." % [P.num(ll.short), P.num(ll.take), P.num(ll.target), ", ".join(bets) if not bets.is_empty() else "no bets"]
 	felt_view.run = main.run
 	felt_view.layout()
 	felt_view.queue_redraw()
@@ -120,22 +168,124 @@ func refresh() -> void:
 	tab_btn.text = "MONEY >"
 	felt_view.visible = true
 	build_canvas.position.y = 96
+	replay_btn.visible = not main.run.best_spin_info.is_empty()
+	if not main.run.best_spin_info.is_empty() and not main.fast_ui:
+		get_tree().create_timer(0.8).timeout.connect(replay_best)   # the recap opens on your best spin
 	share_lbl.text = "Seed %d%s" % [main.run.run_seed, ("  -  " + Content.CHALLENGES[main.run.challenge].name) if main.run.challenge != "" else ("  -  weekly " + main.run.weekly if main.run.weekly != "" else "")]
 	if main.run.weekly != "" and main.last_share_code != "":
 		share_lbl.text = "Weekly code (copied): %s" % main.last_share_code
-	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Marker paid", "Left unpaid", "Enforcers beaten", "Markers earned", "Feats", "Next unlock"])
-	values_lbl.text = "\n".join([
+	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Marker paid", "Left unpaid", "Enforcers beaten", "Markers earned", "Feats", "Next unlock"])
+	vals = [
 		main.run.felt.board.def.name,
-		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else "%d / %d" % [s.get("nights", 0), main.run.nights_total()],
-		str(int(s.get("take", 0.0))),
+		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else ("%d  (paid off on %d)" % [s.get("nights", 0), main.run.paid_off_night + 1] if main.run.paid_off() else "%d / %d" % [s.get("nights", 0), main.run.nights_total()]),
+		P.num(s.get("take", 0.0)),
 		"+" + P.num(s.get("best_spin", 0.0)),
+		_star_text(),
 		"$%s of $%s" % [P.money(s.get("paid", 0)), P.money(s.get("marker", 0))],
 		"$" + P.money(maxi(0, s.get("marker", 0) - s.get("paid", 0))),
 		_names(s.get("beaten", []), func(e): return Content.ENFORCERS[e].name),
 		"%d   (now %d)" % [s.get("markers", 0) + _feat_markers(s.get("feats", [])), main.profile.markers],
 		_names(s.get("feats", []), func(f): return Feats.FEATS[f].name),
 		_next_unlock(),
-	])
+	]
+	_show_values()
+
+
+## A won run's Take and Markers tick up from zero (with a chip click as they climb).
+func _set_count(k: float) -> void:
+	var before := int(float(main.last_summary.get("take", 0.0)) * count_k)
+	count_k = k
+	if int(float(main.last_summary.get("take", 0.0)) * k) != before and Engine.get_process_frames() % 3 == 0:
+		Sfx.play("chip_place", 1.0 + k * 0.8)
+	_show_values()
+
+
+func _show_values() -> void:
+	var s: Dictionary = main.last_summary
+	var shown := vals.duplicate()
+	if count_k < 1.0 and shown.size() > 8:
+		shown[2] = P.num(float(s.get("take", 0.0)) * count_k)
+		var mk: int = s.get("markers", 0) + _feat_markers(s.get("feats", []))
+		shown[8] = "%d" % int(round(mk * count_k))
+	values_lbl.text = "\n".join(shown)
+
+
+func _process(delta: float) -> void:
+	if not won_now or not is_visible_in_tree():
+		return
+	t += delta
+	if t >= next_pop and t < 4.0 and not main.fast_ui:
+		# Fireworks over the room for the first few seconds.
+		next_pop = t + randf_range(0.4, 0.75)
+		var at := Vector2(randf_range(0.1, 0.9) * P.W, randf_range(0.08, 0.35) * P.H)
+		main.fx.burst(at, 24, [[P.GOLD, P.CREAM], [P.VIOLET, P.CREAM], [P.CYAN, P.GOLD], [P.GOOD, P.CREAM]][randi() % 4], 130.0)
+		Sfx.play("win", randf_range(1.3, 1.7))
+	backdrop.queue_redraw()
+
+
+## A won run: a slow gold sunburst from the title, warm light, chasing marquee bulbs round the
+## edge, and (on a wide screen) the run's marker stamped PAID beside the title.
+func _draw_backdrop() -> void:
+	if not won_now:
+		return
+	var c := backdrop
+	var w: float = c.size.x
+	var h: float = c.size.y
+	var o := Vector2(w * (0.5 if tall_now else 0.36), 60.0 if not tall_now else 44.0)
+	for i in range(18):
+		var a: float = TAU * i / 18.0 + t * 0.12
+		var a2: float = a + TAU / 44.0
+		c.draw_colored_polygon(PackedVector2Array([o, o + Vector2(cos(a), sin(a)) * 900.0, o + Vector2(cos(a2), sin(a2)) * 900.0]), Color(P.GOLD, 0.06))
+	for r in range(4):
+		c.draw_circle(o, 40.0 + r * 30.0, Color(P.GOLD, 0.035), true, -1.0, false)
+	# Marquee bulbs: every third one lit, chasing round the edge.
+	var step := 16.0
+	var pts := []
+	var x := 6.0
+	while x < w - 6.0:
+		pts.append(Vector2(x, 5))
+		x += step
+	var y := 5.0 + step
+	while y < h - 6.0:
+		pts.append(Vector2(w - 5, y))
+		y += step
+	x = w - 6.0
+	while x > 6.0:
+		pts.append(Vector2(x, h - 5))
+		x -= step
+	y = h - 5.0 - step
+	while y > 6.0:
+		pts.append(Vector2(5, y))
+		y -= step
+	var phase := int(t * 8.0)
+	for i in range(pts.size()):
+		var lit: bool = (i + phase) % 3 == 0
+		c.draw_circle(pts[i], 2.5, Color("#3b2414"), true, -1.0, false)
+		c.draw_circle(pts[i], 1.8, P.GOLD.lightened(0.4) if lit else Color(P.GOLD, 0.25), true, -1.0, false)
+		if lit:
+			c.draw_circle(pts[i], 5.0, Color(P.GOLD, 0.18), true, -1.0, false)
+	if tall_now:
+		return
+	# The marker, stamped PAID, pinned to the top right.
+	var nr := Rect2(Vector2(w - 150, 18), Vector2(120, 64))
+	c.draw_set_transform(nr.get_center(), deg_to_rad(4.0), Vector2.ONE)
+	var lr := Rect2(-nr.size / 2.0, nr.size)
+	c.draw_rect(lr.grow(2), Color(0, 0, 0, 0.5))
+	c.draw_rect(lr, Color("#efe2c0"))
+	c.draw_rect(lr.grow(-3), Color("#8a6a3a"), false, 1.0)
+	var font := P.font()
+	var tf := P.title_font()
+	var ink := Color("#3a2414")
+	Art.text(c, font, Vector2(0, lr.position.y + 14), "MARKER", 8, ink, true)
+	Art.text(c, font, Vector2(0, lr.position.y + 28), "$" + P.money(int(main.last_summary.get("marker", 0))), 8, Color("#6b1a14"), true)
+	c.draw_line(Vector2(lr.position.x + 16, lr.end.y - 12), Vector2(lr.end.x - 16, lr.end.y - 12), Color(ink, 0.6), 1.0)
+	c.draw_set_transform(nr.get_center() + Vector2(26, 16), deg_to_rad(-12.0), Vector2(0.8, 0.8))
+	var red := Color("#c8302a")
+	var sw: float = tf.get_string_size("PAID", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var box := Rect2(Vector2(-sw / 2.0 - 6, -14), Vector2(sw + 12, 22))
+	c.draw_rect(box, red, false, 2.0)
+	c.draw_string(tf, Vector2(-sw / 2.0, 3), "PAID", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, red)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_build() -> void:
@@ -171,13 +321,73 @@ func _draw_build() -> void:
 	Art.text(c, font, Vector2(0, 62), "BEST SPIN" + ("  +%d on %s" % [b.take, b.pocket] if not b.is_empty() else ""), 8, P.DIM)
 	if not b.is_empty():
 		var parts: Array = b.parts
-		for i in range(mini(parts.size(), 6)):
-			var x := (i % 2) * 114
+		for i in range(mini(mini(parts.size(), 6), shown_parts)):
+			var x := (i % 2) * 116
 			var y := 72 + (i / 2) * 12
-			Art.text(c, font, Vector2(x, y + 8), parts[i][0], 8, P.CREAM)
-			Art.text(c, font, Vector2(x + 104, y + 8), parts[i][1], 8, P.VIOLET if parts[i][1].begins_with("x") else P.GOLD)
+			var nm: String = str(parts[i][0])
+			if nm.length() > 10:   # two columns: long names are cut so they never run into the next
+				nm = nm.substr(0, 9) + "."
+			Art.text(c, font, Vector2(x, y + 8), nm, 8, P.CREAM)
+			Art.text(c, font, Vector2(x + 62, y + 8), parts[i][1], 8, P.VIOLET if parts[i][1].begins_with("x") else P.GOLD)
 			if x == 0:
 				pass
+
+
+## The chip that earned the most Take this run.
+func _star_text() -> String:
+	var top: Array = main.run.top_contributors(1)
+	if top.is_empty():
+		return "-"
+	return "%s  (+%s)" % [main.run.item_title(top[0][0]), P.num(top[0][1])]
+
+
+## Replay the best spin: its parts land one by one (bets and chips, then each multiplier slams in),
+## and the total lands last.
+func replay_best() -> void:
+	var b: Dictionary = main.run.best_spin_info
+	if b.is_empty() or not is_visible_in_tree():
+		return
+	if show_money:
+		tab_btn.pressed.emit()
+	var parts: Array = b.parts
+	shown_parts = 0
+	build_canvas.queue_redraw()
+	var at: Vector2 = main.fx.local(build_canvas.global_position + Vector2(114, 80))
+	for i in range(mini(parts.size(), 6)):
+		await get_tree().create_timer(0.35).timeout
+		if not is_visible_in_tree():
+			return
+		shown_parts = i + 1
+		build_canvas.queue_redraw()
+		var p: Array = parts[i]
+		if str(p[1]).begins_with("x"):
+			main.fx.banner(str(p[1]) + " " + str(p[0]).to_upper(), P.VIOLET, 0.8, 92, 16)
+			main.shake(2.0, 0.12)
+			Sfx.play("mult", 1.0 + 0.1 * i)
+		else:
+			main.fx.burst(at, 10, [P.GOLD, P.CREAM])
+			Sfx.play("win", 1.0 + 0.08 * i)
+	await get_tree().create_timer(0.4).timeout
+	if is_visible_in_tree():
+		main.fx.banner("+%s ON %s" % [P.num(b.take), b.pocket], P.GOLD, 1.2, 92, 16)
+		Sfx.play("big_win")
+	shown_parts = 99
+
+
+## A few lines to share: the verdict, the wheel and grade, how far it went, the best spin and the star.
+func summary_text() -> String:
+	var s: Dictionary = main.last_summary
+	var run = main.run
+	var b: Dictionary = run.best_spin_info
+	var lines := ["ROULETTER - %s" % title_lbl.text,
+		"%s, Grade %d%s." % [run.felt.board.def.name, run.grade + 1, (" (%s)" % run.weekly) if run.weekly != "" else ""],
+		"%d night%s cleared, %s Take in all." % [s.get("nights", 0), "" if s.get("nights", 0) == 1 else "s", P.num(s.get("take", 0.0))]]
+	if not b.is_empty():
+		var mults: Array = b.parts.filter(func(p): return str(p[1]).begins_with("x")).map(func(p): return "%s %s" % [p[0], p[1]])
+		lines.append("Best spin: +%s on %s%s." % [P.num(b.take), b.pocket, (" (" + ", ".join(mults) + ")") if not mults.is_empty() else ""])
+	lines.append("Star chip: %s." % _star_text())
+	lines.append("Seed %d" % run.run_seed)
+	return "\n".join(lines)
 
 
 ## Save a picture of this summary to share: a download on the web, a PNG in the user folder elsewhere.

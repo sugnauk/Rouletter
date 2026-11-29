@@ -239,8 +239,7 @@ func _grade(d: int) -> void:
 
 
 func _toggle_act() -> void:
-	var top: int = 3 if main.profile.act2_wins > 0 else 2
-	acts = acts % top + 1
+	acts = acts % 2 + 1   # every run plays on once its marker is paid, so there's no separate Endless
 	Sfx.play("click")
 	refresh()
 
@@ -372,9 +371,9 @@ func refresh() -> void:
 	if not prof.act2_unlocked():
 		acts = 1
 	act_btn.visible = prof.act2_unlocked()
-	if acts == 3 and prof.act2_wins <= 0:
+	if acts == 3:
 		acts = 1
-	act_btn.text = ["ACT I: THE FLOOR", "ACT II: FLOOR ABOVE", "ENDLESS"][acts - 1]
+	act_btn.text = ["ACT I: THE FLOOR", "ACT II: FLOOR ABOVE"][acts - 1]
 	var fixed: bool = mode != ""
 	if not main.profile.is_unlocked(kit):
 		kit = ""
@@ -417,17 +416,15 @@ func refresh() -> void:
 		kit_names = ["Magnet x1", "Permanent x1", "+$%d" % Content.FENCE_RUN_CASH]
 	var edge: float = float(b.zeros.size()) / b.pockets.size() * 100.0
 	if acts == 2:
-		desc_lbl.text = d.desc + "  ACT II: eight nights, ending at the Owner's table."
-	elif acts == 3:
-		desc_lbl.text = d.desc + "  ENDLESS: the nights never stop; payments grow 30% a night past the eighth."
+		desc_lbl.text = d.desc + "  ACT II: a bigger marker over eight nights, to the Owner's table. Then play on."
 	if mode in ["weekly", "daily"]:
 		var w: Dictionary = _preset()
-		var wb: Dictionary = prof.weekly_best
+		var wb: Dictionary = prof.shared_best(w.id)
 		if mode == "daily":
 			desc_lbl.text = "DAILY, %s. A new wheel and seed every day, the same for everyone, on the House Marker." % w.monday
 		else:
 			desc_lbl.text = "WEEKLY CHALLENGE, week of %s. Same wheel, same seed, same Grade 2 marker for everyone this week." % w.monday
-		var mine: Array = prof.weekly_runs.filter(func(r): return r.id == w.id)
+		var mine: Array = prof.shared_runs(w.id).filter(func(r): return r.id == w.id)
 		if not mine.is_empty():
 			var bits := []
 			for r in mine.slice(0, 3):

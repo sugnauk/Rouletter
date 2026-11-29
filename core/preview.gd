@@ -242,7 +242,7 @@ static func ev_gain_chip(felt, kind: String, key: String) -> float:
 	if key == "":
 		return 0.0
 	var with = felt.copy()
-	with.add_chip(kind, key, 1)
+	with.add_chip(kind, key, Content.arrival_level(kind))   # rarer chips arrive levelled
 	return Resolver.expected_value(with).take - Resolver.expected_value(felt).take
 
 

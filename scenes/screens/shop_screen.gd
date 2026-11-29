@@ -609,6 +609,8 @@ func _refresh_choice(run) -> void:
 	var pb: Dictionary = run.pending_ball()
 	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty() and pb.is_empty():
 		return
+	for ab in cage_arrows:   # the counter's scroll arrows sit under the choice, not on it
+		ab.visible = false
 	choice = Panel.new()
 	Art.card_panel(choice, P.GOLD)
 	P.place(choice, CHOICE.position, CHOICE.size)
@@ -684,7 +686,7 @@ func _refresh_choice(run) -> void:
 					refresh()
 				else:
 					_describe("No room", "Your House Rule slots are full. Take a chip instead."),
-				InfoCard.for_rule(it.id) if is_rule else InfoCard.for_offer(it.id, "ENFORCER'S STASH", "Free. Place it on the felt."))
+				InfoCard.for_rule(it.id) if is_rule else InfoCard.for_offer(it.id, "ENFORCER'S STASH", "Free. Place it on the felt."), 82.0, it.id)
 	elif not offer.is_empty():
 		title.text = "ON THE HOUSE: PICK ONE"
 		for i in range(offer.size()):
@@ -700,7 +702,7 @@ func _refresh_choice(run) -> void:
 						selected_item = run.inventory.size() - 1
 						mode = "place"
 					refresh(),
-				InfoCard.for_rule(o.id) if o.type == "rule" else InfoCard.for_offer(o.id, "ON THE HOUSE", "Free. Place it on the felt."))
+				InfoCard.for_rule(o.id) if o.type == "rule" else InfoCard.for_offer(o.id, "ON THE HOUSE", "Free. Place it on the felt."), 82.0, o.id)
 		var sk := P.button(choice, "No thanks", func():
 			run.skip_offer()
 			refresh(), Vector2(70, 16), P.FONT_SMALL)
@@ -723,8 +725,9 @@ func _refresh_choice(run) -> void:
 			var o: Array = ev.options[i]
 			var b := P.button(choice, o[0], func():
 				var got: String = run.answer_event(i)
-				if i == 0 and got == "" and event == "lou_bet":
-					_describe("Not enough cash", "Lou wants $%d up front." % Content.LOU_STAKE)
+				if i == 0 and got == "" and event in ["lou_bet", "quick_bet", "tip_dealer", "stranger"]:
+					status_lbl.text = "No chip on your felt to trade." if event == "stranger" else "Not enough cash for that."
+					Sfx.play("click")
 					return
 				Sfx.play("buy" if got != "" else "click")
 				if got != "":
@@ -760,7 +763,8 @@ func _refresh_choice(run) -> void:
 					refresh())
 
 
-func _choice_option(row: Control, icon: String, head: String, name: String, body: String, pick: Callable, card: Dictionary = {}, wide: float = 82.0) -> void:
+## `rar_id`: the item whose rarity frames the token ("" = no rarity; a favour may borrow a rule's picture).
+func _choice_option(row: Control, icon: String, head: String, name: String, body: String, pick: Callable, card: Dictionary = {}, wide: float = 82.0, rar_id: String = "") -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	col.custom_minimum_size = Vector2(wide, 0)
@@ -769,8 +773,10 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var tok = Token.new(icon, Vector2(minf(46.0, wide), minf(46.0, wide)))
 	tok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tok.rarity = Content.rarity_of(icon) if not icon.begins_with("ball:") else Content.BALLS.get(icon.substr(5), {}).get("rarity", "common")
+	tok.rarity = Content.BALLS.get(icon.substr(5), {}).get("rarity", "common") if icon.begins_with("ball:") else (Content.rarity_of(rar_id) if rar_id != "" else "common")
 	var cd: Dictionary = card if not card.is_empty() else InfoCard.for_text(name, head, body, icon)
+	if card.is_empty() and rar_id != "":
+		cd.rarity = Content.rarity_of(rar_id)
 	tok.hover_target = func(_s):
 		_describe(name, body)
 		main.card_near(tok, cd)

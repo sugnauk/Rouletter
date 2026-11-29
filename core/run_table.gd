@@ -48,6 +48,8 @@ var table_idx: int = 0
 var table: Dictionary = {}
 var shop: Dictionary = {}
 var enforcer_order: Array = []
+var paid_off_night: int = -1   ## the night the marker was paid in full (-1: not yet); the run plays on after it
+var just_paid_off := false     ## set for the Cage visit straight after paying off (not saved)
 var acts: int = 1               ## 1: the Floor (4 nights). 2: on upstairs to the Owner (8 nights). 3: endless.
 var overflow: int = 0            ## spare Take (scored past each payment): the Dealer's currency
 var favours: Array = []          ## Dealer favours waiting for the next table
@@ -77,6 +79,8 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 		acts_in = 1
 		grade_in = clampi(grade_in, 0, (Content.CHALLENGE_LEVELS - 1) * 2)
 	acts = acts_in
+	paid_off_night = -1
+	just_paid_off = false
 	grade = clampi(grade_in, 0, Content.GRADES.size() - 1)
 	rng = GameRng.new(seed_in)
 	wheel_id = wheel
@@ -210,7 +214,7 @@ const SAVE_VERSION := 4   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
-	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": []}
+	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "paid_off_night": -1}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "stack_size", "stack_buys",
 	"stack_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -374,7 +378,7 @@ func _marker_weight_total() -> float:
 
 ## Dollars paid so far: every table cleared before the current one (all of them on a win).
 func marker_paid() -> int:
-	if phase == Phase.VICTORY:
+	if phase == Phase.VICTORY or paid_off():
 		return marker_total()
 	var w := 0.0
 	for n in range(night + 1):
@@ -387,6 +391,16 @@ func marker_paid() -> int:
 
 func marker_left() -> int:
 	return maxi(0, marker_total() - marker_paid())
+
+
+## Has this run paid its marker in full? (It then plays on until a table is lost.)
+func paid_off() -> bool:
+	return paid_off_night >= 0
+
+
+## Nights played past the night the marker was paid off.
+func nights_past_marker() -> int:
+	return maxi(0, nights_cleared - paid_off_night - 1) if paid_off() else 0
 
 
 func endless() -> bool:
@@ -467,7 +481,7 @@ func _start_table() -> void:
 	table = {"target": target, "take": 0.0, "spins_left": spins, "spins_used": 0, "base_spins": spins,
 		"stack": stack_size - stack_owed, "boss": boss, "enforcer": enforcer, "docked": stack_owed, "loan": loan,
 		"favours": favours.duplicate(), "base_target": target, "route": shop.get("route", ""),
-		"lou_bet": shop.get("lou_bet", false), "condition": "", "objective": "", "obj_ok": true, "obj_hits": 0, "obj_spins": 0,
+		"lou_bet": shop.get("lou_bet", false), "quick_bet": shop.get("quick_bet", false), "rigged": shop.get("rigged", false), "condition": "", "objective": "", "obj_ok": true, "obj_hits": 0, "obj_spins": 0,
 		"prev_keys": []}
 	# Table conditions (ordinary tables from night 2) and a side objective (every table).
 	var cond: String = route.get("condition", "")
@@ -478,6 +492,10 @@ func _start_table() -> void:
 	if cond == "short_stack":
 		table.stack = maxi(Content.MIN_STACK, table.stack - 4)
 	table.objective = shop.get("next_objective", _roll_objective())
+	if table.rigged:   # the Pit Boss's special table asks more
+		table.target = int(ceil(table.target * Content.RIGGED_TARGET))
+		table.base_target = table.target
+		target = table.target
 	for f in favours:
 		match f:
 			"extra_spin":
@@ -866,6 +884,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 				last_bets[c.bet] = last_bets.get(c.bet, 0) + c.value
 	felt.final_spin = table.spins_left <= 1
 	felt.spin_no = table.spins_used + 1
+	felt.purse = cash
 	felt.extra_ball = table.spins_used >= table.get("base_spins", 99)
 	var keys := {}
 	for c in felt.chips:
@@ -1029,8 +1048,9 @@ func _clear_table() -> void:
 	var comps := mini(cash / Content.COMPS_PER, Content.COMPS_MAX)
 	# Cleared with balls to spare: the balls-left cash becomes one option of a bonus pick.
 	var pick: bool = table.spins_left >= Content.EARLY_CLEAR_SPINS
-	var reward: int = Content.CLEAR_CASH[table_idx] + (0 if pick else table.spins_left * Content.CASH_PER_SPIN_LEFT) + comps
-	log_cash("Base pay", Content.CLEAR_CASH[table_idx])
+	var base_pay: int = Content.CLEAR_CASH[table_idx] + night * Content.CLEAR_CASH_STEP   # pay keeps pace with prices
+	var reward: int = base_pay + (0 if pick else table.spins_left * Content.CASH_PER_SPIN_LEFT) + comps
+	log_cash("Base pay", base_pay)
 	if not pick:
 		log_cash("Balls left", table.spins_left * Content.CASH_PER_SPIN_LEFT)
 	log_cash("Interest", comps)   # +$1 per $5 held, up to $5: a reason to save
@@ -1057,11 +1077,18 @@ func _clear_table() -> void:
 		extras.append([Content.OBJECTIVES[table.objective].name.to_upper(), Content.OBJECTIVES[table.objective].cash])
 	if table.get("lou_bet", false) and table.spins_left >= 2:
 		extras.append(["LOU'S SIDE BET", Content.LOU_PAYOUT])
+	if table.get("quick_bet", false) and table.spins_used <= Content.QUICK_BET_BALLS:
+		extras.append(["LOU'S QUICK BET", Content.QUICK_BET_PAY])
+	if table.get("rigged", false):   # the Pit Boss's special table: double the cash
+		extras.append(["RIGGED TABLE", reward])
 	for x in extras:
 		reward += x[1]
 		log_cash("Side jobs" if x[0] in Content.OBJECTIVES.values().map(func(o): return o.name.to_upper()) else x[0].capitalize(), x[1])
 	cash += reward
 	note_table("cleared", t)
+	for ci in felt.perm_chips():   # Compound Interest: a level for every table cleared
+		if ci.kind == "compound":
+			ci.value += ci.copies
 	overflow += maxi(0, int(t - table.target))
 	total_take += t
 	felt.clear_bets()
@@ -1073,17 +1100,16 @@ func _clear_table() -> void:
 		beaten.append(table.enforcer)
 	if table_idx == 2:
 		nights_cleared += 1
-		if night >= nights_total() - 1:
-			phase = Phase.VICTORY
-			message = "The last payment clears. Mr. Vance almost smiles."
-			table_cleared.emit(info)
-			run_ended.emit(true)
-			return
+		if not paid_off() and night >= nights_total() - 1:
+			# The marker is paid in full, but the house lets you play on until a table beats you.
+			paid_off_night = night
+			just_paid_off = true
+			info["paid_off"] = true
 		night += 1
 		table_idx = 0
 	else:
 		table_idx += 1
-	message = "Paid! +$%d (%d base, %d spins left, %d interest)." % [reward, Content.CLEAR_CASH[info.table], info.spins_left, comps]
+	message = "Paid! +$%d (%d base, %d spins left, %d interest)." % [reward, Content.CLEAR_CASH[info.table] + info.night * Content.CLEAR_CASH_STEP, info.spins_left, comps]
 	_open_shop(info)
 	table_cleared.emit(info)
 

@@ -29,8 +29,9 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength",
 	]:
+		Resolver.level_bonus = 0.0
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -451,7 +452,7 @@ func test_act2() -> void:
 	run.table.take = run.table.target - 1
 	run.place_bet("S17", 1)
 	run.spin(17)
-	check(run.phase == RunState.Phase.VICTORY, "beating the Owner wins Act II")
+	check(run.paid_off() and run.phase == RunState.Phase.SHOP and run.night == 8, "beating the Owner pays off Act II, then plays on")
 	# Act I still ends after night 4.
 	var a1 = new_run()
 	a1.night = 3
@@ -460,7 +461,20 @@ func test_act2() -> void:
 	a1.table.take = a1.table.target
 	a1.place_bet("S17", 1)
 	a1.spin(17)
-	check(a1.phase == RunState.Phase.VICTORY and a1.nights_total() == 4, "Act I ends after night 4")
+	check(a1.paid_off() and a1.paid_off_night == 3 and a1.nights_total() == 4, "Act I pays off after night 4")
+	check(a1.phase == RunState.Phase.SHOP and a1.night == 4 and a1.just_paid_off, "...and plays on to night 5")
+	a1.leave_shop()
+	check(a1.table.target > 0 and a1.phase == RunState.Phase.TABLE, "the next table after the marker")
+	var t5: int = Content.targets_for(4)[0]
+	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and Content.targets_for(8)[0] > Content.NIGHT_BASE[7] and t5 > Content.NIGHT_BASE[3] * 2, "the Take keeps climbing past the marker")
+	var ended := []
+	a1.run_ended.connect(func(wn): ended.append(wn))
+	a1.table.spins_left = 1
+	a1.spin(17)
+	check(ended == [false] and a1.paid_off() and a1.nights_past_marker() == 0, "losing after the marker ends the run (still a paid-off run)")
+	var a1d: Dictionary = a1.to_dict()
+	var a1b = RunState.new()
+	check(a1b.from_dict(a1d) and a1b.paid_off_night == 3, "the pay-off night survives a save")
 	# New Enforcer twists.
 	var r = new_run()
 	r.felt.boss_rule = "no_inside"
@@ -575,7 +589,7 @@ func test_run_marker() -> void:
 	w.table.take = w.table.target
 	w.place_bet("S17", 1)
 	w.spin(17)
-	check(w.phase == RunState.Phase.VICTORY and w.marker_paid() == w.marker_total() and w.marker_left() == 0, "a win pays the marker in full")
+	check(w.paid_off() and w.marker_paid() == w.marker_total() and w.marker_left() == 0, "a win pays the marker in full")
 
 
 func test_feats() -> void:
@@ -889,10 +903,10 @@ func test_trigger_chips() -> void:
 		if t[5] != -99:
 			var q := Resolver.resolve_spin(f, t[5])
 			near(q.take, 0.0, "%s stays quiet on %d" % [t[0], t[5]])
-	var sd = felt("european", [["seedling", "S1", 4]])
+	var sd = felt("european", [["seedling", "S1", 19]])
 	var s1 := Resolver.resolve_spin(sd, 20)
-	check(s1.felt_after.chips[0].value == 5, "Seedling grows on a miss")
-	check(Resolver.resolve_spin(s1.felt_after, 20).felt_after.chips[0].value == 5, "...up to level 5")
+	check(s1.felt_after.chips[0].value == 20, "Seedling grows on a miss")
+	check(Resolver.resolve_spin(s1.felt_after, 20).felt_after.chips[0].value == 20, "...up to level 20")
 	var lv = felt("european", [["odd_fellow", "S10", 3]])
 	near(Resolver.resolve_spin(lv, 3).take, 6.0, "trigger rewards scale with level")
 	check(Content.CHIPS.size() >= 50, "50 chips (%d)" % Content.CHIPS.size())
@@ -1564,7 +1578,7 @@ func test_box_chips() -> void:
 	check(cp.cash == 2 and is_equal_approx(cp.take, 4.0), "Coin Purse: +$1 per level and its odds")
 	var sr := Resolver.resolve_spin(felt("european", [["streak_rider", "ODD", 1]]), 3)
 	check(sr.felt_after.chips[0].value == 2, "Streak Rider grows when its box wins")
-	check(Resolver.resolve_spin(felt("european", [["streak_rider", "ODD", 8]]), 3).felt_after.chips[0].value == 8, "...up to 8")
+	check(Resolver.resolve_spin(felt("european", [["streak_rider", "ODD", 30]]), 3).felt_after.chips[0].value == 30, "...up to 30")
 	check(Resolver.resolve_spin(felt("european", [["streak_rider", "ODD", 1]]), 4).felt_after.chips[0].value == 1, "...not on a loss")
 	var run = new_run()
 	check(run.can_place_chip("box_office", "COL2") and run.can_place_chip("box_office", "DOZ3"), "Box Office on columns and dozens")
@@ -1957,7 +1971,7 @@ func test_full_run_victory() -> void:
 	var ended := []
 	run.run_ended.connect(func(w): ended.append(w))
 	var guard := 0
-	while run.phase != RunState.Phase.VICTORY and run.phase != RunState.Phase.GAME_OVER and guard < 500:
+	while not run.paid_off() and run.phase != RunState.Phase.GAME_OVER and guard < 500:
 		guard += 1
 		if run.phase == RunState.Phase.SHOP:
 			run.leave_shop()
@@ -1971,8 +1985,8 @@ func test_full_run_victory() -> void:
 		if run.felt.boss_rule == "frozen" and run.felt.bet_chips().is_empty():
 			run.place_bet("S7", mini(run.table.stack, 20))
 		run.spin(7)
-	check(run.phase == RunState.Phase.VICTORY, "a hot number on every spin wins the run (phase %d)" % run.phase)
-	check(run.nights_cleared == Content.NIGHTS and ended == [true], "4 nights, run_ended(true)")
+	check(run.paid_off(), "a hot number on every spin pays off the run (phase %d)" % run.phase)
+	check(run.nights_cleared == Content.NIGHTS and ended.is_empty(), "4 nights, then the run plays on")
 
 
 func test_seeded_reproducible() -> void:
@@ -2773,7 +2787,7 @@ func test_chip_descriptions() -> void:
 	d.seventh_heaven = T.call([["seventh_heaven", "S7", 1]], 27) == 4.0
 	d.last_digit = T.call([["last_digit", "S17", 1]], 7) == 4.0 and T.call([["last_digit", "S17", 1]], 27) == 4.0 and T.call([["last_digit", "S17", 1]], 17) == 35.0
 	d.far_side = T.call([["far_side", "S17", 1]], _wheel(B, 17, B.order.size() / 2)) == 10.0
-	d.seedling = G.call([["seedling", "S17", 1]], 5, "seedling") == 1 and G.call([["seedling", "S17", 5]], 5, "seedling") == 0
+	d.seedling = G.call([["seedling", "S17", 1]], 5, "seedling") == 1 and G.call([["seedling", "S17", 20]], 5, "seedling") == 0
 	d.golden_goose = C.call([["golden_goose", "S17", 1]], 17) == 5
 	d.heart_of_gold = T.call([["heart_of_gold", "S17", 1]], 17) == 35.0 + 10.0
 	d.spare_key = C.call([["spare_key", "S17", 1]], 0) == 4
@@ -2786,6 +2800,13 @@ func test_chip_descriptions() -> void:
 	d.block_party = is_equal_approx(T.call([["block_party", "S17", 1], ["perm", "S%d" % _wheel(B, 17, 1), 1]], 17), 35.0 * 1.4)
 	d.true_colours = is_equal_approx(T.call([["true_colours", "S1", 1], ["perm", "S3", 1]], 1), 35.0 * 1.5) and T.call([["true_colours", "S1", 1], ["perm", "S2", 1]], 1) == 35.0
 	d.amplifier = T.call([["amplifier", "DOZ1", 1], ["even_stevens", "RED", 1]], 1) == 2.0 + 1.0 + 4.0 and T.call([["even_stevens", "RED", 1]], 1) == 3.0
+	d.compound = is_equal_approx(T.call([["compound", "S17", 1], ["perm", "S5", 1]], 5), 35.0 * 1.1) and is_equal_approx(T.call([["compound", "S17", 3], ["perm", "S5", 1]], 5), 35.0 * pow(1.1, 3))
+	d.landslide = G.call([["landslide", "S17", 2]], 17, "landslide") == 2 and G.call([["landslide", "S17", 64]], 17, "landslide") == 0 and G.call([["landslide", "S17", 2]], 5, "landslide") == 0
+	d.jackpot_bell = G.call([["jackpot_bell", "S17", 1]], 5, "jackpot_bell") == 1 and is_equal_approx(T.call([["jackpot_bell", "S17", 4]], 17), 140.0 * 2.0) and G.call([["jackpot_bell", "S17", 4]], 17, "jackpot_bell") == -3
+	var wc = felt(E, [["war_chest", "S17", 2], ["perm", "S5", 1]])
+	wc.purse = 30
+	d.war_chest = is_equal_approx(Resolver.resolve_spin(wc, 5).take, 35.0 * 3.0) and T.call([["war_chest", "S17", 1], ["perm", "S5", 1]], 5) == 35.0
+	d.fractal = is_equal_approx(T.call([["fractal", "S17", 1], ["kingmaker", "S17", 1]], 17), 70.0 * 2.25)
 	var missing := Content.CHIPS.keys().filter(func(k): return not d.has(k))
 	check(missing.is_empty(), "every chip has a behaviour check %s" % [missing])
 	for k in d:
@@ -3106,3 +3127,108 @@ func test_build_feats() -> void:
 		res.events.append({"kind": "mult", "amount": 1.5})
 	got = Feats.check("spin", {"res": res, "run": run, "staked": 0, "target": 10, "before": 0, "spins_before": 3, "cleared": false}, [])
 	check("monster_spin" in got and "stack_of_five" in got, "a 12,000 spin with five multipliers earns both")
+
+
+func test_daily_weekly_apart() -> void:
+	var p = Profile.new()
+	p.record_shared("W2900", 3, 800, false, "RLT-W")
+	p.record_shared("D20300", 4, 1500, true, "RLT-D")
+	check(p.weekly_runs.size() == 1 and p.weekly_runs[0].id == "W2900", "a Daily leaves the Weekly's results alone")
+	check(p.daily_runs.size() == 1 and p.daily_best.id == "D20300" and p.weekly_best.id == "W2900", "each keeps its own best")
+	p.record_shared("W2900", 4, 900, false, "RLT-W2")
+	check(p.daily_runs.size() == 1 and p.weekly_runs.size() == 2, "...and a Weekly leaves the Daily's alone")
+	p.record_shared("D20301", 2, 300, false, "RLT-D2")
+	check(p.daily_runs.size() == 1 and p.daily_runs[0].id == "D20301", "a new day starts a fresh Daily list")
+	# Older saves kept Daily results in the Weekly's list: they move across on load.
+	var q = Profile.new()
+	q.from_dict({"weekly_runs": [{"id": "D20300", "nights": 4, "take": 1500, "won": true, "code": "x"}, {"id": "W2900", "nights": 3, "take": 800, "won": false, "code": "y"}],
+		"weekly_best": {"id": "D20300", "nights": 4, "won": true, "take": 1500}})
+	check(q.daily_runs.size() == 1 and q.weekly_runs.size() == 1 and q.daily_best.id == "D20300" and q.weekly_best.is_empty(), "old mixed results split on load")
+
+
+func test_table_events() -> void:
+	# Before ordinary tables, about a quarter of Cage visits bring one of the new events.
+	var seen := {}
+	var with_event := 0
+	for sd in range(200):
+		var r = RunState.new()
+		r.start_run(900 + sd, "european", Profile.default_unlocks())
+		r.table_idx = 1
+		r._open_shop()
+		if r.shop.get("event", "") != "":
+			with_event += 1
+			seen[r.shop.event] = true
+			check(r.shop.event in Content.TABLE_EVENTS, "a table event, not an Enforcer one (%s)" % r.shop.event)
+	check(with_event > 25 and with_event < 80, "about a quarter of visits (%d of 200)" % with_event)
+	check(seen.size() == Content.TABLE_EVENTS.size(), "every event turns up")
+	# Quick bet: paid on a fast clear.
+	var q = new_run()
+	q.phase = RunState.Phase.SHOP
+	q.shop = {"stock": [], "event": "quick_bet", "vendors": ["cashier"], "reroll": 2, "pending_upgrade": ""}
+	q.cash = 10
+	check(q.answer_event(0) != "" and q.cash == 5 and q.shop.quick_bet, "Lou takes $5")
+	q.leave_shop()
+	check(q.table.quick_bet, "the bet rides on the next table")
+	# Rigged: a bigger payment, double cash.
+	var rg = new_run()
+	rg.phase = RunState.Phase.SHOP
+	rg.shop = {"stock": [], "event": "rigged", "vendors": ["cashier"], "reroll": 2, "pending_upgrade": ""}
+	var plain: int = rg.current_target()
+	check(rg.answer_event(0) != "", "deal me in")
+	rg.leave_shop()
+	check(rg.table.rigged and rg.table.target == int(ceil(plain * Content.RIGGED_TARGET)), "the rigged table asks 20% more")
+	# The Stranger: a chip on the felt becomes a rare one, same square and level.
+	var st = new_run()
+	for c in st.felt.perm_chips():
+		st.felt.remove(c.id)
+	st.felt.add_chip("mint", "S9", 3)
+	st.phase = RunState.Phase.SHOP
+	st.shop = {"stock": [], "event": "stranger", "vendors": ["cashier"], "reroll": 2, "pending_upgrade": ""}
+	check(st.answer_event(0) != "", "trade")
+	var now: Array = st.felt.chips_on("S9").filter(func(c): return not c.is_bet())
+	check(now.size() == 1 and now[0].kind != "mint" and now[0].value == 3 and Content.rarity_of(now[0].kind) != "common", "a rare chip, same square and level")
+	# Tip: costs $4, +1 ball.
+	var tp = new_run()
+	tp.phase = RunState.Phase.SHOP
+	tp.shop = {"stock": [], "event": "tip_dealer", "vendors": ["cashier"], "reroll": 2, "pending_upgrade": ""}
+	tp.cash = 3
+	check(tp.answer_event(0) == "", "a tip needs $4")
+	tp.cash = 9
+	check(tp.answer_event(0) != "" and tp.cash == 5 and "extra_spin" in tp.favours, "the Dealer's extra ball")
+
+
+func test_level_depth() -> void:
+	Resolver.level_bonus = Content.LEVEL_BONUS
+	var one: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 1]]), 5).take
+	var three: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 3]]), 5).take
+	near(one, 35.0, "a level 1 chip pays plain odds")
+	near(three, 105.0 * pow(1.0 + Content.LEVEL_BONUS, 2), "a level 3 chip pays its compounding depth bonus")
+	var ten: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 10]]), 5).take
+	near(ten, 350.0 * pow(1.0 + Content.LEVEL_BONUS, 9), "a level 10 chip compounds (x7.45)", 1e-3)
+	Resolver.level_bonus = 0.0
+
+
+func test_scaling_economy() -> void:
+	var r = new_run()
+	r.felt.add_chip("compound", "S17", 1)
+	r.night = 2
+	r.table_idx = 0
+	r._start_table()
+	var cash0: int = r.cash
+	r.table.take = r.table.target
+	r.place_bet("S17", 1)
+	r.spin(17)
+	var ci = r.felt.perm_chips().filter(func(c): return c.kind == "compound")
+	check(not ci.is_empty() and ci[0].value == 2, "Compound Interest grows a level per table cleared")
+	check(r.cash - cash0 >= Content.CLEAR_CASH[0] + 2 * Content.CLEAR_CASH_STEP, "table pay keeps pace with the night")
+
+
+func test_rarity_strength() -> void:
+	check(Content.arrival_level("perm") == 1 and Content.arrival_level("snowball") == 2 and Content.arrival_level("kingmaker") == 3, "rare chips arrive at level 2, legendary at 3")
+	check(Content.arrival_level("head_start") == 1 and Content.rarity_of("head_start") == "common", "Head Start is a common favour")
+	var InfoCard = load("res://scenes/ui/info_card.gd")
+	check(InfoCard.rarity_of_data(InfoCard.for_text("Head Start", "FAVOUR", "x", "momentum")) == "", "a favour's card never borrows its icon's rarity")
+	var r = new_run()
+	r.table_offer = [{"id": "kingmaker"}]
+	r.take_table_offer(0)
+	check(r.inventory.back().value == 3, "a free legendary chip arrives at level 3")

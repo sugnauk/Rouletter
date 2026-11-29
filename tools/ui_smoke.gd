@@ -863,6 +863,27 @@ func _phoneux_plan() -> Array:
 				sh.cage_arrows[1].pressed.emit()],
 		[3.0, func():
 			shot("ux3_cage_scrolled")
+			main.run.shop.event = "rigged"
+			main.screens.shop.refresh()],
+		[3.3, func():
+			shot("ux4_event")
+			main.run.shop.event = ""
+			main.fast_ui = false
+			main.run.just_paid_off = true
+			main.route()],
+		[5.6, func():
+			shot("ux5_payoff")
+			print("PAYOFF: ", "OK" if main.payoff.playing() else "FAIL")
+			main.payoff._finish()],
+		[6.2, func():
+			var r = main.run
+			r.paid_off_night = 3
+			r.nights_cleared = 6
+			main.last_summary = {"won": true, "take": 5400.0, "nights": 6, "paid": r.marker_total(), "marker": r.marker_total(),
+				"markers": 9, "feats": [], "best_spin": 900.0, "beaten": ["sweeper", "inspector"]}
+			main.show_screen("end")],
+		[7.6, func():
+			shot("ux6_victory")
 			get_tree().quit()],
 	]
 

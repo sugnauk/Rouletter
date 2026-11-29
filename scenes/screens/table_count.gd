@@ -142,10 +142,10 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				combo += 1
 			"loss":
 				lost += -e.amount
-				felt_view.float_text(key, "%d" % int(e.amount), P.DANGER)
+				felt_view.float_text(key, P.num(e.amount), P.DANGER)
 				if key != "":
 					raked.append(at)
-				t.score_rows.append({"kind": "loss", "text": "%s  LOST%s" % [who[1], (" (" + e.label + ")") if e.label != "" else ""], "amount": "%d" % int(e.amount), "icon": who[0]})
+				t.score_rows.append({"kind": "loss", "text": "%s  LOST%s" % [who[1], (" (" + e.label + ")") if e.label != "" else ""], "amount": P.num(e.amount), "icon": who[0]})
 				Sfx.play("lose")
 			"refund":
 				lost -= e.amount

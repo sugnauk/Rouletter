@@ -33,6 +33,8 @@ const CHIP_COLORS := {
 	"croupier": Color("#adb5bd"), "wildcard_zero": Color("#2ec4b6"), "mint": Color("#57cc99"),
 	"respin": CYAN, "ledger": Color("#f4a261"), "collector": VIOLET,
 	"bridge": Color("#cdb4db"), "kingmaker": Color("#ffd166"),
+	"compound": Color("#38b000"), "landslide": Color("#caf0f8"), "jackpot_bell": Color("#ffb703"),
+	"war_chest": Color("#b5651d"), "fractal": Color("#b388eb"),
 	"mirror": Color("#90e0ef"), "porch_light": Color("#f6bd60"),
 	"black_cat": Color("#4a4a5a"), "penny": Color("#d08a4a"), "snowball": Color("#7ec8f0"),
 	"sentinel": Color("#2ec46a"), "crown": Color("#ffd166"),

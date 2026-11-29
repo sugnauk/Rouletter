@@ -13,6 +13,10 @@ extends RefCounted
 ## A betting chip's net result is take + stake back - stake, so a plain bet is exactly
 ## fair-minus-zeros: -zeros / pockets per unit.
 
+## Extra payout share per level past the first (Content.LEVEL_BONUS). Tests that check exact
+## linear payouts set it to 0.
+static var level_bonus: float = Content.LEVEL_BONUS
+
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 
@@ -150,6 +154,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	var kings := []
 	var crowns := []
 	var aces := []
+	var bells := []
+	var fractal := 0
 	var conduct := 0
 	for c in hits:
 		match c.kind:
@@ -168,6 +174,16 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				_event(res, "bonus", c.bet, nb, "bridge", c.kind)
 			"kingmaker":
 				kings.append([c.value, c.copies])
+			"fractal":
+				fractal += c.copies
+			"landslide":   # doubles on every hit, up to its cap
+				if c.value < Content.LANDSLIDE_CAP:
+					_value(res, c, mini(c.value * c.copies, Content.LANDSLIDE_CAP - c.value))
+					res.log.chips.append("Landslide on %s doubles to %d" % [c.bet, c.value])
+			"jackpot_bell":
+				bells.append([c.value, c.copies])
+				_value(res, c, c.copies - c.value)
+				res.log.chips.append("Jackpot Bell on %s rings and resets" % c.bet)
 			"crown":
 				crowns.append([c.value, c.copies])
 			"penny":
@@ -440,6 +456,17 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.log.rules.append("Spread Out: x%s" % _fmt(Content.REGIONS_MULT))
 			_mult(res, Content.REGIONS_MULT, "Spread Out")
 
+	# Jackpot Bell: every miss winds it a level higher.
+	for bc in w.perm_chips():
+		if bc.kind == "jackpot_bell" and not bc in hits and bc.id != w.frozen_id:
+			_value(res, bc, bc.copies)
+	# Fractal: a hit lifts every multiplier chip that scored this spin by its level count.
+	if fractal > 0:
+		for lst in [kings, crowns, aces]:
+			for e in lst:
+				e[0] += fractal
+		res.log.chips.append("Fractal: multipliers +%d level%s this spin" % [fractal, "" if fractal == 1 else "s"])
+
 	# House Rules multiply the spin.
 	if w.has_rule("red_streak"):
 		if pocket > 0 and B.is_red(pocket):
@@ -532,6 +559,26 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			take *= km
 			res.log.chips.append("Kingmaker x%.1f" % km)
 			_mult(res, km, "Kingmaker")
+	for bv in bells:
+		if take > 0.0:
+			var bm: float = 1.0 + Content.BELL_STEP * bv[0]
+			take *= bm
+			res.log.chips.append("Jackpot Bell x%s" % _fmt(bm))
+			_mult(res, bm, "Jackpot Bell")
+	if take > 0.0:
+		for sc in w.perm_chips():
+			if sc.id == w.frozen_id:
+				continue
+			if sc.kind == "compound":   # any win: x1.1 per level (it grows a level each table cleared)
+				var cm: float = pow(Content.COMPOUND_MULT, sc.value + fractal)
+				take *= cm
+				res.log.chips.append("Compound Interest x%s" % _fmt(cm))
+				_mult(res, cm, "Compound Interest")
+			elif sc.kind == "war_chest" and w.purse > 0:   # any win: x(1 + cash/30) per level
+				var wm: float = 1.0 + float(w.purse) / Content.WAR_CHEST_PER * sc.value
+				take *= wm
+				res.log.chips.append("War Chest ($%d) x%s" % [w.purse, _fmt(wm)])
+				_mult(res, wm, "War Chest")
 	take = _felt_readers(res, w, pocket, take)
 	res.hit_streak = felt.hit_streak
 	if w.has_rule("momentum"):
@@ -1029,6 +1076,12 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	if w.has_rule("high_rise") and not c.is_bet() and c.value >= Content.HIGH_RISE_LEVEL:
 		amount *= 2.0
 		res.log.rules.append("High Rise: level %d chip x2" % c.value)
+	if not c.is_bet() and c.value >= 2:
+		# Depth pays: every level past the first multiplies the payout again (compounding),
+		# so a chip levelled from early on snowballs into the late game.
+		var depth: float = pow(1.0 + level_bonus, c.value - 1)
+		amount *= depth
+		res.log.chips.append("Level %d chip on %s: x%s" % [c.value, c.bet, _fmt(depth)])
 	if up == "sweet_spot":
 		amount *= 1.5
 		res.log.upgrades.append("Sweet Spot %s: x1.5" % B.label(pocket))

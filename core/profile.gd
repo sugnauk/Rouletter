@@ -24,6 +24,8 @@ var challenge_level: Dictionary = {}   ## challenge id -> levels beaten (0-3); l
 var weekly_runs: Array = []      ## this week's weekly-challenge results: {id, nights, take, won, code}
 var wheels_won: Array = []        ## wheels you've won a run on (the Grand Tour Feat)
 var weekly_best: Dictionary = {}   ## this week's best weekly challenge run: {id, nights, won, take}
+var daily_runs: Array = []       ## today's Daily results (kept apart from the Weekly's): {id, nights, take, won, code}
+var daily_best: Dictionary = {}  ## today's best Daily run
 var best_grade: int = -1     ## highest marker grade won (-1: none yet)
 var history: Array = []      ## the last runs, newest first: {wheel, acts, nights, take, best_spin, won}
 const HISTORY_MAX := 10
@@ -148,6 +150,36 @@ func equip_style(kind: String, id: String) -> bool:
 	return true
 
 
+## Daily results ("D..." ids) and Weekly results ("W...") each keep their own list and best.
+static func is_daily(id: String) -> bool:
+	return id.begins_with("D")
+
+
+func shared_runs(id: String) -> Array:
+	return daily_runs if is_daily(id) else weekly_runs
+
+
+func shared_best(id: String) -> Dictionary:
+	return daily_best if is_daily(id) else weekly_best
+
+
+## Record a Daily or Weekly result: the five best for that day or week, and the best of all.
+func record_shared(id: String, nights: int, take: int, won: bool, code: String) -> void:
+	var list: Array = shared_runs(id).filter(func(r): return r.id == id)   # an older day or week drops off
+	list.append({"id": id, "nights": nights, "take": take, "won": won, "code": code})
+	list.sort_custom(func(a, b): return [a.won, a.nights, a.take] > [b.won, b.nights, b.take])
+	list = list.slice(0, 5)
+	var best: Dictionary = shared_best(id)
+	if best.get("id", "") != id or nights > int(best.get("nights", -1)) or (won and not best.get("won", false)):
+		best = {"id": id, "nights": nights, "won": won, "take": take}
+	if is_daily(id):
+		daily_runs = list
+		daily_best = best
+	else:
+		weekly_runs = list
+		weekly_best = best
+
+
 ## The highest marker grade you may pick: one above your best win.
 func max_grade() -> int:
 	return mini(best_grade + 1, Content.GRADES.size() - 1)
@@ -235,7 +267,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -250,6 +282,16 @@ func from_dict(d_in: Dictionary) -> void:
 	wheels_won = d.get("wheels_won", [])
 	challenge_level = d.get("challenge_level", {})
 	weekly_runs = d.get("weekly_runs", [])
+	daily_runs = d.get("daily_runs", [])
+	daily_best = d.get("daily_best", {})
+	# 0.0.92-0.0.96 kept Daily results in the Weekly's list: move them across.
+	for r in weekly_runs.filter(func(x): return str(x.get("id", "")).begins_with("D")):
+		daily_runs.append(r)
+	weekly_runs = weekly_runs.filter(func(x): return not str(x.get("id", "")).begins_with("D"))
+	if str(weekly_best.get("id", "")).begins_with("D"):
+		if daily_best.is_empty():
+			daily_best = weekly_best
+		weekly_best = {}
 	runs = int(d.get("runs", 0))
 	wins = int(d.get("wins", 0))
 	best_night = int(d.get("best_night", 0))

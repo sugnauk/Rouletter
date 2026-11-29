@@ -23,6 +23,7 @@ const Profile := preload("res://core/profile.gd")
 const Preview := preload("res://core/preview.gd")
 
 var smart := false
+var playon := false   ## `playon`: keep going past the marker until a table is lost, and report how deep builds get
 
 
 func _initialize() -> void:
@@ -41,6 +42,8 @@ func _initialize() -> void:
 			all = true
 		elif a == "bot=smart":
 			smart = true
+		elif a == "playon":
+			playon = true
 		elif a.begins_with("act="):
 			acts = int(a.substr(4))
 		elif a.begins_with("wheel="):
@@ -63,6 +66,14 @@ func _initialize() -> void:
 	if want_report:
 		print_report()
 	quit()
+
+
+func _big(x: float) -> String:
+	if x >= 1e6:
+		return "%.2fM" % (x / 1e6)
+	if x >= 1e3:
+		return "%.1fk" % (x / 1e3)
+	return "%d" % int(x)
 
 
 func _bump(d: Dictionary, k: String, i: int = -1) -> void:
@@ -98,6 +109,9 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 	var reached := []
 	var cleared := []
 	var n: int = Content.NIGHTS if acts == 1 else Content.ACT2_NIGHTS
+	if playon:
+		n = 40
+	var depth := []      ## play-on: nights cleared, best spin and biggest table Take per run
 	reached.resize(n * 3)
 	cleared.resize(n * 3)
 	reached.fill(0)
@@ -107,8 +121,13 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 		var run = RunState.new()
 		run.start_run(5000 + s, wheel, unlocks, acts, grade)
 		var guard := 0
-		while guard < 400:
+		var top_table := 0.0
+		while guard < (6000 if playon else 400):
 			guard += 1
+			if not run.table.is_empty():
+				top_table = maxf(top_table, float(run.table.get("take", 0.0)))
+			if run.paid_off() and not playon:   # the marker's paid: that's a win (the run would play on from here)
+				break
 			if run.phase == RunState.Phase.TABLE:
 				var idx: int = run.night * 3 + run.table_idx
 				if run.table.spins_used == 0:
@@ -158,12 +177,26 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				run.leave_shop()
 			else:
 				break
-		if run.phase == RunState.Phase.VICTORY:
+		if run.phase == RunState.Phase.VICTORY or run.paid_off():
 			wins += 1
+		depth.append([run.nights_cleared, run.best_spin, top_table])
 	var line := "  %-12s" % wheel
 	for i in range(reached.size()):
 		var rate: float = 0.0 if reached[i] == 0 else 100.0 * cleared[i] / reached[i]
 		line += " %3.0f" % rate
+	if playon:
+		depth.sort_custom(func(a, b): return a[0] > b[0])
+		var avg := 0.0
+		var spin_top := 0.0
+		var table_top := 0.0
+		for d in depth:
+			avg += d[0]
+			spin_top = maxf(spin_top, d[1])
+			table_top = maxf(table_top, d[2])
+		var best: Array = depth[0]
+		print("  %-12s paid %3.0f%% | nights avg %.1f, best %d (top 10%%: %d) | biggest spin %s, biggest table Take %s" % [wheel, 100.0 * wins / runs,
+			avg / depth.size(), best[0], depth[maxi(0, depth.size() / 10 - 1)][0], _big(spin_top), _big(table_top)])
+		return
 	print(line + "   | win %.0f%%" % (100.0 * wins / runs))
 
 
@@ -312,16 +345,37 @@ func best_key(run, kind: String, flaw: String = "") -> Array:
 		for c in f.chips_on(k):
 			if not c.is_bet() and c.kind == kind and c.flaw == flaw:
 				tw = c
+		var lv: int = Content.arrival_level(kind)
 		if tw != null:
-			tw.value += 1
+			tw.value += lv
 			tw.copies += 1
 		else:
-			f.add_chip(kind, k, 1, flaw)
+			f.add_chip(kind, k, lv, flaw)
 		var g: float = Resolver.expected_value(f).take - base
 		if g > gain:
 			gain = g
 			best = k
 	return [best, gain]
+
+
+## The smart bot's worth of a chip: what it adds to a spin's expected Take on its best square, raised
+## for what a spin can't see. A chip that pairs with ones it owns (Content.PAIRS, either way) is
+## worth more as the build grows around it; a twin levels a chip it already backs; growth chips
+## are worth more the more tables are left to grow over.
+func build_value(run, kind: String, flaw: String = "") -> float:
+	var g: float = maxf(0.0, best_key(run, kind, flaw)[1])
+	var mult := 1.0
+	if run.owns_kind(kind):
+		mult += 0.6
+	for c in run.felt.perm_chips():
+		if c.kind != kind and (c.kind in Content.PAIRS.get(kind, []) or kind in Content.PAIRS.get(c.kind, [])):
+			mult += 0.5
+	if "grow" in Content.tags_of(kind):
+		var left: int = (run.nights_total() - run.night) * 3 - run.table_idx
+		mult += 0.08 * left
+	if "multiplier" in Content.tags_of(kind) and run.felt.perm_chips().size() >= 3:
+		mult += 0.5
+	return g * mult + 0.01 * synergy_score(run, kind)
 
 
 func synergy_score(run, id: String) -> int:
@@ -363,22 +417,28 @@ func bot_shop(run) -> void:
 		for i in range(run.shop.stock.size()):
 			if run.shop.stock[i].type == t:
 				order.append(i)
-	if smart:   # the most expected Take per dollar first (chips judged on their best square)
-		var val := {}
+	var val := {}
+	if smart:   # the most build value per dollar first (see build_value)
 		for i in order:
 			var it: Dictionary = run.shop.stock[i]
 			if it.type == "chip" and not it.sold and run.buy_block(i) == "":
-				val[i] = best_key(run, it.id, it.get("flaw", ""))[1] / maxf(1.0, run.price_of(it))
+				val[i] = build_value(run, it.id, it.get("flaw", "")) / maxf(1.0, run.price_of(it))
 			else:
 				val[i] = 0.05 * synergy_score(run, it.id)
 		order.sort_custom(func(a, b): return val[a] > val[b])
+		# Nothing on the counter fits the build and there's cash to spare: look again (once).
+		if not order.any(func(i): return val[i] > 0.05) and run.cash >= run.shop.get("reroll", 99) + 6 and not run.shop.get("bot_rolled", false):
+			run.shop["bot_rolled"] = true
+			if run.reroll():
+				bot_shop(run)
+				return
 	for i in order:
 		var item: Dictionary = run.shop.stock[i]
 		if item.sold or not run.can_afford(item) or run.buy_block(i) != "":
 			continue
 		# The smart bot keeps its felt for a build: once it has a few chips, it only buys chips
 		# and rules that level what it owns or play off what it has.
-		if smart and item.type == "chip" and best_key(run, item.id, item.get("flaw", ""))[1] <= 0.01:
+		if smart and item.type == "chip" and val.get(i, 0.0) <= 0.002 and run.felt.perm_chips().size() >= 3:
 			continue
 		if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 6:
 			continue

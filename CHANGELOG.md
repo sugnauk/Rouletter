@@ -3,6 +3,66 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.5
+- **Rare and legendary chips are stronger: they arrive already levelled.** A rare chip comes in at level 2 and a legendary at level 3, whether you buy it, are given it or pick it as a free chip. Since levels compound, that's x1.25 and x1.56 on top of whatever it does, and stacking one onto a chip you own adds 2 or 3 levels at once. Their cards say so ("Rare: arrives at level 2.").
+- **Head Start is common again.** It borrows the Momentum House Rule's picture, and the Cage was taking its rarity from the picture too, so it showed a legendary frame. Favours and vouchers now never take on a rarity.
+- **Payments climb a little faster**, to match builds that scale further:
+  - Nights 2 to 4 ask 22 / 65 / 180 (was 20 / 55 / 150). Night 1 is unchanged.
+  - Nights 5 to 8 ask 500 / 1,300 / 3,400 / 9,000 (was 400 / 1,000 / 2,500 / 6,000).
+  - Each night after the eighth asks 3x the one before (was 2.5x).
+
+## 0.1.4
+- **Builds scale all run long, so the best ones reach the millions.**
+  - **Pay keeps pace with prices.** Clearing a table now pays $1 more for each night after the first (Cage prices already rise $2 a night), so you can still afford to grow your build on the later nights. Night 1 is unchanged.
+  - **Levels compound.** Each level past the first multiplies a chip's payout by 1.25 again (was +25% each, added up). Levels 2 and 3 feel the same as before; a level 10 chip now pays x7.5 its normal rate instead of x3.25, and a level 15 chip x28.
+  - **Growing chips grow further.** Streak Rider now grows up to level 30 (was 8), Seedling up to 20 (was 5).
+- **Five new scaling chips**, small when you buy them and big if you keep them all run (they're in the Almanac under SCALING CHIPS):
+  - **Compound Interest** (legendary): any win multiplies the spin x1.1 per level, and it gains a level every table you clear.
+  - **Landslide** (rare): every hit doubles its level, up to 64.
+  - **Jackpot Bell** (legendary): grows a level every miss; when it hits, the spin is x(1 + level/4), then it resets.
+  - **War Chest** (rare): any win multiplies the spin by 1 + (your cash / 30) per level. Saving pays.
+  - **Fractal** (legendary): when it hits, your Kingmaker, Ace, Crown and Compound Interest count one level higher that spin.
+- **New Feat: Millionaire.** Score 1,000,000 Take in a single spin.
+- Big totals read as K / M / B everywhere: the end screen, losses in the count, and the spin preview.
+
+## 0.1.3
+- (Testing tool) The balance sim has a `playon` mode: runs keep going past the marker until a table is lost, and it reports how many nights builds last, their biggest spin and their biggest table Take.
+
+## 0.1.2
+- **Paying off the marker is a moment.** When the last payment clears, the room goes dark, your marker (the IOU to Mr. Vance) slides in and a red **PAID** stamp slams onto it, with a flash, a shake, a coin shower and fireworks over a gold sunburst, then "PAID IN FULL" and the victory music. Tap to skip; then you play on.
+- **The winning end screen looks like a win**, not a recoloured loss:
+  - a slow gold sunburst behind the title and marquee bulbs chasing round the edge;
+  - the title drops in and lands with a coin shower and a jackpot sting, then a few seconds of fireworks;
+  - your Total Take and Markers earned count up from zero;
+  - your marker, stamped PAID, pinned up beside the title (on a wide screen).
+
+## 0.1.1
+- **Every run plays on.** Paying off the marker no longer ends the run, in Act I, Act II, the Daily, the Weekly and challenges alike. A "PAID IN FULL" card marks the moment (the wheel counts as beaten right then), and the nights carry on until a table's Take beats you. The run still counts as a win however it ends, and the end screen shows the night you paid off and how many nights you lasted after it. The HUD's marker reads "PAID +N" while you play on.
+- **ENDLESS is gone from wheel select**, since every run is now endless once it's paid off.
+- **The Take climbs faster later on.** Nights 5 to 8 now ask 400 / 1,000 / 2,500 / 6,000 (was 300 / 600 / 1,200 / 2,400), and each night after the eighth asks 2.5x the one before (was 2x). Nights 1 to 4 are unchanged.
+
+## 0.1.0
+- **Deep chips pay more.** A permanent chip at level 2 or higher now earns an extra 25% for every level past the first, on top of its normal scaling: a level 3 chip pays x1.5 more than before, a level 5 chip x2. A few well-levelled chips now outscore a wide spread of fresh ones. The spin breakdown shows it as its own line ("Level 3 chip on 17: x1.5").
+
+## 0.0.99
+- **A run recap on the end screen.**
+  - **REPLAY** plays back your best spin: the pocket, each scoring chip lighting up in turn, then the multipliers slamming in. It plays once on its own when the screen opens.
+  - A new **Star chip** line names the chip that earned you the most Take over the run.
+  - Your final felt sits beside it, with your top chips.
+  - **Copy summary** copies a short text recap (verdict, wheel, nights, Take, best spin, star chip, seed), ready to paste to a friend.
+
+## 0.0.98
+- **Events between tables.** About one Cage visit in four now opens with a quick choice:
+  - **Lucky Lou's Side Bet:** stake $5 that you clear the next table in 3 balls or fewer, for $15.
+  - **The Collector:** swap a random chip on your felt for a random rare or legendary one, same square and level.
+  - **The Pit Boss's Rigged Table:** the next table asks 20% more Take but pays double cash.
+  - **Tip the Dealer:** $4 for an extra ball at the next table.
+- The scroll arrows in the Cage hide while a choice is on screen.
+- (Testing tool) The sim's synergy bot now buys toward its build's pairs, levels the chips it owns and saves money when nothing fits.
+
+## 0.0.97
+- **Daily and Weekly results are kept apart.** Playing a Daily used to wipe your saved Weekly runs (and the other way round), because both shared one list. Each now keeps its own five best runs and its own best, and the Casebook's Runs tab shows a "TODAY'S DAILY" section beside "THIS WEEK'S CHALLENGE". Daily results saved by older versions move across on their own.
+
 ## 0.0.96
 - **MEDIUM text is crisp.** Drawing the pixel font at 12px (off its 8px grid) made some strokes, like the "I", come out thin. MEDIUM now uses the game's title font, Press Start 2P, at 8px: every stroke a whole pixel, in upper and lower case, a clear step up in size from SMALL. SMALL and LARGE are unchanged.
 - The story box gives MEDIUM lines a little more room between them.
