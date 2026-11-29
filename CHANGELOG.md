@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.95
+- **No more seam on the felt.** Each square's colour now runs right up under its printed line, so the hairline gap that showed in browsers (at their in-between zoom levels) is gone.
+- **Three text sizes: SMALL, MEDIUM and LARGE.** MEDIUM (12px) is the new default for everyone, between the old Normal (8px, now SMALL) and LARGE (16px). It sizes the story, Options, the Casebook, item cards and hints; the table's HUD and the felt stay compact. If you had LARGE on, it stays LARGE.
+- **A cleaner Cage.** The description strip between the vendors and the felt is gone; an item's card already says what it is and does. The felt moves up into the space (and gets a little bigger), and BUY sits with the PLACE / MOVE / SELL buttons. On a phone, the hint under the felt wraps onto two lines instead of being cut off.
+- **The Loan Shark is gone.** No more loans that made the next payment bigger. Older saves with his window or a loan on the counter load without them.
+
 ## 0.0.94
 - **Three more kinds of Pawn Shop style**, beside cloths and wheel finishes (all looks only):
   - **Betting chips:** Monte Carlo (pearl, lilac, teal, gold), Neon, Noir and Gold Rush recolour your 1 / 5 / 10 / 25 chips.

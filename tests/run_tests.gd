@@ -373,18 +373,13 @@ func test_loan_shark_and_fence() -> void:
 	run.unlocked.append("fence")
 	run.place_bet("S17", 1)
 	run.spin(17)
-	run.shop.vendors = ["cashier", "loan_shark"]
-	run._restock()
-	var li := -1
-	for i in range(run.shop.stock.size()):
-		if run.shop.stock[i].type == "loan" and run.shop.stock[i].price == 10:
-			li = i
-	var cash0: int = run.cash
-	var due: int = run.current_target()
-	check(li >= 0 and run.buy(li) and run.cash == cash0 + 10 and is_equal_approx(run.loan_pct, 0.35), "a $10 loan pays cash now")
-	check(not run.buy(li), "each loan once")
-	run.leave_shop()
-	check(run.table.target == int(ceil(due * 1.35)) and is_equal_approx(run.loan_pct, 0.0), "the next payment grows by 35%, once")
+	# The Loan Shark is retired: never on duty, and an old save's loan and window drop out.
+	check(not Content.VENDORS.has("loan_shark"), "no Loan Shark")
+	var d: Dictionary = run.to_dict()
+	d.shop.vendors = ["cashier", "loan_shark"]
+	d.shop.stock.append({"type": "loan", "id": "loan", "price": 10, "pct": 0.35, "currency": "loan", "vendor": "loan_shark", "sold": false})
+	var old = RunState.new()
+	check(old.from_dict(d) and not "loan_shark" in old.shop.vendors and not old.shop.stock.any(func(it): return it.type == "loan"), "an old save loses the Loan Shark's window and loans")
 	# Fence
 	run.phase = RunState.Phase.SHOP
 	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "vendors": ["cashier", "fence"]}
@@ -667,7 +662,7 @@ func test_staged_vendors() -> void:
 	var seen := {}
 	for i in range(40):
 		seen[run._pick_vendors()[1]] = true
-	check(seen.has("loan_shark") and seen.has("dealer"), "after an Enforcer: Loan Shark and Dealer too")
+	check(seen.has("dealer") and not seen.has("loan_shark"), "after an Enforcer: the Dealer too (the Loan Shark is retired)")
 	run.new_player = false
 	run.night = 0
 	run.beaten = []
@@ -2893,13 +2888,17 @@ func test_wheel_colours() -> void:
 
 func test_big_text() -> void:
 	var pr = Profile.new()
-	check(pr.settings.big_text == false, "Text size starts NORMAL")
+	check(pr.settings.text_size == 1, "Text size starts MEDIUM")
 	pr.from_dict({"settings": {"crt": false}})
-	check(not pr.big_text_saved and not pr.settings.big_text, "an old profile hasn't chosen a text size (a phone will start it LARGE)")
-	pr.settings.big_text = true
+	check(pr.settings.text_size == 1, "an old profile starts on MEDIUM")
+	pr.from_dict({"settings": {"big_text": true}})
+	check(pr.settings.text_size == 2, "the old Large toggle stays LARGE")
+	pr.from_dict({"settings": {"big_text": false}})
+	check(pr.settings.text_size == 1, "the old Normal becomes the new MEDIUM default")
+	pr.settings.text_size = 0
 	var pr2 = Profile.new()
 	pr2.from_dict(pr.to_dict())
-	check(pr2.big_text_saved and pr2.settings.big_text, "Text size round-trips")
+	check(pr2.settings.text_size == 0, "Text size round-trips")
 	var DB := preload("res://scenes/ui/dialogue_box.gd")
 	var font: Font = preload("res://scenes/ui/palette.gd").font()
 	var text := "Mr. Vance leans over the rail and smiles like a man who has never once lost a bet he cared about, and tonight he cares about yours."
@@ -2923,17 +2922,18 @@ func test_big_text() -> void:
 
 func test_big_cards() -> void:
 	var PP := preload("res://scenes/ui/palette.gd")
-	var old_big: bool = PP.big_text
+	var old_lvl: int = PP.text_level
 	var font: Font = PP.font()
-	for big in [false, true]:
+	for lvl in [0, 1, 2]:
+		var big: bool = lvl >= 1
 		for tall in [false, true]:
-			PP.big_text = big
+			PP.text_level = lvl
 			PP.portrait = tall
 			PP.W = 360.0 if tall else 640.0
 			PP.H = 640.0 if tall else 360.0
 			var card = InfoCard.new()
 			var d: Dictionary = InfoCard.dims()
-			check(d.fs == (16 if big else 8) and d.w <= PP.W - 16, "card size follows Text size (big=%s tall=%s)" % [big, tall])
+			check(d.fs == [8, 12, 16][lvl] and d.w <= PP.W - 16, "card size follows Text size (level=%d tall=%s)" % [lvl, tall])
 			card.show_at(Vector2(PP.W - 20, PP.H - 20), InfoCard.for_id("magnet"))
 			check(card.position.x >= 0 and card.position.x + card.size.x <= PP.W and card.position.y >= 0 and card.position.y + card.size.y <= PP.H, "a chip card stays on screen (big=%s tall=%s)" % [big, tall])
 			for l in card._lines:
@@ -2947,7 +2947,7 @@ func test_big_cards() -> void:
 			card.show_at(Vector2(40, 40), InfoCard.for_square(run.felt.chips_on("S5").filter(func(c): return not c.is_bet()), run, false))
 			check(card.size.y <= PP.H - 4 or big, "a crowded square fits (big=%s tall=%s, h=%d)" % [big, tall, card.size.y])
 			card.free()
-	PP.big_text = old_big
+	PP.text_level = old_lvl
 	PP.portrait = false
 	PP.W = 640.0
 	PP.H = 360.0

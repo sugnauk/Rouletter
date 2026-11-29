@@ -284,7 +284,10 @@ func from_dict(d_in: Dictionary) -> bool:
 	# Retired vouchers (Wide Felt, 0.0.82) drop out of older saves, and off the Cage counter.
 	vouchers = vouchers.filter(func(v): return Content.VOUCHERS.has(v))
 	if shop is Dictionary and shop.has("stock"):
-		shop.stock = shop.stock.filter(func(it): return it.get("type", "") != "voucher" or Content.VOUCHERS.has(it.get("id", "")))
+		shop.stock = shop.stock.filter(func(it): return (it.get("type", "") != "voucher" or Content.VOUCHERS.has(it.get("id", ""))) and it.get("type", "") != "loan")
+	# The Loan Shark is retired (0.0.95): his window closes in older saves too.
+	if shop is Dictionary and shop.has("vendors"):
+		shop.vendors = shop.vendors.filter(func(v): return Content.VENDORS.has(v))
 	felt = FeltState.from_dict(d.felt)
 	if balls.is_empty():
 		for i in range(Content.BAG_SIZE):
@@ -426,10 +429,8 @@ func table_enforcer(idx: int) -> String:
 
 func _start_table() -> void:
 	var target: int = current_target()
-	var loan := loan_pct
-	if loan > 0.0:
-		target = int(ceil(target * (1.0 + loan)))
-	loan_pct = 0.0
+	var loan := 0.0
+	loan_pct = 0.0   # the Loan Shark is retired (0.0.95); the field stays for older saves
 	var boss := table_is_boss(table_idx)
 	var enforcer: String = table_enforcer(table_idx) if boss else ""
 	felt.clear_bets()
@@ -496,8 +497,6 @@ func _start_table() -> void:
 		message = "Night %d, %s table. Payment due: %d." % [night + 1, table_name(), target]
 	if table.docked > 0:
 		message += " The Pit Boss takes %d chips off your stack." % table.docked
-	if table.loan > 0.0:
-		message += " The Loan Shark's cut: +%d%% on this payment." % int(round(table.loan * 100))
 	# Cracked Luck (grade 5): from night 2, each night one permanent chip cracks.
 	if graded(4) and night >= 1 and table_idx == 0:
 		var whole: Array = felt.perm_chips().filter(func(c): return c.flaw == "")

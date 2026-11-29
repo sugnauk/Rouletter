@@ -22,7 +22,7 @@ const LIST_W := 372.0
 ## How to Play pages: [title, text, story keys Rosa can replay (TUTORIAL.<k> or TIPS.<k>)].
 const GUIDE := [
 	["The table", "Each table asks for a payment, in Take, within its balls (usually 6). Click a square, a split, a corner or an outside box to bet from your stack. Winning bets pay their odds into your Take and come back to your stack; losing bets cost their chips off that spin's Take. Covering everything scores nothing: pick your shots.", ["tut_table"]],
-	["The Cage", "Between tables you visit the Cage. Each window sells something different for a different currency: the Cashier takes cash, the Pit Boss takes chips off your next stack, the Loan Shark adds to your next payment, the Dealer takes spare Take, the Fence sells cheap flawed chips.", ["tut_shop"]],
+	["The Cage", "Between tables you visit the Cage. Each window sells something different for a different currency: the Cashier takes cash, the Pit Boss takes chips off your next stack, the Dealer takes spare Take, the Fence sells cheap flawed chips.", ["tut_shop"]],
 	["Chips and levels", "Permanent chips stay on the felt all run and score every time their spot hits. Put a chip on its twin and it levels up; a stack does everything all its chips would do apart, so you never lose by stacking.", ["level"]],
 	["Free chips", "Every table opens with a free special chip: pick one of three, each pointing your build a different way, or pass.", ["free_chip"]],
 	["Side jobs and conditions", "Tables can carry a side job (an optional goal that pays cash when you clear) and, from night 2, a condition: a twist like Tight Felt or Spread Out. Both show in the panel on the right of the table.", ["job", "condition"]],
@@ -94,15 +94,15 @@ func setup() -> void:
 
 ## Portrait: the tabs under the title, the list on top and the detail panel under it.
 func relayout(tall: bool) -> void:
-	var big: bool = P.big_text
-	list_w = 328.0 if tall else (272.0 if big else LIST_W)
+	var k: float = P.text_k()
+	list_w = 328.0 if tall else lerpf(LIST_W, 272.0, P.text_k())
 	var x := 16.0 if tall else 216.0
 	for t in TABS:
 		var w: float = 78.0 if tall else (96.0 if t[0] != "guide" else 104.0)
 		P.place(tab_btns[t[0]], Vector2(x, 28 if tall else 6), Vector2(w, 16))
 		x += w + 4
 	P.place(summary_lbl, Vector2(16, 50) if tall else Vector2(16, 30))
-	var lh: float = (220.0 if big else 290.0) if tall else 272.0
+	var lh: float = lerpf(290.0, 220.0, k) if tall else 272.0
 	P.place(scroll, Vector2(16, 64) if tall else Vector2(16, 46), Vector2(list_w, lh))
 	list.custom_minimum_size.x = list_w - 12
 	var px: float = 16.0 + list_w + 8.0
@@ -114,7 +114,7 @@ func relayout(tall: bool) -> void:
 	var fs: int = P.read_size()
 	detail_title.add_theme_font_size_override("font_size", fs)
 	detail.add_theme_font_size_override("font_size", fs)
-	var tt: float = 40.0 if big else 24.0
+	var tt: float = lerpf(24.0, 40.0, k)
 	P.place(detail_title, Vector2(8, 6), Vector2(iw, tt))
 	var ab: float = panel.size.y - 28.0
 	P.place(dscroll, Vector2(8, 6 + tt), Vector2(iw, ab - 4 - (6 + tt)))
@@ -129,8 +129,7 @@ func relayout(tall: bool) -> void:
 func _read_row(b: Button) -> void:
 	b.add_theme_font_size_override("font_size", P.read_size())
 	b.clip_text = true   # a long title stays inside the list
-	if P.big_text:
-		b.custom_minimum_size.y = 28
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, [18.0, 24.0, 28.0][P.text_level])
 
 
 func _show(title: String, body: String, action_text: String = "", action: Callable = Callable()) -> void:

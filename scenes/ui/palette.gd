@@ -71,9 +71,9 @@ const FONT_SMALL := 8
 const FONT := 8
 const FONT_BIG := 16
 const FONT_HUGE := 24
-## Options > Text size: LARGE doubles the reading text (story, Options, the Casebook's pages) to
-## 16px, the next size this pixel font stays crisp at. Main sets it.
-static var big_text := false
+## Options > Text size: the reading text (story, Options, the Casebook, item cards, hints) at
+## SMALL 8px, MEDIUM 12px (the default) or LARGE 16px. Main sets it. The HUD and felt stay 8px.
+static var text_level := 1
 ## The equipped table styles (Pawn Shop): Content.CLOTHS / FINISHES entries, or {} for the house look.
 static var cloth: Dictionary = {}
 static var finish: Dictionary = {}
@@ -83,7 +83,12 @@ static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's
 
 
 static func read_size() -> int:
-	return 16 if big_text else FONT
+	return [FONT, 12, 16][clampi(text_level, 0, 2)]
+
+
+## 0 at SMALL, 0.5 at MEDIUM, 1 at LARGE: layouts blend between their small and large sizes.
+static func text_k() -> float:
+	return clampi(text_level, 0, 2) / 2.0
 
 static var _font: FontFile
 static var _title_font: FontFile

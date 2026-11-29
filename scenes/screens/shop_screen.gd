@@ -81,7 +81,7 @@ func setup() -> void:
 	add_child(dp)
 	desc_title = P.label(dp, "", P.FONT_SMALL, P.GOLD)
 	P.place(desc_title, Vector2(6, 4))
-	buy_btn = P.button(dp, "BUY", func():
+	buy_btn = P.button(self, "BUY", func():
 		if picked >= 0:
 			_buy(picked), Vector2(92, 18), P.FONT_SMALL)
 	P.place(buy_btn, Vector2(190, 60))
@@ -172,7 +172,9 @@ func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
 	# The felt is the star here too: it fills the width under the counter.
-	felt_view.fit = Vector2(352, 300) if tall else Vector2(624, 134)
+	felt_view.fit = Vector2(352, 330) if tall else Vector2(624, 152)
+	# No description panel any more: an item's tooltip card says what it is and does.
+	dp.visible = false
 	if felt_view.run != null:
 		felt_view.layout()
 	var fs: Vector2 = felt_view.size
@@ -187,18 +189,20 @@ func relayout(tall: bool) -> void:
 		P.place(dp, Vector2(8, 132), Vector2(624, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
-		P.place(buy_btn, Vector2(520, 6), Vector2(98, 18))
+		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
 		P.place(next_lbl, Vector2(290, 4), Vector2(168, 20))
 		P.place(nb, Vector2(462, 4), Vector2(96, 20))
 		P.place(mb, Vector2(594, 6))
 		P.place(speed_btn, Vector2(564, 6))
-		P.place(felt_view, Vector2(floor(8 + (624 - fs.x) / 2.0), 166))
-		var by: float = 166 + fs.y + 4
-		P.place(mode_box, Vector2(8, by), Vector2(330, 0))
+		P.place(felt_view, Vector2(floor(8 + (624 - fs.x) / 2.0), 134))
+		var by: float = 134 + fs.y + 4
+		P.place(mode_box, Vector2(8, by), Vector2(200, 0))
+		P.place(buy_btn, Vector2(214, by), Vector2(120, 16))
 		P.place(status_lbl, Vector2(8, by + 22), Vector2(330, 356 - by - 22))
 		status_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
 		status_lbl.clip_text = false
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status_lbl.max_lines_visible = -1
 		P.place(rack_lbl, Vector2(346, by))
 		P.place(rack, Vector2(346, by + 10), Vector2(288, 0))
 		P.place(buy_zones[0], Vector2(342, by - 2), Vector2(294, 358 - by))
@@ -211,22 +215,23 @@ func relayout(tall: bool) -> void:
 		P.place(dp, Vector2(8, 182), Vector2(344, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(232, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(232, 10))
-		P.place(buy_btn, Vector2(242, 6), Vector2(96, 18))
+		P.place(buy_btn, Vector2(214, 580), Vector2(142, 22))   # the bottom bar, over NEXT TABLE
 		P.place(mb, Vector2(314, 6))
 		P.place(speed_btn, Vector2(284, 6))
-		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), 216))
-		var by: float = 216 + fs.y + 4
+		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), 184))
+		var by: float = 184 + fs.y + 4
 		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
 		P.place(rack_lbl, Vector2(8, by))
 		P.place(rack, Vector2(8, by + 10), Vector2(344, 0))
-		P.place(status_lbl, Vector2(8, 560), Vector2(344, 22))
-		status_lbl.add_theme_font_size_override("font_size", P.read_size())   # Large text fits here on a phone
-		status_lbl.clip_text = P.big_text
-		status_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF if P.big_text else TextServer.AUTOWRAP_WORD_SMART
-		P.place(next_lbl, Vector2(8, 584), Vector2(344, 18))
+		P.place(status_lbl, Vector2(8, 542), Vector2(344, 40))
+		status_lbl.add_theme_font_size_override("font_size", P.read_size())   # the reading size fits here on a phone
+		status_lbl.clip_text = false
+		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status_lbl.max_lines_visible = 2
+		P.place(next_lbl, Vector2(8, 584), Vector2(200, 18))
 		P.place(mode_box, Vector2(8, 610), Vector2(200, 0))
 		P.place(nb, Vector2(272, 606), Vector2(84, 28))
-		P.place(buy_zones[0], Vector2(4, by - 2), Vector2(352, 560 - by))
+		P.place(buy_zones[0], Vector2(4, by - 2), Vector2(352, 542 - by))
 		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
 		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
 		P.place(buy_zones[1], Vector2(4, 132), Vector2(352, 48))
@@ -541,8 +546,6 @@ func refresh() -> void:
 	var nxt := "NEXT: Night %d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.current_target())]
 	if run.stack_owed > 0:
 		nxt += "  (stack %d, -%d to the Pit Boss)" % [run.stack_size - run.stack_owed, run.stack_owed]
-	if run.loan_pct > 0.0:
-		nxt += "  (+%d%% to the Loan Shark)" % int(round(run.loan_pct * 100))
 	for l in run.next_table_lines():
 		nxt += "\n" + l
 	next_lbl.text = nxt

@@ -438,8 +438,9 @@ func _draw() -> void:
 		var inner := r.grow(-1.0)
 		var rc: Vector4 = round_corners.get(k, Vector4.ZERO)
 		# Clean cloth: one flat colour, a faint sheen along the top edge and a soft shade along the
-		# bottom, then the felt's printed lines in gold.
-		_cell(inner, k, bg)
+		# bottom, then the felt's printed lines in gold. The colour fills the whole square, right
+		# under its line, so no seam shows through at a browser's fractional scale.
+		_cell(r, k, bg)
 		draw_rect(Rect2(inner.position + Vector2(rc.x, 0), Vector2(inner.size.x - rc.x - rc.y, 1)), bg.lightened(0.1))
 		draw_rect(Rect2(inner.position.x + rc.w, inner.end.y - 1, inner.size.x - rc.w - rc.z, 1), bg.darkened(0.12))
 		if weave != "plain" and (not Board.is_straight(k) or Board.straight_number(k) <= 0):

@@ -67,11 +67,7 @@ func _ready() -> void:
 	else:
 		run = RunState.new()
 		profile = Profile.new()
-	# Phones start on Large text, once; after that it's the player's choice.
-	if not profile.big_text_saved and DisplayServer.is_touchscreen_available():
-		profile.settings.big_text = true
-		profile.big_text_saved = true
-	P.big_text = bool(profile.settings.get("big_text", false))
+	P.text_level = int(profile.settings.get("text_size", 1))
 	apply_styles()
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
 	backdrop = Backdrop.new()
@@ -766,9 +762,8 @@ func apply_styles() -> void:
 
 func set_option(key: String, value) -> void:
 	profile.settings[key] = value
-	if key == "big_text":
-		profile.big_text_saved = true
-		P.big_text = bool(value)
+	if key == "text_size":
+		P.text_level = int(value)
 		for k in screens:
 			if screens[k].has_method("relayout"):
 				screens[k].relayout(P.portrait)

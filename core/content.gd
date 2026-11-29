@@ -58,9 +58,6 @@ const VENDORS := {
 	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "stack", "unlock": 0,
 		"blurb": "Sells House Rules for chips off your next stack. Every rule you own raises his price.", "desc": "House Rules, paid in chips off your next stack.",
 		"note": "The pit boss sets table rules and is paid in chips, not cash."},
-	"loan_shark": {"job": "patch the next table", "name": "Loan Shark", "currency": "loan", "unlock": 0,
-		"blurb": "Cash now. You pay him back by making the next payment bigger.", "desc": "Loans: cash now, a bigger payment at the next table.",
-		"note": "Casino markers are loans; this one is collected at the table."},
 	"dealer": {"job": "invest in the run", "name": "Dealer", "currency": "take", "unlock": 0,
 		"blurb": "Trades favours for spare Take: whatever you scored past the payment.", "desc": "Favours and vouchers, paid in spare Take.",
 		"note": "Croupiers trade in tokes and favours; here the currency is your surplus."},
@@ -71,7 +68,6 @@ const VENDORS := {
 		"blurb": "Chips at half price. They fell off a truck, and every one has a flaw.", "desc": "A Cage window selling chips at half price. Every one is cracked, hot or sticky.",
 		"note": "Stolen or doctored chips: cheap, but never quite right."},
 }
-## Loans the Loan Shark offers: cash now, the next table's payment grows by `pct`.
 ## The Dealer is paid in spare Take: what you scored past each payment. Prices scale with the
 ## night (x this night's first target / Night 1's).
 const FAVOURS := {
@@ -96,7 +92,6 @@ const FAT_STACK := 8
 const HEAD_START := 0.2
 const COMP_CARD_CASH := 2
 const ENDLESS_GROWTH := 2.0               ## endless mode: each night past 8 asks this much more
-const LOANS := [{"cash": 5, "pct": 0.15}, {"cash": 10, "pct": 0.35}]
 ## Flaws on the Fence's chips (`short` is the badge on the token).
 const FLAWS := {
 	"cracked": {"name": "Cracked", "short": "CRK", "desc": "Scores half."},
@@ -673,7 +668,7 @@ const CHALLENGES := {
 	"gauntlet": {"name": "Enforcer Gauntlet", "wheel": "french",
 		"desc": "Every table is an Enforcer table."},
 	"shoestring": {"name": "Shoestring", "wheel": "european",
-		"desc": "A 12-chip stack, and no Pit Boss or Loan Shark to lean on."},
+		"desc": "A 12-chip stack, and no Pit Boss to lean on."},
 }
 const CHALLENGE_LEVELS := 3            ## each level adds two marker grades (I: base, II: grade 3, III: grade 5)
 const SHOESTRING_STACK := 12

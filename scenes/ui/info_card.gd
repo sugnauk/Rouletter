@@ -26,11 +26,14 @@ func _ready() -> void:
 	z_index = 50
 
 
-## Card sizes: Normal is the classic 8px card; Large text (Options) doubles the words to 16px
-## on a wider card. [font size, width, line height, header height, stacked-chip row height]
+## Card sizes follow Options > Text size: SMALL is the classic 8px card, MEDIUM 12px and LARGE
+## 16px on wider cards. [font size, width, line height, header height, stacked-chip row height]
 static func dims() -> Dictionary:
-	if P.big_text:
-		return {"fs": 16, "w": minf(P.W - 16.0, 320.0), "lh": 20.0, "head": 44.0, "row": 24.0, "icon": 2}
+	match P.text_level:
+		2:
+			return {"fs": 16, "w": minf(P.W - 16.0, 320.0), "lh": 20.0, "head": 44.0, "row": 24.0, "icon": 2}
+		1:
+			return {"fs": 12, "w": minf(P.W - 16.0, 256.0), "lh": 15.0, "head": 36.0, "row": 21.0, "icon": 2}
 	return {"fs": 8, "w": W, "lh": 10.0, "head": 26.0, "row": 18.0, "icon": 1}
 
 
@@ -80,7 +83,7 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 	var w: float = _d.w
 	size = Vector2(w, _h)
 	var pos := at + Vector2(14, 10)
-	if P.big_text and P.portrait:
+	if P.text_level >= 1 and P.portrait:
 		# A wide card on a phone: centred, above or below the finger, whichever has room.
 		pos.x = (P.W - w) / 2.0
 		pos.y = at.y + 18 if at.y + 18 + _h <= P.H - 4 else at.y - 18 - _h
@@ -124,7 +127,7 @@ func _draw() -> void:
 		return
 	var fs: int = _d.fs
 	var w: float = _d.w
-	var big: bool = fs > 8
+	var kz: float = (fs - 8) / 8.0   # 0 at 8px, 0.5 at 12px, 1 at 16px
 	var r := Rect2(Vector2.ZERO, size)
 	var col: Color = data.get("col", P.GOLD)
 	var rar: String = rarity_of_data(data)
@@ -143,7 +146,7 @@ func _draw() -> void:
 	draw_rect(Rect2(PAD, hb + 4, size.x - PAD * 2, 1), Color(col, 0.35))
 	var icon: String = data.get("icon", "")
 	var tx := PAD
-	var it: float = 40.0 if big else 22.0
+	var it: float = lerpf(22.0, 40.0, kz)
 	if icon != "":
 		Art.rbox(self, Rect2(PAD, PAD, it, it), Color("#0f2e20"), Color(col, 0.5), 3)
 		Art.icon(self, icon, Vector2(PAD + it / 2.0, PAD + it / 2.0), _d.icon)
@@ -157,14 +160,14 @@ func _draw() -> void:
 		Art.rbox(self, Rect2(w - PAD - bw, PAD, bw, 10), bc, bc.lightened(0.4), 2)
 		draw_string(font, Vector2(w - PAD - bw + 3, PAD + 8), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#120a06"))
 		bw += 4
-	draw_string(font, Vector2(tx, PAD + (17 if big else 9)), str(data.get("title", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD - bw, fs, col)
-	draw_string(font, Vector2(tx, PAD + (37 if big else 20)), str(data.get("sub", "")), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD, fs, P.CYAN)
-	var y: float = PAD + _d.head + (16 if big else 9)
+	draw_string(font, Vector2(tx, PAD + lerpf(9.0, 17.0, kz)), str(data.get("title", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD - bw, fs, col)
+	draw_string(font, Vector2(tx, PAD + lerpf(20.0, 37.0, kz)), str(data.get("sub", "")), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD, fs, P.CYAN)
+	var y: float = PAD + _d.head + lerpf(9.0, 16.0, kz)
 	for l in _lines:
 		if l.size() > 2:   # another chip on this square
 			var o: Dictionary = l[2]
-			draw_rect(Rect2(PAD, y - (12 if big else 6), w - PAD * 2, 1), Color(col, 0.35))
-			Art.icon(self, o.icon, Vector2(PAD + 6, y + (2 if big else 4)), 1)
+			draw_rect(Rect2(PAD, y - lerpf(6.0, 12.0, kz), w - PAD * 2, 1), Color(col, 0.35))
+			Art.icon(self, o.icon, Vector2(PAD + 6, y + lerpf(4.0, 2.0, kz)), 1)
 			var sw: float = font.get_string_size(str(o.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(font, Vector2(PAD + 16, y + 7), str(o.title).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - PAD * 2 - 20 - sw, fs, o.get("col", col))
 			draw_string(font, Vector2(w - PAD - sw, y + 7), str(o.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.CYAN)

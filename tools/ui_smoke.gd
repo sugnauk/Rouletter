@@ -180,8 +180,8 @@ func _process(delta: float) -> void:
 			main.screens.shop.felt_view.preview = {}
 			_staff(["cashier", "fence"])],
 		[11.4, func(): shot("06b_shop_fence")],
-		[11.5, func(): _staff(["cashier", "loan_shark"])],
-		[11.7, func(): shot("06c_shop_loan_shark")],
+		[11.5, func(): _staff(["cashier", "pit_boss"])],
+		[11.7, func(): shot("06c_shop_pit_boss")],
 		[11.8, func():
 			main.run.overflow = 14
 			_staff(["cashier", "dealer"])],
@@ -958,11 +958,11 @@ func _styles_plan() -> Array:
 
 ## Large text: a long story line (paged), Options and a How to Play page.
 func _bigtext_plan() -> Array:
-	var tag := "p" if P.portrait else "l"
+	var tag := ("p" if P.portrait else "l") + ("m" if "medium" in OS.get_cmdline_user_args() else "")
 	return [
 		[0.6, func():
 			main.profile.seen_beats.append("tutorial_done")
-			main.set_option("big_text", true)
+			main.set_option("text_size", 1 if "medium" in OS.get_cmdline_user_args() else 2)
 			main.say([{"speaker": "Mr. Vance", "text": "Sit down, friend. The marker you signed says one million dollars, and the house would like it back. You can pay it the slow way, a table at a time, or you can pay it the fast way. Nobody has ever picked the fast way twice."},
 				{"speaker": "Rosa", "text": "Short one."}])],
 		[1.2, func():
@@ -1003,7 +1003,7 @@ func _bigtext_plan() -> Array:
 			main.card_at_felt(main.screens.table.felt_view, "RED", InfoCard.for_rule("la_partage"))],
 		[4.3, func():
 			shot("big_%s6_rule_card" % tag)
-			main.set_option("big_text", false)
+			main.set_option("text_size", 1)
 			get_tree().quit()],
 	]
 

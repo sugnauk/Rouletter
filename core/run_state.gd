@@ -272,14 +272,14 @@ func convert_chip(chip_id: int) -> String:
 ## Who is working the Cage this visit: the Cashier, plus others drawn from the unlocked pool.
 ## They stay for the whole visit (rerolls refresh their stock, not the staff).
 ## New players meet the Cage a window at a time: only the Cashier on night 1, the Pit Boss
-## from night 2, the Loan Shark and Dealer once an Enforcer has been beaten.
+## from night 2, the Dealer once an Enforcer has been beaten.
 func _vendor_open(v: String) -> bool:
 	if not new_player:
 		return true
 	match v:
 		"pit_boss":
 			return night >= 1
-		"loan_shark", "dealer":
+		"dealer":
 			return not beaten.is_empty()
 		"ballmaker":
 			return night >= 1
@@ -294,7 +294,7 @@ func _pick_vendors() -> Array:
 	var vendors := [Content.ALWAYS_VENDOR]
 	var pool := []
 	for v in Content.VENDORS:
-		if challenge == "shoestring" and v in ["pit_boss", "loan_shark"]:
+		if challenge == "shoestring" and v == "pit_boss":
 			continue
 		if v != Content.ALWAYS_VENDOR and v != "ballmaker" and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
 			pool.append(v)
@@ -378,9 +378,6 @@ func _vendor_stock(v: String) -> Array:
 				var r: String = _pick_rare(rules)
 				rules.erase(r)
 				out.append({"type": "rule", "id": r, "price": Content.HOUSE_RULES[r].price})
-		"loan_shark":
-			for l in Content.LOANS:
-				out.append({"type": "loan", "id": "loan", "price": l.cash, "pct": l.pct})
 		"ballmaker":
 			var brng = GameRng.new(hash([run_seed, night, table_idx, "ballmaker", shop.get("reroll", 0), cash]))
 			var pool := []
@@ -468,8 +465,6 @@ func stack_spare() -> int:
 
 
 func can_afford(item: Dictionary) -> bool:
-	if item.get("currency", "cash") == "loan":
-		return true
 	if item.get("currency", "cash") == "take":
 		return overflow >= price_of(item)
 	if item.get("currency", "cash") == "stack":
@@ -479,8 +474,6 @@ func can_afford(item: Dictionary) -> bool:
 
 ## "$6" or "8 chips", for price tags.
 func price_text(item: Dictionary) -> String:
-	if item.get("currency", "cash") == "loan":
-		return "+%d%% DUE" % int(round(item.pct * 100))
 	if item.get("currency", "cash") == "take":
 		return "%d TAKE" % price_of(item)
 	if item.get("currency", "cash") == "stack":
@@ -531,8 +524,6 @@ func item_name(item: Dictionary) -> String:
 		"chip":
 			var flaw: String = item.get("flaw", "")
 			return ("%s " % Content.FLAWS[flaw].name if flaw != "" else "") + Content.CHIPS[item.id].name + " chip"
-		"loan":
-			return "$%d loan" % item.price
 		"favour":
 			return Content.FAVOURS[item.id].name
 		"voucher":
@@ -551,8 +542,6 @@ func item_desc(item: Dictionary) -> String:
 		"chip":
 			var flaw: String = item.get("flaw", "")
 			return Content.CHIPS[item.id].desc + ("  FLAW: " + Content.FLAWS[flaw].desc if flaw != "" else "")
-		"loan":
-			return "+$%d now. Your next payment is %d%% bigger." % [item.price, int(round(item.pct * 100))]
 		"favour":
 			return Content.FAVOURS[item.id].desc
 		"voucher":
@@ -628,10 +617,6 @@ func buy(i: int) -> bool:
 	match item.get("currency", "cash"):
 		"stack":
 			stack_owed += price_of(item)
-		"loan":
-			cash += item.price
-			log_cash("Loan Shark", item.price)
-			loan_pct += item.pct
 		"take":
 			overflow -= price_of(item)
 		_:
