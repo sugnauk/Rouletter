@@ -12,9 +12,10 @@ const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
 ## Take target of each night's first table (nights 5-8 are Act II only).
-## Payments climb about x2 a night, all run (a good Act I scores a couple of thousand in all; the
-## Owner asks ~2,600). Builds that compound (levelled multipliers, growth chips) outgrow them.
-const NIGHT_BASE := [8, 17, 38, 82, 165, 330, 660, 1320]
+## Payments climb about x2.6 a night through Act I (tuned so the simple sim bot wins Act I
+## about 10-20% of the time), then x2 a night through Act II (the Owner asks ~4,700). Builds
+## that compound (levelled multipliers, growth chips) outgrow them.
+const NIGHT_BASE := [8, 20, 55, 150, 300, 600, 1200, 2400]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
@@ -647,8 +648,8 @@ const EVENT_CHANCE := 0.6
 const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each visit
 ## Progression: the Cage gets dearer as the run goes on, and spreading chips all over the felt
 ## costs more than levelling the ones you have.
-const NIGHT_PRICE_STEP := 1             ## +$ on everything sold for cash, per night after the first
-const CHIP_CROWD := 5                   ## +$1 on chips for every this many permanent chips you own
+const NIGHT_PRICE_STEP := 2             ## +$ on everything sold for cash, per night after the first
+const CHIP_CROWD := 3                   ## +$1 on chips for every this many permanent chips you own
 const FREE_PICK_TABLES := [0]           ## which tables of a night open with a free pick of 3 chips
 const PERM_CHANCE := 0.15               ## chance a shop chip slot is a plain Permanent
 

@@ -3,6 +3,17 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.88
+- **No more "The Gilded Ace" splash while the game loads.** The web page now shows the ROULETTER loading card while the game downloads. It's drawn at a phone's upright shape and size, so when the game starts its own card takes over in the same spot, with no visible switch.
+- The page behind it uses the loading card's dark gradient, so the edges blend on any screen shape.
+
+## 0.0.87
+- **Act I is harder again.** With no felt limit and nothing locked, a run that just bought everything was winning far too often. Two changes, tuned with the sim:
+  - **Wide builds cost more.** Every chip costs +$1 for each 3 permanent chips you own (was 5), and the Cage adds +$2 a night (was $1). Levelling a few chips that work together is the cheap way to grow.
+  - **Steeper payments.** Each night's first table now asks 8 / 20 / 55 / 150 (was 8 / 17 / 38 / 82), and Act II doubles from there to 2,400 (the Owner asks about 4,700). Night 1 is as gentle as before.
+  - The Mini Wheel's payments go from x1.2 to x1.3; it was the easiest wheel.
+- In the sim, the simple "buy and place whatever it can" bot now wins Act I 12-22% of the time per wheel (it was 28-58%).
+
 ## 0.0.86
 - **A Difficulty panel on the wheel screen.** Picking your marker grade is no longer a small button at the bottom. It's a panel of its own under the wheel's details, always on show:
   - a ladder of all nine grades, coloured from green (House Marker) through gold to red (Vance's Own Marker). Your grade is framed; grades you haven't earned yet are dark with a lock;
