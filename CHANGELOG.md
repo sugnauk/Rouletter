@@ -3,6 +3,40 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.86
+- **A Difficulty panel on the wheel screen.** Picking your marker grade is no longer a small button at the bottom. It's a panel of its own under the wheel's details, always on show:
+  - a ladder of all nine grades, coloured from green (House Marker) through gold to red (Vance's Own Marker). Your grade is framed; grades you haven't earned yet are dark with a lock;
+  - click a grade or use the arrows to pick it;
+  - the grade's name in its colour, the marker's size, what this grade adds and the twists from earlier grades, plus which win opens the next grade.
+  - Challenges and the Weekly show the grade they fix.
+- The wheel's stats take one line less, so they fit their panel.
+- **Pawn Shop wheels look like their wheels.** Each locked wheel is a small copy of the real thing, with its own pocket count and colours (the Mini's 13, the Carousel's four-colour eighths, the Zero Wheel's three zeros), instead of a plain ball.
+- Fixed: a rare item's sparkle could reach for a Cage token that had just been redrawn.
+
+## 0.0.85
+- **Nothing in the Cage is locked any more.** Every chip, felt upgrade, House Rule and ball can turn up from your very first run.
+  - The early nights lean toward the plainer ones; the stranger chips turn up more as the run goes on (each item has a *tier*, and higher tiers are rarer on nights 1-2).
+  - Markers you've already spent stay spent; everything you'd bought is simply joined by everything else.
+- **A Pawn Shop that fits on one screen**, with three tabs:
+  - **UNLOCKS:** two chains, Wheels and Extras (call bets, the Fence, the starting kits). In landscape they run left to right; in portrait, top to bottom. Names are no longer cut short.
+  - **STYLES (new):** cosmetics bought with Markers.
+    - *Table cloths* re-cover every felt: Midnight, Oxblood, Emerald Club, Smoke, Royal and Tan Suede, each with its own colour, printed lines and weave.
+    - *Wheel finishes* re-wood every wheel: Walnut, Ebony, Rosewood, Gilded and Chrome.
+    - Click a tile to buy it, click again to wear it; "House" puts each table's own look back. A preview shows the felt and wheel together. Pocket colours never change.
+  - **GOALS:** as before.
+- **Rare and legendary items look the part.**
+  - Every rare and legendary token carries a **RARE** or **LEGENDARY** ribbon.
+  - **Rare:** a double cyan frame with corner gems, a cyan glow and a shine that sweeps across.
+  - **Legendary:** a breathing gold halo, slowly turning light rays behind the icon, filigree corners, a sparkle with a trail and twinkling stars.
+  - A new rare or legendary item on the Cage counter arrives with a burst of sparkles, and a legendary one with a chime.
+  - Their cards show a RARE or LEGENDARY badge in the header. A legendary card's frame shimmers.
+
+## 0.0.84
+- **Large text now covers the in-play cards.** With Text size on LARGE, the cards that pop up when you hover or tap something use 16px text on a wider card. That covers chips, stacked squares, House Rules, vouchers, upgrades, balls and Cage stock.
+  - On a phone held upright, the card is centred and sits above or below your finger, whichever has room.
+  - A crowded square still fits on screen. The fine print goes first, then the odds lines; every chip's name, level and summary always stay.
+- The table HUD, felt labels and one-line hints keep their size.
+
 ## 0.0.83
 - **Large text for reading.** A new first option, **Text size: NORMAL / LARGE**, doubles the reading text to 16px, the next size the pixel font stays crisp at. Phones start on LARGE; desktops on NORMAL. Either can switch it any time.
   - **Story:** the dialogue box grows taller, and a long line shows a page at a time ("more >").

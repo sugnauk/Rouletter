@@ -81,6 +81,9 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	rng = GameRng.new(seed_in)
 	wheel_id = wheel
 	unlocked = unlocked_ids.duplicate() if not unlocked_ids.is_empty() else Profile.default_unlocks()
+	for k in Profile.content_ids():   # chips, upgrades, rules and balls are never locked
+		if k not in unlocked:
+			unlocked.append(k)
 	felt = FeltState.new(wheel)
 	balls = []
 	for i in range(Content.BAG_SIZE):
@@ -1261,7 +1264,7 @@ func _opening_offer(chips_only: bool = false) -> Array:
 func _pick_rare(ids: Array):
 	var w := []
 	for id in ids:
-		w.append(Content.RARITY_WEIGHT[Content.rarity_of(id)])
+		w.append(Content.RARITY_WEIGHT[Content.rarity_of(id)] * Content.tier_weight(Content.tier_of(id), night))
 	return rng.pick_weighted(ids, w)
 
 

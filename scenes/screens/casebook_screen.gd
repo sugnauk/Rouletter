@@ -217,7 +217,7 @@ func _collection() -> void:
 			tok.pressed.connect(func(): _item_detail(id, table, known, used, is_locked))
 			flow.add_child(tok)
 	summary_lbl.text = "COLLECTION  %d / %d seen  -  %d bought  -  Feats and unlocks are in the Pawn Shop." % [seen_all, total, bought_all]
-	_show("YOUR COLLECTION", "Everything the Cage can sell, by family. Bright tiles you've seen; gold frames you've bought; red tags are locked and cost Markers at the Pawn Shop. Hover or tap a tile.")
+	_show("YOUR COLLECTION", "Everything the Cage can sell, by family. Bright tiles you've seen; gold frames you've bought. Everything here can turn up in the Cage from your first run. Hover or tap a tile.")
 
 
 func _item_detail(id: String, table: Dictionary, known: bool, used: bool, is_locked: bool) -> void:

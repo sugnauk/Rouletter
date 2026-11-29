@@ -74,6 +74,9 @@ const FONT_HUGE := 24
 ## Options > Text size: LARGE doubles the reading text (story, Options, the Casebook's pages) to
 ## 16px, the next size this pixel font stays crisp at. Main sets it.
 static var big_text := false
+## The equipped table styles (Pawn Shop): Content.CLOTHS / FINISHES entries, or {} for the house look.
+static var cloth: Dictionary = {}
+static var finish: Dictionary = {}
 
 
 static func read_size() -> int:

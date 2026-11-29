@@ -7,6 +7,7 @@ const Board := preload("res://core/board.gd")
 const Wheels := preload("res://core/wheels.gd")
 const Content := preload("res://core/content.gd")
 const WheelView := preload("res://scenes/ui/wheel_view.gd")
+const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
 
 var main
@@ -23,8 +24,13 @@ var go_btn   ## a pulsing marquee (scenes/ui/marquee_button.gd)
 var act_btn: Button
 var acts := 1
 var grade := 0
-var grade_box: HBoxContainer
+var grade_box: HBoxContainer   ## (kept for layout code; the difficulty panel replaces it)
 var grade_lbl: Button
+var diff_panel: Panel           ## DIFFICULTY: the grade ladder, its name and what it adds
+var diff_ladder: Control
+var diff_name: Label
+var diff_info: Label
+var diff_arrows: Array = []
 var mode := ""             ## "" standard, "weekly", or a Content.CHALLENGES id
 var kit := ""              ## "" the wheel's kit, or a Content.STARTERS id
 var mode_btn: Button
@@ -111,17 +117,29 @@ func setup() -> void:
 		Sfx.play("click")
 		refresh(), Vector2(180, 24), P.FONT_SMALL)
 	P.place(level_btn, Vector2(126, 322))
-	# Marker grade (difficulty) picker, shown once you've won a run.
+	# Marker grade (difficulty): its own panel, always on show, so the choice is front and centre.
 	grade_box = HBoxContainer.new()
-	grade_box.add_theme_constant_override("separation", 2)
-	P.place(grade_box, Vector2(102, 322))
+	grade_box.visible = false
 	add_child(grade_box)
-	P.button(grade_box, "<", func(): _grade(-1), Vector2(22, 24))
-	grade_lbl = P.button(grade_box, "", func(): pass, Vector2(180, 24), P.FONT_SMALL)
-	P.button(grade_box, ">", func(): _grade(1), Vector2(22, 24))
+	grade_lbl = P.button(grade_box, "", func(): pass, Vector2(10, 10), P.FONT_SMALL)
+	diff_panel = Panel.new()
+	add_child(diff_panel)
+	var dh := P.label(diff_panel, "DIFFICULTY", P.FONT_SMALL, P.GOLD)
+	P.place(dh, Vector2(8, 5))
+	diff_ladder = Control.new()
+	diff_ladder.draw.connect(_draw_ladder)
+	diff_ladder.gui_input.connect(_ladder_input)
+	diff_panel.add_child(diff_ladder)
+	diff_name = P.label(diff_panel, "", P.FONT_BIG)
+	diff_info = P.label(diff_panel, "", P.FONT_SMALL, P.CREAM)
+	diff_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for d in [-1, 1]:
+		var b := P.button(diff_panel, "<" if d < 0 else ">", func(): _grade(d), Vector2(22, 22))
+		diff_arrows.append(b)
 	P.place(go_btn, Vector2(504, 322))
 	back_btn = P.button(self, "Back", func(): main.show_screen("title"), Vector2(80, 24))
 	P.place(back_btn, Vector2(16, 322))
+	relayout(P.portrait)
 
 
 ## Portrait: the same selector, stacked: modes, the wheel between its arrows, the details,
@@ -132,21 +150,21 @@ func relayout(tall: bool) -> void:
 		P.place(kit_btn, Vector2(206, 44))
 		P.place(seed_lbl, Vector2(16, 66))
 		P.place(seed_edit, Vector2(46, 62), Vector2(110, 14))
-		P.place(wheel_view, Vector2(70, 82), Vector2(220, 220))
-		P.place(browse[0], Vector2(16, 160))
-		P.place(browse[1], Vector2(310, 160))
-		P.place(lock_lbl, Vector2(16, 304), Vector2(328, 14))
-		P.place(dots, Vector2(16, 320), Vector2(328, 8))
-		P.place(panel, Vector2(16, 332), Vector2(328, 220))
+		P.place(wheel_view, Vector2(85, 80), Vector2(190, 190))
+		P.place(browse[0], Vector2(16, 143))
+		P.place(browse[1], Vector2(310, 143))
+		P.place(lock_lbl, Vector2(16, 272), Vector2(328, 14))
+		P.place(dots, Vector2(16, 286), Vector2(328, 8))
+		P.place(panel, Vector2(16, 298), Vector2(328, 206))
 		for l in [style_lbl, desc_lbl, stat_lbl]:
 			l.size.x = 312
 			l.custom_minimum_size.x = 312
-		P.place(desc_lbl, Vector2(8, 56), Vector2(312, 84))
-		P.place(stat_lbl, Vector2(8, 140), Vector2(312, 78))
-		P.place(grade_box, Vector2(16, 558))
-		P.place(level_btn, Vector2(16, 558))
+		P.place(desc_lbl, Vector2(8, 56), Vector2(312, 74))
+		P.place(stat_lbl, Vector2(8, 132), Vector2(312, 72))
+		_place_diff(Rect2(16, 510, 328, 70))
+		P.place(level_btn, Vector2(16, 586))
 		P.place(act_btn, Vector2(16, 586))
-		P.place(go_btn, Vector2(226, 586))
+		P.place(go_btn, Vector2(224, 586))
 		P.place(back_btn, Vector2(16, 614))
 	else:
 		P.place(mode_btn, Vector2(344, 4))
@@ -158,11 +176,11 @@ func relayout(tall: bool) -> void:
 		P.place(browse[1], Vector2(298, 132))
 		P.place(lock_lbl, Vector2(16, 286), Vector2(316, 14))
 		P.place(dots, Vector2(16, 304), Vector2(316, 8))
-		P.place(panel, Vector2(344, 50), Vector2(280, 262))
+		P.place(panel, Vector2(344, 46), Vector2(280, 204))
 		P.place(style_lbl, Vector2(8, 42), Vector2(264, 12))
-		P.place(desc_lbl, Vector2(8, 56), Vector2(264, 100))
-		P.place(stat_lbl, Vector2(8, 160), Vector2(264, 100))
-		P.place(grade_box, Vector2(102, 322))
+		P.place(desc_lbl, Vector2(8, 56), Vector2(264, 74))
+		P.place(stat_lbl, Vector2(8, 132), Vector2(264, 72))
+		_place_diff(Rect2(344, 254, 280, 62))
 		P.place(level_btn, Vector2(126, 322))
 		P.place(act_btn, Vector2(334, 322))
 		P.place(go_btn, Vector2(504, 322))
@@ -246,6 +264,91 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## The difficulty panel inside `r`: title, the ladder of grades between two arrows, the grade's
+## name in its heat colour, and what it adds (the marker's size and every twist so far).
+func _place_diff(r: Rect2) -> void:
+	P.place(diff_panel, r.position, r.size)
+	var n: int = Content.GRADES.size()
+	var lw: float = n * 14.0
+	P.place(diff_arrows[0], Vector2(r.size.x - lw - 58, 2), Vector2(22, 18))
+	P.place(diff_ladder, Vector2(r.size.x - lw - 32, 4), Vector2(lw, 14))
+	P.place(diff_arrows[1], Vector2(r.size.x - 30, 2), Vector2(22, 18))
+	P.place(diff_name, Vector2(8, 22), Vector2(r.size.x - 16, 12))
+	P.place(diff_info, Vector2(8, 36), Vector2(r.size.x - 16, r.size.y - 38))
+
+
+## Heat for a grade: green at the House Marker, through gold, to red at Vance's own.
+static func grade_colour(g: int) -> Color:
+	var k: float = float(g) / maxf(1.0, Content.GRADES.size() - 1)
+	return P.GOOD.lerp(P.GOLD, k * 2.0) if k < 0.5 else P.GOLD.lerp(P.DANGER, (k - 0.5) * 2.0)
+
+
+func _draw_ladder() -> void:
+	if main == null:
+		return
+	var top: int = main.profile.max_grade()
+	var fixed: bool = mode != ""
+	var cur: int = _shown_grade()
+	for g in range(Content.GRADES.size()):
+		var r := Rect2(g * 14.0 + 1, 1, 12, 12)
+		var col := grade_colour(g)
+		if g > top and not (fixed and g == cur):   # not earned yet: a dark tile with a lock pip
+			Art.rbox(diff_ladder, r, Color("#0c0a0a"), P.LINE.darkened(0.6), 2)
+			diff_ladder.draw_rect(Rect2(r.position + Vector2(5, 5), Vector2(2, 3)), P.DIM.darkened(0.3))
+			continue
+		Art.rbox(diff_ladder, r, col.darkened(0.55 if g > cur else 0.1), col if g <= cur else col.darkened(0.3), 2)
+		if g == cur:
+			Art.rbox(diff_ladder, r.grow(1), Color(0, 0, 0, 0), P.CREAM, 3)
+		var t := str(g + 1)
+		diff_ladder.draw_string(P.font(), r.position + Vector2(4, 9), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.BLACK if g <= cur else P.DIM)
+
+
+func _ladder_input(e: InputEvent) -> void:
+	if mode != "":
+		return
+	if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+		var g: int = int(e.position.x / 14.0)
+		if g >= 0 and g <= main.profile.max_grade() and g != grade:
+			grade = g
+			Sfx.play("click")
+			refresh()
+
+
+## The grade this run will be played at (challenges and the weekly fix their own).
+func _shown_grade() -> int:
+	if mode == "weekly":
+		return 1
+	if mode != "":
+		return ch_level * 2
+	return grade
+
+
+func _refresh_diff() -> void:
+	var prof = main.profile
+	var g: int = _shown_grade()
+	var col := grade_colour(g)
+	diff_name.text = "GRADE %d  %s" % [g + 1, Content.GRADES[g].name.to_upper()]
+	diff_name.add_theme_color_override("font_color", col)
+	diff_name.add_theme_font_size_override("font_size", 8 if P.portrait else 8)
+	diff_name.add_theme_font_override("font", P.title_font())
+	var face: int = int(round(Content.MARKER_ACT1 * (1.0 + Content.MARKER_GRADE_STEP * g)))
+	var tw := []
+	for k in range(1, g + 1):
+		tw.append(Content.GRADES[k].name)
+	var info := "Marker $%s." % P.money(face)
+	info += "  " + (Content.GRADES[g].desc if g > 0 else "No twists: the standard marker.")
+	if g > 1:
+		info += "  Also: " + ", ".join(tw.slice(0, tw.size() - 1)) + "."
+	if mode == "" and g == prof.max_grade() and g < Content.GRADES.size() - 1:
+		info += "  Win at this grade to open Grade %d." % (g + 2)
+	diff_info.text = info
+	for b in diff_arrows:
+		b.visible = mode == ""
+	diff_arrows[0].disabled = grade <= 0
+	diff_arrows[1].disabled = grade >= prof.max_grade()
+	diff_ladder.queue_redraw()
+
+
 ## One dot per wheel; the current one is gold, locked ones are dim.
 func _draw_dots() -> void:
 	var n: int = Wheels.ORDER.size()
@@ -259,7 +362,6 @@ func _draw_dots() -> void:
 func refresh() -> void:
 	var prof = main.profile
 	grade = clampi(grade, 0, prof.max_grade())
-	grade_box.visible = prof.max_grade() > 0
 	grade_lbl.text = "GRADE %d: %s" % [grade + 1, Content.GRADES[grade].name.to_upper()]
 	if not prof.act2_unlocked():
 		acts = 1
@@ -284,7 +386,8 @@ func refresh() -> void:
 	level_btn.text = "LEVEL %s%s" % [["I", "II", "III"][ch_level], ("  (grade %d)" % (ch_level * 2 + 1)) if ch_level > 0 else ""]
 	for b in browse:
 		b.visible = not fixed
-	grade_box.visible = grade_box.visible and not fixed
+	grade_box.visible = false
+	_refresh_diff()
 	act_btn.visible = act_btn.visible and not fixed
 	var unlocked: bool = prof.is_unlocked(selected) or fixed
 	wheel_view.board = Board.new(selected)
@@ -310,11 +413,6 @@ func refresh() -> void:
 		desc_lbl.text = d.desc + "  ACT II: eight nights, ending at the Owner's table."
 	elif acts == 3:
 		desc_lbl.text = d.desc + "  ENDLESS: the nights never stop; payments grow 30% a night past the eighth."
-	if grade > 0:
-		var tw := []
-		for g in range(1, grade + 1):
-			tw.append(Content.GRADES[g].name)
-		desc_lbl.text += "  GRADE %d marker ($%s): %s." % [grade + 1, P.money(int(round(Content.MARKER_ACT1 * (1.0 + Content.MARKER_GRADE_STEP * grade)))), ", ".join(tw)]
 	if mode == "weekly":
 		var w: Dictionary = RunState.weekly_preset(int(Time.get_unix_time_from_system()))
 		var wb: Dictionary = prof.weekly_best
@@ -345,8 +443,7 @@ func refresh() -> void:
 	stat_lbl.text = "\n".join([
 		"POCKETS  %d  (%d numbers%s)" % [b.pockets.size(), b.numbers, (" + zeros " + ", ".join(zeros)) if not zeros.is_empty() else ", no zero"],
 		"HOUSE EDGE  " + edge_txt,
-		"PAYMENTS  x%.2f" % d.get("target", 1.0),
-		"STARTING CASH  $%d" % (Content.START_CASH + d.cash),
+		"PAYMENTS  x%.2f     STARTING CASH  $%d" % [d.get("target", 1.0), Content.START_CASH + d.cash],
 		"STARTING KIT  " + (", ".join(kit_names) if not kit_names.is_empty() else "none"),
 		"BUILT-IN RULES  " + (", ".join(rules) if not rules.is_empty() else "none"),
 	])

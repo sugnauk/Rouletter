@@ -765,6 +765,7 @@ func _build_windows(run) -> void:
 	for ch in counter.get_children():
 		ch.queue_free()
 	windows = []
+	var arrivals := []   # rare and legendary stock, to greet when the counter is new
 	var groups := {}
 	for v in run.shop.vendors:
 		groups[v] = []
@@ -843,6 +844,37 @@ func _build_windows(run) -> void:
 			tok.long_pressed = _reserve.bind(i)
 			tok.pressed.connect(_pick.bind(i))
 			row.add_child(tok)
+			if tok.rarity in ["rare", "legendary"] and not item.sold:
+				arrivals.append([tok, tok.rarity, "%s:%s" % [i, item.id]])
+
+
+	_greet_arrivals(arrivals)
+
+## A rare or legendary item new on the counter gets a sparkle (and a legendary a chime). The same
+## counter redrawn (a hover, a purchase elsewhere) doesn't greet it again.
+var _greeted := ""
+
+
+func _greet_arrivals(arrivals: Array) -> void:
+	var sig: String = ",".join(arrivals.map(func(a): return a[2])) + "|%d|%d|%d" % [main.run.night, main.run.table_idx, main.run.shop.get("reroll", 0)]
+	if arrivals.is_empty() or sig == _greeted:
+		_greeted = sig
+		return
+	_greeted = sig
+	var legend: bool = arrivals.any(func(a): return a[1] == "legendary")
+	get_tree().create_timer(0.25).timeout.connect(func():
+		for a in arrivals:
+			if not is_instance_valid(a[0]):   # the counter was rebuilt meanwhile
+				continue
+			var tok: Control = a[0]
+			if not tok.is_visible_in_tree():
+				continue
+			var at: Vector2 = main.fx.local(tok.global_position + tok.size / 2.0)
+			if a[1] == "legendary":
+				main.fx.burst(at, 34, [P.GOLD, Color("#fff1b0"), P.CREAM], 140.0)
+			else:
+				main.fx.burst(at, 16, [P.CYAN, P.CREAM], 90.0)
+		Sfx.play("legendary" if legend else "rare"))
 
 
 ## The description panel for stock item `i`: what it is, what it does with your build, its price.

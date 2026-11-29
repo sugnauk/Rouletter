@@ -72,6 +72,7 @@ func _ready() -> void:
 		profile.settings.big_text = true
 		profile.big_text_saved = true
 	P.big_text = bool(profile.settings.get("big_text", false))
+	apply_styles()
 	backdrop = Backdrop.new()
 	add_child(backdrop)
 	home_scene = TableScene.new()
@@ -720,6 +721,12 @@ func _apply_motion() -> void:
 		backdrop.level = lvl
 	if home_scene != null:
 		home_scene.level = 0.0 if m == 2 else (0.5 if m == 1 else 1.0)
+
+
+## Put the equipped table styles (Pawn Shop) on every felt and wheel.
+func apply_styles() -> void:
+	P.cloth = Content.CLOTHS.get(str(profile.settings.get("cloth", "")), {})
+	P.finish = Content.FINISHES.get(str(profile.settings.get("finish", "")), {})
 
 
 func set_option(key: String, value) -> void:

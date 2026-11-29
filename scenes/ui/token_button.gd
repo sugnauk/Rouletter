@@ -21,6 +21,7 @@ var long_pressed: Callable    ## optional: a touch held for half a second (inste
 var drag_data = null          ## optional: dragging this token hands this to a drop target (rack -> felt)
 var drag_started: Callable    ## optional: called when a drag begins
 var wobble := false           ## a gentle bob (Cage stock you can afford: "buy me")
+var art: Callable             ## optional: draws the token's picture instead of an icon (art.call(self, centre))
 var _hold := -1.0
 
 
@@ -49,8 +50,21 @@ func _draw() -> void:
 	if hot:
 		bg = bg.lightened(0.1)
 	var border: Color = P.GOLD if selected else (P.LINE if hot else P.LINE.darkened(0.55))
+	var t := Time.get_ticks_msec() / 1000.0
+	if rarity == "legendary":   # a soft gold halo just outside the token, breathing
+		var hp: float = 0.5 + 0.5 * sin(t * 2.5)
+		Art.rbox(self, r.grow(3), Color(P.GOLD, 0.10 + 0.10 * hp), Color(0, 0, 0, 0), 5)
+		Art.rbox(self, r.grow(1.5), Color(P.GOLD, 0.12 + 0.12 * hp), Color(0, 0, 0, 0), 4)
 	Art.rbox(self, r, bg, border, 3)
 	draw_rect(Rect2(3, 1, size.x - 6, 1), bg.lightened(0.2))
+	if rarity == "rare":   # a faint cyan wash behind the icon
+		Art.rbox(self, r.grow(-2), Color(P.CYAN, 0.10), Color(0, 0, 0, 0), 2)
+	elif rarity == "legendary":   # slowly turning light rays behind the icon
+		var rc := Vector2(size.x / 2.0, (size.y - (8 if price != "" else 0)) / 2.0)
+		var rl: float = minf(size.x, size.y) * 0.48
+		for k in range(6):
+			var a: float = t * 0.6 + k * TAU / 6.0
+			draw_colored_polygon(PackedVector2Array([rc, rc + Vector2(cos(a - 0.16), sin(a - 0.16)) * rl, rc + Vector2(cos(a + 0.16), sin(a + 0.16)) * rl]), Color(P.GOLD, 0.13))
 	var c := Vector2(size.x / 2.0, (size.y - (8 if price != "" else 0)) / 2.0).round()
 	if hot and not disabled:
 		c.y -= 1
@@ -59,30 +73,101 @@ func _draw() -> void:
 	if chip_value > 0:
 		Art.chip(self, c, min(size.x, size.y) * 0.36, Art.denom_color(chip_value))
 		Art.text(self, P.font(), c + Vector2(0, 3), str(chip_value), P.FONT_SMALL, P.BLACK if chip_value < 5 else P.CREAM, true)
+	elif art.is_valid():
+		art.call(self, c)
 	elif icon_id != "":
 		Art.icon(self, icon_id, c, 1 if size.x < 34 else 2)
 	if badge != "":
 		var w := P.font().get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x
-		Art.rbox(self, Rect2(size.x - w - 4, 0, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
-		draw_string(P.font(), Vector2(size.x - w - 2, 7), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.CREAM)
+		var by: float = 5.0 if ribbon_text(rarity) != "" else 0.0   # under the rarity ribbon
+		Art.rbox(self, Rect2(size.x - w - 4, by, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
+		draw_string(P.font(), Vector2(size.x - w - 2, by + 7), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.CREAM)
 	if price != "":
 		Art.rbox(self, Rect2(1, size.y - 10, size.x - 2, 9), P.BLACK, Color(0, 0, 0, 0), 2)
 		Art.text(self, P.font(), Vector2(size.x / 2.0, size.y - 3), price, P.FONT_SMALL, P.GOLD if not dim else P.DIM, true)
+	var rib: String = ribbon_text(rarity)
 	if level > 1:
-		Art.text(self, P.font(), Vector2(3, 8), "LV%d" % level, P.FONT_SMALL, P.GOOD)
+		Art.text(self, P.font(), Vector2(3, 8 + (5 if rib != "" else 0)), "LV%d" % level, P.FONT_SMALL, P.GOOD)
 	if rarity == "rare":
-		Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0), P.CYAN, 2)
-		draw_rect(Rect2(3, 1, 3, 1), P.CYAN.lightened(0.5))
+		_draw_rare(r, t)
 	elif rarity == "legendary":
-		var t := Time.get_ticks_msec() / 1000.0
-		Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0), P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(t * 4.0)), 2)
-		# A sparkle that walks around the frame.
-		var per := 2.0 * (size.x + size.y)
-		var d := fmod(t * 60.0, per)
-		var p := Vector2(d, 0) if d < size.x else (Vector2(size.x - 1, d - size.x) if d < size.x + size.y else (Vector2(size.x - (d - size.x - size.y), size.y - 1) if d < 2 * size.x + size.y else Vector2(0, per - d)))
-		draw_rect(Rect2(p - Vector2(1, 1), Vector2(3, 3)), Color.WHITE)
+		_draw_legendary(r, t)
+	if rib != "":
+		_draw_ribbon(rib, P.CYAN if rarity == "rare" else P.GOLD)
 	if disabled or dim:
 		Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 2)
+
+
+## The word on a token's rarity ribbon ("" for plain ones).
+static func ribbon_text(r: String) -> String:
+	return {"rare": "RARE", "legendary": "LEGENDARY"}.get(r, "")
+
+
+## A tab across the top edge naming the rarity. It may overhang a narrow token a little.
+func _draw_ribbon(text: String, col: Color) -> void:
+	var font := P.font()
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6
+	var x: float = floor((size.x - w) / 2.0)
+	var rr := Rect2(x, -5, w, 9)
+	Art.rbox(self, rr.grow(1), Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 2)
+	Art.rbox(self, rr, col, col.lightened(0.4), 2)
+	draw_string(font, Vector2(x + 3, 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#120a06"))
+
+
+## Rare: a double cyan frame, a gem at each corner, and a shine that sweeps across every 3s.
+func _draw_rare(r: Rect2, t: float) -> void:
+	Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0), P.CYAN, 2)
+	Art.rbox(self, r.grow(-3), Color(0, 0, 0, 0), Color(P.CYAN, 0.35), 2)
+	for cp in [Vector2(2, 2), Vector2(size.x - 3, 2), Vector2(2, size.y - 3), Vector2(size.x - 3, size.y - 3)]:
+		draw_colored_polygon(PackedVector2Array([cp + Vector2(0, -2), cp + Vector2(2, 0), cp + Vector2(0, 2), cp + Vector2(-2, 0)]), P.CYAN.lightened(0.5))
+	var ph: float = fmod(t, 3.0) / 0.6   # the shine crosses in 0.6s, then rests
+	if ph < 1.0:
+		var x0: float = -size.y + ph * (size.x + size.y)
+		for i in range(int(size.y) - 4):
+			var y: float = 2 + i
+			for dx in [0.0, 1.0, 2.0]:
+				var x: float = x0 + (size.y - y) + dx
+				if x > 2 and x < size.x - 2:
+					draw_rect(Rect2(x, y, 1, 1), Color(1, 1, 1, 0.22 if dx == 1.0 else 0.1))
+
+
+## Legendary: a gold frame that glows, filigree corners, and a sparkle with a trail walking the
+## frame while little stars twinkle round it.
+func _draw_legendary(r: Rect2, t: float) -> void:
+	var g: Color = P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(t * 4.0))
+	Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0), g, 2, 2)
+	for corner in [[Vector2(1, 1), Vector2(1, 1)], [Vector2(size.x - 2, 1), Vector2(-1, 1)], [Vector2(1, size.y - 2), Vector2(1, -1)], [Vector2(size.x - 2, size.y - 2), Vector2(-1, -1)]]:
+		var o: Vector2 = corner[0]
+		var d: Vector2 = corner[1]
+		draw_rect(Rect2(o + Vector2(minf(0, d.x * 6), minf(0, d.y)), Vector2(6, 1)).abs(), Color("#fff1b0"))
+		draw_rect(Rect2(o + Vector2(minf(0, d.x), minf(0, d.y * 6)), Vector2(1, 6)).abs(), Color("#fff1b0"))
+		draw_rect(Rect2(o + d * 3 - Vector2(0.5, 0.5), Vector2(1, 1)), P.CREAM)
+	var per := 2.0 * (size.x + size.y)
+	for k in range(5):   # the sparkle and its trail
+		var d: float = fmod(t * 60.0 - k * 3.0 + per, per)
+		var p := _on_frame(d)
+		var a: float = 1.0 - k * 0.2
+		var sz: float = 3.0 if k == 0 else 1.0
+		draw_rect(Rect2(p - Vector2(sz / 2.0, sz / 2.0), Vector2(sz, sz)), Color(1, 1, 1, a))
+	for k in range(3):   # twinkling stars that blink in and out around the token
+		var ph: float = fmod(t * 0.9 + k * 0.37, 1.0)
+		var tw: float = sin(ph * PI)
+		if tw < 0.2:
+			continue
+		var sp := _on_frame(fmod((k * 0.31 + floor(t * 0.9 + k * 0.37) * 0.53) * per, per))
+		var col := Color(1, 0.95, 0.7, tw)
+		draw_rect(Rect2(sp + Vector2(-2, 0), Vector2(5, 1)), col)
+		draw_rect(Rect2(sp + Vector2(0, -2), Vector2(1, 5)), col)
+
+
+func _on_frame(d: float) -> Vector2:
+	if d < size.x:
+		return Vector2(d, 0)
+	if d < size.x + size.y:
+		return Vector2(size.x - 1, d - size.x)
+	if d < 2 * size.x + size.y:
+		return Vector2(size.x - (d - size.x - size.y), size.y - 1)
+	return Vector2(0, 2 * (size.x + size.y) - d)
 
 
 func _get_drag_data(_at: Vector2):
@@ -107,5 +192,5 @@ func _process(delta: float) -> void:
 			_hold = -1.0
 			if long_pressed.is_valid():
 				long_pressed.call()
-	if (rarity == "legendary" or wobble) and is_visible_in_tree():
+	if (rarity == "legendary" or rarity == "rare" or wobble) and is_visible_in_tree():
 		queue_redraw()
