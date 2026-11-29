@@ -342,7 +342,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			var cap: int = int(trig.get("cap", 99)) * c.copies
 			if trig.has("grow") and c.value < cap:
 				_value(res, c, mini(int(trig.grow) * c.copies, cap - c.value))
-		if c.kind == "black_cat" and pocket > 0 and not B.is_red(pocket):
+		if c.kind == "black_cat" and B.is_black(pocket):
 			var bc: float = Content.BLACK_CAT_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0)
 			take += bc
 			res.log.chips.append("Black Cat: black %s, +%s" % [B.label(pocket), _fmt(bc)])
@@ -395,7 +395,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			var rule := ""
 			if w.has_rule("outside_connection") and (B.bet(k).type in ["dozen", "column"]):
 				rule = "outside connection"
-			elif w.has_rule("colour_coded") and (k == "RED" or k == "BLACK"):
+			elif w.has_rule("colour_coded") and B.bet(k).type in Board.COLOURS:
 				rule = "colour coded"
 			if rule == "":
 				continue
@@ -636,15 +636,13 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 					m = pow(1.0 + Content.BLOCK_STEP * near, sc.value)
 					why = "Block Party"
 			"true_colours":
-				var reds := 0
-				var blacks := 0
+				var seen := {}
+				var count := 0
 				for oc in w.perm_chips():
 					if Board.is_straight(oc.bet) and Board.straight_number(oc.bet) > 0:
-						if B.is_red(Board.straight_number(oc.bet)):
-							reds += 1
-						else:
-							blacks += 1
-				if reds + blacks >= 2 and (reds == 0 or blacks == 0):
+						seen[B.colour_of(Board.straight_number(oc.bet))] = true
+						count += 1
+				if count >= 2 and seen.size() == 1:
 					m = pow(Content.TRUE_COLOURS_MULT, sc.value)
 					why = "True Colours"
 		if m > 1.0:
@@ -718,7 +716,7 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 		"red_lacquer", "black_lacquer":
 			if not B.is_zero(pocket):
 				var want_red: bool = eng == "red_lacquer"
-				em = Content.LACQUER_UP if B.is_red(pocket) == want_red else Content.LACQUER_DOWN
+				em = Content.LACQUER_UP if B.colour_of(pocket) == ("red" if want_red else "black") else Content.LACQUER_DOWN
 				ewhy = "Red Lacquer" if want_red else "Black Lacquer"
 		"kiss":
 			em = Content.KISS_FIRST if w.spin_no == 1 else Content.KISS_MULT
@@ -1026,7 +1024,7 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	if up == "sweet_spot":
 		amount *= 1.5
 		res.log.upgrades.append("Sweet Spot %s: x1.5" % B.label(pocket))
-	if w.has_rule("black_tie") and straight and pocket > 0 and not B.is_red(pocket):
+	if w.has_rule("black_tie") and straight and B.is_black(pocket):
 		amount *= 1.5
 		res.log.rules.append("Black Tie: black %s x1.5" % B.label(pocket))
 	if w.has_rule("sevens") and straight and pocket > 0 and "7" in B.label(pocket):

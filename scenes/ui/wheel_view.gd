@@ -196,7 +196,7 @@ func _draw() -> void:
 		var p: int = board.order[i]
 		var seg := _seg(i)
 		var a0 := pocket_angle(i) - seg / 2.0
-		var col: Color = P.GREEN if p <= 0 else (P.RED if board.is_red(p) else P.BLACK)
+		var col: Color = P.pocket_of(board, p)
 		if p == result or p == result2:
 			col = col.lightened(0.5)
 		_wedge(c, r * 0.56, r * 0.93, a0, a0 + seg, col)
@@ -224,7 +224,7 @@ func _draw() -> void:
 		var txt: String = board.label(result)
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var box := Rect2((c - Vector2(w / 2.0 + 3, 7)).floor(), Vector2(w + 6, 13))
-		draw_rect(box, P.BLACK if result > 0 and not board.is_red(result) else (P.RED if result > 0 else P.GREEN))
+		draw_rect(box, P.pocket_of(board, result))
 		draw_rect(box, P.GOLD, false, 1.0)
 		draw_string(font, (c + Vector2(-w / 2.0, 4)).floor(), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
 	var shake_a: float = sin(Time.get_ticks_msec() / 22.0) * 0.012 * wobble
@@ -269,7 +269,7 @@ func _draw() -> void:
 		var t2: String = board.label(result2)
 		var w2 := font2.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var box2 := Rect2((c + Vector2(-w2 / 2.0 - 3, 9)).floor(), Vector2(w2 + 6, 13))
-		draw_rect(box2, P.BLACK if result2 > 0 and not board.is_red(result2) else (P.RED if result2 > 0 else P.GREEN))
+		draw_rect(box2, P.pocket_of(board, result2))
 		draw_rect(box2, P.GOLD.lightened(0.3), false, 1.0)
 		draw_string(font2, (c + Vector2(-w2 / 2.0, 20)).floor(), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.GOLD)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

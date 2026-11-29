@@ -578,8 +578,6 @@ func buy_block(i: int) -> String:
 		return "Not enough cash."
 	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
 		return "Your House Rule slots are full."
-	if item.type == "chip" and felt_full() and not owns_kind(item.id, item.get("flaw", "")):
-		return "Your felt is full (%d/%d chips). Sell one, or buy a chip you own to level it." % [slots_used(), chip_slots()]
 	if item.type == "upgrade" and _targets_for(item.id).is_empty():
 		return "There's no room left on the felt for that."   # (buying it would leave nowhere to lay it)
 	return ""
@@ -616,8 +614,6 @@ func buy(i: int) -> bool:
 	if item.sold or not can_afford(item):
 		return false
 	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
-		return false
-	if item.type == "chip" and felt_full() and not owns_kind(item.id, item.get("flaw", "")):
 		return false
 	match item.get("currency", "cash"):
 		"stack":
@@ -696,11 +692,11 @@ func _targets_for(up: String) -> Array:
 		return []
 	var out := []
 	if Content.UPGRADES[up].target == "outside":
-		for k in ["COL1", "COL2", "COL3", "DOZ1", "DOZ2", "DOZ3"]:
-			if not felt.bet_upgrades.has(k):
+		for k in felt.board.bets:
+			if felt.board.bets[k].type in ["column", "dozen"] and not felt.bet_upgrades.has(k):
 				out.append(k)
 	elif Content.UPGRADES[up].target == "even":
-		for k in Content.EVEN_KEYS:
+		for k in Content.even_keys(felt.board):
 			if not felt.bet_upgrades.has(k):
 				out.append(k)
 	else:

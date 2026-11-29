@@ -70,14 +70,23 @@ var press_t := 0.0
 ## This wheel's felt and rail colours (each wheel has its own table skin).
 var felt_col: Color = P.FELT
 var rail_col: Color = P.WOOD
+var trim_col: Color = P.GOLD     ## the felt's printed lines
+var weave: String = "plain"     ## the cloth's pattern on the zero and outside boxes
+static var _weaves: Dictionary = {}
 var round_corners: Dictionary = {}   ## key -> Vector4 radii (tl, tr, br, bl) for the felt's outer corners
 const CORNER_R := 5.0
+
+
+func _enter_tree() -> void:
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the cloth weave tiles
 
 
 func layout() -> void:
 	var wd: Dictionary = run.felt.board.def
 	felt_col = Color(wd.get("felt", "#0f5233"))
 	rail_col = Color(wd.get("rail", "#7a5a2a"))
+	trim_col = Color(wd.get("trim", "#f2c14e"))
+	weave = wd.get("weave", "plain")
 	rects.clear()
 	line_rects.clear()
 	# Landscape: numbers run left to right. Vertical (portrait screens): the same layout is built
@@ -114,11 +123,13 @@ func layout() -> void:
 	for r in range(3):
 		rects["COL%d" % (r + 1)] = Rect2(zero_w + grid_w, (2 - r) * row_h, col_w, row_h)
 	var y2 := row_h * 3.0
-	for d in range(3):
-		rects["DOZ%d" % (d + 1)] = Rect2(zero_w + d * grid_w / 3.0, y2, grid_w / 3.0, strip_h)
-	var evens := ["LOW", "EVEN", "RED", "BLACK", "ODD", "HIGH"]
-	for i in range(6):
-		rects[evens[i]] = Rect2(zero_w + i * grid_w / 6.0, y2 + strip_h, grid_w / 6.0, strip_h)
+	var nd: int = B.dozens
+	for d in range(nd):
+		rects["DOZ%d" % (d + 1)] = Rect2(zero_w + d * grid_w / nd, y2, grid_w / nd, strip_h)
+	var evens: Array = ["LOW", "EVEN"] + B.colour_keys() + ["ODD", "HIGH"]
+	var ne: int = evens.size()
+	for i in range(ne):
+		rects[evens[i]] = Rect2(zero_w + i * grid_w / ne, y2 + strip_h, grid_w / ne, strip_h)
 	if run.has_feature("call_bets"):
 		var calls := ["VOI", "TIE", "ORP"]
 		for i in range(3):
@@ -158,6 +169,40 @@ func _find_corners() -> void:
 
 
 ## A cell-shaped rectangle: square, or rounded on the felt's outside corners.
+## A small repeating tile for a cloth weave (white on clear; drawn tinted and faint). Clean,
+## regular patterns only: pinstripe, double_pinstripe, diamond, dots, checks, fans, chevrons.
+static func _weave_tile(name: String) -> Texture2D:
+	if _weaves.has(name):
+		return _weaves[name]
+	var S := 12
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 0))
+	for y in range(S):
+		for x in range(S):
+			var a := 0.0
+			match name:
+				"pinstripe":
+					a = 1.0 if x == 0 else 0.0
+				"double_pinstripe":
+					a = 1.0 if x == 0 or x == 2 else 0.0
+				"diamond":
+					a = 1.0 if absi(x - 6) + absi(y - 6) == 6 else 0.0
+				"dots":
+					a = 1.0 if (x == 2 and y == 2) or (x == 8 and y == 8) else 0.0
+				"checks":
+					a = 0.45 if (x / 6 + y / 6) % 2 == 0 else 0.0
+				"fans":
+					var d := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(6, 12))
+					a = 1.0 if (d > 2.5 and d < 3.5) or (d > 5.5 and d < 6.5) else 0.0
+				"chevrons":
+					a = 1.0 if (y + absi(x - 6)) % 6 == 0 else 0.0
+			if a > 0.0:
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+	var tex := ImageTexture.create_from_image(img)
+	_weaves[name] = tex
+	return tex
+
+
 func _cell(r: Rect2, k: String, fill: Color, border: Color = Color(0, 0, 0, 0), width: int = 1) -> void:
 	if round_corners.has(k):
 		Art.rbox_corners(self, r, fill, border, round_corners[k], width)
@@ -367,7 +412,7 @@ func _draw() -> void:
 		var fsize := P.FONT_SMALL
 		if Board.is_straight(k):
 			var n := Board.straight_number(k)
-			bg = P.GREEN if n <= 0 else (P.RED if B.is_red(n) else P.BLACK)
+			bg = P.pocket_of(B, n)
 			text = B.label(n)
 			fsize = P.FONT
 		else:
@@ -396,7 +441,12 @@ func _draw() -> void:
 		_cell(inner, k, bg)
 		draw_rect(Rect2(inner.position + Vector2(rc.x, 0), Vector2(inner.size.x - rc.x - rc.y, 1)), bg.lightened(0.1))
 		draw_rect(Rect2(inner.position.x + rc.w, inner.end.y - 1, inner.size.x - rc.w - rc.z, 1), bg.darkened(0.12))
-		_cell(r, k, Color(0, 0, 0, 0), Color(P.GOLD, 0.55))
+		if weave != "plain" and (not Board.is_straight(k) or Board.straight_number(k) <= 0):
+			var m: float = 2.0 + (CORNER_R if round_corners.has(k) else 0.0)
+			var wr := inner.grow(-m)
+			if wr.size.x > 2 and wr.size.y > 2:
+				draw_texture_rect(_weave_tile(weave), wr, true, Color(bg.lightened(0.5), 0.22))
+		_cell(r, k, Color(0, 0, 0, 0), Color(trim_col, 0.55))
 		if marks and Board.is_straight(k) and B.is_red(Board.straight_number(k)):
 			var m := (r.position + Vector2(3, r.size.y - 4)).floor()
 			draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.CREAM)
@@ -426,6 +476,8 @@ func _draw() -> void:
 		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
 		var ty: float = r.position.y + (8.0 if Board.is_straight(k) else r.size.y - 4.0)
 		var tcol: Color = P.CREAM if run.can_bet_on(k) or Board.is_straight(k) else P.DIM
+		if B.has_bet(k) and B.bet(k).type in Board.COLOURS and run.can_bet_on(k):   # a colour box reads in its colour
+			tcol = P.pocket(B.bet(k).type).lightened(0.45 if B.bet(k).type != "black" else 0.6)
 		var tx: float = floor(r.get_center().x - tw / 2.0)
 		if not Board.is_straight(k) and _is_strip(r) and not run.felt.chips_on(k).is_empty():
 			tx = r.position.x + 3.0  # make room for the chips on the right of a strip
@@ -649,8 +701,8 @@ func _outside_name(k: String) -> String:
 	match k:
 		"COL1", "COL2", "COL3":
 			return "2:1"
-		"DOZ1", "DOZ2", "DOZ3":
-			var t: int = B.numbers / 3
+		"DOZ1", "DOZ2", "DOZ3", "DOZ4":
+			var t: int = B.numbers / B.dozens
 			var d := int(k.substr(3)) - 1
 			return "%d-%d" % [d * t + 1, (d + 1) * t]
 		"LOW":

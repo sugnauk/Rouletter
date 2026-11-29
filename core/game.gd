@@ -23,6 +23,8 @@ func _ready() -> void:
 			var driver: Node = load("res://tools/ui_smoke.gd").new()
 			driver.set("out_dir", a.substr(6))
 			driver.set("portrait", "portrait" in OS.get_cmdline_user_args())
+			driver.set("gallery", "gallery" in OS.get_cmdline_user_args())
+			driver.set("bigtext", "bigtext" in OS.get_cmdline_user_args())
 			add_child(driver)
 	profile.load_from()
 

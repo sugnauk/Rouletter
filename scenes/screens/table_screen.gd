@@ -765,7 +765,7 @@ func _refresh_tokens() -> void:
 		rules_flow.add_child(vt)
 	if run.felt.wheel_rules.is_empty() and run.felt.house_rules.is_empty() and run.vouchers.is_empty():
 		P.label(rules_flow, "none yet", P.FONT_SMALL, P.DIM)
-	rack_lbl.text = "RACK   FELT %d/%d" % [run.slots_used(), run.chip_slots()]
+	rack_lbl.text = "RACK"
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.
@@ -823,10 +823,7 @@ func _place_selected(key: String) -> void:
 		_status("Placed. Next: %s." % Content.CHIPS[run.inventory[0].kind].name if selected_item >= 0 else "Placed.", true)
 		_refresh_tokens()
 	else:
-		if main.run.felt_full() and not main.run.twin_on(kind, key):
-			_refuse(key, "Your felt is full (%d/%d). Stack it on a %s you own, or sell a chip in the Cage." % [main.run.slots_used(), main.run.chip_slots(), Content.CHIPS[kind].name])
-		else:
-			_refuse(key, "%s can't go there: try a lit spot." % Content.CHIPS[kind].name)
+		_refuse(key, "%s can't go there: try a lit spot." % Content.CHIPS[kind].name)
 
 
 ## The felt said no: say why right where you clicked, and keep the reason on the status line a
@@ -1033,7 +1030,7 @@ func _draw_history(c: Control) -> void:
 	var y := 13.0
 	for i in range(history.size() - 1, -1, -1):
 		var p: int = history[i]
-		var col: Color = P.GREEN if p <= 0 else (P.RED if run.felt.board.is_red(p) else P.BLACK)
+		var col: Color = P.pocket_of(run.felt.board, p)
 		var r := Rect2(x, y, 20, 12)
 		Art.rbox(c, r, col, P.GOLD if i == history.size() - 1 else P.LINE.darkened(0.5), 2)
 		Art.text(c, font, Vector2(r.get_center().x, y + 9), run.felt.board.label(p), 8, P.CREAM, true)
@@ -1081,7 +1078,7 @@ func _draw_score(c: Control) -> void:
 	for pk in [last_pocket, last_pocket2]:
 		if pk == -99:
 			continue
-		var col: Color = P.GREEN if pk <= 0 else (P.RED if B.is_red(pk) else Color("#1a1a1a"))
+		var col: Color = P.GREEN if pk <= 0 else (Color("#1a1a1a") if B.is_black(pk) else P.pocket_of(B, pk))
 		c.draw_circle(Vector2(x, 24), 15, P.GOLD, true, -1.0, false)
 		c.draw_circle(Vector2(x, 24), 13, col, true, -1.0, false)
 		Art.text(c, tfont, Vector2(x, 29), B.label(pk), 8, P.CREAM, true)

@@ -3,6 +3,37 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.83
+- **Large text for reading.** A new first option, **Text size: NORMAL / LARGE**, doubles the reading text to 16px, the next size the pixel font stays crisp at. Phones start on LARGE; desktops on NORMAL. Either can switch it any time.
+  - **Story:** the dialogue box grows taller, and a long line shows a page at a time ("more >").
+  - **Options:** taller rows and a bigger explanation panel. The list scrolls when it runs out of room. Tapping an option also shows what it does, since phones can't hover.
+  - **Casebook:** the Story and How to Play lists, and the page you're reading, use the large text. Long pages scroll.
+  - The table, felt and Cage keep their sizes, so play layouts don't change.
+- "Colour-blind marks" is now "Colour-blind aid".
+
+## 0.0.82
+- **No more felt limit.** Put as many different permanent chips on the felt as you like. The 6-chip cap (7 in Act II) is gone, along with the "felt is full" refusals and the FELT n/6 counter on the rack. Stacking a chip on its twin still levels it.
+- The free pick offers any chip again, not just ones you own.
+- **The Wide Felt voucher is retired**, since there are no slots left to widen. Older saves holding it load without it.
+- Chips still cost more the more you own, and the Cage still gets dearer each night.
+
+## 0.0.81
+- **The novel wheels get their own colours.** European, French and American stay classic red and black. The others lay their colours round the wheel in their own patterns:
+
+  | Wheel | Colours | Pattern |
+  | --- | --- | --- |
+  | Mini | red, black, gold | thirds (three arcs of 4) |
+  | Twin Ball | red, black, blue | one after another round the wheel |
+  | Crooked | red, black | quarters |
+  | Carousel | red, black, blue, gold | eighths |
+  | Cheater's Wheel | red, black | pairs |
+
+- **A colour box for every colour**, paying fair odds. For example, the Carousel's RED covers 9 numbers and pays 3:1, and the Twin Ball's BLUE pays 2:1. Box chips (Hedge, Amplifier and the even-money chips) can go on any of them.
+- **Colour chips mean their colour.** Black Cat, Black Tie, Ace of Spades and Black Lacquer only count black, so a blue or gold number isn't "black". True Colours counts any single colour. Colour Coded pays on any colour box.
+- **The Mini is a true grid:** three 2:1 rows of 4, and four dozens of 3, one under each grid column (paying 3:1). Old saves load fine.
+- **Every table has its own cloth and trim.** The printed lines are the wheel's trim (gold, silver, brass or copper). The zero and outside boxes carry a clean woven pattern: French pinstripe, American diamonds, Mini dots, Twin double pinstripe, Crooked checks, Carousel art-deco fans, Cheater's chevrons. European stays plain.
+- Colour box labels read in their colour; the wheel, history and score discs show blue and gold pockets.
+
 ## 0.0.80
 - **A clean, pristine felt.**
   - The dithered "nap" that made the cloth look grubby is gone, and so are the faint dots on every line crossing. Split and corner spots still light up when you hover or can place there.
