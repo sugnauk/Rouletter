@@ -23,6 +23,7 @@ const Profile := preload("res://core/profile.gd")
 const Preview := preload("res://core/preview.gd")
 
 var smart := false
+var playon := false   ## `playon`: keep going past the marker until a table is lost, and report how deep builds get
 
 
 func _initialize() -> void:
@@ -41,6 +42,8 @@ func _initialize() -> void:
 			all = true
 		elif a == "bot=smart":
 			smart = true
+		elif a == "playon":
+			playon = true
 		elif a.begins_with("act="):
 			acts = int(a.substr(4))
 		elif a.begins_with("wheel="):
@@ -63,6 +66,14 @@ func _initialize() -> void:
 	if want_report:
 		print_report()
 	quit()
+
+
+func _big(x: float) -> String:
+	if x >= 1e6:
+		return "%.2fM" % (x / 1e6)
+	if x >= 1e3:
+		return "%.1fk" % (x / 1e3)
+	return "%d" % int(x)
 
 
 func _bump(d: Dictionary, k: String, i: int = -1) -> void:
@@ -98,6 +109,9 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 	var reached := []
 	var cleared := []
 	var n: int = Content.NIGHTS if acts == 1 else Content.ACT2_NIGHTS
+	if playon:
+		n = 40
+	var depth := []      ## play-on: nights cleared, best spin and biggest table Take per run
 	reached.resize(n * 3)
 	cleared.resize(n * 3)
 	reached.fill(0)
@@ -107,9 +121,12 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 		var run = RunState.new()
 		run.start_run(5000 + s, wheel, unlocks, acts, grade)
 		var guard := 0
-		while guard < 400:
+		var top_table := 0.0
+		while guard < (6000 if playon else 400):
 			guard += 1
-			if run.paid_off():   # the marker's paid: that's a win (the run would play on from here)
+			if not run.table.is_empty():
+				top_table = maxf(top_table, float(run.table.get("take", 0.0)))
+			if run.paid_off() and not playon:   # the marker's paid: that's a win (the run would play on from here)
 				break
 			if run.phase == RunState.Phase.TABLE:
 				var idx: int = run.night * 3 + run.table_idx
@@ -162,10 +179,24 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				break
 		if run.phase == RunState.Phase.VICTORY or run.paid_off():
 			wins += 1
+		depth.append([run.nights_cleared, run.best_spin, top_table])
 	var line := "  %-12s" % wheel
 	for i in range(reached.size()):
 		var rate: float = 0.0 if reached[i] == 0 else 100.0 * cleared[i] / reached[i]
 		line += " %3.0f" % rate
+	if playon:
+		depth.sort_custom(func(a, b): return a[0] > b[0])
+		var avg := 0.0
+		var spin_top := 0.0
+		var table_top := 0.0
+		for d in depth:
+			avg += d[0]
+			spin_top = maxf(spin_top, d[1])
+			table_top = maxf(table_top, d[2])
+		var best: Array = depth[0]
+		print("  %-12s paid %3.0f%% | nights avg %.1f, best %d (top 10%%: %d) | biggest spin %s, biggest table Take %s" % [wheel, 100.0 * wins / runs,
+			avg / depth.size(), best[0], depth[maxi(0, depth.size() / 10 - 1)][0], _big(spin_top), _big(table_top)])
+		return
 	print(line + "   | win %.0f%%" % (100.0 * wins / runs))
 
 

@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.3
+- (Testing tool) The balance sim has a `playon` mode: runs keep going past the marker until a table is lost, and it reports how many nights builds last, their biggest spin and their biggest table Take.
+
 ## 0.1.2
 - **Paying off the marker is a moment.** When the last payment clears, the room goes dark, your marker (the IOU to Mr. Vance) slides in and a red **PAID** stamp slams onto it, with a flash, a shake, a coin shower and fireworks over a gold sunburst, then "PAID IN FULL" and the victory music. Tap to skip; then you play on.
 - **The winning end screen looks like a win**, not a recoloured loss:
