@@ -235,7 +235,9 @@ func _refresh_unlocks() -> void:
 			var e: Dictionary = catalogue[id]
 			var owned: bool = prof.is_unlocked(id)
 			var open: bool = prof.can_unlock(id)
-			var tok = Token.new(ICON_FOR.get(id, "spin" if e.category == "wheel" else ("ball:" + id if e.category == "ball" else id)), NODE)
+			var tok = Token.new("" if e.category == "wheel" else ICON_FOR.get(id, "ball:" + id if e.category == "ball" else id), NODE)
+			if e.category == "wheel":   # a little copy of the wheel itself: its pockets, colours and count
+				tok.art = func(ci, c): board_wheel(ci, c, NODE.x / 2.0 - 3.0, id)
 			tok.selected = owned
 			tok.dim = not owned and not open
 			tok.badge = "" if owned else "%dM" % e.cost
@@ -344,6 +346,30 @@ func _draw_lines() -> void:
 			var b := _node_pos(li, ri, lanes.size()) - (Vector2(0, NODE.y / 2.0) if portrait else Vector2(NODE.x / 2.0 + 2, 0))
 			var lit: bool = main.profile.is_unlocked(ids[ri - 1])
 			lines_view.draw_line(a, b, P.GOLD if lit else P.LINE.darkened(0.4), 1.0)
+
+
+## A small drawing of wheel `wid`: its real pockets in their real colours round a wooden bowl,
+## in the equipped wheel finish. Each wheel reads differently (the Mini's 13, the Carousel's
+## four-colour eighths, the American's three zeros).
+static func board_wheel(ci: CanvasItem, c: Vector2, rad: float, wid: String) -> void:
+	var b = preload("res://core/board.gd").new(wid)
+	var wood := Color(P.finish.get("wood", P.WOOD.to_html()))
+	var dark := Color(P.finish.get("dark", P.WOOD_DARK.to_html()))
+	ci.draw_circle(c, rad + 1, dark, true, -1.0, false)
+	ci.draw_circle(c, rad, wood, true, -1.0, false)
+	var n: int = b.order.size()
+	for i in range(n):
+		var a0: float = -PI / 2.0 + i * TAU / n
+		var a1: float = a0 + TAU / n
+		var pts := PackedVector2Array()
+		for a in [a0, a1]:
+			pts.append(c + Vector2(cos(a), sin(a)) * rad * 0.92)
+		for a in [a1, a0]:
+			pts.append(c + Vector2(cos(a), sin(a)) * rad * 0.52)
+		ci.draw_colored_polygon(pts, P.pocket_of(b, b.order[i]))
+	ci.draw_circle(c, rad * 0.5, dark, true, -1.0, false)
+	ci.draw_circle(c, rad * 0.38, wood, true, -1.0, false)
+	ci.draw_circle(c, 1.5, Color(P.finish.get("turret", P.GOLD.to_html())), true, -1.0, false)
 
 
 # --- STYLES --------------------------------------------------------------------------------------

@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.86
+- **A Difficulty panel on the wheel screen.** Picking your marker grade is no longer a small button at the bottom. It's a panel of its own under the wheel's details, always on show:
+  - a ladder of all nine grades, coloured from green (House Marker) through gold to red (Vance's Own Marker). Your grade is framed; grades you haven't earned yet are dark with a lock;
+  - click a grade or use the arrows to pick it;
+  - the grade's name in its colour, the marker's size, what this grade adds and the twists from earlier grades, plus which win opens the next grade.
+  - Challenges and the Weekly show the grade they fix.
+- The wheel's stats take one line less, so they fit their panel.
+- **Pawn Shop wheels look like their wheels.** Each locked wheel is a small copy of the real thing, with its own pocket count and colours (the Mini's 13, the Carousel's four-colour eighths, the Zero Wheel's three zeros), instead of a plain ball.
+- Fixed: a rare item's sparkle could reach for a Cage token that had just been redrawn.
+
 ## 0.0.85
 - **Nothing in the Cage is locked any more.** Every chip, felt upgrade, House Rule and ball can turn up from your very first run.
   - The early nights lean toward the plainer ones; the stranger chips turn up more as the run goes on (each item has a *tier*, and higher tiers are rarer on nights 1-2).

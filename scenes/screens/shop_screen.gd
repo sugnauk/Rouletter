@@ -864,8 +864,10 @@ func _greet_arrivals(arrivals: Array) -> void:
 	var legend: bool = arrivals.any(func(a): return a[1] == "legendary")
 	get_tree().create_timer(0.25).timeout.connect(func():
 		for a in arrivals:
+			if not is_instance_valid(a[0]):   # the counter was rebuilt meanwhile
+				continue
 			var tok: Control = a[0]
-			if not is_instance_valid(tok) or not tok.is_visible_in_tree():
+			if not tok.is_visible_in_tree():
 				continue
 			var at: Vector2 = main.fx.local(tok.global_position + tok.size / 2.0)
 			if a[1] == "legendary":

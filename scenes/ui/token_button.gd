@@ -21,6 +21,7 @@ var long_pressed: Callable    ## optional: a touch held for half a second (inste
 var drag_data = null          ## optional: dragging this token hands this to a drop target (rack -> felt)
 var drag_started: Callable    ## optional: called when a drag begins
 var wobble := false           ## a gentle bob (Cage stock you can afford: "buy me")
+var art: Callable             ## optional: draws the token's picture instead of an icon (art.call(self, centre))
 var _hold := -1.0
 
 
@@ -72,6 +73,8 @@ func _draw() -> void:
 	if chip_value > 0:
 		Art.chip(self, c, min(size.x, size.y) * 0.36, Art.denom_color(chip_value))
 		Art.text(self, P.font(), c + Vector2(0, 3), str(chip_value), P.FONT_SMALL, P.BLACK if chip_value < 5 else P.CREAM, true)
+	elif art.is_valid():
+		art.call(self, c)
 	elif icon_id != "":
 		Art.icon(self, icon_id, c, 1 if size.x < 34 else 2)
 	if badge != "":
