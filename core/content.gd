@@ -15,7 +15,7 @@ const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights
 ## Payments climb about x2.6 a night through Act I (tuned so the simple sim bot wins Act I
 ## about 10-20% of the time), then x2 a night through Act II (the Owner asks ~4,700). Builds
 ## that compound (levelled multipliers, growth chips) outgrow them.
-const NIGHT_BASE := [8, 22, 65, 180, 500, 1300, 3400, 9000]
+const NIGHT_BASE := [8, 22, 70, 200, 500, 1300, 3400, 9000]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
 ## Act I's last night: the Floor and High Roller ease off so the Enforcer is the real wall.
 const FINALE_MULT := [0.85, 1.2, 2.0]
@@ -228,7 +228,7 @@ const SIGNATURE_BONUS := 0.5
 const ZERO_TAX := 0.10
 const BRIDGE_PER_NUMBER := 1.0            ## Bridge: +Take per number its bet covers
 const COMPOUND_MULT := 1.1               ## Compound Interest: any win x1.1 per level
-const LANDSLIDE_CAP := 64
+const LANDSLIDE_CAP := 32
 const BELL_STEP := 0.25                  ## Jackpot Bell: x(1 + 0.25 per level) when it rings
 const WAR_CHEST_PER := 30.0              ## War Chest: x(1 + cash/30) per level
 const KINGMAKER_MULT := 1.5               ## Kingmaker: the spin's Take x1.5 when it hits, x1.5 more per level
@@ -464,7 +464,7 @@ const CHIPS := {
 		"more": "Levels compound: 12 tables in, it's x3.1; 24 in, x9.8.",
 		"price": 7, "tier": 1,
 		"note": "The house's own trick, turned round: money that makes money."},
-	"landslide": {"name": "Landslide", "desc": "Hit: its level doubles (up to 64).", "per": "stack",
+	"landslide": {"name": "Landslide", "desc": "Hit: its level doubles (up to 32).", "per": "stack",
 		"price": 6, "tier": 0,
 		"note": "One pebble, then the whole mountainside."},
 	"jackpot_bell": {"name": "Jackpot Bell", "desc": "Grows each miss. Hit: spin x(1 + level/4), resets.", "per": "stack",
@@ -526,7 +526,8 @@ const BLACK_CAT_BONUS := 2.0
 const RAINY_DAY_CASH := 2
 const CROWD_STEP := 0.05
 ## Each level past the first multiplies a permanent chip's payout by this much again (level 3 = x1.56).
-const LEVEL_BONUS := 0.25   ## compounding: level n pays x1.25^(n-1) on top of its linear step
+const LEVEL_BONUS := 0.25   ## compounding: level n pays x1.25^(n-1) on top of its linear step...
+const DEPTH_COMPOUND_MAX := 10   ## ...up to level 10 (x7.45); each level past that adds a flat +25%
 const SKIM_CUT := 0.15
 const OROS_COIN_TAKE := 10.0
 const OROS_COIN_MULT := 2.0   ## ...and then the zero's spin doubles (a flat +10 was worth less than a $5 chip on 0)
@@ -783,6 +784,7 @@ static func rarity_of(id: String) -> String:
 
 ## Rarer chips arrive already levelled: what you get when you buy or are given one.
 const ARRIVAL_LEVEL := {"common": 1, "rare": 2, "legendary": 3}
+const RARITY_PRICE := {"rare": 1, "legendary": 2}   ## ...and cost this much more in the Cage
 
 
 static func arrival_level(kind: String) -> int:

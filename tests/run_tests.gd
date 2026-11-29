@@ -2801,7 +2801,7 @@ func test_chip_descriptions() -> void:
 	d.true_colours = is_equal_approx(T.call([["true_colours", "S1", 1], ["perm", "S3", 1]], 1), 35.0 * 1.5) and T.call([["true_colours", "S1", 1], ["perm", "S2", 1]], 1) == 35.0
 	d.amplifier = T.call([["amplifier", "DOZ1", 1], ["even_stevens", "RED", 1]], 1) == 2.0 + 1.0 + 4.0 and T.call([["even_stevens", "RED", 1]], 1) == 3.0
 	d.compound = is_equal_approx(T.call([["compound", "S17", 1], ["perm", "S5", 1]], 5), 35.0 * 1.1) and is_equal_approx(T.call([["compound", "S17", 3], ["perm", "S5", 1]], 5), 35.0 * pow(1.1, 3))
-	d.landslide = G.call([["landslide", "S17", 2]], 17, "landslide") == 2 and G.call([["landslide", "S17", 64]], 17, "landslide") == 0 and G.call([["landslide", "S17", 2]], 5, "landslide") == 0
+	d.landslide = G.call([["landslide", "S17", 2]], 17, "landslide") == 2 and G.call([["landslide", "S17", 32]], 17, "landslide") == 0 and G.call([["landslide", "S17", 2]], 5, "landslide") == 0
 	d.jackpot_bell = G.call([["jackpot_bell", "S17", 1]], 5, "jackpot_bell") == 1 and is_equal_approx(T.call([["jackpot_bell", "S17", 4]], 17), 140.0 * 2.0) and G.call([["jackpot_bell", "S17", 4]], 17, "jackpot_bell") == -3
 	var wc = felt(E, [["war_chest", "S17", 2], ["perm", "S5", 1]])
 	wc.purse = 30
@@ -3205,6 +3205,8 @@ func test_level_depth() -> void:
 	near(three, 105.0 * pow(1.0 + Content.LEVEL_BONUS, 2), "a level 3 chip pays its compounding depth bonus")
 	var ten: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 10]]), 5).take
 	near(ten, 350.0 * pow(1.0 + Content.LEVEL_BONUS, 9), "a level 10 chip compounds (x7.45)", 1e-3)
+	var twenty: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 20]]), 5).take
+	near(twenty, 700.0 * pow(1.0 + Content.LEVEL_BONUS, 9) * (1.0 + 10.0 * Content.LEVEL_BONUS), "past level 10 each level adds a flat 25%", 1e-2)
 	Resolver.level_bonus = 0.0
 
 

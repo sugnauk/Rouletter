@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.6
+- **Rein in the runaway late game, and tighten Act I.**
+  - Levels compound up to level 10 (x7.45); each level past that adds a flat +25% instead of multiplying again. Deep chips still snowball, without one chip reaching x1,000,000.
+  - Landslide doubles up to level 32 (was 64).
+  - Rare chips cost $1 more in the Cage and legendary chips $2 more, since they arrive levelled.
+  - Nights 3 and 4 ask 70 / 200 (was 65 / 180).
+
 ## 0.1.5
 - **Rare and legendary chips are stronger: they arrive already levelled.** A rare chip comes in at level 2 and a legendary at level 3, whether you buy it, are given it or pick it as a free chip. Since levels compound, that's x1.25 and x1.56 on top of whatever it does, and stacking one onto a chip you own adds 2 or 3 levels at once. Their cards say so ("Rare: arrives at level 2.").
 - **Head Start is common again.** It borrows the Momentum House Rule's picture, and the Cage was taking its rarity from the picture too, so it showed a legendary frame. Favours and vouchers now never take on a rarity.
