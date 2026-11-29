@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.88
+- **No more "The Gilded Ace" splash while the game loads.** The web page now shows the ROULETTER loading card while the game downloads. It's drawn at a phone's upright shape and size, so when the game starts its own card takes over in the same spot, with no visible switch.
+- The page behind it uses the loading card's dark gradient, so the edges blend on any screen shape.
+
 ## 0.0.87
 - **Act I is harder again.** With no felt limit and nothing locked, a run that just bought everything was winning far too often. Two changes, tuned with the sim:
   - **Wide builds cost more.** Every chip costs +$1 for each 3 permanent chips you own (was 5), and the Cage adds +$2 a night (was $1). Levelling a few chips that work together is the cheap way to grow.
