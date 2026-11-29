@@ -863,6 +863,10 @@ func _phoneux_plan() -> Array:
 				sh.cage_arrows[1].pressed.emit()],
 		[3.0, func():
 			shot("ux3_cage_scrolled")
+			main.run.shop.event = "rigged"
+			main.screens.shop.refresh()],
+		[3.3, func():
+			shot("ux4_event")
 			get_tree().quit()],
 	]
 

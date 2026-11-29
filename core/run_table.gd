@@ -467,7 +467,7 @@ func _start_table() -> void:
 	table = {"target": target, "take": 0.0, "spins_left": spins, "spins_used": 0, "base_spins": spins,
 		"stack": stack_size - stack_owed, "boss": boss, "enforcer": enforcer, "docked": stack_owed, "loan": loan,
 		"favours": favours.duplicate(), "base_target": target, "route": shop.get("route", ""),
-		"lou_bet": shop.get("lou_bet", false), "condition": "", "objective": "", "obj_ok": true, "obj_hits": 0, "obj_spins": 0,
+		"lou_bet": shop.get("lou_bet", false), "quick_bet": shop.get("quick_bet", false), "rigged": shop.get("rigged", false), "condition": "", "objective": "", "obj_ok": true, "obj_hits": 0, "obj_spins": 0,
 		"prev_keys": []}
 	# Table conditions (ordinary tables from night 2) and a side objective (every table).
 	var cond: String = route.get("condition", "")
@@ -478,6 +478,10 @@ func _start_table() -> void:
 	if cond == "short_stack":
 		table.stack = maxi(Content.MIN_STACK, table.stack - 4)
 	table.objective = shop.get("next_objective", _roll_objective())
+	if table.rigged:   # the Pit Boss's special table asks more
+		table.target = int(ceil(table.target * Content.RIGGED_TARGET))
+		table.base_target = table.target
+		target = table.target
 	for f in favours:
 		match f:
 			"extra_spin":
@@ -1057,6 +1061,10 @@ func _clear_table() -> void:
 		extras.append([Content.OBJECTIVES[table.objective].name.to_upper(), Content.OBJECTIVES[table.objective].cash])
 	if table.get("lou_bet", false) and table.spins_left >= 2:
 		extras.append(["LOU'S SIDE BET", Content.LOU_PAYOUT])
+	if table.get("quick_bet", false) and table.spins_used <= Content.QUICK_BET_BALLS:
+		extras.append(["LOU'S QUICK BET", Content.QUICK_BET_PAY])
+	if table.get("rigged", false):   # the Pit Boss's special table: double the cash
+		extras.append(["RIGGED TABLE", reward])
 	for x in extras:
 		reward += x[1]
 		log_cash("Side jobs" if x[0] in Content.OBJECTIVES.values().map(func(o): return o.name.to_upper()) else x[0].capitalize(), x[1])

@@ -3,6 +3,22 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.99
+- **A run recap on the end screen.**
+  - **REPLAY** plays back your best spin: the pocket, each scoring chip lighting up in turn, then the multipliers slamming in. It plays once on its own when the screen opens.
+  - A new **Star chip** line names the chip that earned you the most Take over the run.
+  - Your final felt sits beside it, with your top chips.
+  - **Copy summary** copies a short text recap (verdict, wheel, nights, Take, best spin, star chip, seed), ready to paste to a friend.
+
+## 0.0.98
+- **Events between tables.** About one Cage visit in four now opens with a quick choice:
+  - **Lucky Lou's Side Bet:** stake $5 that you clear the next table in 3 balls or fewer, for $15.
+  - **The Collector:** swap a random chip on your felt for a random rare or legendary one, same square and level.
+  - **The Pit Boss's Rigged Table:** the next table asks 20% more Take but pays double cash.
+  - **Tip the Dealer:** $4 for an extra ball at the next table.
+- The scroll arrows in the Cage hide while a choice is on screen.
+- (Testing tool) The sim's synergy bot now buys toward its build's pairs, levels the chips it owns and saves money when nothing fits.
+
 ## 0.0.97
 - **Daily and Weekly results are kept apart.** Playing a Daily used to wipe your saved Weekly runs (and the other way round), because both shared one list. Each now keeps its own five best runs and its own best, and the Casebook's Runs tab shows a "TODAY'S DAILY" section beside "THIS WEEK'S CHALLENGE". Daily results saved by older versions move across on their own.
 

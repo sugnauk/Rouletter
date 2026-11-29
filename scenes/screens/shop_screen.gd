@@ -609,6 +609,8 @@ func _refresh_choice(run) -> void:
 	var pb: Dictionary = run.pending_ball()
 	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty() and pb.is_empty():
 		return
+	for ab in cage_arrows:   # the counter's scroll arrows sit under the choice, not on it
+		ab.visible = false
 	choice = Panel.new()
 	Art.card_panel(choice, P.GOLD)
 	P.place(choice, CHOICE.position, CHOICE.size)
@@ -723,8 +725,9 @@ func _refresh_choice(run) -> void:
 			var o: Array = ev.options[i]
 			var b := P.button(choice, o[0], func():
 				var got: String = run.answer_event(i)
-				if i == 0 and got == "" and event == "lou_bet":
-					_describe("Not enough cash", "Lou wants $%d up front." % Content.LOU_STAKE)
+				if i == 0 and got == "" and event in ["lou_bet", "quick_bet", "tip_dealer", "stranger"]:
+					status_lbl.text = "No chip on your felt to trade." if event == "stranger" else "Not enough cash for that."
+					Sfx.play("click")
 					return
 				Sfx.play("buy" if got != "" else "click")
 				if got != "":

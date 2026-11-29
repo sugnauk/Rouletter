@@ -18,7 +18,9 @@ func _open_shop(info: Dictionary = {}) -> void:
 	# fixed number of balls, and only purchases add more.)
 	# Before the Enforcer: sometimes someone in the Cage has an offer.
 	if table_idx == 2 and feature_on("event") and rng.chance(Content.EVENT_CHANCE):
-		shop.event = rng.pick(Content.EVENTS.keys())
+		shop.event = rng.pick(Content.ENFORCER_EVENTS)
+	elif table_idx != 2 and feature_on("event") and rng.chance(Content.TABLE_EVENT_CHANCE):
+		shop.event = rng.pick(Content.TABLE_EVENTS)   # before the other tables, now and then
 	# Cleared with balls to spare: choose a bonus.
 	if info.get("boss", false) and phase == Phase.SHOP:
 		shop.stash = _enforcer_stash(info.enforcer)
@@ -179,6 +181,36 @@ func answer_event(opt: int) -> String:
 			cash -= Content.LOU_STAKE
 			shop.lou_bet = true
 			out = "Lou holds your $%d. Clear with 2 balls left for $%d." % [Content.LOU_STAKE, Content.LOU_PAYOUT]
+		["quick_bet", 0]:
+			if cash < Content.QUICK_BET_STAKE:
+				return ""
+			cash -= Content.QUICK_BET_STAKE
+			shop.quick_bet = true
+			out = "Lou holds your $%d. Clear the next table within %d balls for $%d." % [Content.QUICK_BET_STAKE, Content.QUICK_BET_BALLS, Content.QUICK_BET_PAY]
+		["stranger", 0]:
+			var mine: Array = felt.perm_chips().filter(func(c): return c.flaw != "sticky")
+			if mine.is_empty():
+				return ""
+			var old = mine[rng.range_i(0, mine.size() - 1)]
+			var rares: Array = Content.CHIPS.keys().filter(func(k): return k != old.kind and Content.rarity_of(k) in ["rare", "legendary"] \
+				and not Content.CHIPS[k].get("trophy", false) and can_place_chip(k, old.bet))
+			if rares.is_empty():
+				return ""
+			var nk: String = rng.pick(rares)
+			var lvl: int = old.value
+			var on: String = old.bet
+			felt.remove(old.id)
+			felt.add_chip(nk, on, lvl)
+			out = "Your %s became a %s (level %d)." % [Content.CHIPS[old.kind].name, Content.CHIPS[nk].name, lvl]
+		["rigged", 0]:
+			shop.rigged = true
+			out = "The next table asks %d%% more and pays double cash." % int(round((Content.RIGGED_TARGET - 1.0) * 100))
+		["tip_dealer", 0]:
+			if cash < Content.TIP_PRICE:
+				return ""
+			cash -= Content.TIP_PRICE
+			favours.append("extra_spin")
+			out = "+1 ball at the next table."
 		["fence_hot", 0]:
 			var pool := ["perm"]
 			for k in Content.CHIPS:

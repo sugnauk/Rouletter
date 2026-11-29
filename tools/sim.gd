@@ -324,6 +324,26 @@ func best_key(run, kind: String, flaw: String = "") -> Array:
 	return [best, gain]
 
 
+## The smart bot's worth of a chip: what it adds to a spin's expected Take on its best square, raised
+## for what a spin can't see. A chip that pairs with ones it owns (Content.PAIRS, either way) is
+## worth more as the build grows around it; a twin levels a chip it already backs; growth chips
+## are worth more the more tables are left to grow over.
+func build_value(run, kind: String, flaw: String = "") -> float:
+	var g: float = maxf(0.0, best_key(run, kind, flaw)[1])
+	var mult := 1.0
+	if run.owns_kind(kind):
+		mult += 0.6
+	for c in run.felt.perm_chips():
+		if c.kind != kind and (c.kind in Content.PAIRS.get(kind, []) or kind in Content.PAIRS.get(c.kind, [])):
+			mult += 0.5
+	if "grow" in Content.tags_of(kind):
+		var left: int = (run.nights_total() - run.night) * 3 - run.table_idx
+		mult += 0.08 * left
+	if "multiplier" in Content.tags_of(kind) and run.felt.perm_chips().size() >= 3:
+		mult += 0.5
+	return g * mult + 0.01 * synergy_score(run, kind)
+
+
 func synergy_score(run, id: String) -> int:
 	var sc := 0
 	if Content.CHIPS.has(id) and run.owns_kind(id):
@@ -363,22 +383,28 @@ func bot_shop(run) -> void:
 		for i in range(run.shop.stock.size()):
 			if run.shop.stock[i].type == t:
 				order.append(i)
-	if smart:   # the most expected Take per dollar first (chips judged on their best square)
-		var val := {}
+	var val := {}
+	if smart:   # the most build value per dollar first (see build_value)
 		for i in order:
 			var it: Dictionary = run.shop.stock[i]
 			if it.type == "chip" and not it.sold and run.buy_block(i) == "":
-				val[i] = best_key(run, it.id, it.get("flaw", ""))[1] / maxf(1.0, run.price_of(it))
+				val[i] = build_value(run, it.id, it.get("flaw", "")) / maxf(1.0, run.price_of(it))
 			else:
 				val[i] = 0.05 * synergy_score(run, it.id)
 		order.sort_custom(func(a, b): return val[a] > val[b])
+		# Nothing on the counter fits the build and there's cash to spare: look again (once).
+		if not order.any(func(i): return val[i] > 0.05) and run.cash >= run.shop.get("reroll", 99) + 6 and not run.shop.get("bot_rolled", false):
+			run.shop["bot_rolled"] = true
+			if run.reroll():
+				bot_shop(run)
+				return
 	for i in order:
 		var item: Dictionary = run.shop.stock[i]
 		if item.sold or not run.can_afford(item) or run.buy_block(i) != "":
 			continue
 		# The smart bot keeps its felt for a build: once it has a few chips, it only buys chips
 		# and rules that level what it owns or play off what it has.
-		if smart and item.type == "chip" and best_key(run, item.id, item.get("flaw", ""))[1] <= 0.01:
+		if smart and item.type == "chip" and val.get(i, 0.0) <= 0.002 and run.felt.perm_chips().size() >= 3:
 			continue
 		if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 6:
 			continue

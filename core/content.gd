@@ -649,8 +649,25 @@ const EVENTS := {
 		"options": [["Take the bet", "Pay $3. Clear the next table with 2+ balls left: +$9."], ["Pass", "Keep your money."]]},
 	"fence_hot": {"who": "Fence", "text": "Free chip. Don't ask where it's been. Don't let it near a zero, either.",
 		"options": [["Take it", "A random chip, free, but HOT: lost the first time a zero hits."], ["Pass", "Leave it."]]},
+	# Between the other tables (TABLE_EVENTS): quick choices that shape the next table.
+	"quick_bet": {"who": "Lucky Lou", "text": "Five bucks says you can't clear the next table in three balls or fewer. Do it, I pay fifteen.",
+		"options": [["Take the bet", "Pay $5. Clear the next table within 3 balls: +$15."], ["Pass", "Keep your money."]]},
+	"stranger": {"who": "The Collector", "text": "That chip on your felt... I'll trade you something rarer for it. No peeking at what.",
+		"options": [["Trade", "A random chip on your felt becomes a random rare chip, same square and level."], ["Keep it", "Your felt stays as it is."]]},
+	"rigged": {"who": "Pit Boss", "text": "Next table's a special one. Asks a little more. Pays double if you clear it.",
+		"options": [["Deal me in", "Next table: the payment is 20% bigger, and clearing it pays double cash."], ["Play it straight", "A normal table."]]},
+	"tip_dealer": {"who": "Dealer", "text": "Four bucks and there's an extra ball in your hand at the next table. Nobody has to know.",
+		"options": [["Tip $4", "+1 ball at the next table."], ["Keep it", "Keep your money."]]},
 }
-const EVENT_CHANCE := 0.6
+const EVENT_CHANCE := 0.6                ## before an Enforcer: the chance someone has an offer
+const ENFORCER_EVENTS := ["dolores_tip", "lou_bet", "fence_hot"]
+const TABLE_EVENTS := ["quick_bet", "stranger", "rigged", "tip_dealer"]
+const TABLE_EVENT_CHANCE := 0.25         ## before the other tables
+const QUICK_BET_STAKE := 5
+const QUICK_BET_PAY := 15
+const QUICK_BET_BALLS := 3
+const RIGGED_TARGET := 1.2
+const TIP_PRICE := 4
 const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each visit
 ## Progression: the Cage gets dearer as the run goes on, and spreading chips all over the felt
 ## costs more than levelling the ones you have.

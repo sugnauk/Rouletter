@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3123,3 +3123,54 @@ func test_daily_weekly_apart() -> void:
 	q.from_dict({"weekly_runs": [{"id": "D20300", "nights": 4, "take": 1500, "won": true, "code": "x"}, {"id": "W2900", "nights": 3, "take": 800, "won": false, "code": "y"}],
 		"weekly_best": {"id": "D20300", "nights": 4, "won": true, "take": 1500}})
 	check(q.daily_runs.size() == 1 and q.weekly_runs.size() == 1 and q.daily_best.id == "D20300" and q.weekly_best.is_empty(), "old mixed results split on load")
+
+
+func test_table_events() -> void:
+	# Before ordinary tables, about a quarter of Cage visits bring one of the new events.
+	var seen := {}
+	var with_event := 0
+	for sd in range(200):
+		var r = RunState.new()
+		r.start_run(900 + sd, "european", Profile.default_unlocks())
+		r.table_idx = 1
+		r._open_shop()
+		if r.shop.get("event", "") != "":
+			with_event += 1
+			seen[r.shop.event] = true
+			check(r.shop.event in Content.TABLE_EVENTS, "a table event, not an Enforcer one (%s)" % r.shop.event)
+	check(with_event > 25 and with_event < 80, "about a quarter of visits (%d of 200)" % with_event)
+	check(seen.size() == Content.TABLE_EVENTS.size(), "every event turns up")
+	# Quick bet: paid on a fast clear.
+	var q = new_run()
+	q.phase = RunState.Phase.SHOP
+	q.shop = {"stock": [], "event": "quick_bet", "vendors": ["cashier"], "reroll": 2, "pending_upgrade": ""}
+	q.cash = 10
+	check(q.answer_event(0) != "" and q.cash == 5 and q.shop.quick_bet, "Lou takes $5")
+	q.leave_shop()
+	check(q.table.quick_bet, "the bet rides on the next table")
+	# Rigged: a bigger payment, double cash.
+	var rg = new_run()
+	rg.phase = RunState.Phase.SHOP
+	rg.shop = {"stock": [], "event": "rigged", "vendors": ["cashier"], "reroll": 2, "pending_upgrade": ""}
+	var plain: int = rg.current_target()
+	check(rg.answer_event(0) != "", "deal me in")
+	rg.leave_shop()
+	check(rg.table.rigged and rg.table.target == int(ceil(plain * Content.RIGGED_TARGET)), "the rigged table asks 20% more")
+	# The Stranger: a chip on the felt becomes a rare one, same square and level.
+	var st = new_run()
+	for c in st.felt.perm_chips():
+		st.felt.remove(c.id)
+	st.felt.add_chip("mint", "S9", 3)
+	st.phase = RunState.Phase.SHOP
+	st.shop = {"stock": [], "event": "stranger", "vendors": ["cashier"], "reroll": 2, "pending_upgrade": ""}
+	check(st.answer_event(0) != "", "trade")
+	var now: Array = st.felt.chips_on("S9").filter(func(c): return not c.is_bet())
+	check(now.size() == 1 and now[0].kind != "mint" and now[0].value == 3 and Content.rarity_of(now[0].kind) != "common", "a rare chip, same square and level")
+	# Tip: costs $4, +1 ball.
+	var tp = new_run()
+	tp.phase = RunState.Phase.SHOP
+	tp.shop = {"stock": [], "event": "tip_dealer", "vendors": ["cashier"], "reroll": 2, "pending_upgrade": ""}
+	tp.cash = 3
+	check(tp.answer_event(0) == "", "a tip needs $4")
+	tp.cash = 9
+	check(tp.answer_event(0) != "" and tp.cash == 5 and "extra_spin" in tp.favours, "the Dealer's extra ball")
