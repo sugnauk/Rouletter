@@ -1243,11 +1243,12 @@ func test_free_chips() -> void:
 	pr.inventory = []
 	for c in pr.felt.perm_chips():
 		pr.felt.remove(c.id)
-	check(pr.price_of(item) == 8, "night 3: +$2")
-	for i in range(10):
+	var night_up: int = 2 * Content.NIGHT_PRICE_STEP
+	check(pr.price_of(item) == 6 + night_up, "night 3: +$%d" % night_up)
+	for i in range(9):
 		pr.felt.add_chip("perm", "S%d" % (i + 1), 1)
-	check(pr.price_of(item) == 10, "ten chips owned: chips +$2 more")
-	check(pr.price_of({"type": "upgrade", "id": "gilded", "price": 6, "currency": "cash"}) == 8, "crowding only marks up chips")
+	check(pr.price_of(item) == 6 + night_up + 9 / Content.CHIP_CROWD and 9 / Content.CHIP_CROWD >= 3, "nine chips owned: each chip costs $3 or more extra")
+	check(pr.price_of({"type": "upgrade", "id": "gilded", "price": 6, "currency": "cash"}) == 6 + night_up, "crowding only marks up chips")
 	var nz = RunState.new()
 	nz.start_run(3, "no_zero", Profile.default_unlocks())
 	check(not nz.table_offer.any(func(o): return Content.CHIPS[o.id].get("zero_only", false)), "no zero chips on a wheel without a zero")
@@ -1541,7 +1542,8 @@ func test_drag_buy() -> void:
 	check(hc.size() == 1 and hc[0].kind == "hedge" and run.is_fresh(hc[0].id), "...and it's provisional")
 	check(run.inventory.size() == inv0, "...not left in the rack")
 	check(run.buy_onto(1, "") == "rack" and run.inventory[-1].kind == "perm", "a chip dropped on the buy zone goes to the rack")
-	check(run.buy_onto(2, "S5") == "" and not run.shop.stock[2].sold and run.cash == 41, "an upgrade dropped where it can't go isn't bought")
+	var cash_before: int = run.cash
+	check(run.buy_onto(2, "S5") == "" and not run.shop.stock[2].sold and run.cash == cash_before, "an upgrade dropped where it can't go isn't bought")
 	check(run.buy_onto(2, "ODD") == "placed" and run.felt.bet_upgrades.get("ODD", "") == "lucky_colour", "an upgrade dropped on a legal spot is bought and applied")
 	check(run.shop.pending_upgrade == "", "...with nothing left pending")
 	check(run.buy_block(0) == "Sold.", "sold items say so")
