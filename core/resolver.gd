@@ -13,6 +13,10 @@ extends RefCounted
 ## A betting chip's net result is take + stake back - stake, so a plain bet is exactly
 ## fair-minus-zeros: -zeros / pockets per unit.
 
+## Extra payout share per level past the first (Content.LEVEL_BONUS). Tests that check exact
+## linear payouts set it to 0.
+static var level_bonus: float = Content.LEVEL_BONUS
+
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 
@@ -1029,6 +1033,12 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	if w.has_rule("high_rise") and not c.is_bet() and c.value >= Content.HIGH_RISE_LEVEL:
 		amount *= 2.0
 		res.log.rules.append("High Rise: level %d chip x2" % c.value)
+	if not c.is_bet() and c.value >= 2:
+		# Depth pays: every level past the first adds a share on top of the linear step,
+		# so a few deep chips outscale a wide spread of level-1 ones.
+		var depth: float = 1.0 + level_bonus * (c.value - 1)
+		amount *= depth
+		res.log.chips.append("Level %d chip on %s: x%s" % [c.value, c.bet, _fmt(depth)])
 	if up == "sweet_spot":
 		amount *= 1.5
 		res.log.upgrades.append("Sweet Spot %s: x1.5" % B.label(pocket))

@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.0
+- **Deep chips pay more.** A permanent chip at level 2 or higher now earns an extra 25% for every level past the first, on top of its normal scaling: a level 3 chip pays x1.5 more than before, a level 5 chip x2. A few well-levelled chips now outscore a wide spread of fresh ones. The spin breakdown shows it as its own line ("Level 3 chip on 17: x1.5").
+
 ## 0.0.99
 - **A run recap on the end screen.**
   - **REPLAY** plays back your best spin: the pocket, each scoring chip lighting up in turn, then the multipliers slamming in. It plays once on its own when the screen opens.
