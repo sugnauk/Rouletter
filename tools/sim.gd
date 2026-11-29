@@ -330,6 +330,14 @@ func best_key(run, kind: String, flaw: String = "") -> Array:
 			for d in [-2, -1, 1, 2]:
 				cands[Board.straight_key(B.order[posmod(i + d, B.order.size())])] = true
 	var keys: Array = B.all_bet_keys()
+	if Content.CHIPS.get(kind, {}).has("region"):   # cluster chips: any line over a number we own
+		var owned := {}
+		for c in run.felt.perm_chips():
+			if Board.is_straight(c.bet):
+				owned[Board.straight_number(c.bet)] = true
+		for k in keys:
+			if run.can_place_chip(kind, k) and B.bet(k).numbers.any(func(n): return owned.has(n)):
+				cands[k] = true
 	var start: int = (run.night * 7 + run.felt.next_id * 13) % keys.size()
 	var extra := 0
 	for j in range(keys.size()):

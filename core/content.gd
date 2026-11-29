@@ -227,13 +227,18 @@ const SIGNATURE_RANGE := 3
 const SIGNATURE_BONUS := 0.5
 const ZERO_TAX := 0.10
 const BRIDGE_PER_NUMBER := 1.0            ## Bridge: +Take per number its bet covers
-const COMPOUND_MULT := 1.1               ## Compound Interest: any win x1.1 per level
-const LANDSLIDE_CAP := 64
+const COMPOUND_STEP := 0.1               ## Compound Interest: any win +10% per level
+## Cluster chips go on one kind of inside line bet: flag -> bet type.
+const LINE_FLAGS := {"split_only": "split", "street_only": "street", "corner_only": "corner", "sixline_only": "line"}
+const LANDSLIDE_CAP := 16
+const COMPOUNDING_CAP := 8
+const SNOWBALL_CAP := 12
 const BELL_STEP := 0.25                  ## Jackpot Bell: x(1 + 0.25 per level) when it rings
 const WAR_CHEST_PER := 30.0              ## War Chest: x(1 + cash/30) per level
+const KINGMAKER_STEP := 0.5               ## Kingmaker: +0.5 per level past the first
 const KINGMAKER_MULT := 1.5               ## Kingmaker: the spin's Take x1.5 when it hits, x1.5 more per level
 const ACE_MULT := 2.0                     ## Ace of Spades: x2 when it hits...
-const ACE_PER_LEVEL := 1.75               ## ...and x1.75 more per level
+const ACE_STEP := 1.0                     ## ...and +1 more per level
 const MOMENTUM_STEP := 0.25               ## Momentum: +25% per scoring spin in a row
 
 # --- Meta ------------------------------------------------------------------------------
@@ -267,7 +272,7 @@ const CHIPS := {
 	"magnet": {"name": "Magnet", "desc": "Ball one square away? It slides onto this.", "more": "Only from a square directly next to it on the felt.",
 		"price": 6, "tier": 0,
 		"note": "Uses the physical 3xN felt layout only a roulette table has."},
-	"compounding": {"name": "Compounding", "desc": "+1 level every spin.", "per": "stack",
+	"compounding": {"name": "Compounding", "desc": "+1 level every spin (up to 8).", "per": "stack",
 		"price": 6, "tier": 0,
 		"note": "'Let it ride' on a bet nobody ever collects."},
 	"croupier": {"name": "Croupier", "desc": "Hit: +1 Take per betting chip you lost that spin.", "per": "level",
@@ -297,19 +302,19 @@ const CHIPS := {
 	"porch_light": {"name": "Porch Light", "desc": "Ball lands next to it on the wheel: pays half its odds.",
 		"price": 6, "tier": 0,
 		"note": "Rewards the wheel's physical order, not the felt's: the 'neighbours' gamblers chase."},
-	"black_cat": {"name": "Black Cat", "desc": "Any black number hits: +2 Take.", "per": "level",
+	"black_cat": {"name": "Black Cat", "desc": "Black hits: +1 Take per your chip on black.", "per": "level",
 		"price": 5, "tier": 0,
 		"note": "Superstition turned upside down: the black numbers bring the luck."},
 	"penny": {"name": "Lucky Penny", "desc": "Hit: +$2.", "per": "level",
 		"price": 4, "tier": 0,
 		"note": "A coin that pays the gambler, not the house."},
-	"snowball": {"name": "Snowball", "desc": "Hit: grows 2 levels.", "per": "stack",
+	"snowball": {"name": "Snowball", "desc": "Hit: grows a level (up to 12).", "per": "stack",
 		"price": 6, "tier": 0,
 		"note": "'Let it ride', but only when it wins."},
 	"street_light": {"name": "Street Light", "desc": "Another number in its street hits: +3 Take.", "per": "level",
 		"price": 5, "tier": 0,
 		"note": "Lights up the three-number street a straight bet sits in."},
-	"red_herring": {"name": "Red Herring", "desc": "Any red number hits: +2 Take.", "per": "level",
+	"red_herring": {"name": "Red Herring", "desc": "Red hits: +1 Take per your chip on red.", "per": "level",
 		"price": 5, "tier": 0,
 		"note": "The Black Cat's cousin, for the other colour."},
 	"jar": {"name": "Jackpot Jar", "desc": "Grows a level each miss. Hit: pays at that level, resets.", "per": "stack", "more": "Resets to one level per chip stacked.",
@@ -321,10 +326,10 @@ const CHIPS := {
 	"wheel_spoke": {"name": "Wheel Spoke", "desc": "Ball 1-2 pockets away on the wheel: +4 Take.", "per": "level",
 		"price": 6, "tier": 2,
 		"note": "Plays the wheel's order, the way a 'neighbours' bet does."},
-	"echo": {"name": "Echo", "desc": "Hit: all your other chips gain a level.", "per": "stack",
+	"echo": {"name": "Echo", "desc": "Hit: your chips in its column gain a level.", "per": "stack",
 		"price": 9, "tier": 3,
 		"note": "One hit that ripples across the whole felt."},
-	"ace": {"name": "Ace of Spades", "desc": "Hit: the spin's Take x2, x1.75 more per level.", "more": "Levels compound: level 3 is x2 x1.75 x1.75 = x6.1.",
+	"ace": {"name": "Ace of Spades", "desc": "Hit: the spin's Take x2, +1 per extra level.", "more": "Level 3 is x4.",
 		"price": 9, "tier": 3, "black_only": true,
 		"note": "The death card of the deck, dealt onto roulette's black squares."},
 	"tip_jar": {"name": "Tip Jar", "desc": "+$1 per betting chip you lose (max $5 a spin).", "more": "The cap rises by $5 per level.",
@@ -339,22 +344,22 @@ const CHIPS := {
 	"sentinel": {"name": "Sentinel", "desc": "Any zero hits: +8 Take.", "per": "level",
 		"price": 5, "tier": 0, "zero_only": true,
 		"note": "Guards the green pockets, where the house edge lives."},
-	"crown": {"name": "Column Crown", "desc": "Its column hits: Take x1.25 per level.", "more": "Levels compound: level 4 is x1.25^4 = x2.4.",
+	"crown": {"name": "Column Crown", "desc": "Its column hits: Take x1.25, +0.25 per level.", "per": "level",
 		"price": 7, "tier": 2, "column_only": true,
 		"note": "Turns one of the long 2:1 boxes into a multiplier."},
 	# Box chips: sit on the outside boxes, hit about half the time (or a third), pay small. The
 	# reliable start of a build; they can't keep up with later payments alone.
-	"even_stevens": {"name": "Even Stevens", "desc": "Its box wins: +2 Take.", "per": "level",
-		"price": 4, "tier": 0, "even_only": true, "trigger": {"on": "hit", "take": 2.0},
+	"even_stevens": {"name": "Even Stevens", "desc": "Its box wins: +1 Take per your number chip in it.", "per": "level",
+		"price": 4, "tier": 0, "even_only": true, "trigger": {"on": "hit", "take": 1.0, "per_chip": true},
 		"note": "A sure-ish thing: the even-money boxes are the closest roulette gets to a coin flip."},
-	"box_office": {"name": "Box Office", "desc": "Its column or dozen wins: +3 Take.", "per": "level",
-		"price": 5, "tier": 0, "coldoz_only": true, "trigger": {"on": "hit", "take": 3.0},
+	"box_office": {"name": "Box Office", "desc": "Its box wins: +2 Take per your number chip in it.", "per": "level",
+		"price": 5, "tier": 0, "coldoz_only": true, "trigger": {"on": "hit", "take": 2.0, "per_chip": true},
 		"note": "Sells tickets to a third of the wheel: the 2:1 columns and dozens only a roulette felt has."},
 	"coin_purse": {"name": "Coin Purse", "desc": "Its box wins: +$1.", "per": "level",
 		"price": 4, "tier": 0, "box_only": true, "trigger": {"on": "hit", "cash": 1},
 		"note": "Small change from the outside boxes, every time they come in."},
-	"streak_rider": {"name": "Streak Rider", "desc": "Its box wins: grows a level (up to 30).", "more": "Up to 30 levels per chip stacked.",
-		"price": 5, "tier": 0, "even_only": true, "trigger": {"on": "hit", "grow": 1, "cap": 30},
+	"streak_rider": {"name": "Streak Rider", "desc": "Its box wins: grows a level (up to 8).", "more": "Up to 8 levels per chip stacked.",
+		"price": 5, "tier": 0, "even_only": true, "trigger": {"on": "hit", "grow": 1, "cap": 8},
 		"note": "Rides a colour or a parity streak, the run gamblers swear by at the wheel."},
 	"odds_maker": {"name": "Odds Maker", "desc": "Bets on its box pay +0.25x per level.", "per": "level",
 		"more": "Your betting chips there too: at level 4, red pays 2 to 1.",
@@ -363,7 +368,7 @@ const CHIPS := {
 	"keystone": {"name": "Keystone", "desc": "Hit: +4 Take per chip stacked on it.", "per": "stack",
 		"price": 6, "tier": 0,
 		"note": "The tall stack in the middle of the layout: the more you pile on, the more it holds up."},
-	"tall_stack": {"name": "Tall Stack", "desc": "Every spin: +1 Take per level of your highest chip.",
+	"tall_stack": {"name": "Skyline", "desc": "Every spin: +1 Take per your chip in its column.",
 		"price": 6, "tier": 0,
 		"note": "Pays for the one towering pile every table regular builds."},
 	"wind_up": {"name": "Wind-Up", "desc": "Grows a level every time you earn a respin.", "per": "stack",
@@ -373,23 +378,23 @@ const CHIPS := {
 		"more": "Half its own bet's pay, on top of whatever else hit.",
 		"price": 9, "tier": 0,
 		"note": "The tallest stack on the felt, paid every time anything lands."},
-	"odd_fellow": {"name": "Odd Fellow", "desc": "Any odd number hits: +2 Take.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "odd", "take": 2.0},
+	"odd_fellow": {"name": "Odd Fellow", "desc": "Odd hits: +1 Take per your chip on odd.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "odd", "take": 1.0, "per_chip": true},
 		"note": "Plays the parity boxes from a single square."},
-	"even_keel": {"name": "Even Keel", "desc": "Any even number hits: +2 Take.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "even", "take": 2.0},
+	"even_keel": {"name": "Even Keel", "desc": "Even hits: +1 Take per your chip on even.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "even", "take": 1.0, "per_chip": true},
 		"note": "Steady as she goes, on every even ball."},
-	"low_roller": {"name": "Low Roller", "desc": "Any low-half number hits: +2 Take.", "per": "level", "more": "1-18 on a full wheel.",
-		"price": 5, "tier": 0, "trigger": {"on": "low", "take": 2.0},
+	"low_roller": {"name": "Low Roller", "desc": "Low half hits: +1 Take per your chip in it.", "per": "level", "more": "1-18 on a full wheel.",
+		"price": 5, "tier": 0, "trigger": {"on": "low", "take": 1.0, "per_chip": true},
 		"note": "The cheap seats, paid out."},
-	"penthouse": {"name": "Penthouse", "desc": "Any high-half number hits: +2 Take.", "per": "level", "more": "19-36 on a full wheel.",
-		"price": 5, "tier": 0, "trigger": {"on": "high", "take": 2.0},
+	"penthouse": {"name": "Penthouse", "desc": "High half hits: +1 Take per your chip in it.", "per": "level", "more": "19-36 on a full wheel.",
+		"price": 5, "tier": 0, "trigger": {"on": "high", "take": 1.0, "per_chip": true},
 		"note": "Top floor, top half."},
-	"dozen_watch": {"name": "Dozen Watch", "desc": "Another number in its dozen hits: +2 Take.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "dozen", "take": 2.0},
+	"dozen_watch": {"name": "Dozen Watch", "desc": "Its dozen hits: +1 Take per your chip in it.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "dozen", "take": 1.0, "per_chip": true},
 		"note": "Keeps an eye on its twelve neighbours."},
-	"pillar": {"name": "Pillar", "desc": "Another number in its column hits: +2 Take.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "column", "take": 2.0},
+	"pillar": {"name": "Pillar", "desc": "Its column hits: +1 Take per your chip in it.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "column", "take": 1.0, "per_chip": true},
 		"note": "Holds up one of the felt's long columns."},
 	"night_owl": {"name": "Night Owl", "desc": "+1 Take every spin.", "per": "level",
 		"price": 7, "tier": 0, "trigger": {"on": "every", "take": 1.0},
@@ -403,32 +408,32 @@ const CHIPS := {
 	"doorbell": {"name": "Doorbell", "desc": "A grid neighbour hits: +3 Take.", "per": "level",
 		"price": 5, "tier": 0, "trigger": {"on": "grid", "take": 3.0},
 		"note": "Rings when the ball lands next door on the felt."},
-	"prime_time": {"name": "Prime Time", "desc": "Any prime number hits: +3 Take.", "per": "level",
-		"price": 6, "tier": 2, "trigger": {"on": "set", "arg": [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31], "take": 3.0},
+	"prime_time": {"name": "Prime Time", "desc": "A prime hits: +1 Take per your chip on a prime.", "per": "level",
+		"price": 6, "tier": 2, "trigger": {"on": "set", "arg": [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31], "take": 1.0, "per_chip": true},
 		"note": "Mathematics on the felt."},
-	"square_deal": {"name": "Square Deal", "desc": "1, 4, 9, 16, 25 or 36 hits: +5 Take.", "per": "level",
-		"price": 6, "tier": 2, "trigger": {"on": "set", "arg": [1, 4, 9, 16, 25, 36], "take": 5.0},
+	"square_deal": {"name": "Square Deal", "desc": "1, 4, 9, 16, 25, 36 hits: +2 Take per your chip on one.", "per": "level",
+		"price": 6, "tier": 2, "trigger": {"on": "set", "arg": [1, 4, 9, 16, 25, 36], "take": 2.0, "per_chip": true},
 		"note": "A fair deal, squared."},
-	"teen_idol": {"name": "Teen Idol", "desc": "13 to 19 hits: +3 Take.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [13, 14, 15, 16, 17, 18, 19], "take": 3.0},
+	"teen_idol": {"name": "Teen Idol", "desc": "13 to 19 hits: +2 Take per your chip in 13-19.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [13, 14, 15, 16, 17, 18, 19], "take": 2.0, "per_chip": true},
 		"note": "Seven teenage numbers in a row on the felt."},
-	"fibonacci": {"name": "Fibonacci", "desc": "1, 2, 3, 5, 8, 13, 21 or 34 hits: +4 Take.", "per": "level",
-		"price": 6, "tier": 2, "trigger": {"on": "set", "arg": [1, 2, 3, 5, 8, 13, 21, 34], "take": 4.0},
+	"fibonacci": {"name": "Fibonacci", "desc": "A Fibonacci number hits: +1 Take per your chip on one.", "per": "level",
+		"price": 6, "tier": 2, "trigger": {"on": "set", "arg": [1, 2, 3, 5, 8, 13, 21, 34], "take": 1.0, "per_chip": true},
 		"note": "The sequence every system-better swears by."},
-	"nickel": {"name": "Nickel", "desc": "A number ending in 5 or 0 hits: +3 Take.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [5, 10, 15, 20, 25, 30, 35], "take": 3.0},
+	"nickel": {"name": "Nickel", "desc": "A 5 or 0 ending hits: +1 Take per your chip on one.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [5, 10, 15, 20, 25, 30, 35], "take": 1.0, "per_chip": true},
 		"note": "Pays on the round-ish numbers."},
-	"seventh_heaven": {"name": "Seventh Heaven", "desc": "A number with a 7 in it hits: +4 Take.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [7, 17, 27], "take": 4.0},
+	"seventh_heaven": {"name": "Seventh Heaven", "desc": "7, 17 or 27 hits: +3 Take per your chip on one.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [7, 17, 27], "take": 3.0, "per_chip": true},
 		"note": "For the gambler's favourite digit."},
-	"last_digit": {"name": "Last Digit", "desc": "Another number ending in its digit hits: +4 Take.", "more": "On 17: 7 or 27 pays. Zero never counts.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "digit", "take": 4.0},
+	"last_digit": {"name": "Last Digit", "desc": "Its digit hits elsewhere: +2 Take per your chip on it.", "more": "On 17: 7 or 27 pays. Zero never counts.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "digit", "take": 2.0, "per_chip": true},
 		"note": "Matches the last digit, a classic 'finals' bet."},
 	"far_side": {"name": "Far Side", "desc": "Ball lands opposite it on the wheel: +10 Take.", "per": "level",
 		"price": 6, "tier": 2, "trigger": {"on": "opposite", "take": 10.0},
 		"note": "Bets on the pocket opposite on the wheel, the farthest one."},
-	"seedling": {"name": "Seedling", "desc": "Grows a level each miss (up to 20).", "per": "stack",
-		"price": 5, "tier": 0, "trigger": {"on": "miss", "grow": 1, "cap": 20},
+	"seedling": {"name": "Seedling", "desc": "Grows a level each miss (up to 5).", "per": "stack",
+		"price": 5, "tier": 0, "trigger": {"on": "miss", "grow": 1, "cap": 5},
 		"note": "Plant it early; it pays later."},
 	"golden_goose": {"name": "Golden Goose", "desc": "Hit: +$5.", "per": "level",
 		"price": 7, "tier": 0, "trigger": {"on": "hit", "cash": 5},
@@ -449,22 +454,22 @@ const CHIPS := {
 	"spotlight": {"name": "Spotlight", "desc": "Hit: other chips on its square pay half their odds again.", "per": "stack",
 		"price": 7, "tier": 0, "note": "Puts the whole square on stage: pile your best chips under it."},
 	"crescendo": {"name": "Crescendo", "desc": "+10% Take per chip of yours that scored this spin.", "per": "level",
-		"more": "Counts each kind of chip once, betting chips not included. Levels compound: the bonus applies once per level.",
+		"more": "Counts each kind of chip once, betting chips not included. Each level adds the bonus again.",
 		"price": 8, "tier": 0, "note": "The band gets louder with every instrument that comes in."},
 	"block_party": {"name": "Block Party", "desc": "+20% Take per chip of yours within 2 wheel pockets.", "per": "level",
-		"more": "Counts your chips on numbers near the ball on the wheel. Levels compound: the bonus applies once per level.",
+		"more": "Counts your chips on numbers near the ball on the wheel. Each level adds the bonus again.",
 		"price": 7, "tier": 0, "note": "A whole street of neighbours on the wheel, throwing a party when the ball drops in."},
-	"true_colours": {"name": "True Colours", "desc": "All your number chips one colour: Take x1.5 per level.",
-		"more": "Needs two or more chips on numbers, all the same colour (zeros don't count). Levels compound.",
+	"true_colours": {"name": "True Colours", "desc": "All your number chips one colour: Take x1.5, +0.5/level.",
+		"more": "Needs two or more chips on numbers, all the same colour (zeros don't count).",
 		"price": 7, "tier": 0, "note": "Commit to a colour and the colour commits to you."},
 	"amplifier": {"name": "Amplifier", "desc": "Your other box chips pay their bonuses double.", "per": "stack",
 		"more": "Bonuses and cash from chips on columns, dozens and even-money boxes, Hedge included.",
 		"price": 6, "tier": 0, "box_only": true, "note": "Turns up the volume on the outside boxes."},
-	"compound": {"name": "Compound Interest", "desc": "Any win: spin x1.1 per level. +1 level per table cleared.", "per": "stack",
-		"more": "Levels compound: 12 tables in, it's x3.1; 24 in, x9.8.",
+	"compound": {"name": "Compound Interest", "desc": "Any win: +10% Take per level. +1 level per night.", "per": "stack",
+		"more": "Gains its level when you clear a night's Enforcer.",
 		"price": 7, "tier": 1,
 		"note": "The house's own trick, turned round: money that makes money."},
-	"landslide": {"name": "Landslide", "desc": "Hit: its level doubles (up to 64).", "per": "stack",
+	"landslide": {"name": "Landslide", "desc": "Hit: its level doubles (up to 16).", "per": "stack",
 		"price": 6, "tier": 0,
 		"note": "One pebble, then the whole mountainside."},
 	"jackpot_bell": {"name": "Jackpot Bell", "desc": "Grows each miss. Hit: spin x(1 + level/4), resets.", "per": "stack",
@@ -475,10 +480,28 @@ const CHIPS := {
 		"price": 6, "tier": 0,
 		"note": "Money in the pocket makes a player bold."},
 	"fractal": {"name": "Fractal", "desc": "Hit: your multiplier chips count +1 level this spin.", "per": "stack",
-		"more": "Lifts Kingmaker, Ace, Crown and Compound Interest.",
+		"more": "Lifts Kingmaker, Ace, Column Crown and Compound Interest.",
 		"price": 8, "tier": 2,
 		"note": "A pattern inside the pattern."},
-	"kingmaker": {"name": "Kingmaker", "desc": "Hit: the whole spin's Take x1.5 per level.", "more": "Levels compound: level 4 is x1.5^4 = x5.1.",
+	# Cluster chips: sit on an inside line bet and multiply your permanent number chips inside it.
+	# The smaller the area, the bigger the multiplier; overlapping lines multiply each other.
+	"hinge": {"name": "Hinge", "desc": "Your number chips in its split score x2, +0.5/level.", "per": "level", "region": 0.5, "region_base": 1.5,
+		"more": "Multiplies with every other cluster chip over the same number.",
+		"price": 8, "tier": 1, "split_only": true,
+		"note": "Two numbers, one door, and it swings both ways."},
+	"street_sign": {"name": "Street Sign", "desc": "Your number chips in its street score x1.75, +0.5/level.", "per": "level", "region": 0.5, "region_base": 1.25,
+		"more": "Multiplies with every other cluster chip over the same number.",
+		"price": 7, "tier": 0, "street_only": true,
+		"note": "Three numbers on one block, one name on the corner."},
+	"corner_post": {"name": "Corner Post", "desc": "Your number chips in its corner score x1.5, +0.25/level.", "per": "level", "region": 0.25, "region_base": 1.25,
+		"more": "Multiplies with every other cluster chip over the same number.",
+		"price": 7, "tier": 0, "corner_only": true,
+		"note": "Where four numbers meet, somebody always plants a post."},
+	"six_shooter": {"name": "Six Shooter", "desc": "Your number chips in its six-line score x1.25, +0.25/lvl.", "per": "level", "region": 0.25, "region_base": 1.0,
+		"more": "Multiplies with every other cluster chip over the same number.",
+		"price": 6, "tier": 0, "sixline_only": true,
+		"note": "Six numbers, six chambers."},
+	"kingmaker": {"name": "Kingmaker", "desc": "Hit: the whole spin's Take x1.5, +0.5 per level.", "more": "Level 4 is x3.",
 		"price": 7, "tier": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
 }
@@ -495,7 +518,8 @@ const RARITY := {
 	"keystone": "rare", "tall_stack": "rare", "wind_up": "rare", "high_rise": "rare", "encore": "rare", "second_wind": "rare",
 	"zero_tolerance": "rare", "double_down": "rare", "patron": "rare", "late_bloomer": "rare", "veterans": "legendary",
 	"jar": "rare", "wheel_spoke": "rare", "echo": "legendary", "ace": "legendary",
-	"compound": "legendary", "landslide": "rare", "jackpot_bell": "legendary", "war_chest": "rare", "fractal": "legendary", "green_thumb": "rare",
+	"compound": "legendary", "landslide": "rare", "hinge": "legendary", "street_sign": "rare", "corner_post": "rare", "six_shooter": "rare",
+	"black_tie": "rare", "red_streak": "rare", "high_stakes": "rare", "thirteen": "rare", "cornerstone": "rare", "hot": "rare", "gold_trim": "rare", "jackpot_bell": "legendary", "war_chest": "rare", "fractal": "legendary", "green_thumb": "rare",
 	"diamond": "rare", "magnetized": "rare", "twin_square": "rare", "spoke": "rare", "repeat_box": "rare", "lucky_colour": "rare",
 	"mirror": "rare", "kingmaker": "legendary", "snowball": "rare", "crown": "legendary", "sentinel": "rare",
 	"sweet_spot": "rare", "silk": "rare", "last_call": "rare", "insurance": "rare", "high_society": "rare",
@@ -522,11 +546,9 @@ static func tier_weight(tier: int, night: int) -> float:
 	var over: int = tier - (night + 1)
 	return 1.0 if over <= 0 else maxf(TIER_FLOOR, pow(TIER_STEP, over))
 const PORCH_SHARE := 0.5
-const BLACK_CAT_BONUS := 2.0
+const BLACK_CAT_BONUS := 1.0   ## per chip of yours on black
 const RAINY_DAY_CASH := 2
-const CROWD_STEP := 0.05
-## Each level past the first multiplies a permanent chip's payout by this much again (level 3 = x1.56).
-const LEVEL_BONUS := 0.25   ## compounding: level n pays x1.25^(n-1) on top of its linear step, with no ceiling
+const CROWD_STEP := 0.1   ## Crowd Pleaser: +10% per chip of yours on the winning colour
 const SKIM_CUT := 0.15
 const OROS_COIN_TAKE := 10.0
 const OROS_COIN_MULT := 2.0   ## ...and then the zero's spin doubles (a flat +10 was worth less than a $5 chip on 0)
@@ -546,9 +568,10 @@ const INSIDE_TRACK_CAP := 5
 const PENNY_CASH := 2
 const SENTINEL_BONUS := 8.0
 const CROWN_MULT := 1.25
+const CROWN_STEP := 0.25                ## Column Crown: +0.25 per level past the first
 const LAMP_CASH := 3
 const STREET_LIGHT_BONUS := 3.0
-const RED_HERRING_BONUS := 2.0
+const RED_HERRING_BONUS := 1.0   ## per chip of yours on red
 const HEDGE_BONUS := 2.0
 const SPOKE_CHIP_BONUS := 4.0
 const TIP_JAR_CAP := 5
@@ -568,15 +591,15 @@ const CRESCENDO_STEP := 0.1              ## Crescendo: +10% per kind of chip tha
 const BLOCK_RANGE := 2                   ## Block Party: chips within this many wheel pockets of the ball...
 const BLOCK_STEP := 0.2                  ## ...add +20% each...
 const BLOCK_LEVEL := 0.05                ## ...and +5% more each per level past one
-const TRUE_COLOURS_MULT := 1.5           ## True Colours: all number chips on one colour
-const TRUE_COLOURS_STEP := 0.25
-const TALL_STACK_STEP := 1.0             ## Tall Stack: +Take per level of your tallest chip
+const TRUE_COLOURS_STEP := 0.5           ## True Colours: all number chips on one colour, +0.5 per level
+const TALL_STACK_STEP := 1.0             ## Skyline: +Take per chip of yours in its column
 const HIGH_RISE_LEVEL := 5
 
 
 ## Build families, for "works with your ..." hints in the Cage.
 const TAGS := {
 	"perm": ["numbers"], "magnet": ["numbers"], "mirror": ["numbers"], "kingmaker": ["numbers", "multiplier"],
+	"hinge": ["multiplier", "numbers", "cluster"], "street_sign": ["multiplier", "numbers", "cluster"], "corner_post": ["multiplier", "numbers", "cluster"], "six_shooter": ["multiplier", "numbers", "cluster"],
 	"compound": ["multiplier", "grow"], "landslide": ["numbers", "grow"], "jackpot_bell": ["multiplier", "grow"],
 	"war_chest": ["multiplier", "cash"], "fractal": ["multiplier"],
 	"gilded": ["numbers"], "double_felt": ["numbers"], "link": ["numbers", "neighbours"], "thirteen": ["numbers"],
@@ -737,6 +760,7 @@ const ALMANAC := [
 	["SCORING CHIPS", "CHIPS", ["perm", "magnet", "mirror", "porch_light", "black_cat", "red_herring", "street_light", "wheel_spoke", "hedge", "croupier", "collector", "ledger"]],
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
+	["CLUSTER CHIPS", "CHIPS", ["hinge", "street_sign", "corner_post", "six_shooter"]],
 	["SCALING CHIPS", "CHIPS", ["compound", "landslide", "jackpot_bell", "war_chest", "fractal"]],
 	["CHAIN CHIPS", "CHIPS", ["conductor", "relay", "fuse", "spotlight", "crescendo", "block_party", "true_colours", "amplifier"]],
 	["ZERO CHIPS", "CHIPS", ["wildcard_zero", "sentinel", "green_thumb"]],
@@ -816,6 +840,7 @@ const PAIRS := {
 	"fuse": ["echo", "ledger"], "spotlight": ["keystone", "heart_of_gold"], "crescendo": ["night_owl", "odd_fellow"],
 	"block_party": ["clover", "porch_light"], "true_colours": ["red_herring", "black_cat"], "amplifier": ["box_office", "hedge"],
 	"kingmaker": ["conductor", "magnet"],
+	"hinge": ["corner_post", "perm"], "street_sign": ["six_shooter", "street_light"], "corner_post": ["hinge", "perm"], "six_shooter": ["street_sign", "bridge"],
 	"compound": ["kingmaker", "fractal"], "landslide": ["snowball", "echo"], "jackpot_bell": ["seedling", "jar"],
 	"war_chest": ["piggy_bank", "golden_goose"], "fractal": ["kingmaker", "ace"],
 }
@@ -1005,7 +1030,7 @@ const HOUSE_RULES := {
 	"klines_watch": {"name": "Kline's Watch", "desc": "+1 spin at every table.", "price": 0, "tier": 0, "trophy": true,
 		"note": "He was always early. Now you are too."},
 	# Scaling rules: they grow with the build.
-	"crowd_pleaser": {"name": "Crowd Pleaser", "desc": "Scoring spins x(1 + 0.05 per chip level).", "more": "Counts every level of permanent chip on your felt.",
+	"crowd_pleaser": {"name": "Crowd Pleaser", "desc": "Scoring spins: +10% per your chip on the winning colour.", "more": "Counts your permanent chips on numbers of the colour that hit.",
 		"price": 9, "tier": 0, "note": "The more you've built, the louder the room gets."},
 	"purist": {"name": "Purist", "desc": "x2 on a spin where every winning bet was a straight-up.",
 		"price": 8, "tier": 0, "note": "No hedging, no splits: just numbers."},
@@ -1210,6 +1235,9 @@ static func place_hint(kind: String) -> String:
 			return "Goes on an outside box: a column, dozen, colour, odd, even, high or low."
 		if spec.get("line_only", false):
 			return "Goes on a line: a split, street, corner or six-line."
+		for lf in LINE_FLAGS:
+			if spec.get(lf, false):
+				return "Goes on a %s." % {"split": "split (two numbers)", "street": "street (three numbers)", "corner": "corner (four numbers)", "line": "six-line (six numbers)"}[LINE_FLAGS[lf]]
 		if spec.get("any_bet", false):
 			return "Goes on any number or bet."
 		return "Goes on any number."

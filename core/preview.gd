@@ -204,6 +204,11 @@ static func rep_key(felt, kind: String) -> String:
 		return Board.straight_key(B.zeros[0]) if not B.zeros.is_empty() else ""
 	if spec.get("line_only", false):
 		return "CO1" if B.has_bet("CO1") else "SP1_2"
+	for lf in Content.LINE_FLAGS:
+		if spec.get(lf, false):
+			for k in B.all_bet_keys():
+				if B.bet(k).type == Content.LINE_FLAGS[lf]:
+					return k
 	if spec.get("even_only", false):
 		return "RED"
 	if spec.get("box_only", false):

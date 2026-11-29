@@ -3,6 +3,19 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.8
+- **Scaling you earn by placement, not by levelling.**
+  - **Levels are linear again.** A level 5 chip pays 5x. Kingmaker is x1.5 +0.5 a level, Ace x2 +1 a level, Column Crown x1.25 +0.25 a level; Compound Interest, Crescendo, Block Party and True Colours add their bonus once per level instead of compounding.
+  - **Four cluster chips** sit on inside line bets and multiply your permanent number chips inside them. Overlapping lines multiply each other, so a tight block of numbers with chips on the gaps between them is where the big numbers come from:
+    - **Hinge** (legendary, a split): x2, +0.5 a level.
+    - **Street Sign** (rare, a street): x1.75, +0.5 a level.
+    - **Corner Post** (rare, a corner): x1.5, +0.25 a level.
+    - **Six Shooter** (rare, a six-line): x1.25, +0.25 a level.
+  - **Area chips pay for what you've built there.** Black Cat, Red Herring, Odd Fellow, Even Keel, Low Roller, Penthouse, Dozen Watch, Pillar, Box Office, Even Stevens and the pattern chips (Prime Time, Square Deal, Teen Idol, Fibonacci, Nickel, Seventh Heaven, Last Digit) now pay per permanent chip of yours in their area (each counts itself), so committing to a colour, column or set is what grows them.
+  - **Echo** now levels only the chips in its column. **Tall Stack is now Skyline:** +1 Take per chip of yours in its column, every spin. **Crowd Pleaser:** +10% per chip of yours on the winning colour.
+  - **Self-levelling chips slowed:** Compounding up to level 8, Snowball +1 a hit up to 12, Seedling up to 5, Streak Rider up to 8, Landslide up to 16, and Compound Interest gains a level per night (not per table).
+  - **Every multiplier is rare or legendary.** Black Tie, Red Streak, High Stakes and Thirteen (House Rules) and Cornerstone, Hot and Gold Trim (felt upgrades) move up from common.
+
 ## 0.1.7
 - **The sky's the limit again.** Levels compound with no ceiling (a level 20 chip pays x69, level 30 x650), and Landslide doubles up to level 64. The best late-game builds can reach the quadrillions.
 - Huge numbers read cleanly: past billions they show as T (trillions) and Q (quadrillions).

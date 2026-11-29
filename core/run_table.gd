@@ -670,6 +670,9 @@ func can_place_chip(kind: String, key: String) -> bool:
 		return can_bet_on(key) or (straight and not felt.boss_is("no_outside"))
 	if Content.CHIPS.get(kind, {}).get("line_only", false):
 		return felt.board.is_line_bet(key)
+	for lt in Content.LINE_FLAGS:   # cluster chips: one kind of line bet each
+		if Content.CHIPS.get(kind, {}).get(lt, false):
+			return felt.board.has_bet(key) and felt.board.bet(key).type == Content.LINE_FLAGS[lt] and can_bet_on(key)
 	if straight:
 		var targets := Content.target_numbers(kind, felt.board)
 		if not targets.is_empty():
@@ -1086,9 +1089,10 @@ func _clear_table() -> void:
 		log_cash("Side jobs" if x[0] in Content.OBJECTIVES.values().map(func(o): return o.name.to_upper()) else x[0].capitalize(), x[1])
 	cash += reward
 	note_table("cleared", t)
-	for ci in felt.perm_chips():   # Compound Interest: a level for every table cleared
-		if ci.kind == "compound":
-			ci.value += ci.copies
+	if table_idx == 2:
+		for ci in felt.perm_chips():   # Compound Interest: a level for every night cleared
+			if ci.kind == "compound":
+				ci.value += ci.copies
 	overflow += maxi(0, int(t - table.target))
 	total_take += t
 	felt.clear_bets()
