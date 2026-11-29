@@ -7,6 +7,7 @@ const Content := preload("res://core/content.gd")
 const Feats := preload("res://core/feats.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const Art := preload("res://scenes/ui/art.gd")
+const RunState := preload("res://core/run_state.gd")
 
 var main
 var title_lbl: Label
@@ -109,9 +110,12 @@ func refresh() -> void:
 	title_lbl.text = ("THE OWNER FALLS" if main.run.acts == 2 else "PAID IN FULL") if won else "THE HOUSE COLLECTS"
 	title_lbl.add_theme_color_override("font_color", P.GOLD if won else P.DANGER)
 	msg_lbl.text = main.run.message
+	if won and main.run.paid_off():
+		var past: int = main.run.nights_past_marker()
+		msg_lbl.text = "Marker paid in full on night %d, then %d more night%s before a table beat you." % [main.run.paid_off_night + 1, past, "" if past == 1 else "s"]
 	# A clean read of a missed payment: how far short, and what was on the felt.
 	var ll: Dictionary = main.last_layout
-	if not won and not ll.is_empty():
+	if not ll.is_empty() and main.run.phase == RunState.Phase.GAME_OVER:
 		var bets := []
 		for b in ll.layout:
 			bets.append("%s x%d" % [_bet_label(b[0]), b[1]])
@@ -133,7 +137,7 @@ func refresh() -> void:
 	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Marker paid", "Left unpaid", "Enforcers beaten", "Markers earned", "Feats", "Next unlock"])
 	values_lbl.text = "\n".join([
 		main.run.felt.board.def.name,
-		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else "%d / %d" % [s.get("nights", 0), main.run.nights_total()],
+		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else ("%d  (paid off on %d)" % [s.get("nights", 0), main.run.paid_off_night + 1] if main.run.paid_off() else "%d / %d" % [s.get("nights", 0), main.run.nights_total()]),
 		str(int(s.get("take", 0.0))),
 		"+" + P.num(s.get("best_spin", 0.0)),
 		_star_text(),

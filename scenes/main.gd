@@ -310,6 +310,8 @@ func table_card() -> Array:
 		return ["NIGHT %d" % (run.night + 1), "%s  -  %s" % [e.name, e.desc], P.DANGER if not e.get("final", false) else P.GOLD, e.name]
 	if run.upstairs() and run.table_idx == 0:
 		return ["NIGHT %d" % (run.night + 1), "The Floor Above  -  %s  -  pay %s" % [run.table_name(), P.num(run.table.target)], P.VIOLET]
+	if run.table_idx == 0 and run.paid_off():
+		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s  -  playing on" % [run.table_name(), P.num(run.table.target)], P.GOOD]
 	if run.table_idx == 0:
 		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s  -  marker $%s left" % [run.table_name(), P.num(run.table.target), P.money(run.marker_left())], P.GOLD]
 	return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s" % [run.table_name(), P.num(run.table.target)], P.GOLD]
@@ -340,10 +342,16 @@ func route() -> void:
 				tip("flaw")
 			if run.shop.stock.any(func(it): return it.type in ["chip", "upgrade", "rule"] and Content.rarity_of(it.id) != "common"):
 				tip("rarity")
-			go("shop", "THE CAGE", " and ".join(names) + (" is open" if names.size() == 1 else " are open"), P.GOLD)
+			if run.just_paid_off:   # the marker's clear: the house lets you play on
+				run.just_paid_off = false
+				go("shop", "PAID IN FULL", "The marker's clear. Play on until a table beats you", P.GOOD)
+			else:
+				go("shop", "THE CAGE", " and ".join(names) + (" is open" if names.size() == 1 else " are open"), P.GOLD)
 		_:
 			if run.phase == RunState.Phase.VICTORY:
 				go("end", "THE OWNER FALLS" if run.acts == 2 else "PAID IN FULL", "The Floor Above is yours, for tonight" if run.acts == 2 else "Mr. Vance almost smiles", P.GOOD)
+			elif run.paid_off():
+				go("end", "LAST CALL", "Paid in full, and %d more night%s on top" % [run.nights_past_marker(), "" if run.nights_past_marker() == 1 else "s"], P.GOOD)
 			else:
 				go("end", "LAST CALL", "The marker stays on the books", P.DANGER)
 
@@ -406,6 +414,10 @@ func check_feats(event: String, ctx: Dictionary) -> void:
 
 func _on_table_cleared(info: Dictionary) -> void:
 	last_clear = info
+	if info.get("paid_off", false):   # bank the win now: the run plays on, but the wheel is beaten
+		if not run.wheel_id in profile.wheels_won:
+			profile.wheels_won.append(run.wheel_id)
+		save_profile()
 	check_feats("clear", {"info": info})
 	if info.boss:
 		var e: Dictionary = Content.ENFORCERS[info.enforcer]
@@ -437,7 +449,8 @@ func _queue_scene(scene: Dictionary) -> void:
 		save_profile()
 
 
-func _on_run_ended(won: bool) -> void:
+func _on_run_ended(won_in: bool) -> void:
+	var won: bool = won_in or run.paid_off()   # once the marker's paid, the run is a win however it ends
 	_drop_tutorial()
 	delete_saved_run()
 	check_feats("end", {"won": won, "wheels_won": profile.wheels_won})

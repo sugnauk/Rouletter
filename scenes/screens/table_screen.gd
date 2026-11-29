@@ -1032,7 +1032,7 @@ func _draw_gauges(c: Control) -> void:
 	var mt: int = run.marker_total()
 	var mp: int = run.marker_paid()
 	Art.text(c, font, Vector2(4, 46), "MARKER", 8, P.DIM)
-	var owed := "$%s LEFT" % P.money(maxi(0, mt - mp)) if mp < mt else "PAID"
+	var owed := "$%s LEFT" % P.money(maxi(0, mt - mp)) if mp < mt else ("PAID +%d" % run.nights_past_marker() if run.paid_off() else "PAID")
 	Art.text(c, font, Vector2(168 - font.get_string_size(owed, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 46), owed, 8, P.DANGER.lerp(P.GOLD, clampf(float(mp) / mt, 0.0, 1.0)))
 	c.draw_rect(Rect2(4, 49, 168, 4), P.BLACK)
 	c.draw_rect(Rect2(5, 50, floor(166.0 * clampf(float(mp) / mt, 0.0, 1.0)), 2), P.GOLD)

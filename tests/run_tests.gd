@@ -452,7 +452,7 @@ func test_act2() -> void:
 	run.table.take = run.table.target - 1
 	run.place_bet("S17", 1)
 	run.spin(17)
-	check(run.phase == RunState.Phase.VICTORY, "beating the Owner wins Act II")
+	check(run.paid_off() and run.phase == RunState.Phase.SHOP and run.night == 8, "beating the Owner pays off Act II, then plays on")
 	# Act I still ends after night 4.
 	var a1 = new_run()
 	a1.night = 3
@@ -461,7 +461,20 @@ func test_act2() -> void:
 	a1.table.take = a1.table.target
 	a1.place_bet("S17", 1)
 	a1.spin(17)
-	check(a1.phase == RunState.Phase.VICTORY and a1.nights_total() == 4, "Act I ends after night 4")
+	check(a1.paid_off() and a1.paid_off_night == 3 and a1.nights_total() == 4, "Act I pays off after night 4")
+	check(a1.phase == RunState.Phase.SHOP and a1.night == 4 and a1.just_paid_off, "...and plays on to night 5")
+	a1.leave_shop()
+	check(a1.table.target > 0 and a1.phase == RunState.Phase.TABLE, "the next table after the marker")
+	var t5: int = Content.targets_for(4)[0]
+	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and Content.targets_for(8)[0] > Content.NIGHT_BASE[7] and t5 > Content.NIGHT_BASE[3] * 2, "the Take keeps climbing past the marker")
+	var ended := []
+	a1.run_ended.connect(func(wn): ended.append(wn))
+	a1.table.spins_left = 1
+	a1.spin(17)
+	check(ended == [false] and a1.paid_off() and a1.nights_past_marker() == 0, "losing after the marker ends the run (still a paid-off run)")
+	var a1d: Dictionary = a1.to_dict()
+	var a1b = RunState.new()
+	check(a1b.from_dict(a1d) and a1b.paid_off_night == 3, "the pay-off night survives a save")
 	# New Enforcer twists.
 	var r = new_run()
 	r.felt.boss_rule = "no_inside"
@@ -576,7 +589,7 @@ func test_run_marker() -> void:
 	w.table.take = w.table.target
 	w.place_bet("S17", 1)
 	w.spin(17)
-	check(w.phase == RunState.Phase.VICTORY and w.marker_paid() == w.marker_total() and w.marker_left() == 0, "a win pays the marker in full")
+	check(w.paid_off() and w.marker_paid() == w.marker_total() and w.marker_left() == 0, "a win pays the marker in full")
 
 
 func test_feats() -> void:
@@ -1958,7 +1971,7 @@ func test_full_run_victory() -> void:
 	var ended := []
 	run.run_ended.connect(func(w): ended.append(w))
 	var guard := 0
-	while run.phase != RunState.Phase.VICTORY and run.phase != RunState.Phase.GAME_OVER and guard < 500:
+	while not run.paid_off() and run.phase != RunState.Phase.GAME_OVER and guard < 500:
 		guard += 1
 		if run.phase == RunState.Phase.SHOP:
 			run.leave_shop()
@@ -1972,8 +1985,8 @@ func test_full_run_victory() -> void:
 		if run.felt.boss_rule == "frozen" and run.felt.bet_chips().is_empty():
 			run.place_bet("S7", mini(run.table.stack, 20))
 		run.spin(7)
-	check(run.phase == RunState.Phase.VICTORY, "a hot number on every spin wins the run (phase %d)" % run.phase)
-	check(run.nights_cleared == Content.NIGHTS and ended == [true], "4 nights, run_ended(true)")
+	check(run.paid_off(), "a hot number on every spin pays off the run (phase %d)" % run.phase)
+	check(run.nights_cleared == Content.NIGHTS and ended.is_empty(), "4 nights, then the run plays on")
 
 
 func test_seeded_reproducible() -> void:

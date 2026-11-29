@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.1
+- **Every run plays on.** Paying off the marker no longer ends the run, in Act I, Act II, the Daily, the Weekly and challenges alike. A "PAID IN FULL" card marks the moment (the wheel counts as beaten right then), and the nights carry on until a table's Take beats you. The run still counts as a win however it ends, and the end screen shows the night you paid off and how many nights you lasted after it. The HUD's marker reads "PAID +N" while you play on.
+- **ENDLESS is gone from wheel select**, since every run is now endless once it's paid off.
+- **The Take climbs faster later on.** Nights 5 to 8 now ask 400 / 1,000 / 2,500 / 6,000 (was 300 / 600 / 1,200 / 2,400), and each night after the eighth asks 2.5x the one before (was 2x). Nights 1 to 4 are unchanged.
+
 ## 0.1.0
 - **Deep chips pay more.** A permanent chip at level 2 or higher now earns an extra 25% for every level past the first, on top of its normal scaling: a level 3 chip pays x1.5 more than before, a level 5 chip x2. A few well-levelled chips now outscore a wide spread of fresh ones. The spin breakdown shows it as its own line ("Level 3 chip on 17: x1.5").
 

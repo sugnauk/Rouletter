@@ -15,7 +15,7 @@ const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights
 ## Payments climb about x2.6 a night through Act I (tuned so the simple sim bot wins Act I
 ## about 10-20% of the time), then x2 a night through Act II (the Owner asks ~4,700). Builds
 ## that compound (levelled multipliers, growth chips) outgrow them.
-const NIGHT_BASE := [8, 20, 55, 150, 300, 600, 1200, 2400]
+const NIGHT_BASE := [8, 20, 55, 150, 400, 1000, 2500, 6000]
 const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
 ## Act I's last night: the Floor and High Roller ease off so the Enforcer is the real wall.
 const FINALE_MULT := [0.85, 1.2, 2.0]
@@ -91,7 +91,7 @@ const VOUCHERS := {
 const FAT_STACK := 8
 const HEAD_START := 0.2
 const COMP_CARD_CASH := 2
-const ENDLESS_GROWTH := 2.0               ## endless mode: each night past 8 asks this much more
+const ENDLESS_GROWTH := 2.5               ## playing on past night 8: each night asks this much more
 ## Flaws on the Fence's chips (`short` is the badge on the token).
 const FLAWS := {
 	"cracked": {"name": "Cracked", "short": "CRK", "desc": "Scores half."},

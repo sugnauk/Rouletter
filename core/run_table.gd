@@ -48,6 +48,8 @@ var table_idx: int = 0
 var table: Dictionary = {}
 var shop: Dictionary = {}
 var enforcer_order: Array = []
+var paid_off_night: int = -1   ## the night the marker was paid in full (-1: not yet); the run plays on after it
+var just_paid_off := false     ## set for the Cage visit straight after paying off (not saved)
 var acts: int = 1               ## 1: the Floor (4 nights). 2: on upstairs to the Owner (8 nights). 3: endless.
 var overflow: int = 0            ## spare Take (scored past each payment): the Dealer's currency
 var favours: Array = []          ## Dealer favours waiting for the next table
@@ -77,6 +79,8 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 		acts_in = 1
 		grade_in = clampi(grade_in, 0, (Content.CHALLENGE_LEVELS - 1) * 2)
 	acts = acts_in
+	paid_off_night = -1
+	just_paid_off = false
 	grade = clampi(grade_in, 0, Content.GRADES.size() - 1)
 	rng = GameRng.new(seed_in)
 	wheel_id = wheel
@@ -210,7 +214,7 @@ const SAVE_VERSION := 4   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
-	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": []}
+	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "paid_off_night": -1}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "stack_size", "stack_buys",
 	"stack_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -374,7 +378,7 @@ func _marker_weight_total() -> float:
 
 ## Dollars paid so far: every table cleared before the current one (all of them on a win).
 func marker_paid() -> int:
-	if phase == Phase.VICTORY:
+	if phase == Phase.VICTORY or paid_off():
 		return marker_total()
 	var w := 0.0
 	for n in range(night + 1):
@@ -387,6 +391,16 @@ func marker_paid() -> int:
 
 func marker_left() -> int:
 	return maxi(0, marker_total() - marker_paid())
+
+
+## Has this run paid its marker in full? (It then plays on until a table is lost.)
+func paid_off() -> bool:
+	return paid_off_night >= 0
+
+
+## Nights played past the night the marker was paid off.
+func nights_past_marker() -> int:
+	return maxi(0, nights_cleared - paid_off_night - 1) if paid_off() else 0
 
 
 func endless() -> bool:
@@ -1081,12 +1095,11 @@ func _clear_table() -> void:
 		beaten.append(table.enforcer)
 	if table_idx == 2:
 		nights_cleared += 1
-		if night >= nights_total() - 1:
-			phase = Phase.VICTORY
-			message = "The last payment clears. Mr. Vance almost smiles."
-			table_cleared.emit(info)
-			run_ended.emit(true)
-			return
+		if not paid_off() and night >= nights_total() - 1:
+			# The marker is paid in full, but the house lets you play on until a table beats you.
+			paid_off_night = night
+			just_paid_off = true
+			info["paid_off"] = true
 		night += 1
 		table_idx = 0
 	else:

@@ -109,6 +109,8 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 		var guard := 0
 		while guard < 400:
 			guard += 1
+			if run.paid_off():   # the marker's paid: that's a win (the run would play on from here)
+				break
 			if run.phase == RunState.Phase.TABLE:
 				var idx: int = run.night * 3 + run.table_idx
 				if run.table.spins_used == 0:
@@ -158,7 +160,7 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				run.leave_shop()
 			else:
 				break
-		if run.phase == RunState.Phase.VICTORY:
+		if run.phase == RunState.Phase.VICTORY or run.paid_off():
 			wins += 1
 	var line := "  %-12s" % wheel
 	for i in range(reached.size()):
