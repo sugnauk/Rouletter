@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.0.84
+- **Large text now covers the in-play cards.** With Text size on LARGE, the cards that pop up when you hover or tap something use 16px text on a wider card. That covers chips, stacked squares, House Rules, vouchers, upgrades, balls and Cage stock.
+  - On a phone held upright, the card is centred and sits above or below your finger, whichever has room.
+  - A crowded square still fits on screen. The fine print goes first, then the odds lines; every chip's name, level and summary always stay.
+- The table HUD, felt labels and one-line hints keep their size.
+
 ## 0.0.83
 - **Large text for reading.** A new first option, **Text size: NORMAL / LARGE**, doubles the reading text to 16px, the next size the pixel font stays crisp at. Phones start on LARGE; desktops on NORMAL. Either can switch it any time.
   - **Story:** the dialogue box grows taller, and a long line shows a page at a time ("more >").

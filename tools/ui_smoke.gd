@@ -2,6 +2,7 @@
 
 const Content := preload("res://core/content.gd")
 const P := preload("res://scenes/ui/palette.gd")
+const InfoCard := preload("res://scenes/ui/info_card.gd")
 ## Scripted UI smoke test with screenshots. Runs inside the real game (autoloads included):
 ##   godot --path . -- smoke=<out_dir> profile=user://smoke_profile.json
 ## Walks title -> intro dialogue -> wheel select -> table -> spin -> shop -> upgrade ->
@@ -843,6 +844,25 @@ func _bigtext_plan() -> Array:
 			main.show_screen("casebook")],
 		[2.8, func(): shot("big_%s4_casebook" % tag)],
 		[2.9, func():
+			main.profile.best_grade = 2
+			main.start_run("european")],
+		[3.8, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			for k in ["magnet", "mint", "porch_light", "black_cat", "keystone"]:
+				r.felt.add_chip(k, "S17", 1)
+			main.screens.table.refresh()
+			var fv = main.screens.table.felt_view
+			main.card_at_felt(fv, "S17", InfoCard.for_square(r.felt.chips_on("S17").filter(func(c): return not c.is_bet()), r, true))],
+		[4.1, func():
+			shot("big_%s5_stack_card" % tag)
+			var c = main.card
+			print("BIGCARD: ", "OK" if c.position.y >= 0 and c.position.y + c.size.y <= P.H + 0.5 and c.position.x >= 0 and c.position.x + c.size.x <= P.W + 0.5 else "FAIL %s %s" % [c.position, c.size])
+			main.hide_card(true)
+			main.card_at_felt(main.screens.table.felt_view, "RED", InfoCard.for_rule("la_partage"))],
+		[4.3, func():
+			shot("big_%s6_rule_card" % tag)
 			main.set_option("big_text", false)
 			get_tree().quit()],
 	]

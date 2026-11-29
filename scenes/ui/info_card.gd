@@ -16,6 +16,7 @@ const PAD := 6.0
 var data: Dictionary = {}
 var _lines: Array = []  ## [text, colour]
 var _h := 0.0
+var _d: Dictionary = {"fs": 8, "w": W, "lh": 10.0, "head": 26.0, "row": 18.0, "icon": 1}   ## this card's sizes (dims())
 var shown_at := 0   ## when this card last opened (main closes a tapped card on the next press)
 
 
@@ -25,11 +26,20 @@ func _ready() -> void:
 	z_index = 50
 
 
+## Card sizes: Normal is the classic 8px card; Large text (Options) doubles the words to 16px
+## on a wider card. [font size, width, line height, header height, stacked-chip row height]
+static func dims() -> Dictionary:
+	if P.big_text:
+		return {"fs": 16, "w": minf(P.W - 16.0, 320.0), "lh": 20.0, "head": 44.0, "row": 24.0, "icon": 2}
+	return {"fs": 8, "w": W, "lh": 10.0, "head": 26.0, "row": 18.0, "icon": 1}
+
+
 ## Show `d` ({icon, title, sub, body, col}) next to `at` (frame coordinates), kept on screen.
 func show_at(at: Vector2, d: Dictionary) -> void:
 	if not visible or data != d:
 		shown_at = Time.get_ticks_msec()
 	data = d
+	_d = dims()
 	var font := P.font()
 	_lines = []
 	if str(d.get("body", "")) != "":
@@ -58,29 +68,38 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 		_wrap(str(d.foot), font, d.get("foot_col", P.GOLD))
 	_h = _measure()
 	# Too tall for the screen (a crowded square): drop the fine print, keeping every chip's
-	# name, facts, description and odds.
-	if _h > P.H - 8:
-		var keep := []
-		for l in _lines:
-			if l.size() > 2 or l[1] != P.DIM:
-				keep.append(l)
-		_lines = keep
-		_h = _measure()
-	size = Vector2(W, _h)
+	# name, facts, description and odds; at Large text, drop the odds next if it's still too tall.
+	for drop in [P.DIM, ODDS]:
+		if _h > P.H - 8:
+			var keep := []
+			for l in _lines:
+				if l.size() > 2 or l[1] != drop:
+					keep.append(l)
+			_lines = keep
+			_h = _measure()
+	var w: float = _d.w
+	size = Vector2(w, _h)
 	var pos := at + Vector2(14, 10)
-	if pos.x + W > P.W - 4:
-		pos.x = at.x - W - 14
-	if pos.y + _h > P.H - 4:
-		pos.y = maxf(4.0, P.H - 4 - _h)
+	if P.big_text and P.portrait:
+		# A wide card on a phone: centred, above or below the finger, whichever has room.
+		pos.x = (P.W - w) / 2.0
+		pos.y = at.y + 18 if at.y + 18 + _h <= P.H - 4 else at.y - 18 - _h
+		pos.y = clampf(pos.y, 4.0, maxf(4.0, P.H - 4 - _h))
+	else:
+		if pos.x + w > P.W - 4:
+			pos.x = at.x - w - 14
+		pos.x = clampf(pos.x, 4.0, maxf(4.0, P.W - 4 - w))
+		if pos.y + _h > P.H - 4:
+			pos.y = maxf(4.0, P.H - 4 - _h)
 	position = pos.floor()
 	visible = true
 	queue_redraw()
 
 
 func _measure() -> float:
-	var h := PAD * 2 + 26
+	var h: float = PAD * 2 + _d.head
 	for l in _lines:
-		h += 18 if l.size() > 2 else 10
+		h += _d.row if l.size() > 2 else _d.lh
 	return h
 
 
@@ -92,7 +111,7 @@ func _wrap(text: String, font: Font, col: Color) -> void:
 	var line := ""
 	for word in text.split(" "):
 		var t := word if line == "" else line + " " + word
-		if font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > W - PAD * 2:
+		if line != "" and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _d.fs).x > _d.w - PAD * 2:
 			_lines.append([line, col])
 			line = word
 		else:
@@ -103,34 +122,40 @@ func _wrap(text: String, font: Font, col: Color) -> void:
 func _draw() -> void:
 	if data.is_empty():
 		return
+	var fs: int = _d.fs
+	var w: float = _d.w
+	var big: bool = fs > 8
 	var r := Rect2(Vector2.ZERO, size)
 	var col: Color = data.get("col", P.GOLD)
 	Art.rbox(self, r.grow(2), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 6)
 	Art.card(self, r, col, 1.0, 5, false)
 	# The header: a soft band in the card's colour behind the icon, name and facts.
-	Art.rbox(self, Rect2(3, 3, size.x - 6, 28), Color(col, 0.08), Color(0, 0, 0, 0), 3)
-	draw_rect(Rect2(PAD, 32, size.x - PAD * 2, 1), Color(col, 0.35))
+	var hb: float = _d.head + 2
+	Art.rbox(self, Rect2(3, 3, size.x - 6, hb), Color(col, 0.08), Color(0, 0, 0, 0), 3)
+	draw_rect(Rect2(PAD, hb + 4, size.x - PAD * 2, 1), Color(col, 0.35))
 	var icon: String = data.get("icon", "")
 	var tx := PAD
+	var it: float = 40.0 if big else 22.0
 	if icon != "":
-		Art.rbox(self, Rect2(PAD, PAD, 22, 22), Color("#0f2e20"), Color(col, 0.5), 3)
-		Art.icon(self, icon, Vector2(PAD + 11, PAD + 11), 1)
-		tx = PAD + 28
+		Art.rbox(self, Rect2(PAD, PAD, it, it), Color("#0f2e20"), Color(col, 0.5), 3)
+		Art.icon(self, icon, Vector2(PAD + it / 2.0, PAD + it / 2.0), _d.icon)
+		tx = PAD + it + 6
 	var font := P.font()
-	draw_string(font, Vector2(tx, PAD + 9), str(data.get("title", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, W - tx - PAD, 8, col)
-	draw_string(font, Vector2(tx, PAD + 20), str(data.get("sub", "")), HORIZONTAL_ALIGNMENT_LEFT, W - tx - PAD, 8, P.CYAN)
-	var y := PAD + 26 + 9
+	draw_string(font, Vector2(tx, PAD + (17 if big else 9)), str(data.get("title", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD, fs, col)
+	draw_string(font, Vector2(tx, PAD + (37 if big else 20)), str(data.get("sub", "")), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD, fs, P.CYAN)
+	var y: float = PAD + _d.head + (16 if big else 9)
 	for l in _lines:
 		if l.size() > 2:   # another chip on this square
 			var o: Dictionary = l[2]
-			draw_rect(Rect2(PAD, y - 6, W - PAD * 2, 1), Color(col, 0.35))
-			Art.icon(self, o.icon, Vector2(PAD + 6, y + 4), 1)
-			draw_string(font, Vector2(PAD + 16, y + 7), str(o.title).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, W - PAD * 2 - 16, 8, o.get("col", col))
-			draw_string(font, Vector2(W - PAD - font.get_string_size(str(o.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, y + 7), str(o.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CYAN)
-			y += 18
+			draw_rect(Rect2(PAD, y - (12 if big else 6), w - PAD * 2, 1), Color(col, 0.35))
+			Art.icon(self, o.icon, Vector2(PAD + 6, y + (2 if big else 4)), 1)
+			var sw: float = font.get_string_size(str(o.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string(font, Vector2(PAD + 16, y + 7), str(o.title).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - PAD * 2 - 20 - sw, fs, o.get("col", col))
+			draw_string(font, Vector2(w - PAD - sw, y + 7), str(o.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.CYAN)
+			y += _d.row
 			continue
-		draw_string(font, Vector2(PAD, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, l[1])
-		y += 10
+		draw_string(font, Vector2(PAD, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, l[1])
+		y += _d.lh
 
 
 # --- Builders -------------------------------------------------------------------------------

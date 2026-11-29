@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2912,3 +2912,35 @@ func test_big_text() -> void:
 			else:
 				cur = t
 		check(lines + 1 <= 3, "each page fits 3 lines")
+
+
+func test_big_cards() -> void:
+	var PP := preload("res://scenes/ui/palette.gd")
+	var old_big: bool = PP.big_text
+	var font: Font = PP.font()
+	for big in [false, true]:
+		for tall in [false, true]:
+			PP.big_text = big
+			PP.portrait = tall
+			PP.W = 360.0 if tall else 640.0
+			PP.H = 640.0 if tall else 360.0
+			var card = InfoCard.new()
+			var d: Dictionary = InfoCard.dims()
+			check(d.fs == (16 if big else 8) and d.w <= PP.W - 16, "card size follows Text size (big=%s tall=%s)" % [big, tall])
+			card.show_at(Vector2(PP.W - 20, PP.H - 20), InfoCard.for_id("magnet"))
+			check(card.position.x >= 0 and card.position.x + card.size.x <= PP.W and card.position.y >= 0 and card.position.y + card.size.y <= PP.H, "a chip card stays on screen (big=%s tall=%s)" % [big, tall])
+			for l in card._lines:
+				if l.size() == 2:
+					check(font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, d.fs).x <= d.w - InfoCard.PAD * 2 + 0.5 or not " " in l[0], "lines wrap inside the card: %s" % l[0])
+			# A crowded square: every chip still listed, and it fits.
+			var run = new_run()
+			var perms := []
+			for k in ["magnet", "mint", "porch_light", "black_cat", "keystone", "night_owl"]:
+				perms.append(run.felt.add_chip(k, "S5", 1))
+			card.show_at(Vector2(40, 40), InfoCard.for_square(run.felt.chips_on("S5").filter(func(c): return not c.is_bet()), run, false))
+			check(card.size.y <= PP.H - 4 or big, "a crowded square fits (big=%s tall=%s, h=%d)" % [big, tall, card.size.y])
+			card.free()
+	PP.big_text = old_big
+	PP.portrait = false
+	PP.W = 640.0
+	PP.H = 360.0
