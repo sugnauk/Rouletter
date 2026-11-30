@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.15
+- **Payments ease off a little:** each table now asks 1.5x the one before (was 1.6x), about x3.4 a night. Night 1: 10 / 15 / 23. Night 2: 34 / 51 / 77. Night 3: 115 / 173 / 259. Night 4: 384 / 577 / 865. Night 8 reaches about 11,000, and the millions arrive around night 12.
+
 ## 0.1.14
 - Night 1's first table asks 10 (was 15); every table after still asks 1.6x the one before (night 1: 10 / 16 / 26, night 2: 41 / 66 / 105, night 4: about 1,800 at the Enforcer). At 15, even the sim's bots failed the very first table a third of the time.
 
