@@ -33,7 +33,7 @@ const CHIP_COLORS := {
 	"croupier": Color("#adb5bd"), "wildcard_zero": Color("#2ec4b6"), "mint": Color("#57cc99"),
 	"respin": CYAN, "ledger": Color("#f4a261"), "collector": VIOLET,
 	"bridge": Color("#cdb4db"), "kingmaker": Color("#ffd166"),
-	"compound": Color("#38b000"), "landslide": Color("#caf0f8"), "jackpot_bell": Color("#ffb703"),
+	"compound": Color("#38b000"), "hinge": Color("#e0b84a"), "street_sign": Color("#3f6fd1"), "corner_post": Color("#d98c3f"), "six_shooter": Color("#8d99ae"), "landslide": Color("#caf0f8"), "jackpot_bell": Color("#ffb703"),
 	"war_chest": Color("#b5651d"), "fractal": Color("#b388eb"),
 	"mirror": Color("#90e0ef"), "porch_light": Color("#f6bd60"),
 	"black_cat": Color("#4a4a5a"), "penny": Color("#d08a4a"), "snowball": Color("#7ec8f0"),
@@ -139,7 +139,13 @@ static func num(x: float) -> String:
 		return sg + "%.1fK" % (n / 1000.0) if n < 999950.0 else sg + "1.00M"
 	if n < 1000000000.0:
 		return sg + "%.2fM" % (n / 1000000.0)
-	return sg + "%.2fB" % (n / 1000000000.0)
+	if n < 1e12:
+		return sg + "%.2fB" % (n / 1e9)
+	if n < 1e15:
+		return sg + "%.2fT" % (n / 1e12)
+	if n < 1e18:
+		return sg + "%.2fQ" % (n / 1e15)
+	return sg + "%.2e" % n
 
 
 static func money(n: int) -> String:

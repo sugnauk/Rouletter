@@ -3,6 +3,51 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.13
+- **Every description rewritten for players new to roulette.** Chips, felt upgrades, House Rules, balls and engravings now say plainly when they trigger ("Ball lands on it", "Its column wins", "Ball stops next to it on the wheel") and what they do, still in one short line. Terms like even-money bets and call bets get a one-line explainer on the card.
+
+## 0.1.12
+- **Payments climb much faster.** Every table now asks 1.6x the one before, starting at 15 on night 1's Floor (about x4 a night): night 1 is 15 / 24 / 38, night 2 61 / 98 / 157, night 4 about 1,000 / 1,600 / 2,600, night 8 about 740,000. Builds have to keep multiplying to keep up.
+- **Free picks on a phone show their card first.** The free chip at a table, the "On the house" pick, the Enforcer's stash and the bonus picks now take two taps on a touch screen: the first shows what it does, the second takes it (tap another to read that one instead). With a mouse, one click still takes it.
+
+## 0.1.11
+- (Testing tool) The balance sim has a `strength` report: it saves late-game builds from play-on runs and ranks every chip, House Rule and felt upgrade by how much it adds to them, so rarity can follow late-game power.
+
+## 0.1.10
+- **Multi-ball spins count up the exciting way round.** When a ball lights several pockets (Twin Balls, Triplets, Comet, Cue Ball, the Twin Ball wheel and the rest), every ball's Take is added first, then all the multipliers slam in together on the whole pile, ending on one big total. Before, the first ball's multipliers fired, then the other balls' amounts trickled in after the TOTAL.
+  - Each multiplier counts once per spin, at its biggest (a Kingmaker hit on two balls is x1.5 once, applied to both balls' Take).
+  - A split ball's share now scales its pocket's Take instead of being its own x0.6 slam.
+  - Bets that miss come off once, against the whole spin.
+
+## 0.1.9
+- **No more lag on a crowded table.** The betting screen used to work out every pocket's result (for the pay-off chance, Take per spin and the gold "could clear" rings) in one go after every bet, and again for every square a held chip passed over: on a felt with 30+ chips that was a noticeable stall each click, worse on phones and in the browser. That work now runs a few milliseconds a frame, like the Cage already did; the HUD updates a moment later instead of freezing the screen. Holding a chip over the felt shows "working out where it pays..." for a beat on a busy felt.
+- The felt draws faster too: it looks each square's chips up once per redraw instead of scanning the whole felt for every square.
+
+## 0.1.8
+- **Scaling you earn by placement, not by levelling.**
+  - **Levels are linear again.** A level 5 chip pays 5x. Kingmaker is x1.5 +0.5 a level, Ace x2 +1 a level, Column Crown x1.25 +0.25 a level; Compound Interest, Crescendo, Block Party and True Colours add their bonus once per level instead of compounding.
+  - **Four cluster chips** sit on inside line bets and multiply your permanent number chips inside them. Overlapping lines multiply each other, so a tight block of numbers with chips on the gaps between them is where the big numbers come from:
+    - **Hinge** (legendary, a split): x2, +0.5 a level.
+    - **Street Sign** (rare, a street): x1.75, +0.5 a level.
+    - **Corner Post** (rare, a corner): x1.5, +0.25 a level.
+    - **Six Shooter** (rare, a six-line): x1.25, +0.25 a level.
+  - **Area chips pay for what you've built there.** Black Cat, Red Herring, Odd Fellow, Even Keel, Low Roller, Penthouse, Dozen Watch, Pillar, Box Office, Even Stevens and the pattern chips (Prime Time, Square Deal, Teen Idol, Fibonacci, Nickel, Seventh Heaven, Last Digit) now pay per permanent chip of yours in their area (each counts itself), so committing to a colour, column or set is what grows them.
+  - **Echo** now levels only the chips in its column. **Tall Stack is now Skyline:** +1 Take per chip of yours in its column, every spin. **Crowd Pleaser:** +10% per chip of yours on the winning colour.
+  - **Self-levelling chips slowed:** Compounding up to level 8, Snowball +1 a hit up to 12, Seedling up to 5, Streak Rider up to 8, Landslide up to 16, and Compound Interest gains a level per night (not per table).
+  - **Every multiplier is rare or legendary.** Black Tie, Red Streak, High Stakes and Thirteen (House Rules) and Cornerstone, Hot and Gold Trim (felt upgrades) move up from common.
+
+## 0.1.7
+- **The sky's the limit again.** Levels compound with no ceiling (a level 20 chip pays x69, level 30 x650), and Landslide doubles up to level 64. The best late-game builds can reach the quadrillions.
+- Huge numbers read cleanly: past billions they show as T (trillions) and Q (quadrillions).
+- Kept from 0.1.6: rare and legendary chips cost $1 / $2 more, and nights 3 and 4 ask 70 / 200.
+
+## 0.1.6
+- **Rein in the runaway late game, and tighten Act I.**
+  - Levels compound up to level 10 (x7.45); each level past that adds a flat +25% instead of multiplying again. Deep chips still snowball, without one chip reaching x1,000,000.
+  - Landslide doubles up to level 32 (was 64).
+  - Rare chips cost $1 more in the Cage and legendary chips $2 more, since they arrive levelled.
+  - Nights 3 and 4 ask 70 / 200 (was 65 / 180).
+
 ## 0.1.5
 - **Rare and legendary chips are stronger: they arrive already levelled.** A rare chip comes in at level 2 and a legendary at level 3, whether you buy it, are given it or pick it as a free chip. Since levels compound, that's x1.25 and x1.56 on top of whatever it does, and stacking one onto a chip you own adds 2 or 3 levels at once. Their cards say so ("Rare: arrives at level 2.").
 - **Head Start is common again.** It borrows the Momentum House Rule's picture, and the Cage was taking its rarity from the picture too, so it showed a legendary frame. Favours and vouchers now never take on a rarity.

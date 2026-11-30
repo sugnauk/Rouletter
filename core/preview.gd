@@ -109,6 +109,35 @@ static func expected_value(felt) -> Dictionary:
 	return {"take": t, "net": (g + st) - felt.bet_stakes(), "cash": cash}
 
 
+## Are this layout's spins all worked out (so readers won't stall the frame)?
+static func spins_ready(felt) -> bool:
+	return _cache.get("s#" + signature(felt), {}).get("done", false)
+
+
+## pays_on, a few milliseconds at a time: the pockets once they're known, null while working.
+## The imagined layout (with the new chip) is kept so its spins can fill across frames.
+static func pays_on_try(felt, kind: String, key: String, value: int, flaw: String, budget_usec: int):
+	var pk := "p%s/%s/%d/%s#%s" % [kind, key, value, flaw, signature(felt)]
+	if _cache.has(pk):
+		return _cache[pk]
+	var wk := "w" + pk
+	if not _cache.has(wk):
+		var with = felt.copy()
+		var nc = with.add_chip(kind, key, value, flaw)
+		_cache[wk] = {"felt": with, "id": nc.id}
+	var job: Dictionary = _cache[wk]
+	if not fill_spins(job.felt, budget_usec):
+		return null
+	var sp: Dictionary = _cache["s#" + signature(job.felt)].pockets
+	var nc2 = job.felt.find(job.id)
+	var out := []
+	for p in felt.board.pockets:
+		if nc2 != null and _acted(sp[p], nc2):
+			out.append(p)
+	_cache[pk] = out
+	return out
+
+
 ## If `pocket` hits: {keys (bet areas that score or trigger), take, cash}.
 static func fires_at(felt, pocket: int) -> Dictionary:
 	return _cached("f%d#%s" % [pocket, signature(felt)], func(): return _fires_at(felt, pocket))
@@ -204,6 +233,11 @@ static func rep_key(felt, kind: String) -> String:
 		return Board.straight_key(B.zeros[0]) if not B.zeros.is_empty() else ""
 	if spec.get("line_only", false):
 		return "CO1" if B.has_bet("CO1") else "SP1_2"
+	for lf in Content.LINE_FLAGS:
+		if spec.get(lf, false):
+			for k in B.all_bet_keys():
+				if B.bet(k).type == Content.LINE_FLAGS[lf]:
+					return k
 	if spec.get("even_only", false):
 		return "RED"
 	if spec.get("box_only", false):

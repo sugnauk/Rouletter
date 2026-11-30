@@ -782,6 +782,8 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 		main.card_near(tok, cd)
 	tok.hover_exit = main.hide_card
 	tok.pressed.connect(func():
+		if not main.confirm_pick("%s|%s|%s" % [head, name, icon], func(): tok.hover_target.call(tok)):
+			return
 		main.hide_card()
 		pick.call())
 	col.add_child(tok)

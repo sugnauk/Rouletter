@@ -13,9 +13,6 @@ extends RefCounted
 ## A betting chip's net result is take + stake back - stake, so a plain bet is exactly
 ## fair-minus-zeros: -zeros / pockets per unit.
 
-## Extra payout share per level past the first (Content.LEVEL_BONUS). Tests that check exact
-## linear payouts set it to 0.
-static var level_bonus: float = Content.LEVEL_BONUS
 
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
@@ -54,6 +51,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	var biggest_loss := 0
 	var lost_chips := 0
 	var hits := []
+	var region_m := _region_mult(w, B, pocket)   # positional multipliers on the outside boxes
 	for c in w.chips.duplicate():
 		var b: Dictionary = B.bet(c.bet)
 		var covers: bool = pocket in b.numbers
@@ -116,6 +114,9 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		if not Content.CHIPS[c.kind].get("pays_odds", true):
 			continue  # Hedge: insurance, not a bet
 		var pamt := _score(w, c, b, pocket, res)
+		if b.type == "straight" and not c.is_bet() and not mirrored and region_m > 1.0:
+			pamt *= region_m   # Hinge, Street Sign, Corner Post, Six Shooter over this number
+			res.log.chips.append("Cluster: %s chip on %s x%s" % [c.kind, c.bet, _fmt(region_m)])
 		if w.boss_is("cold_red") and b.type == "straight" and B.is_red(pocket):
 			pamt *= 0.5
 			res.log.rules.append("Mr. Winter: the %s chip on red scores half" % c.kind)
@@ -174,6 +175,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				_event(res, "bonus", c.bet, nb, "bridge", c.kind)
 			"kingmaker":
 				kings.append([c.value, c.copies])
+			"crown":
+				crowns.append([c.value, c.copies])
 			"fractal":
 				fractal += c.copies
 			"landslide":   # doubles on every hit, up to its cap
@@ -184,24 +187,26 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				bells.append([c.value, c.copies])
 				_value(res, c, c.copies - c.value)
 				res.log.chips.append("Jackpot Bell on %s rings and resets" % c.bet)
-			"crown":
-				crowns.append([c.value, c.copies])
 			"penny":
 				res.cash += Content.PENNY_CASH * c.value
 				res.log.chips.append("Lucky Penny: +$%d" % (Content.PENNY_CASH * c.value))
 				_event(res, "cash", c.bet, Content.PENNY_CASH * c.value, "penny", c.kind)
 			"snowball":
-				_value(res, c, 2 * c.copies)
+				var sg: int = mini(c.copies, Content.SNOWBALL_CAP * c.copies - c.value)
+				if sg > 0:
+					_value(res, c, sg)
 				res.log.chips.append("Snowball on %s grows to %d" % [c.bet, c.value])
 			"jar":
 				if c.value > c.copies:
 					res.log.chips.append("Jackpot Jar on %s pays out and empties" % c.bet)
 					_value(res, c, c.copies - c.value)
-			"echo":
+			"echo":   # its column's chips gain a level
+				var eo: int = Board.straight_number(c.bet) if Board.is_straight(c.bet) else -99
 				for oc in w.perm_chips():
-					if oc.id != c.id:
+					if oc.id != c.id and eo > 0 and Board.is_straight(oc.bet) and Board.straight_number(oc.bet) > 0 \
+							and Board.grid_row(Board.straight_number(oc.bet)) == Board.grid_row(eo):
 						_value(res, oc, c.copies)
-				res.log.chips.append("Echo: every other permanent chip gains %d level%s" % [c.copies, "" if c.copies == 1 else "s"])
+				res.log.chips.append("Echo: chips in its column gain %d level%s" % [c.copies, "" if c.copies == 1 else "s"])
 			"ace":
 				aces.append([c.value, c.copies])
 			"signpost":
@@ -294,22 +299,22 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			_bonus(res, c, st, "steady")
 		var covered: bool = pocket in B.bet(c.bet).numbers
 		match c.kind:
-			"tall_stack":
-				var tallest := 0
-				for oc in w.perm_chips():
-					tallest = maxi(tallest, oc.value)
-				var ts: float = Content.TALL_STACK_STEP * tallest * c.copies * crack
+			"tall_stack":   # Skyline: every spin, +1 per chip of yours in its column
+				var col_nums: Array = range(1, B.numbers + 1).filter(func(n): return own > 0 and Board.grid_row(n) == Board.grid_row(own))
+				var ts: float = Content.TALL_STACK_STEP * _area_count(w, col_nums, c) * c.value * crack
 				if ts > 0.0:
 					take += ts
-					_bonus(res, c, ts, "tall stack")
+					_bonus(res, c, ts, "skyline")
 			"street_light":
 				if own > 0 and pocket > 0 and pocket != own and Board.grid_col(pocket) == Board.grid_col(own):
 					_bonus(res, c, Content.STREET_LIGHT_BONUS * c.value * crack, "street light")
 					take += Content.STREET_LIGHT_BONUS * c.value * crack
 			"red_herring":
 				if pocket > 0 and B.is_red(pocket):
-					_bonus(res, c, Content.RED_HERRING_BONUS * c.value * crack, "red herring")
-					take += Content.RED_HERRING_BONUS * c.value * crack
+					var rh: float = Content.RED_HERRING_BONUS * c.value * crack * _area_count(w, B.pockets.filter(func(n): return n > 0 and B.is_red(n)), c)
+					if rh > 0.0:
+						_bonus(res, c, rh, "red herring")
+						take += rh
 			"hedge":
 				if not covered:
 					_bonus(res, c, Content.HEDGE_BONUS * c.value * crack, "hedge")
@@ -348,6 +353,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			if trig.has("cash") or trig.has("grow"):   # (Take bonuses log themselves via _bonus)
 				res.log.chips.append("%s on %s fires" % [Content.CHIPS[c.kind].name, c.bet])
 			var tk: float = trig.get("take", 0.0) * c.value * crack
+			if trig.get("per_chip", false):   # pays per permanent number chip of yours in its area
+				tk *= _area_count(w, _trigger_area(trig, B, own, c.bet), c)
 			if tk > 0.0:
 				take += tk
 				_bonus(res, c, tk, Content.CHIPS[c.kind].name.to_lower())
@@ -359,7 +366,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			if trig.has("grow") and c.value < cap:
 				_value(res, c, mini(int(trig.grow) * c.copies, cap - c.value))
 		if c.kind == "black_cat" and B.is_black(pocket):
-			var bc: float = Content.BLACK_CAT_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0)
+			var bc: float = Content.BLACK_CAT_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0) * _area_count(w, B.pockets.filter(func(n): return n > 0 and B.is_black(n)), c)
 			take += bc
 			res.log.chips.append("Black Cat: black %s, +%s" % [B.label(pocket), _fmt(bc)])
 			_event(res, "bonus", c.bet, bc, "black cat", c.kind)
@@ -397,8 +404,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.cash += c.value
 			res.log.chips.append("Mint: +$%d" % c.value)
 			_event(res, "cash", c.bet, c.value, "mint", c.kind)
-		elif c.kind == "compounding":
-			_value(res, c, c.copies)
+		elif c.kind == "compounding" and c.value < Content.COMPOUNDING_CAP * c.copies:
+			_value(res, c, mini(c.copies, Content.COMPOUNDING_CAP * c.copies - c.value))
 			res.log.chips.append("Compounding on %s grows to %d" % [c.bet, c.value])
 
 	# Bridge rules: one way of betting feeds another.
@@ -489,29 +496,21 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		_mult(res, 1.0 + Content.SIGNATURE_BONUS, "Signature")
 	for av in aces:
 		if take > 0.0:
-			var am: float = _level_mult(Content.ACE_MULT, Content.ACE_PER_LEVEL, av)
+			var am: float = _level_mult(Content.ACE_MULT, Content.ACE_STEP, av)
 			take *= am
 			res.log.chips.append("Ace of Spades x%.1f" % am)
 			_mult(res, am, "Ace of Spades")
-	for cv in crowns:
-		if take > 0.0:
-			var cm: float = _level_mult(Content.CROWN_MULT, Content.CROWN_MULT, cv)
-			take *= cm
-			res.log.chips.append("Column Crown x%.2f" % cm)
-			_mult(res, cm, "Column Crown")
 	# Oro's Coin: a zero doubles the whole spin (a chip on the zero then pays 35 x2, +10 x2).
 	if zero_hit and w.has_rule("oros_coin") and take > 0.0:
 		take *= Content.OROS_COIN_MULT
 		res.log.rules.append("Oro's Coin: the zero doubles the spin")
 		_mult(res, Content.OROS_COIN_MULT, "Oro's Coin")
 	if w.has_rule("crowd_pleaser") and take > 0.0:
-		var lv := 0
-		for pc in w.perm_chips():
-			lv += pc.value
-		var cpm: float = 1.0 + Content.CROWD_STEP * lv
+		var on_col: int = _area_count(w, B.pockets.filter(func(n): return n > 0 and pocket > 0 and B.colour_of(n) == B.colour_of(pocket)))
+		var cpm: float = 1.0 + Content.CROWD_STEP * on_col
 		if cpm > 1.0:
 			take *= cpm
-			res.log.rules.append("Crowd Pleaser x%.2f (%d levels)" % [cpm, lv])
+			res.log.rules.append("Crowd Pleaser x%.2f (%d chips on its colour)" % [cpm, on_col])
 			_mult(res, cpm, "Crowd Pleaser")
 	var wins: Array = res.events.filter(func(e): return e.kind == "win")
 	if w.has_rule("purist") and take > 0.0 and not wins.is_empty() and wins.all(func(e): return e.label == "straight"):
@@ -553,9 +552,15 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		take *= Content.ARC_MULT
 		res.log.rules.append("Carousel: %s is in the hot arc, x%s" % [B.label(pocket), _fmt(Content.ARC_MULT)])
 		_mult(res, Content.ARC_MULT, "Carousel")
+	for cv in crowns:
+		if take > 0.0:
+			var crm: float = _level_mult(Content.CROWN_MULT, Content.CROWN_STEP, cv)
+			take *= crm
+			res.log.chips.append("Column Crown x%.2f" % crm)
+			_mult(res, crm, "Column Crown")
 	for kv in kings:
 		if take > 0.0:
-			var km: float = _level_mult(Content.KINGMAKER_MULT, Content.KINGMAKER_MULT, kv)
+			var km: float = _level_mult(Content.KINGMAKER_MULT, Content.KINGMAKER_STEP, kv)
 			take *= km
 			res.log.chips.append("Kingmaker x%.1f" % km)
 			_mult(res, km, "Kingmaker")
@@ -570,7 +575,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			if sc.id == w.frozen_id:
 				continue
 			if sc.kind == "compound":   # any win: x1.1 per level (it grows a level each table cleared)
-				var cm: float = pow(Content.COMPOUND_MULT, sc.value + fractal)
+				var cm: float = 1.0 + Content.COMPOUND_STEP * (sc.value + fractal)
 				take *= cm
 				res.log.chips.append("Compound Interest x%s" % _fmt(cm))
 				_mult(res, cm, "Compound Interest")
@@ -675,7 +680,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 					if e.kind in ["win", "bonus"] and Content.CHIPS.has(e.get("chip", "")):
 						kinds[e.chip] = true
 				if not kinds.is_empty():
-					m = pow(1.0 + Content.CRESCENDO_STEP * kinds.size(), sc.value)
+					m = 1.0 + Content.CRESCENDO_STEP * kinds.size() * sc.value
 					why = "Crescendo"
 			"block_party":
 				var near := 0
@@ -683,7 +688,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 					if Board.is_straight(oc.bet) and B.wheel_distance(Board.straight_number(oc.bet), pocket) <= Content.BLOCK_RANGE:
 						near += 1
 				if near > 0:
-					m = pow(1.0 + Content.BLOCK_STEP * near, sc.value)
+					m = 1.0 + Content.BLOCK_STEP * near * sc.value
 					why = "Block Party"
 			"true_colours":
 				var seen := {}
@@ -693,7 +698,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 						seen[B.colour_of(Board.straight_number(oc.bet))] = true
 						count += 1
 				if count >= 2 and seen.size() == 1:
-					m = pow(Content.TRUE_COLOURS_MULT, sc.value)
+					m = 1.0 + Content.TRUE_COLOURS_STEP * sc.value
 					why = "True Colours"
 		if m > 1.0:
 			if sc.flaw == "cracked":
@@ -831,7 +836,7 @@ static func replay(res: Dictionary) -> float:
 				lost += -e.amount
 			"refund":
 				lost -= e.amount
-			"ball2":
+			"ball2":   # (older saves' replays)
 				g1 += g
 				g = 0.0
 	var take: float = maxf(0.0, g1 + g - maxf(0.0, lost))
@@ -889,6 +894,46 @@ static func _triggered(t: Dictionary, B, own: int, pocket: int, covered: bool) -
 	return false
 
 
+## How many of your permanent chips sit on single numbers in `nums` (zeros never count).
+## `me`: the chip asking, which always counts itself once (so a lone chip still pays its base).
+static func _area_count(w, nums: Array, me = null) -> int:
+	var n := 0
+	var counted_me := false
+	for c in w.perm_chips():
+		if Board.is_straight(c.bet):
+			var v := Board.straight_number(c.bet)
+			if v > 0 and v in nums:
+				n += 1
+				if me != null and c.id == me.id:
+					counted_me = true
+	if me != null and not counted_me:
+		n += 1
+	return n
+
+
+## The numbers a per-chip trigger counts over: its half, set, dozen, column, digit or box.
+static func _trigger_area(t: Dictionary, B, own: int, bet: String) -> Array:
+	var all: Array = range(1, B.numbers + 1)
+	match t.on:
+		"odd":
+			return all.filter(func(n): return n % 2 == 1)
+		"even":
+			return all.filter(func(n): return n % 2 == 0)
+		"low":
+			return all.filter(func(n): return n <= B.numbers / 2)
+		"high":
+			return all.filter(func(n): return n > B.numbers / 2)
+		"set":
+			return t.arg
+		"dozen":
+			return all.filter(func(n): return own > 0 and B.dozen_of(n) == B.dozen_of(own))
+		"column":
+			return all.filter(func(n): return own > 0 and Board.grid_row(n) == Board.grid_row(own))
+		"digit":
+			return all.filter(func(n): return own > 0 and n % 10 == own % 10)
+	return B.bet(bet).numbers
+
+
 static func _bonus(res: Dictionary, c, amount: float, label: String) -> void:
 	res.log.chips.append("%s on %s: +%s" % [label.capitalize(), c.bet, _fmt(amount)])
 	_event(res, "bonus", c.bet, amount, label, c.kind)
@@ -936,6 +981,66 @@ static func resolve_twin(felt, p1: int, p2: int) -> Dictionary:
 	return combine_twin(felt, r1, r2)
 
 
+## Several balls in one spin, scored together: every ball's base Take (its wins and bonuses,
+## before multipliers) is added first, then every multiplier that fired on any ball applies once
+## (at its biggest) to the lot. `parts`: [{res, share, label}], the landing ball first.
+## Returns {events (base events scaled to their shares, a divider per extra ball, then the merged
+## multipliers), base, m}. Losses are left to the caller.
+static func pool_balls(parts: Array, losses_from_all: bool) -> Dictionary:
+	var events := []
+	var base := 0.0
+	var mult_of := {}    # label -> biggest factor
+	var mult_ev := {}    # label -> its event (first seen)
+	var order := []
+	for i in range(parts.size()):
+		var r: Dictionary = parts[i].res
+		var share: float = parts[i].share
+		var raw := 0.0
+		var m := 1.0
+		for e in r.events:
+			if e.get("post", false):
+				continue
+			if e.kind in ["win", "bonus"]:
+				raw += e.amount
+			elif e.kind == "mult":
+				m *= e.amount
+		var b: float = (r.gross / m if m > 0.0 else 0.0) * share
+		base += b
+		var k: float = b / raw if raw > 0.0 else 0.0
+		if i > 0:
+			events.append({"kind": "divider", "key": "", "amount": 0.0, "label": str(parts[i].get("label", "next ball")), "chip": ""})
+		for e in r.events:
+			if e.get("post", false):
+				continue
+			match e.kind:
+				"win", "bonus":
+					var e2: Dictionary = e.duplicate()
+					e2.amount = e.amount * k
+					if e2.amount > 0.0:
+						events.append(e2)
+				"mult":
+					var lb: String = e.label
+					if not mult_of.has(lb):
+						order.append(lb)
+						mult_ev[lb] = e.duplicate()
+						mult_of[lb] = e.amount
+					else:
+						mult_of[lb] = maxf(mult_of[lb], e.amount)
+				"loss", "refund":
+					if i == 0 or losses_from_all:
+						events.append(e)
+				_:
+					if i == 0 or losses_from_all:
+						events.append(e)
+	var mm := 1.0
+	for lb in order:
+		var me: Dictionary = mult_ev[lb]
+		me.amount = mult_of[lb]
+		mm *= me.amount
+		events.append(me)
+	return {"events": events, "base": base, "m": mm}
+
+
 ## Merge two balls' results into one spin (see resolve_twin). The odds also use it, with the
 ## balls resolved independently.
 static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
@@ -960,7 +1065,9 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 	var res: Dictionary = r2.duplicate()
 	res.pocket = r1.pocket
 	res.pocket2 = r2.pocket
-	res.events = r1.events + [{"kind": "ball2", "key": "", "amount": 0.0, "label": "second ball", "chip": ""}] + r2.events
+	# Both balls' Take first, then every multiplier once (see pool_balls).
+	var pooled := pool_balls([{"res": r1, "share": 1.0}, {"res": r2, "share": 1.0, "label": "second ball"}], true)
+	res.events = pooled.events
 	if refund > 0:
 		res.events.append({"kind": "refund", "key": "", "amount": refund, "label": "charged once", "chip": ""})
 	res.effects = r1.effects + r2.effects
@@ -971,7 +1078,7 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 	res.cash = r1.cash + r2.cash
 	res.respins = r1.respins + r2.respins
 	res.zero_tax = r1.zero_tax or r2.zero_tax
-	res.gross = r1.gross + r2.gross
+	res.gross = pooled.base * pooled.m
 	res.lost = maxi(0, r1.lost + r2.lost - refund)
 	var take: float = maxf(0.0, res.gross - res.lost)
 	if r1.pocket == r2.pocket and take > 0.0:
@@ -1076,12 +1183,6 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	if w.has_rule("high_rise") and not c.is_bet() and c.value >= Content.HIGH_RISE_LEVEL:
 		amount *= 2.0
 		res.log.rules.append("High Rise: level %d chip x2" % c.value)
-	if not c.is_bet() and c.value >= 2:
-		# Depth pays: every level past the first multiplies the payout again (compounding),
-		# so a chip levelled from early on snowballs into the late game.
-		var depth: float = pow(1.0 + level_bonus, c.value - 1)
-		amount *= depth
-		res.log.chips.append("Level %d chip on %s: x%s" % [c.value, c.bet, _fmt(depth)])
 	if up == "sweet_spot":
 		amount *= 1.5
 		res.log.upgrades.append("Sweet Spot %s: x1.5" % B.label(pocket))
@@ -1110,11 +1211,30 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 	return amount
 
 
+## Cluster multipliers (chips with a `region` step, on split / street / corner / six-line bets):
+## every one whose bet covers the pocket multiplies the permanent number chip that hit there
+## (region_base + region x level). Overlapping lines multiply each other.
+static func _region_mult(w, B, pocket: int) -> float:
+	if pocket <= 0:
+		return 1.0
+	var m := 1.0
+	for c in w.perm_chips():
+		var spec: Dictionary = Content.CHIPS.get(c.kind, {})
+		var step: float = float(spec.get("region", 0.0))
+		if step <= 0.0 or c.id == w.frozen_id or not B.has_bet(c.bet):
+			continue
+		if pocket in B.bet(c.bet).numbers:
+			var f: float = float(spec.get("region_base", 1.0)) + step * c.value
+			m *= 1.0 + (f - 1.0) * (0.5 if c.flaw == "cracked" else 1.0)
+	return m
+
+
 ## A multiplier chip's factor: `first` at level 1, and every level after multiplies by `per`
 ## (a level 4 Kingmaker is x1.5^4 = x5.06). Levels compound, so a levelled multiplier snowballs.
 ## vc = [value, copies].
-static func _level_mult(first: float, per: float, vc: Array) -> float:
-	return first * pow(per, maxi(0, int(vc[0]) - 1))
+## A multiplier chip's factor: `first` at level 1, then `step` more for every level after (linear).
+static func _level_mult(first: float, step: float, vc: Array) -> float:
+	return first + step * maxi(0, int(vc[0]) - 1)
 
 
 static func _collector_bonus(w, chip) -> int:
