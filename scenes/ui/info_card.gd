@@ -185,7 +185,7 @@ static func rarity_of_data(d: Dictionary) -> String:
 	if d.has("others"):
 		return ""
 	if id.begins_with("ball:"):
-		return Content.BALLS.get(id.substr(5), {}).get("rarity", "")
+		return Content.BALLS.get(id.substr(5).split(":")[0], {}).get("rarity", "")
 	if Content.CHIPS.has(id) or Content.UPGRADES.has(id) or Content.HOUSE_RULES.has(id):
 		return Content.rarity_of(id)
 	return ""
@@ -366,7 +366,12 @@ static func for_stock(run, i: int) -> Dictionary:
 		"ball":
 			icon = item.icon
 			sub = Content.BALLS[item.id].rarity.to_upper() + "  BALL"
+			var ench: String = item.get("eng", "")
+			if ench != "":
+				sub += "  -  %s ENCHANT" % Content.ENCHANTS[ench].rarity.to_upper()
 			detail = "Goes in your bag: it replaces a ball, or joins (up to %d)." % Content.BAG_MAX
+			if ench != "":
+				detail = "Arrived enchanted: the enchant stays on this ball for good.\n" + detail
 		"engraving":
 			icon = item.icon
 			sub = "ENGRAVING"
@@ -394,7 +399,7 @@ static func for_stock(run, i: int) -> Dictionary:
 	return {"icon": icon, "title": run.item_name(item), "sub": sub.strip_edges(), "body": run.item_desc(item),
 		"col": _rar_col(item.id) if item.type in ["chip", "rule", "upgrade"] else (P.CYAN if item.type in ["ball", "engraving"] else P.VIOLET),
 		"detail": detail, "foot": foot, "foot_col": fcol,
-		"rarity": Content.rarity_of(item.id) if item.type in ["chip", "rule", "upgrade"] else ("" if item.type != "ball" else Content.BALLS[item.id].rarity)}
+		"rarity": Content.rarity_of(item.id) if item.type in ["chip", "rule", "upgrade"] else ("" if item.type != "ball" else _ball_rarity(item))}
 
 
 ## A plain titled card for choices that aren't items (routes, refine paths, bonuses).
@@ -432,6 +437,17 @@ static func for_rule(id: String, built_in: bool = false) -> Dictionary:
 static func for_voucher(id: String) -> Dictionary:
 	var v: Dictionary = Content.VOUCHERS[id]
 	return {"icon": v.icon, "title": v.name, "sub": "VOUCHER (WHOLE RUN)", "body": v.desc, "col": P.VIOLET, "detail": str(v.get("more", ""))}
+
+
+## An enchanted ball shows the rarer of its ball and its enchant.
+static func _ball_rarity(item: Dictionary) -> String:
+	var r: String = Content.BALLS[item.id].rarity
+	var e: String = item.get("eng", "")
+	if e != "":
+		var er: String = Content.ENCHANTS[e].rarity
+		if ["common", "rare", "legendary"].find(er) > ["common", "rare", "legendary"].find(r):
+			r = er
+	return r
 
 
 static func _rar_col(id: String) -> Color:

@@ -647,13 +647,14 @@ func _refresh_choice(run) -> void:
 	choice.add_child(row)
 	if not pb.is_empty():
 		var is_ball: bool = pb.type == "ball"
-		var what: String = Content.BALLS[pb.id].name if is_ball else Balls.engraving_name(pb.id, int(pb.get("num", -1)))
+		var what: String = Balls.ball_name({"kind": pb.id, "eng": pb.get("eng", ""), "num": pb.get("num", -1)}) if is_ball else Balls.engraving_name(pb.id, int(pb.get("num", -1)))
 		title.text = ("YOUR BAG: PICK THE BALL YOUR %s REPLACES" if is_ball else "YOUR BAG: PICK A BALL FOR %s") % what.to_upper()
 		row.add_theme_constant_override("separation", 4)
 		for slot in run.pending_ball_slots():
 			var joins: bool = slot >= run.balls.size()
 			var cur: Dictionary = Balls.ivory() if joins else run.balls[slot]
-			var icon: String = "ball:" + (pb.id if joins else cur.kind)
+			var icon: String = ("ball:" + pb.id + (":" + str(pb.eng) if str(pb.get("eng", "")) != "" else "")) if joins \
+				else ("ball:" + cur.kind + (":" + str(cur.eng) if str(cur.get("eng", "")) != "" else ""))
 			var head: String = "JOIN" if joins else ("BALL %d" % (slot + 1))
 			var nm: String = "Add to bag" if joins else Balls.ball_name(cur)
 			var body: String = ("%s joins the bag (%d of %d)." % [what, run.balls.size() + 1, Content.BAG_MAX]) if joins else Balls.ball_desc(cur)
@@ -795,7 +796,7 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var tok = Token.new(icon, Vector2(minf(46.0, wide), minf(46.0, wide)))
 	tok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tok.rarity = Content.BALLS.get(icon.substr(5), {}).get("rarity", "common") if icon.begins_with("ball:") else (Content.rarity_of(rar_id) if rar_id != "" else "common")
+	tok.rarity = Content.BALLS.get(icon.substr(5).split(":")[0], {}).get("rarity", "common") if icon.begins_with("ball:") else (Content.rarity_of(rar_id) if rar_id != "" else "common")
 	var cd: Dictionary = card if not card.is_empty() else InfoCard.for_text(name, head, body, icon)
 	if card.is_empty() and rar_id != "":
 		cd.rarity = Content.rarity_of(rar_id)
@@ -887,7 +888,9 @@ func _build_windows(run) -> void:
 			if item.type in ["chip", "upgrade", "rule"]:
 				tok.rarity = Content.rarity_of(item.id)
 			elif item.type == "ball":
-				tok.rarity = Content.BALLS[item.id].rarity
+				tok.rarity = InfoCard._ball_rarity(item)
+				if item.get("eng", "") != "":
+					tok.badge = "ENC"
 			if item.get("flaw", "") != "":
 				tok.badge = Content.FLAWS[item.flaw].short
 			elif item.type == "loan":
@@ -982,6 +985,8 @@ func _describe_stock(i: int) -> void:
 		tag = rar.to_upper() + " " + tag
 	if item.type == "ball":
 		tag = Content.BALLS[item.id].rarity.to_upper() + " " + tag
+		if item.get("eng", "") != "":
+			tag = "ENCHANTED " + tag
 	if item.type in ["ball", "engraving"]:
 		body += "\nYour bag: %s." % _bag_text(run)
 	if item.type == "chip" and run.felt.perm_chips().any(func(c): return c.kind == item.id and c.flaw == item.get("flaw", "")):

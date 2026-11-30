@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2491,8 +2491,7 @@ func test_ballmaker() -> void:
 	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["cashier", "ballmaker"], "reserved": -1}
 	run._restock()
 	var bm: Array = run.shop.stock.filter(func(it): return it.vendor == "ballmaker")
-	check(bm.size() == Content.BALLMAKER_BALLS + Content.BALLMAKER_ENGRAVINGS, "the Ballmaker sells 1 ball and 2 engravings")
-	check(bm[0].type == "ball" and bm[1].type == "engraving", "...a ball first")
+	check(bm.size() == Content.BALLMAKER_BALLS and bm.all(func(it): return it.type == "ball"), "the Ballmaker sells only balls (%d)" % bm.size())
 	check(run.leave_shop() or true, "")
 	run.phase = RunState.Phase.SHOP
 	run.cash = 99
@@ -2501,9 +2500,30 @@ func test_ballmaker() -> void:
 	check(not run.pending_ball().is_empty() and run.pending_ball_slots().size() == Content.BAG_SIZE + 1, "it waits for a slot: replace one of six, or join")
 	check(run.buy_block(run.shop.stock.find(bm[1])) != "" and not run.leave_shop(), "nothing else until it's in the bag")
 	check(run.apply_ball(Content.BAG_SIZE) and run.balls.size() == Content.BAG_SIZE + 1 and run.balls[-1].kind == bm[0].id, "it joins the bag")
-	var j: int = run.shop.stock.find(bm[1])
-	check(run.buy(j) and run.pending_ball_slots().size() == run.balls.size(), "an engraving goes on any ball")
-	check(run.apply_ball(2) and run.balls[2].eng == bm[1].id, "the ball is engraved")
+	# Enchanted balls: some arrive enchanted, more (and rarer) later; they cost more and keep it.
+	var seen := {"common": 0, "rare": 0, "legendary": 0}
+	var ench_early := 0
+	var ench_late := 0
+	for k in range(300):
+		var r = new_run()
+		r.phase = RunState.Phase.SHOP
+		r.night = 0 if k < 150 else 7
+		r.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["ballmaker"], "reserved": -1}
+		r.run_seed = 1000 + k
+		r._restock()
+		for it in r.shop.stock:
+			if it.get("eng", "") != "":
+				if k < 150:
+					ench_early += 1
+				else:
+					ench_late += 1
+					seen[Content.ENCHANTS[it.eng].rarity] += 1
+				check(it.price == Content.BALLS[it.id].price + Content.ENCHANT_PRICE[Content.ENCHANTS[it.eng].rarity], "an enchanted ball costs more")
+	check(ench_early > 0 and ench_late > ench_early, "balls arrive enchanted now and then, more often later (%d early, %d late)" % [ench_early, ench_late])
+	check(seen.legendary > 0 and seen.rare > 0, "late nights bring rare and legendary enchants (%s)" % [seen])
+	var eb := {"type": "ball", "id": "gold", "eng": "infinity", "price": 9, "vendor": "ballmaker", "currency": "cash", "sold": false, "icon": "ball:gold:infinity"}
+	run.shop.stock.append(eb)
+	check(run.buy(run.shop.stock.size() - 1) and run.apply_ball(0) and run.balls[0].kind == "gold" and run.balls[0].eng == "infinity", "an enchanted ball keeps its enchant in the bag")
 	# Vendors: the Ballmaker takes the window after the Floor table.
 	var v = new_run()
 	v.night = 1
@@ -3368,3 +3388,71 @@ func test_win_titles() -> void:
 		var q = Profile.new()
 		q.from_dict(d) if q.has_method("from_dict") else null
 		check(q.titles.has("whale"), "titles are saved")
+
+
+func test_enchants() -> void:
+	check(Content.ENCHANTS.size() >= 24, "at least 24 enchants (%d)" % Content.ENCHANTS.size())
+	for k in Content.ENCHANTS:
+		check(Content.ENCHANTS[k].rarity in ["common", "rare", "legendary"] and Content.ENCHANTS[k].desc.length() <= 60, "enchant %s has a rarity and a short text" % k)
+	# Straight Shooter: straight-up bets pay double.
+	var ss = ball_run("ivory", "straight_shooter")
+	ss.place_bet("S5", 1)
+	check(ss.spin(5).take == 70.0, "Straight Shooter: a straight bet pays double")
+	# Echo: x1.5.
+	var ec = ball_run("ivory", "echo")
+	ec.place_bet("RED", 4)
+	check(ec.spin(1).take == 6.0, "Echo: x1.5")
+	# Jackpot Charm: x3, x10 on a straight hit.
+	var jc = ball_run("ivory", "jackpot_charm")
+	jc.place_bet("RED", 2)
+	check(jc.spin(1).take == 6.0, "Jackpot Charm: x3")
+	var jc2 = ball_run("ivory", "jackpot_charm")
+	jc2.place_bet("S5", 1)
+	check(jc2.spin(5).take == 350.0, "Jackpot Charm: x10 when your straight bet hits")
+	# Compound and Infinity grow with every win this ball scores.
+	var cp = ball_run("ivory", "compound")
+	cp.balls[0].wins = 5
+	cp._ready_ball()
+	cp.place_bet("RED", 2)
+	check(is_equal_approx(cp.spin(1).take, 3.0), "Compound: x1.5 after five wins")
+	var inf = ball_run("ivory", "infinity")
+	inf.balls[0].wins = 10
+	inf._ready_ball()
+	inf.place_bet("RED", 2)
+	near(inf.spin(1).take, 2.0 * pow(Content.INFINITY_STEP, 10), "Infinity: x1.15 per win, compounding", 1e-6)
+	var grow = ball_run("ivory", "infinity")
+	grow.place_bet("RED", 2)
+	grow.spin(1)
+	check(int(grow.balls[0].get("wins", 0)) == 1, "a scoring throw adds a win to its ball")
+	# Golden Touch: +3 per chip of yours on the landing number.
+	var gt = ball_run("ivory", "golden_touch")
+	gt.felt.add_chip("perm", "S9", 1)
+	gt.felt.add_chip("perm", "S9", 1)
+	gt.place_bet("RED", 2)
+	var gres: Dictionary = gt.spin(9)
+	check(gres.events.any(func(e): return e.label == "golden touch" and e.amount == 2.0 * Content.GOLDEN_TOUCH), "Golden Touch: +3 per chip on the number")
+	# Gilded Ball: the chip it lands on gains a level.
+	var gb = ball_run("ivory", "gilded_ball")
+	var gc = gb.felt.add_chip("perm", "S9", 1)
+	gb.place_bet("S9", 1)
+	gb.spin(9)
+	check(gb.felt.find(gc.id).value == 2, "Gilded Ball: the chip it lands on gains a level")
+	# Midas: +$2 per bet won.
+	var md = ball_run("ivory", "midas")
+	md.place_bet("RED", 1)
+	md.place_bet("ODD", 1)
+	var cash0: int = md.cash
+	md.spin(1)
+	check(md.cash - cash0 >= 2 * Content.MIDAS_CASH, "Midas: +$2 for each bet won")
+	# Royal: every multiplier counts x1.5 more.
+	var ry = ball_run("gold", "royal")
+	ry.place_bet("RED", 2)
+	near(ry.spin(1).take, 2.0 * 1.5 * 1.5, "Royal: the Gold Ball's x1.5 counts x1.5 more", 1e-6)
+	# Hex: slips past the Enforcer.
+	var hx = ball_run("ivory", "hex")
+	hx.felt.boss_rule = "skim"
+	hx.table.enforcer = "montague"
+	hx.place_bet("RED", 10)
+	check(hx.spin(1).take == 10.0 and hx.felt.boss_rule == "skim", "Hex: the Enforcer's twist doesn't touch its throw")
+	# Old saves: an engraving reads as the same enchant.
+	check(Content.ENGRAVINGS == Content.ENCHANTS and Balls.engraving_name("kiss") == "Kissed for Luck", "old engravings load as enchants")

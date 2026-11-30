@@ -237,8 +237,9 @@ const MINI := {
 ## A small pixel icon (12x12 at scale 1). `tiny` = draw a 6x6 glyph for inside chips.
 static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool = false) -> void:
 	c = c.round()
-	if id.begins_with("ball:"):
-		ball(ci, c, 4.5 * s, id.substr(5))
+	if id.begins_with("ball:"):   # "ball:<kind>" or, enchanted, "ball:<kind>:<enchant>"
+		var bp: PackedStringArray = id.substr(5).split(":")
+		ball(ci, c, 4.5 * s, bp[0], bp[1] if bp.size() > 1 else "")
 		return
 	if id.begins_with("eng:"):
 		ball(ci, c, 4.5 * s, "ivory", id.substr(4))
@@ -607,6 +608,13 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 ## A ball from the bag, in its own look, radius `r` at `c`. `eng` marks its engraving.
 ## `t` animates the shimmer (seconds). Plain Ivory is cream with a soft shine.
 static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String = "", t: float = 0.0) -> void:
+	if eng != "":   # enchanted: a halo in the enchant's rarity colour, breathing
+		var er: String = preload("res://core/content.gd").ENCHANTS.get(eng, {}).get("rarity", "common")
+		var hc: Color = {"common": P.VIOLET, "rare": P.CYAN, "legendary": P.GOLD}.get(er, P.VIOLET)
+		var tt: float = Time.get_ticks_msec() / 1000.0 if t == 0.0 else t
+		var br: float = 0.5 + 0.5 * sin(tt * 3.0 + c.x * 0.1)
+		ci.draw_circle(c, r + 2.5 + br, Color(hc, 0.18 + 0.12 * br), true, -1.0, false)
+		ci.draw_circle(c, r + 1.2, Color(hc, 0.35), true, -1.0, false)
 	var base := Color("#f4ead5")
 	var rim := Color("#9a8f80")
 	match kind:
@@ -775,6 +783,42 @@ static func _eng_mark(ci: CanvasItem, c: Vector2, r: float, eng: String) -> void
 		"weighted":
 			R.call(-3, -1, 7, 3, Color("#4a4f58"))
 			R.call(-2, 0, 5, 1, Color("#9aa0aa"))
+		"golden_touch", "midas":
+			R.call(-2, -2, 4, 4, P.GOLD)
+			R.call(-1, -1, 2, 2, P.GOLD.lightened(0.5))
+		"lucky_zero":
+			ci.draw_arc(c, 2.5 * u, 0, TAU, 10, P.GOOD, 1.0 * u)
+		"straight_shooter":
+			R.call(-3, 0, 7, 1, ink)
+			R.call(2, -1, 1, 3, ink)
+		"compound", "infinity":
+			ci.draw_arc(c + Vector2(-1.5, 0) * u, 1.6 * u, 0, TAU, 8, P.VIOLET if eng == "compound" else P.GOLD, 1.0)
+			ci.draw_arc(c + Vector2(1.5, 0) * u, 1.6 * u, 0, TAU, 8, P.VIOLET if eng == "compound" else P.GOLD, 1.0)
+		"gilded_ball":
+			R.call(-3, 1, 7, 2, P.GOLD)
+		"fever":
+			R.call(-1, -3, 2, 5, Color("#ff5d3d"))
+			R.call(-2, 0, 4, 2, Color("#ffb347"))
+		"echo":
+			ci.draw_arc(c, 1.5 * u, 0, TAU, 8, P.CYAN, 1.0)
+			ci.draw_arc(c, 3.0 * u, -0.8, 0.8, 6, P.CYAN, 1.0)
+		"hex":
+			R.call(-3, -3, 1, 1, P.VIOLET)
+			R.call(2, -3, 1, 1, P.VIOLET)
+			R.call(-1, -1, 2, 2, P.VIOLET)
+			R.call(-3, 2, 1, 1, P.VIOLET)
+			R.call(2, 2, 1, 1, P.VIOLET)
+		"crowd":
+			for dx in [-2, 0, 2]:
+				R.call(dx, -1, 1, 2, ink)
+		"royal":
+			R.call(-3, 0, 7, 2, P.GOLD)
+			R.call(-3, -2, 1, 2, P.GOLD)
+			R.call(0, -3, 1, 3, P.GOLD)
+			R.call(3, -2, 1, 2, P.GOLD)
+		"jackpot_charm":
+			R.call(-1, -3, 2, 6, P.GOLD)
+			R.call(-3, -1, 6, 2, P.GOLD)
 
 
 static func _tiny(ci: CanvasItem, id: String, c: Vector2) -> void:

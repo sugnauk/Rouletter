@@ -240,14 +240,14 @@ func _process(delta: float) -> void:
 			shot("06j_bag_picker")
 			var slots: Array = run.pending_ball_slots()
 			run.apply_ball(slots[-1] if not slots.is_empty() else 0)
-			for i in range(run.shop.stock.size()):
-				if run.shop.stock[i].type == "engraving" and not run.shop.stock[i].sold:
-					run.buy(i)
-					break
+			# An enchanted ball (they turn up now and then): it keeps its enchant in the bag.
+			run.shop.stock.append({"type": "ball", "id": "gold", "eng": "royal", "icon": "ball:gold:royal", "price": 13,
+				"vendor": "ballmaker", "currency": "cash", "sold": false})
+			run.buy(run.shop.stock.size() - 1)
 			main.screens.shop.refresh()
 			print("BAG PICKER: ", "OK" if main.screens.shop.choice != null and not run.pending_ball().is_empty() else "FAIL")],
 		[12.65, func():
-			shot("06k_bag_engrave")
+			shot("06k_bag_enchanted")
 			run.apply_ball(0)
 			main.screens.shop.refresh()
 			print("BAG DONE: ", "OK" if run.pending_ball().is_empty() and run.balls[0].eng != "" else "FAIL")],
@@ -1086,6 +1086,23 @@ func _features_plan() -> Array:
 		[21.65, func(): shot("f10_legendary_slam")],
 		[22.2, func(): shot("f11_legendary_mid")],
 		[23.4, func(): shot("f12_legendary_late")],
+		[24.2, func():
+			var r = main.run
+			r._open_shop()
+			r.shop.vendors = ["cashier", "ballmaker"]
+			r.shop.stock = r.shop.stock.filter(func(it): return it.vendor == "cashier")
+			for e in [["gold", "infinity"], ["comet", "fever"], ["glass", "golden_touch"]]:
+				r.shop.stock.append({"type": "ball", "id": e[0], "eng": e[1], "icon": "ball:%s:%s" % e, "price": Content.BALLS[e[0]].price + Content.ENCHANT_PRICE[Content.ENCHANTS[e[1]].rarity],
+					"vendor": "ballmaker", "currency": "cash", "sold": false})
+			main.show_screen("shop")],
+		[24.9, func():
+			_close_dialogue()
+			var sh = main.screens.shop
+			var bi: int = main.run.shop.stock.size() - 3
+			main.card_near(sh.counter, preload("res://scenes/ui/info_card.gd").for_stock(main.run, bi))],
+		[25.4, func():
+			shot("f14_ballmaker_enchanted")
+			main.hide_card(true)],
 		[25.6, func():
 			for i in [1, 3, 6, 9]:
 				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), load("res://scenes/ui/moments.gd").TITLES[i][2] * 1.7)

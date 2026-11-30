@@ -903,7 +903,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	ball.chalk_at = int(table.get("chalk", -99))
 	felt.ball = ball
 	var boss_rule: String = felt.boss_rule
-	var thief: bool = ball.kind == "thief" and boss_rule != ""
+	var thief: bool = (ball.kind == "thief" or ball.get("eng", "") == "hex") and boss_rule != ""
 	if thief:   # the Thief Ball slips past the Enforcer's twist
 		felt.boss_rule = ""
 	var before = felt
@@ -911,7 +911,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	if thief:
 		before.boss_rule = boss_rule
 		res.felt_after.boss_rule = boss_rule
-		res.log.rules.append("Thief Ball: slips past %s" % Content.ENFORCERS[table.enforcer].name)
+		res.log.rules.append("%s: slips past %s" % ["Thief Ball" if ball.kind == "thief" else "Hex", Content.ENFORCERS.get(table.get("enforcer", ""), {}).get("name", "the Enforcer")])
 	var brng = _ball_rng(100 + int(table.get("thrown", 0)))
 	var draw := func() -> int:
 		var ps: Array = before.board.pockets
@@ -1034,6 +1034,8 @@ func _after_throw(ball: Dictionary, res: Dictionary) -> void:
 		res.log.rules.append("Horseshoe: +1 ball")
 	if slot < 0 or slot >= balls.size():
 		return
+	if scored:   # Compound and Infinity remember every win
+		balls[slot].wins = int(balls[slot].get("wins", 0)) + 1
 	match ball.kind:
 		"glass":
 			if scored:

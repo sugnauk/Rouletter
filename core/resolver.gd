@@ -746,6 +746,32 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 					take += rb
 					res.log.rules.append("Rabbit's Foot: %s just missed, +%s" % [B.label(n), _fmt(rb)])
 					_event(res, "bonus", c.bet, rb, "rabbit's foot", "ball")
+	if eng == "golden_touch":
+		var here: Array = felt.perm_chips().filter(func(c): return c.bet == Board.straight_key(pocket))
+		if not here.is_empty():
+			var gt: float = Content.GOLDEN_TOUCH * here.size() * w.flat_scale
+			take += gt
+			res.log.rules.append("Golden Touch: %d chips on %s, +%s" % [here.size(), B.label(pocket), _fmt(gt)])
+			_event(res, "bonus", Board.straight_key(pocket), gt, "golden touch", "ball")
+	if eng == "lucky_zero" and B.is_zero(pocket):
+		var lz: float = Content.LUCKY_ZERO_TAKE * w.flat_scale
+		take += lz
+		res.log.rules.append("Lucky Zero: +%s" % _fmt(lz))
+		_event(res, "bonus", Board.straight_key(pocket), lz, "lucky zero", "ball")
+	if eng == "straight_shooter":
+		for e in res.events.duplicate():
+			if e.kind == "win" and e.label == "straight" and not e.get("post", false):
+				take += e.amount
+				res.log.rules.append("Straight Shooter: %s pays double, +%s" % [e.key, _fmt(e.amount)])
+				_event(res, "bonus", e.key, e.amount, "straight shooter", "ball")
+	if eng == "gilded_ball":
+		var best = null
+		for c in w.perm_chips():
+			if c.bet == Board.straight_key(pocket) and (best == null or c.value > best.value):
+				best = c
+		if best != null:
+			_value(res, best, 1)
+			res.log.rules.append("Gilded Ball: %s on %s gains a level" % [best.kind, B.label(pocket)])
 	var chalk: int = int(ball.get("chalk_at", -99))
 	if chalk != -99 and B.wheel_distance(chalk, pocket) <= Content.CHALK_RANGE:
 		take += Content.CHALK_BONUS
@@ -788,6 +814,40 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 		"kiss":
 			em = Content.KISS_FIRST if w.spin_no == 1 else Content.KISS_MULT
 			ewhy = "Kissed for Luck"
+		"compound":
+			var cw: int = int(ball.get("wins", 0))
+			if cw > 0:
+				em = 1.0 + Content.ENCH_COMPOUND_STEP * cw
+				ewhy = "Compound (%d wins)" % cw
+		"infinity":
+			var iw: int = int(ball.get("wins", 0))
+			if iw > 0:
+				em = pow(Content.INFINITY_STEP, iw)
+				ewhy = "Infinity (%d wins)" % iw
+		"fever":
+			em = pow(Content.FEVER_MULT, 1 + mini(Content.FEVER_MAX - 1, w.hit_streak))
+			ewhy = "Fever" + (" x%d" % (w.hit_streak + 1) if w.hit_streak > 0 else "")
+		"echo":
+			em = Content.ECHO_MULT
+			ewhy = "Echo"
+		"crowd":
+			var near := 0
+			if pocket > 0:
+				for c in felt.perm_chips():
+					if Board.is_straight(c.bet) and Board.straight_number(c.bet) in B.neighbours(pocket):
+						near += 1
+			if near > 0:
+				em = pow(Content.ENCH_CROWD_STEP, near)
+				ewhy = "Crowd Favourite (%d)" % near
+		"royal":
+			var nm: int = res.events.filter(func(e): return e.kind == "mult").size()
+			if nm > 0:
+				em = pow(Content.ROYAL_MULT, nm)
+				ewhy = "Royal (%d multipliers)" % nm
+		"jackpot_charm":
+			var sh: bool = res.events.any(func(e): return e.kind == "win" and e.label == "straight" and e.get("chip", "") == "bet")
+			em = Content.CHARM_STRAIGHT if sh else Content.CHARM_MULT
+			ewhy = "Jackpot Charm"
 	if em != 1.0:
 		take *= em
 		res.log.rules.append("%s: x%s" % [ewhy, _fmt(em)])
@@ -816,6 +876,15 @@ static func _ball_after(res: Dictionary, w, take: float, lost: int) -> int:
 		res.piggy_paid = pg
 		res.log.rules.append("Piggy Ball breaks open: +$%d" % pg)
 		_event(res, "cash", "", pg, "piggy ball")
+	if ball.get("eng", "") == "midas":
+		var mw: int = res.events.filter(func(e): return e.kind == "win" and e.get("chip", "") == "bet").size()
+		if mw > 0:
+			res.cash += mw * Content.MIDAS_CASH
+			res.log.rules.append("Midas: +$%d" % (mw * Content.MIDAS_CASH))
+			_event(res, "cash", "", mw * Content.MIDAS_CASH, "midas")
+	if ball.get("eng", "") == "lucky_zero" and w.board.is_zero(res.pocket):
+		res.cash += Content.LUCKY_ZERO_CASH
+		_event(res, "cash", "", Content.LUCKY_ZERO_CASH, "lucky zero")
 	if ball.get("eng", "") == "crest":
 		var wins: int = res.events.filter(func(e): return e.kind == "win" and e.get("chip", "") == "bet").size()
 		if wins > 0:

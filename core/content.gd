@@ -188,33 +188,92 @@ const CHAIN_MAX := 5
 const POPCORN_MAX := 3
 const FIREWORK_COUNT := 3
 const SNOWBALL_STEP := 0.25
-## Engravings: the croupier's craft and gamblers' superstition. One per ball.
-const ENGRAVINGS := {
-	"number": {"name": "Engraved Number", "price": 5,
+## Enchants: balls arrive from the Ballmaker already enchanted, now and then (one enchant per
+## ball, it never comes off). Rarer enchants turn up more on later nights. Several compound:
+## they grow every time their ball scores, so a ball kept all run becomes a monster.
+## (Saves and code call the field `eng`, from when they were engravings bought separately.)
+const ENCHANTS := {
+	"number": {"name": "Engraved Number", "rarity": "rare",
 		"desc": "A number is carved on it: landing there, Take x3."},
-	"seven": {"name": "Lucky Seven", "price": 4,
+	"seven": {"name": "Lucky Seven", "rarity": "common",
 		"desc": "Landing on 7, 17 or 27: +15 Take."},
-	"red_lacquer": {"name": "Red Lacquer", "price": 4,
+	"red_lacquer": {"name": "Red Lacquer", "rarity": "common",
 		"desc": "On red: Take x1.5. On black: x0.75."},
-	"black_lacquer": {"name": "Black Lacquer", "price": 4,
+	"black_lacquer": {"name": "Black Lacquer", "rarity": "common",
 		"desc": "On black: Take x1.5. On red: x0.75."},
-	"chalk": {"name": "Chalk Mark", "price": 4,
+	"chalk": {"name": "Chalk Mark", "rarity": "common",
 		"desc": "Marks where it lands: a later ball near it, +8 Take."},
-	"rabbit": {"name": "Rabbit's Foot", "price": 5,
+	"rabbit": {"name": "Rabbit's Foot", "rarity": "rare",
 		"desc": "Your straight bet's wheel neighbours also pay half."},
-	"horseshoe": {"name": "Horseshoe", "price": 5,
+	"horseshoe": {"name": "Horseshoe", "rarity": "rare",
 		"desc": "Its first miss at each table: +1 ball."},
-	"crest": {"name": "House Crest", "price": 4,
+	"crest": {"name": "House Crest", "rarity": "common",
 		"desc": "+$1 for each bet its throw wins."},
-	"kiss": {"name": "Kissed for Luck", "price": 5,
+	"kiss": {"name": "Kissed for Luck", "rarity": "common",
 		"desc": "Take x1.25 (x1.5 if it's the table's first throw)."},
-	"oiled": {"name": "Oiled", "price": 5,
+	"oiled": {"name": "Oiled", "rarity": "rare",
 		"desc": "On a miss it rolls on into a neighbour (once a table)."},
-	"seam": {"name": "Split Seam", "price": 6,
+	"seam": {"name": "Split Seam", "rarity": "rare",
 		"desc": "Splits once a table: a random pocket scores at half."},
-	"weighted": {"name": "Weighted", "price": 3,
+	"weighted": {"name": "Weighted", "rarity": "common",
 		"desc": "The Enforcers can't touch it."},
+	"golden_touch": {"name": "Golden Touch", "rarity": "common",
+		"desc": "+3 Take per chip of yours on the number it lands on."},
+	"lucky_zero": {"name": "Lucky Zero", "rarity": "common",
+		"desc": "Landing on a zero: +20 Take and +$5."},
+	"midas": {"name": "Midas", "rarity": "common",
+		"desc": "+$2 for each bet its throw wins."},
+	"straight_shooter": {"name": "Straight Shooter", "rarity": "rare",
+		"desc": "Straight-up bets it wins pay double."},
+	"compound": {"name": "Compound", "rarity": "rare",
+		"desc": "Take x1, +0.1 for every win it's scored this run."},
+	"gilded_ball": {"name": "Gilded Ball", "rarity": "rare",
+		"desc": "Lands on your chip: that chip gains a level."},
+	"fever": {"name": "Fever", "rarity": "rare",
+		"desc": "Take x1.5, x1.5 again per scoring throw in a row."},
+	"echo": {"name": "Echo", "rarity": "rare",
+		"desc": "Its throw's Take scores again at half: x1.5."},
+	"hex": {"name": "Hex", "rarity": "rare",
+		"desc": "Slips past the Enforcer's twist."},
+	"crowd": {"name": "Crowd Favourite", "rarity": "rare",
+		"desc": "Take x1.1 per chip of yours touching its number."},
+	"royal": {"name": "Royal", "rarity": "legendary",
+		"desc": "Every multiplier on its throw counts x1.5 more."},
+	"infinity": {"name": "Infinity", "rarity": "legendary",
+		"desc": "Take x1.15 for every win it's scored this run. Forever."},
+	"jackpot_charm": {"name": "Jackpot Charm", "rarity": "legendary",
+		"desc": "Take x3; x10 if your straight-up bet hits."},
 }
+const ENGRAVINGS := ENCHANTS   ## (the old name: saves and older code)
+const ENCHANT_PRICE := {"common": 3, "rare": 5, "legendary": 9}   ## added to an enchanted ball's price
+const ENCHANT_CHANCE := 0.25          ## a Ballmaker ball's chance to arrive enchanted on night 1...
+const ENCHANT_CHANCE_STEP := 0.03     ## ...rising this much a night...
+const ENCHANT_CHANCE_MAX := 0.45      ## ...up to this
+const GOLDEN_TOUCH := 3.0
+const LUCKY_ZERO_TAKE := 20.0
+const LUCKY_ZERO_CASH := 5
+const MIDAS_CASH := 2
+const ENCH_COMPOUND_STEP := 0.1
+const FEVER_MULT := 1.5
+const FEVER_MAX := 6                  ## Fever stacks at most this many times
+const ECHO_MULT := 1.5
+const ENCH_CROWD_STEP := 1.1
+const ROYAL_MULT := 1.5
+const INFINITY_STEP := 1.15
+const CHARM_MULT := 3.0
+const CHARM_STRAIGHT := 10.0
+
+
+## How likely a rarity of enchant is on `night` (rare and legendary grow more common late).
+static func enchant_weight(rarity: String, night: int) -> float:
+	match rarity:
+		"rare":
+			return 2.0 + 0.5 * night
+		"legendary":
+			return 0.25 + 0.2 * night
+	return 6.0
+
+
 const SEVENS := [7, 17, 27]
 const SEVEN_BONUS := 15.0
 const NUMBER_MULT := 3.0
@@ -226,8 +285,8 @@ const RABBIT_SHARE := 0.5
 const KISS_MULT := 1.25
 const KISS_FIRST := 1.5
 const SEAM_SHARE := 0.5
-const BALLMAKER_BALLS := 1
-const BALLMAKER_ENGRAVINGS := 2
+const BALLMAKER_BALLS := 3            ## balls on the Ballmaker's counter (some arrive enchanted)
+const BALLMAKER_ENGRAVINGS := 0       ## (enchants come on the balls now)
 const JUGGLE_SHARE := 0.5               ## The Juggler: extra pockets score half
 const COLLECTOR_TAKES := 2              ## The Collector holds your best balls as a deposit
 

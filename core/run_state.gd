@@ -426,14 +426,19 @@ func _vendor_stock(v: String) -> Array:
 				var bi: int = pool.find(bk)
 				pool.remove_at(bi)
 				wts.remove_at(bi)
-				out.append({"type": "ball", "id": bk, "icon": "ball:" + bk, "price": Content.BALLS[bk].price})
-			var engs: Array = brng.shuffle(Content.ENGRAVINGS.keys())
-			for i in range(mini(Content.BALLMAKER_ENGRAVINGS, engs.size())):
-				var e: String = engs[i]
-				var item := {"type": "engraving", "id": e, "icon": "eng:" + e, "price": Content.ENGRAVINGS[e].price}
-				if e == "number":
-					item.num = brng.range_i(1, felt.board.numbers)
-				out.append(item)
+				var bitem := {"type": "ball", "id": bk, "icon": "ball:" + bk, "price": Content.BALLS[bk].price}
+				# Now and then a ball comes enchanted: more often, and rarer enchants, later on.
+				var chance: float = minf(Content.ENCHANT_CHANCE_MAX, Content.ENCHANT_CHANCE + Content.ENCHANT_CHANCE_STEP * night)
+				if brng.chance(chance):
+					var ek: Array = Content.ENCHANTS.keys()
+					var ew: Array = ek.map(func(e): return Content.enchant_weight(Content.ENCHANTS[e].rarity, night))
+					var e: String = brng.pick_weighted(ek, ew)
+					bitem.eng = e
+					bitem.icon = "ball:%s:%s" % [bk, e]
+					bitem.price += Content.ENCHANT_PRICE[Content.ENCHANTS[e].rarity]
+					if e == "number":
+						bitem.num = brng.range_i(1, felt.board.numbers)
+				out.append(bitem)
 		"fence":
 			for i in range(2):
 				var k: String = _shop_chip()
@@ -566,7 +571,7 @@ func item_name(item: Dictionary) -> String:
 		"upgrade":
 			return Content.UPGRADES[item.id].name
 		"ball":
-			return Content.BALLS[item.id].name
+			return Balls.ball_name({"kind": item.id, "eng": item.get("eng", ""), "num": item.get("num", -1)})
 		"engraving":
 			return Balls.engraving_name(item.id, int(item.get("num", -1)))
 	return Content.HOUSE_RULES[item.id].name
@@ -584,7 +589,7 @@ func item_desc(item: Dictionary) -> String:
 		"upgrade":
 			return Content.UPGRADES[item.id].desc
 		"ball":
-			return Content.BALLS[item.id].desc
+			return Balls.ball_desc({"kind": item.id, "eng": item.get("eng", ""), "num": item.get("num", -1)})
 		"engraving":
 			if item.id == "number":
 				return "Cut into a ball: landing on %d, Take x3." % int(item.get("num", -1))
@@ -673,7 +678,7 @@ func buy(i: int) -> bool:
 		"voucher":
 			vouchers.append(item.id)
 		"ball", "engraving":
-			shop.pending_ball = {"type": item.type, "id": item.id, "num": int(item.get("num", -1))}
+			shop.pending_ball = {"type": item.type, "id": item.id, "num": int(item.get("num", -1)), "eng": str(item.get("eng", ""))}
 	changed.emit()
 	return true
 
@@ -697,11 +702,14 @@ func apply_ball(slot: int) -> bool:
 		return false
 	if pb.type == "ball":
 		var nb := Balls.make(pb.id)
+		if str(pb.get("eng", "")) != "":
+			nb.eng = pb.eng
+			nb.num = int(pb.get("num", -1))
 		if slot == balls.size():
 			balls.append(nb)
-			note("Bag: %s joins the bag" % Content.BALLS[pb.id].name)
+			note("Bag: %s joins the bag" % Balls.ball_name(nb))
 		else:
-			note("Bag: %s replaces %s" % [Content.BALLS[pb.id].name, Balls.ball_name(balls[slot])])
+			note("Bag: %s replaces %s" % [Balls.ball_name(nb), Balls.ball_name(balls[slot])])
 			balls[slot] = nb
 	else:
 		balls[slot].eng = pb.id
