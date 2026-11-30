@@ -1489,6 +1489,8 @@ func _on_spin() -> void:
 	main.fx.beam(main.fx.local(wheel_view.pocket_global(pocket)), main.fx.local(felt_view.key_global(Board.straight_key(pocket))))
 	var ctx := {"before": run.table.take, "target": run.table.target, "spins_before": run.table.spins_left,
 		"stakes": run.felt.bet_stakes(), "layout": run.felt.chips.filter(func(c): return c.is_bet()).map(func(c): return [c.bet, c.value])}
+	felt_view.held_bets = run.felt.bet_chips().map(func(c): return c.copy())   # they stay in view through the count
+	felt_view.win_glow = {}
 	var res: Dictionary = run.spin(pocket, pocket2)
 	# A multi ball: extra balls split off on the wheel; every pocket it lit rings on the felt.
 	var lit: Array = res.get("lit", [])
@@ -1510,6 +1512,13 @@ func _on_spin() -> void:
 	last_pocket = pocket
 	last_pocket2 = pocket2
 	await count.play(res, ctx)
+	# The winning bets go home to your stack now the count is done.
+	for hc in felt_view.held_bets:
+		_chips_home(hc.bet)
+	felt_view.held_bets = []
+	for gk in felt_view.win_glow.keys():   # the winning spot glows on a few seconds, then fades
+		felt_view.win_glow[gk] = 4.0
+	felt_view.queue_redraw()
 	_log(res)
 	# The result stays over the tray a moment, then the tray comes back; a long list stays up
 	# until you're done reading it (tap it, or bet).

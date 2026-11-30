@@ -44,6 +44,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var pkey := Board.straight_key(res.pocket)
 	var pocket_pos: Vector2 = fx.local(felt_view.key_global(pkey))
 	felt_view.flash(pkey, 1.4)
+	felt_view.glow_win(pkey, 600.0)   # held through the count; it fades once the count is done
 	var straight_hit: bool = res.events.any(func(e): return e.kind == "win" and e.label == "straight")
 	if B.is_zero(res.pocket):
 		fx.banner("ZERO!", P.GOOD, 1.0, 112)
@@ -55,6 +56,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	if res.has("pocket2"):   # Twin Ball: the gold ball's pocket too
 		var k2 := Board.straight_key(res.pocket2)
 		felt_view.flash(k2, 1.4)
+		felt_view.glow_win(k2, 600.0)
 		var p2: Vector2 = fx.local(felt_view.key_global(k2))
 		if res.pocket2 == res.pocket:
 			fx.banner("TWIN!", P.GOLD, 1.3, 112, 24)
@@ -231,6 +233,13 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		Sfx.play("jackpot" if mult_total >= 10.0 else "sting")
 		await _wait(0.35)
 	# The magic rake sweeps the losing chips off towards the wheel.
+	# The losers go now (the rake takes them); the winners stay on the felt till the count ends.
+	var lost_keys := {}
+	for e in events:
+		if e.kind == "loss" and e.key != "":
+			lost_keys[e.key] = true
+	felt_view.held_bets = felt_view.held_bets.filter(func(c): return not lost_keys.has(c.bet))
+	felt_view.queue_redraw()
 	if not raked.is_empty():
 		t.last_rake = raked.size()
 		fx.rake(raked, fx.local(t.wheel_view.global_position + t.wheel_view.size / 2.0))
