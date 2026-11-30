@@ -126,6 +126,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				felt_view.pop(key)
 				felt_view.float_text(key, "+" + P.num(e.amount), P.GOLD)
 				fx.burst(at, 6 + mini(20, int(minf(e.amount, 1e6) / 4.0)), [P.GOLD, P.CREAM])
+				fx.coin_spill(at, clampf(log(1.0 + e.amount) / log(10.0), 0.0, 8.0))   # gold tumbles out of the spot
 				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(minf(e.amount, 1e6) / 6.0)))
 				fx.chip_drop(at, 1 + int(minf(e.amount, 48.0) / 6.0), P.GOLD)   # the payout lands on the square
 				t.hits += 1
@@ -152,6 +153,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				felt_view.flash(key, 0.4)
 				felt_view.float_text(key, "+%s" % t._fmt(e.amount), P.CYAN)
 				fx.burst(at, 8, [P.CYAN, P.CREAM])
+				fx.glint(at, 8, P.CYAN.lightened(0.4))
 				fx.fly(at, meter_at, P.CYAN, 2)
 				t.hits += 1
 				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(bparts[0][2]), "icon": who[0]})
@@ -410,6 +412,7 @@ func _mod_row(pt: Array, at: Vector2) -> void:
 	var neg: bool = pt[2] < 0.0
 	t.score_rows.append({"kind": "mod", "text": "%s  %s" % [str(pt[0]).to_upper(), pt[1]], "amount": ("-" if neg else "+") + t._fmt(absf(pt[2])), "icon": pt[3], "sub": true, "neg": neg})
 	t.main.fx.burst(at, 4, [P.VIOLET if not neg else P.DANGER, P.CREAM], 70.0)
+	t.main.fx.glint(at, 5, (P.VIOLET if not neg else P.DANGER).lightened(0.5), 6.0)   # the chip shimmers as its modifier lands
 	Sfx.play("mult", 1.2 + 0.05 * mini(8, t.score_rows.size() % 9))
 
 

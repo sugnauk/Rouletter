@@ -62,6 +62,8 @@ func _process(delta: float) -> void:
 		_run_plan(_coach_plan())
 		return
 	if perf:
+		if _storm:
+			_storm_tick(delta)
 		if _measure:
 			_frames.append(delta)
 			_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
@@ -175,12 +177,15 @@ func _process(delta: float) -> void:
 			main.run.shop.free_rerolls = 0
 			var keep_vendors: Array = main.run.shop.vendors
 			main.run.shop.vendors = ["cashier"]   # the rotating merchant may take chips or Take, not cash
+			var keep_stock: Array = main.run.shop.stock
+			main.run.shop.stock = main.run.shop.stock.filter(func(it): return it.vendor == "cashier")
 			sh.refresh()
 			var lit: bool = sh.nb.marquee
 			main.run.cash = 99
 			sh.refresh()
 			print("NEXT LIT: ", "OK" if lit and not sh.nb.marquee else "FAIL lit=%s rich=%s" % [lit, sh.nb.marquee])
 			main.run.shop.vendors = keep_vendors
+			main.run.shop.stock = keep_stock
 			main.run.shop.routes = keep_routes
 			main.run.shop.event = keep_event
 			main.run.cash = keep
@@ -967,11 +972,36 @@ func _perf_plan() -> Array:
 		[12.0, func():
 			report.call("after 6 bets")
 			shot("perf_table")
+			main.fx.quality = 1.0   # measure the full budget
+			_storm = true],
+		[16.0, func():
+			shot("perf_storm")
+			print("PERF storm particles alive: %d (quality %.2f)" % [main.fx.part_count(), main.fx.quality])
+			report.call("particle storm")
+			_storm = false
 			get_tree().quit()],
 	]
 
 
-## Phone UX: a busy portrait Cage (bottom bar, scroll arrows) and the number-hold line picker.
+## A jackpot that never stops: coin rain, bursts and flying chips every quarter second (perf).
+var _storm := false
+var _storm_t := 0.0
+
+
+func _storm_tick(delta: float) -> void:
+	_storm_t -= delta
+	if _storm_t > 0.0:
+		return
+	_storm_t = 0.25
+	var fx = main.fx
+	fx.coin_rain(60)
+	for i in range(10):
+		var at := Vector2(randf() * P.W, randf() * P.H * 0.7)
+		fx.burst(at, 30, [P.GOLD, P.CREAM, P.CYAN])
+		fx.fly(at, Vector2(P.W / 2.0, 20), P.GOLD, 4)
+		fx.chip_drop(at, 4, P.GOLD)
+
+
 ## The newer screens, one stop each, with room between stops for the frame to land.
 ## `-- features upright` runs it in the portrait layout.
 func _features_plan() -> Array:
@@ -1067,6 +1097,7 @@ func _features_plan() -> Array:
 	]
 
 
+## Phone UX: a busy portrait Cage (bottom bar, scroll arrows) and the number-hold line picker.
 func _phoneux_plan() -> Array:
 	return [
 		[0.6, func():

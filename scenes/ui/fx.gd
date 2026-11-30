@@ -6,7 +6,20 @@ const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 
-var parts: Array = []     ## {p, v, col, life, max, size}
+## Particles live in packed arrays, updated in place (swap-remove, no per-frame allocation) and
+## drawn in one batch through a MultiMesh: thousands cost about what a few hundred used to.
+var _pp := PackedVector2Array()      ## position
+var _pv := PackedVector2Array()      ## velocity
+var _pl := PackedFloat32Array()      ## life left (s)
+var _ps := PackedFloat32Array()      ## size (px)
+var _pg := PackedFloat32Array()      ## gravity scale (1 falls, 0 floats: glints and trails)
+var _pc := PackedColorArray()
+var _parts_mm: MultiMeshInstance2D   ## square particles
+var _chips_mm: MultiMeshInstance2D   ## flying / dropping chips, one textured quad each
+var _chip_xf := PackedFloat32Array() ## this frame's chips: [x, y, r, (colour)] gathered in _process
+var _chip_cols := PackedColorArray()
+var _buf := PackedFloat32Array()
+var quality := 1.0                   ## particle count scale (Options > Particles; phones default lower)
 var banners: Array = []   ## {text, col, t, dur, y, size}
 var stamps: Array = []    ## {text, col, t, dur}
 var flyers: Array = []    ## {from, to, mid, col, t, dur, size} chips arcing into a target
@@ -30,27 +43,108 @@ var corner_text := "Fingers crossed."
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_parts_mm = _batch(_square_mesh(), null)
+	_chips_mm = _batch(_square_mesh(), _chip_texture())
 
 
-## Particle budget: phones running the web build stay smooth through coin rain and jackpots.
-const MAX_PARTS := 360
-const MAX_FLYERS := 60
+## A MultiMesh layer behind this node's own drawing (banners and text stay on top).
+func _batch(mesh: Mesh, tex: Texture2D) -> MultiMeshInstance2D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_2D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = MAX_PARTS
+	mm.visible_instance_count = 0
+	var mi := MultiMeshInstance2D.new()
+	mi.multimesh = mm
+	mi.texture = tex
+	mi.show_behind_parent = true
+	add_child(mi)
+	return mi
+
+
+static func _square_mesh() -> Mesh:
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	return q
+
+
+## A tiny casino chip (9x9): rim, face and a light centre, tinted per chip.
+static func _chip_texture() -> Texture2D:
+	var img := Image.create(9, 9, false, Image.FORMAT_RGBA8)
+	for y in range(9):
+		for x in range(9):
+			var d := Vector2(x - 4, y - 4).length()
+			if d <= 4.3:
+				var v: float = 0.55 if d > 3.2 else (1.0 if d > 1.6 else 1.25)
+				if d > 3.2 and (x + y) % 3 == 0:
+					v = 1.25   # the edge spots of a real chip
+				img.set_pixel(x, y, Color(minf(v, 1.0), minf(v, 1.0), minf(v, 1.0), 1.0) if v <= 1.0 else Color(1, 1, 1, 1))
+	return ImageTexture.create_from_image(img)
+
+
+## Particle budget, scaled by `quality`. Phones running the web build stay smooth through coin
+## rain and jackpots (the batched draw is what lets this be four times the old 360).
+const MAX_PARTS := 1500
+const MAX_FLYERS := 200
+
+
+func _room(n: int) -> int:
+	return clampi(int(ceil(n * quality)), 0, maxi(0, int(MAX_PARTS * clampf(quality, 0.3, 1.0)) - _pp.size()))
+
+
+func _spawn(p: Vector2, v: Vector2, col: Color, life: float, size: float, grav: float = 1.0) -> void:
+	_pp.append(p)
+	_pv.append(v)
+	_pl.append(life)
+	_ps.append(size)
+	_pg.append(grav)
+	_pc.append(col)
+
+
+func part_count() -> int:
+	return _pp.size()
 
 
 func burst(pos: Vector2, n: int, cols: Array = [P.GOLD, P.CREAM], speed: float = 110.0) -> void:
-	n = mini(n, MAX_PARTS - parts.size())
+	n = _room(n)
 	for i in range(n):
 		var a := randf() * TAU
 		var sp := randf_range(0.35, 1.0) * speed
-		parts.append({"p": pos, "v": Vector2(cos(a), sin(a) - 0.9) * sp, "col": cols[i % cols.size()],
-			"life": randf_range(0.6, 1.1), "max": 1.1, "size": 2 if randf() < 0.7 else 3})
+		_spawn(pos, Vector2(cos(a), sin(a) - 0.9) * sp, cols[i % cols.size()], randf_range(0.6, 1.1), 2.0 if randf() < 0.7 else 3.0)
 
 
 func coin_rain(n: int) -> void:
-	n = mini(n, MAX_PARTS - parts.size())
+	n = _room(n)
 	for i in range(n):
-		parts.append({"p": Vector2(randf() * P.W, randf_range(-60, -4)), "v": Vector2(randf_range(-15, 15), randf_range(40, 120)),
-			"col": [P.GOLD, P.GOLD.lightened(0.3), P.CREAM][i % 3], "life": 2.4, "max": 2.4, "size": 3})
+		_spawn(Vector2(randf() * P.W, randf_range(-60, -4)), Vector2(randf_range(-15, 15), randf_range(40, 120)),
+			[P.GOLD, P.GOLD.lightened(0.3), P.CREAM][i % 3], 2.4, 3.0)
+
+
+## Glints: bright specks that float up and twinkle out (a chip scoring, a win landing).
+func glint(pos: Vector2, n: int, col: Color = Color(1, 0.97, 0.8), spread: float = 10.0) -> void:
+	n = _room(n)
+	for i in range(n):
+		_spawn(pos + Vector2(randf_range(-spread, spread), randf_range(-spread, spread) * 0.6), Vector2(randf_range(-8, 8), randf_range(-38, -12)),
+			col if i % 3 != 0 else Color(1, 1, 1), randf_range(0.35, 0.7), 1.0 if randf() < 0.6 else 2.0, 0.0)
+
+
+## A coin spill: a fountain of gold that tumbles out of a winning spot, bigger for bigger wins.
+func coin_spill(pos: Vector2, power: float) -> void:
+	var n: int = _room(int(12 + 10 * power))
+	for i in range(n):
+		var a: float = randf_range(-PI * 0.85, -PI * 0.15)
+		var sp: float = randf_range(60.0, 110.0 + 25.0 * power)
+		_spawn(pos, Vector2(cos(a), sin(a)) * sp, [P.GOLD, P.GOLD.lightened(0.35), Color("#c9952f"), P.CREAM][i % 4], randf_range(0.7, 1.3), 2.0 if i % 3 else 3.0)
+	glint(pos, int(4 + 2 * power), Color(1, 0.95, 0.7), 8.0)
+
+
+## Chips clattering onto a stack: a little ring of chips' worth of sparks thrown sideways.
+func clatter(pos: Vector2, col: Color, n: int = 10) -> void:
+	n = _room(n)
+	for i in range(n):
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		_spawn(pos + Vector2(0, 2), Vector2(side * randf_range(30, 80), randf_range(-70, -30)), col if i % 3 else P.CREAM, randf_range(0.3, 0.55), 2.0)
 
 
 ## style: "" (plain), "wave" (letters ride a wave, shimmering), "legendary" (the works: rainbow
@@ -104,7 +198,7 @@ func beam(from: Vector2, to: Vector2, col: Color = Color(1, 0.92, 0.6), dur: flo
 
 ## Payout chips dropping out of the air onto `to`, landing one on another into a little stack.
 func chip_drop(to: Vector2, n: int, col: Color = P.GOLD) -> void:
-	n = clampi(n, 1, 8)
+	n = mini(clampi(n, 1, 8), MAX_FLYERS - drops.size())
 	for i in range(n):
 		drops.append({"to": to, "col": col, "t": -i * 0.07, "dur": 0.32, "h": i, "n": n})
 
@@ -136,7 +230,7 @@ func edge_pulse(col: Color, a: float = 0.5) -> void:
 
 
 func busy() -> bool:
-	return not parts.is_empty() or not banners.is_empty() or not stamps.is_empty() or not tally.is_empty()
+	return not _pp.is_empty() or not banners.is_empty() or not stamps.is_empty() or not tally.is_empty()
 
 
 ## Someone says a line from the bottom-left corner: their portrait slides in with a speech bubble
@@ -172,11 +266,7 @@ func _process(delta: float) -> void:
 		if quips[0].t >= quips[0].dur:
 			quips.pop_front()
 		queue_redraw()
-	for p in parts:
-		p.v.y += 260.0 * delta
-		p.p += p.v * delta
-		p.life -= delta
-	parts = parts.filter(func(p): return p.life > 0.0 and p.p.y < 380.0)
+	_step_parts(delta)
 	for b in banners:
 		b.t += delta
 		if b.get("style", "") == "legendary" and b.t > 0.15 and randf() < 0.9:
@@ -193,6 +283,9 @@ func _process(delta: float) -> void:
 		if f.t >= f.dur and not f.has("done"):
 			f.done = true
 			burst(f.to, 3, [f.col, P.CREAM], 50.0)
+		elif f.t > 0.0 and randf() < 0.7 * quality:   # a sparkle trail behind each flying chip
+			_spawn(_flyer_pos(f) + Vector2(randf_range(-1, 1), randf_range(-1, 1)), Vector2(randf_range(-6, 6), randf_range(-6, 6)),
+				f.col.lightened(0.4) if randf() < 0.6 else Color(1, 1, 1), randf_range(0.2, 0.4), 1.0, 0.0)
 	flyers = flyers.filter(func(f): return f.t < f.dur)
 	for x in texts:
 		x.t += delta
@@ -222,7 +315,132 @@ func _process(delta: float) -> void:
 			Sfx.play("cash", 1.0 + 0.08 * tally.shown)
 		if tally.t >= tally.dur:
 			tally = {}
-	queue_redraw()
+	_gather_chips()
+	_upload()
+	# Nothing alive: no redraw at all (idle frames cost nothing).
+	if busy_any():
+		queue_redraw()
+	elif _was_busy:
+		queue_redraw()   # one last frame to clear what was drawn
+	_was_busy = busy_any()
+
+
+var _was_busy := true
+
+
+func busy_any() -> bool:
+	return not (banners.is_empty() and stamps.is_empty() and flyers.is_empty() and texts.is_empty() and tally.is_empty()
+		and toasts.is_empty() and quips.is_empty() and beams.is_empty() and drops.is_empty() and rakes.is_empty()
+		and rings.is_empty() and rolls.is_empty()) or flash_a > 0.0 or edge_a > 0.0 or corner_k > 0.01
+
+
+## Move every particle and drop the dead ones (swap with the last: order doesn't matter).
+func _step_parts(delta: float) -> void:
+	var i := 0
+	var n := _pp.size()
+	var g: float = 260.0 * delta
+	while i < n:
+		var life: float = _pl[i] - delta
+		var v: Vector2 = _pv[i]
+		v.y += g * _pg[i]
+		var p: Vector2 = _pp[i] + v * delta
+		if life <= 0.0 or p.y > 380.0 * P.H / 360.0:
+			n -= 1
+			_pp[i] = _pp[n]
+			_pv[i] = _pv[n]
+			_pl[i] = _pl[n]
+			_ps[i] = _ps[n]
+			_pg[i] = _pg[n]
+			_pc[i] = _pc[n]
+			continue
+		_pl[i] = life
+		_pv[i] = v
+		_pp[i] = p
+		i += 1
+	if n != _pp.size():
+		_pp.resize(n)
+		_pv.resize(n)
+		_pl.resize(n)
+		_ps.resize(n)
+		_pg.resize(n)
+		_pc.resize(n)
+
+
+## Fill the two MultiMesh buffers in one go each (Transform2D as 8 floats, then the colour).
+func _upload() -> void:
+	var n := _pp.size()
+	var mm: MultiMesh = _parts_mm.multimesh
+	mm.visible_instance_count = n
+	if n > 0:
+		if _buf.size() != MAX_PARTS * 12:
+			_buf.resize(MAX_PARTS * 12)
+		var buf := _buf
+		var k := 0
+		for i in range(n):
+			var s: float = _ps[i]
+			var p: Vector2 = _pp[i].round()
+			var c: Color = _pc[i]
+			buf[k] = s
+			buf[k + 3] = p.x + s * 0.5
+			buf[k + 5] = s
+			buf[k + 7] = p.y + s * 0.5
+			buf[k + 8] = c.r
+			buf[k + 9] = c.g
+			buf[k + 10] = c.b
+			buf[k + 11] = c.a * clampf(_pl[i] / 0.4, 0.0, 1.0)
+			k += 12
+		_buf = buf
+		mm.buffer = buf
+	var cn: int = _chip_cols.size()
+	var cm: MultiMesh = _chips_mm.multimesh
+	cm.visible_instance_count = cn
+	if cn > 0:
+		var cb := PackedFloat32Array()
+		cb.resize(MAX_PARTS * 12)
+		for i in range(cn):
+			var k2 := i * 12
+			var r: float = _chip_xf[i * 3 + 2] * 2.0 + 1.0
+			var c2: Color = _chip_cols[i]
+			cb[k2] = r
+			cb[k2 + 3] = round(_chip_xf[i * 3])
+			cb[k2 + 5] = r
+			cb[k2 + 7] = round(_chip_xf[i * 3 + 1])
+			cb[k2 + 8] = c2.r
+			cb[k2 + 9] = c2.g
+			cb[k2 + 10] = c2.b
+			cb[k2 + 11] = c2.a
+		cm.buffer = cb
+
+
+## Where every flying, dropping and raked chip is this frame, for the chip batch.
+func _gather_chips() -> void:
+	_chip_xf = PackedFloat32Array()
+	_chip_cols = PackedColorArray()
+	for d in drops:
+		if d.t < 0.0:
+			continue
+		var k: float = clampf(d.t / d.dur, 0.0, 1.0)
+		var land: Vector2 = d.to - Vector2(0, d.h * 2)
+		_add_chip(land - Vector2(0, 70.0 * (1.0 - k * k)) if d.t <= d.dur else land, 3.0, d.col)
+	for f in flyers:
+		if f.t < 0.0:
+			continue
+		_add_chip(_flyer_pos(f), 3.0, f.col)
+
+
+func _add_chip(p: Vector2, r: float, col: Color) -> void:
+	if _chip_cols.size() >= MAX_PARTS:
+		return
+	_chip_xf.append(p.x)
+	_chip_xf.append(p.y)
+	_chip_xf.append(r)
+	_chip_cols.append(col)
+
+
+func _flyer_pos(f: Dictionary) -> Vector2:
+	var k: float = clampf(f.t / f.dur, 0.0, 1.0)
+	k = k * k
+	return f.from.lerp(f.mid, k).lerp(f.mid.lerp(f.to, k), k)
 
 
 func _draw() -> void:
@@ -240,15 +458,7 @@ func _draw() -> void:
 		var d: Vector2 = (b.to - b.from).normalized().orthogonal()
 		draw_colored_polygon(PackedVector2Array([b.from + d * 2.0, b.from - d * 2.0, b.to - d * 14.0, b.to + d * 14.0]), Color(b.col, a))
 		draw_circle(b.to, 12.0, Color(b.col, a * 0.7), true, -1.0, false)
-	for d in drops:
-		if d.t < 0.0:
-			continue
-		var k: float = clampf(d.t / d.dur, 0.0, 1.0)
-		var land: Vector2 = d.to - Vector2(0, d.h * 2)
-		var p: Vector2 = land - Vector2(0, 70.0 * (1.0 - k * k))
-		if d.t > d.dur:
-			p = land
-		_chip_dot(p, 3.0, d.col)
+	# (Particles, flying chips and dropping chips draw in the MultiMesh batches behind this.)
 	for r in rakes:
 		_draw_rake(r)
 	for g in rings:
@@ -263,16 +473,6 @@ func _draw() -> void:
 		var p: Vector2 = r.from.lerp(r.to, e) - Vector2(0, absf(sin(k * PI * 3.0)) * 10.0 * (1.0 - k))
 		draw_circle(p + Vector2(1, 2), 4.0, Color(0, 0, 0, 0.35), true, -1.0, false)
 		Art.ball(self, p, 4.0, r.kind)
-	for f in flyers:
-		if f.t < 0.0:
-			continue
-		var k: float = clampf(f.t / f.dur, 0.0, 1.0)
-		k = k * k
-		var p: Vector2 = f.from.lerp(f.mid, k).lerp(f.mid.lerp(f.to, k), k)
-		_chip_dot(p, 3.0, f.col)
-	for p in parts:
-		var a: float = clampf(p.life / 0.4, 0.0, 1.0)
-		draw_rect(Rect2(p.p.round(), Vector2(p.size, p.size)), Color(p.col, a))
 	var font := P.title_font()
 	for b in banners:
 		if b.get("style", "") != "":

@@ -938,6 +938,8 @@ func _place_selected(key: String) -> void:
 		selected_item = 0 if not run.inventory.is_empty() else -1
 		felt_view.pop(key)
 		main.fx.burst(main.fx.local(felt_view.key_global(key)), 8 if not twin else 20, [P.GOLD, P.CREAM] if not twin else [P.GOOD, P.GOLD, P.CREAM], 60.0)
+		main.fx.clatter(main.fx.local(felt_view.key_global(key)), P.GOLD if not twin else P.GOOD, 10 if not twin else 18)
+		main.fx.glint(main.fx.local(felt_view.key_global(key)), 6 if not twin else 12)
 		if twin:
 			main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), "LEVEL UP!", P.GOOD)
 		Sfx.play("stack" if twin else "chip_place")

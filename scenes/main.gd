@@ -106,6 +106,7 @@ func _ready() -> void:
 	payoff.setup(self)
 	fx = FxLayer.new()
 	frame.add_child(fx)
+	apply_particles()
 	card = InfoCard.new()
 	frame.add_child(card)
 	dialogue = DialogueBox.new()
@@ -903,8 +904,19 @@ func apply_styles() -> void:
 	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})
 
 
+## The particle budget (Options > Particles): AUTO is MEDIUM on phones and the web.
+func apply_particles() -> void:
+	if fx == null or profile == null:
+		return
+	var q: int = int(profile.settings.get("particles", -1))
+	if q < 0:
+		q = 1 if OS.has_feature("web") or DisplayServer.is_touchscreen_available() else 2
+	fx.quality = [0.35, 0.65, 1.0][clampi(q, 0, 2)]
+
+
 func set_option(key: String, value) -> void:
 	profile.settings[key] = value
+	apply_particles()
 	if key == "tutorial" and bool(value):   # back on: every lesson plays again
 		profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 	if key == "text_size":
