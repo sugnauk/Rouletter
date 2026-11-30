@@ -17,7 +17,7 @@ const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights
 ## for a while. The towering numbers (quadrillions by night 14, e-notation by 17 or 18) are what
 ## a perfect build's spins reach, not what the tables ask.
 const FIRST_TARGET := 8.0
-const NIGHT_TARGETS := [8.0, 25.0, 70.0, 200.0, 700.0, 2500.0, 10000.0, 30000.0, 80000.0, 200000.0]
+const NIGHT_TARGETS := [8.0, 25.0, 90.0, 400.0, 1200.0, 3500.0, 10000.0, 28000.0, 75000.0, 200000.0]
 ## Building up pays off: levels compound, a crowded square lifts every chip on it, and a
 ## crowded neighbourhood lifts the chips in it. These are what carry a build up the wall.
 ## Each kicks in once you've committed: levels compound past level 3, a stack counts from three
