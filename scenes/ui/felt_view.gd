@@ -799,4 +799,14 @@ func describe(k: String) -> String:
 			(" (%d stacked)" % c.copies) if c.copies > 1 else ""]
 	if not Board.is_straight(k) and not B.is_line_bet(k) and not run.can_bet_on(k):
 		s += "  (closed)"
+	if CALL_BETS.has(k):
+		s += "  -  " + CALL_BETS[k] % b.numbers.size()
 	return s
+
+
+## Call bets cover slices of the wheel, not of the felt: what each one is, in plain words.
+const CALL_BETS := {
+	"VOI": "Voisins du Zero: the %d numbers around 0 on the wheel",
+	"TIE": "Tiers du Cylindre: the %d numbers opposite 0 on the wheel",
+	"ORP": "Orphelins: the %d numbers left over between those two",
+}

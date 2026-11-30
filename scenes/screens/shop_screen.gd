@@ -350,7 +350,8 @@ func _on_stock_dropped(i: int, key: String) -> void:
 			selected_item = run.inventory.size() - 1
 			mode = "place"
 			if owned_twin:
-				main.tip("level", true)
+				if not main.lesson("levels"):
+					main.tip("level", true)
 		elif item.type == "rule":
 			main.fx.banner(Content.HOUSE_RULES[item.id].name.to_upper(), P.GOLD, 1.0, 120, 8)
 	refresh()
@@ -563,6 +564,22 @@ func refresh() -> void:
 	_light_next(run)
 	_first_time_tips(run)
 	main.tutorial_prompt.call_deferred()
+	_lessons.call_deferred(run)
+
+
+## Rosa's lessons for the Cage, the first time each turns up.
+func _lessons(run) -> void:
+	if not visible or main.tutorial_on():
+		return
+	if run.paid_off() and main.lesson("paid_off"):
+		return
+	if "ballmaker" in run.shop.get("vendors", []) and main.lesson("ball_bag"):
+		return
+	var cl := func(it): return it.get("type", "") == "chip" and (Content.CHIPS.get(it.id, {}).has("region") or Content.CHIPS.get(it.id, {}).get("trigger", {}).get("per_chip", false))
+	if run.shop.get("stock", []).any(cl) and main.lesson("clusters"):
+		return
+	if run.shop.get("stock", []).any(func(it): return it.get("type", "") == "rule"):
+		main.lesson("house_rules")
 	_update_buy_btn()
 
 
@@ -791,6 +808,22 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	n.custom_minimum_size = Vector2(wide, 0)
+
+
+## Rosa's coach (core/lessons.gd) points at these by name.
+func coach_target(name: String):
+	match name:
+		"counter":
+			return cage_view
+		"rack":
+			return rack
+		"next":
+			return nb
+		"rules":
+			return shop_rules
+		"balls":
+			return cage_view
+	return null
 
 
 ## Lay the vendor windows side by side across the cage area, each sized to its stock.
@@ -1060,7 +1093,8 @@ func _buy(i: int) -> void:
 		main.profile.note_used(item.id)
 		main.tutorial_did("buy")
 		if owned_twin:
-			main.tip("level", true)
+			if not main.lesson("levels"):
+				main.tip("level", true)
 		Sfx.play("buy")
 		Sfx.play("drawer")
 		main.buzz("place")

@@ -29,6 +29,7 @@ func _ready() -> void:
 			driver.set("moments", "moments" in OS.get_cmdline_user_args())
 			driver.set("phoneux", "phoneux" in OS.get_cmdline_user_args())
 			driver.set("perf", "perf" in OS.get_cmdline_user_args())
+			driver.set("coach", "coach" in OS.get_cmdline_user_args())
 			add_child(driver)
 	profile.load_from()
 

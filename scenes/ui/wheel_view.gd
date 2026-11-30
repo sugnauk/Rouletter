@@ -19,6 +19,7 @@ var ball_radius_k: float = 0.95   ## ball radius as a fraction of the outer rim
 var weights: Dictionary = {}      ## Crooked Wheel: pocket -> width (wider wedges)
 var arc: Array = []               ## Carousel: pockets in the hot arc (gold rim)...
 var next_arc: Array = []          ## ...and where it goes after this spin (faint)
+var highlight: Array = []         ## pockets lit in cyan (a hovered call bet's slice of the wheel)
 var twin := false                 ## Twin Ball: a second ball
 var result2: int = -99
 var ball2_angle: float = PI / 2.0
@@ -230,6 +231,8 @@ func _draw() -> void:
 			_wedge(c, r * 0.93, r * 1.0, a0, a0 + seg, Color(P.GOLD, glow))
 		elif p in next_arc:
 			_wedge(c, r * 0.95, r * 0.99, a0, a0 + seg, Color(P.GOLD, 0.3))
+		if p in highlight:
+			_wedge(c, r * 0.56, r * 1.0, a0, a0 + seg, Color(P.CYAN, 0.35))
 		if _w(p) > 1.0:   # a crooked pocket: a gold band across its wide wedge
 			_wedge(c, r * 0.56, r * 0.61, a0, a0 + seg, P.GOLD)
 	# Frets between pockets.

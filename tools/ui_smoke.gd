@@ -18,6 +18,8 @@ var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
 var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
 var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
+var _lessons_done := false
+var coach := false      ## `-- coach`: Rosa's coach and the call-bet lesson
 var perf := false       ## `-- perf`: frame times on a crowded late-game table
 var _frames: Array = []
 var _measure := false
@@ -29,6 +31,10 @@ func _process(delta: float) -> void:
 	if main == null:
 		main = get_tree().current_scene
 		return
+	if not _lessons_done and main.get("profile") != null:
+		_lessons_done = true
+		if not coach:
+			_lessons_seen()   # Rosa's lessons would stop the scripted tours (the coach plan shows them)
 	var run = main.run
 	if portrait:
 		_run_plan(_portrait_plan())
@@ -48,6 +54,9 @@ func _process(delta: float) -> void:
 	if phoneux:
 		_run_plan(_phoneux_plan())
 		return
+	if coach:
+		_run_plan(_coach_plan())
+		return
 	if perf:
 		if _measure:
 			_frames.append(delta)
@@ -58,6 +67,7 @@ func _process(delta: float) -> void:
 		[0.6, func():
 			if "tutorial_done" not in main.profile.seen_beats:   # the guided run has its own tour below
 				main.profile.seen_beats.append("tutorial_done")
+			_lessons_seen()   # Rosa's lessons would stop the tour's clicks (the coach plan shows them)
 			shot("01_title")
 			_check_motion()
 			_check_footer()
@@ -326,9 +336,9 @@ func _process(delta: float) -> void:
 		[34, func(): main.show_screen("pawn")],
 		[34.3, func(): shot("10_pawn")],
 		[34.5, func():
-			main.screens.casebook.tab = "story"
+			main.screens.casebook.tab = "faces"
 			main.show_screen("casebook")],
-		[34.7, func(): shot("10b_casebook_story")],
+		[34.7, func(): shot("10b_casebook_faces")],
 		[34.8, func(): main.show_screen("options")],
 		[35, func(): shot("10c_options")],
 		[35.2, func():
@@ -840,6 +850,63 @@ func _check_motion() -> void:
 
 ## A crowded late-game table: ~70 chips on the felt; prints frame times while idle, hovering
 ## and placing.
+## Mark every lesson seen, so Rosa's coach doesn't interrupt a scripted tour.
+func _lessons_seen() -> void:
+	for id in preload("res://core/lessons.gd").LESSONS:
+		var lid: String = "lesson_" + id
+		if lid not in main.profile.seen_beats:
+			main.profile.seen_beats.append(lid)
+
+
+## Rosa's coach: the guided first table with a spotlight, then the call-bet lesson.
+func _coach_plan() -> Array:
+	return [
+		[0.6, func():
+			while "tutorial_done" in main.profile.seen_beats:
+				main.profile.seen_beats.erase("tutorial_done")
+			main.profile.seen_beats = main.profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
+			main.profile.settings["tutorial"] = true
+			main.start_run("european")],
+		[2.2, func():
+			for i in range(3):
+				main.dialogue.advance()],
+		[2.8, func(): shot("c1_coach_hud")],
+		[2.9, func():
+			for i in range(6):
+				main.dialogue.advance()],
+		[3.5, func(): shot("c2_coach_rack")],
+		[3.6, func():
+			_close_dialogue()
+			main.end_tutorial()
+			main.run.unlocked.append("call_bets")
+			main.screens.table.refresh()
+			main.screens.table.overlays.first_time_tips(main.run)],
+		[4.4, func(): shot("c3_lesson_first")],
+		[4.5, func():
+			_close_dialogue()
+			main.lesson("call_bets")
+			for i in range(3):
+				main.dialogue.advance()],
+		[5.2, func(): shot("c4_call_bets")],
+		[5.3, func():
+			_close_dialogue()
+			main.screens.table.felt_view.hover_key = "TIE"
+			main.screens.table._on_hover("TIE")],
+		[5.8, func():
+			shot("c5_tiers_hover")
+			main.quip("The Sweeper", Content.ENFORCERS.sweeper.intro)],
+		[6.4, func():
+			shot("c6_quip")
+			main.profile.seen_beats.append("met_sweeper")
+			main.profile.seen_beats.append("met_cashier")
+			main.screens.casebook.tab = "faces"
+			main.show_screen("casebook")],
+		[7.0, func():
+			shot("c7_faces")
+			get_tree().quit()],
+	]
+
+
 func _perf_plan() -> Array:
 	var report := func(label: String):
 		_frames.sort()

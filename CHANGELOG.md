@@ -3,6 +3,34 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.25
+- **No more story scenes.** The intro, the between-run scenes and the night interludes are gone: like Balatro, the game's personality now lives in quick lines, not text boxes you have to click through.
+  - **Quips:** a character's portrait slides into the corner with a speech bubble for a few seconds and slides out. Play never stops for it (tap it to dismiss).
+  - **Enforcers** say their line as their table starts and when you beat them.
+  - **Cage vendors** greet you the first time their window opens, and chat now and then after.
+  - **Rosa** chimes in on big moments: paying off the marker, a million-Take spin. She still coaches you through the game.
+  - The "END OF ACT I / II" cards still mark your first win of each act.
+- **Casebook: the Story tab is now Faces**, a gallery of everyone at the Gilded Ace: Rosa, the Cage vendors and every Enforcer. Faces you've met show their portrait, who they are and their line; the rest stay in shadow until you meet them.
+- **Fixed the dark bands along the edges on iPhone.** The room behind the game drew a stepped vignette along the window's edges that read as hard borders on a phone; it's now a soft radial shade on wide screens and gone on upright phones. The CRT filter's own vignette is gentler too.
+
+## 0.1.24
+- **Rosa coaches you through the game, Balatro-style.** When she explains something, the room dims except for the thing she's talking about, with a gold frame and an arrow pointing at it; tap to move on. While she's waiting for you to do something, a pulsing frame and a bobbing arrow sit on what to touch.
+  - **The guided first table and Cage** now point at everything as she explains it: your Take and the payment, your balls, the felt and its odds, your rack, the bet sizes, RED, the pay-off chance, SPIN, the Cage counter and NEXT TABLE.
+  - **Lessons the first time you meet each part:** free chips, Enforcers, side jobs and conditions, House Rules, levels and stacking, area and cluster chips, the Ball Bag, call bets, and paying off the marker. Each plays once and replaces the older one-line tip it covered.
+  - **Options > Tutorial:** turn it off, or back on to replay every lesson. SKIP TUTORIAL in any lesson turns them all off.
+- **Call bets explained.** Hover or hold Voisins, Tiers or Orphelins: their numbers light up on the felt and their slice lights up on the wheel, and the description says what they are ("Voisins du Zero: the 17 numbers around 0 on the wheel"; Tiers: the 12 opposite 0; Orphelins: the 8 left over). Rosa walks you through them the first time you have them.
+- **Casebook > How to play** gains Call bets, Clusters and areas, and Paying off and playing on, and Chips and levels is updated for linear levels.
+- (Testing tool) A `coach` smoke run screenshots the coach and the call-bet lesson.
+
+## 0.1.23
+- **Second balance pass from the sim** (full numbers in `docs/rarity_ranking.md`):
+  - The v0.1.21 nerfs landed: Block Party now adds about +33% to a late build (was +473%), Crescendo +64% (was +185%), in line with the other legendaries.
+  - Ivory Tower measured third-strongest: now **legendary**. True Colours and Sweet Spot measured mid-pack: now **rare**. Big Spender (+15% and about +$11 a table) is now **rare**.
+  - **Hot Hand** is x4 (was x3). **High Rise** works from level 4 (was 5).
+  - **The Zero Wheel asks 15% less**: its zero-chip kit measured among the weakest, and it was the hardest wheel to pay off.
+- With v0.1.22's easier payments, the sim's bots now pay off Act I 7-53% of the time depending on the wheel (the synergy bot: European 53%, Mini 47%, French 43%, Twin/Crooked/Cheater's 40%).
+- (Testing tool) The strength report measures House Rules by playing a real table of spins.
+
 ## 0.1.22
 - **Payments ease off: about 20% lower to start, and a gentler climb.** Night 1's first table asks 8 (was 10), and each table asks 1.45x the one before (was 1.5x), about x3 a night:
 

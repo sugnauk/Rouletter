@@ -15,15 +15,19 @@ const Content := preload("res://core/content.gd")
 const Wheels := preload("res://core/wheels.gd")
 const Board := preload("res://core/board.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
+const Portraits := preload("res://scenes/ui/portraits.gd")
 
-const TABS := [["collection", "COLLECTION"], ["story", "STORY"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
+const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
 const LIST_W := 372.0
 
 ## How to Play pages: [title, text, story keys Rosa can replay (TUTORIAL.<k> or TIPS.<k>)].
 const GUIDE := [
 	["The table", "Each table asks for a payment, in Take, within its balls (usually 6). Click a square, a split, a corner or an outside box to bet from your stack. Winning bets pay their odds into your Take and come back to your stack; losing bets cost their chips off that spin's Take. Covering everything scores nothing: pick your shots.", ["tut_table"]],
 	["The Cage", "Between tables you visit the Cage. Each window sells something different for a different currency: the Cashier takes cash, the Pit Boss takes chips off your next stack, the Dealer takes spare Take, the Fence sells cheap flawed chips.", ["tut_shop"]],
-	["Chips and levels", "Permanent chips stay on the felt all run and score every time their spot hits. Put a chip on its twin and it levels up; a stack does everything all its chips would do apart, so you never lose by stacking.", ["level"]],
+	["Chips and levels", "Permanent chips stay on the felt all run and score every time their spot hits. Put a chip on its twin and it levels up: a level 3 chip pays three times a level 1. Rare chips arrive at level 2, legendary at level 3.", ["level"]],
+	["Clusters and areas", "Area chips (Black Cat, Pillar, Odd Fellow and friends) pay per chip of yours in their part of the felt, so committing to a colour, column or set grows them. Cluster chips (Hinge, Street Sign, Corner Post, Six Shooter) sit on the lines between numbers and multiply the number chips under them; overlapping ones multiply each other.", []],
+	["Call bets", "Unlocked at the Pawn Shop: three bets on slices of the wheel, not the felt. Voisins du Zero is the 17 numbers around 0 on the wheel, Tiers du Cylindre the 12 opposite 0, Orphelins the 8 left over between them. Hover or hold one to see its numbers light up on the wheel.", []],
+	["Paying off and playing on", "Clear every table of the last night and the marker is paid: you've won. The run goes on until a table beats you, each table asking more than the last, and still counts as a win however it ends.", []],
 	["Free chips", "Every table opens with a free special chip: pick one of three, each pointing your build a different way, or pass.", ["free_chip"]],
 	["Side jobs and conditions", "Tables can carry a side job (an optional goal that pays cash when you clear) and, from night 2, a condition: a twist like Tight Felt or Spread Out. Both show in the panel on the right of the table.", ["job", "condition"]],
 	["Cage events", "Before the Enforcer, someone in the Cage may offer a deal. Every table has a fixed number of balls; only purchases add more.", ["event"]],
@@ -153,8 +157,8 @@ func refresh() -> void:
 	match tab:
 		"collection":
 			_collection()
-		"story":
-			_story()
+		"faces":
+			_faces()
 		"guide":
 			_guide()
 		"runs":
@@ -247,35 +251,65 @@ func _item_detail(id: String, table: Dictionary, known: bool, used: bool, is_loc
 
 # --- STORY ------------------------------------------------------------------------------------
 
-func _story() -> void:
+## The people of the Gilded Ace: Rosa, the Cage vendors and the Enforcers. Faces you've met show
+## their portrait and a line; the rest stay in shadow until you meet them.
+func _faces() -> void:
 	var seen: Array = main.profile.seen_beats
-	var chapters := [["Prologue", [{"id": "intro", "title": "The Marker", "lines": Story.INTRO}]],
-		["The story", Story.BEATS], ["Faces in the Cage", Story.VENDOR_INTROS.values()]]
-	var nights: Array = Story.INTERLUDES.keys()
-	nights.sort()
-	var between := []
-	for n in nights:
-		between.append_array(Story.INTERLUDES[n])
-	chapters.append(["Between nights", between])
-	var found := 0
+	var groups := [["AT YOUR TABLE", [["Rosa", "The croupier. Runs your table and shows you the ropes.", "Last ball. Fingers crossed.", true]]]]
+	var cage := []
+	for v in Content.VENDORS:
+		var q: Array = Content.VENDOR_QUIPS.get(v, [""])
+		cage.append([Content.VENDORS[v].name, Content.VENDORS[v].blurb, q[0], "met_" + v in seen])
+	groups.append(["IN THE CAGE", cage])
+	var enf := []
+	for k in Content.ENFORCERS:
+		var e: Dictionary = Content.ENFORCERS[k]
+		enf.append([e.name, e.desc, e.intro, "met_" + k in seen])
+	groups.append(["AT THE TABLES", enf])
+	var met_all := 0
 	var total := 0
-	for ch in chapters:
-		var scenes: Array = ch[1]
-		var n: int = scenes.filter(func(sc): return sc.id in seen).size()
-		found += n
-		total += scenes.size()
-		_header(ch[0].to_upper(), "%d / %d" % [n, scenes.size()], float(n) / maxf(1.0, scenes.size()), P.VIOLET)
-		for sc in scenes:
-			var known: bool = sc.id in seen
-			var b := P.button(list, sc.title if known else "? ? ?", func(): _play(sc.lines), Vector2(list_w - 12, 18), P.FONT_SMALL)
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			_read_row(b)
-			b.disabled = not known
-			if known:
-				b.mouse_entered.connect(func():
-					_show(sc.title.to_upper(), "%s: \"%s\"" % [sc.lines[0].speaker, sc.lines[0].text], "Replay this scene", func(): _play(sc.lines)))
-	summary_lbl.text = "STORY  %d / %d pages found. Unseen pages stay sealed until they happen in a run." % [found, total]
-	_show("THE STORY SO FAR", "Every scene you've seen, by chapter. Hover a page to read its first line; click to replay it.")
+	for g in groups:
+		var met: int = g[1].filter(func(f): return f[3]).size()
+		met_all += met
+		total += g[1].size()
+		_header(g[0], "%d / %d met" % [met, g[1].size()], float(met) / maxf(1.0, g[1].size()), P.VIOLET)
+		var flow := HFlowContainer.new()
+		flow.custom_minimum_size = Vector2(list_w - 12, 0)
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
+		list.add_child(flow)
+		for f in g[1]:
+			var cell := Control.new()
+			cell.custom_minimum_size = Vector2(52, 62)
+			cell.mouse_filter = Control.MOUSE_FILTER_STOP
+			var face: Array = f
+			cell.draw.connect(func():
+				var r := Rect2(4, 0, 44, 44)
+				if face[3]:
+					Portraits.draw(cell, face[0], r)
+				else:
+					cell.draw_rect(r, Color(0.04, 0.03, 0.03))
+					cell.draw_circle(r.get_center() + Vector2(0, -4), 9.0, Color(0.14, 0.11, 0.1))
+					cell.draw_rect(Rect2(r.position + Vector2(10, 30), Vector2(24, 14)), Color(0.14, 0.11, 0.1))
+				cell.draw_rect(r, P.GOLD if face[3] else P.LINE.darkened(0.3), false, 1.0)
+				var nm: String = face[0] if face[3] else "? ? ?"
+				var fnt := P.font()
+				var w: float = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+				if w > 52.0:
+					nm = nm.split(" ")[nm.split(" ").size() - 1]
+					w = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+				Art.text(cell, fnt, Vector2(26 - w / 2.0, 56), nm, 8, P.CREAM if face[3] else P.DIM))
+			cell.mouse_entered.connect(func():
+				if face[3]:
+					_show(face[0].to_upper(), "%s\n\n\"%s\"" % [face[1], face[2]])
+				else:
+					_show("? ? ?", "You haven't met them yet."))
+			cell.gui_input.connect(func(ev):
+				if ev is InputEventMouseButton and ev.pressed:
+					cell.mouse_entered.emit())
+			flow.add_child(cell)
+	summary_lbl.text = "FACES  %d / %d met. Everyone you meet at the Gilded Ace ends up here." % [met_all, total]
+	_show("FACES", "The people of the Gilded Ace. Hover or tap a face to hear from them.")
 
 
 # --- HOW TO PLAY --------------------------------------------------------------------------------

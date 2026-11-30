@@ -97,6 +97,24 @@ const FLAWS := {
 }
 const FENCE_SHARE := 0.5
 const ALWAYS_VENDOR := "cashier"
+## A line from each Cage vendor when their window opens: always the first time, now and then after.
+const VENDOR_QUIPS := {
+	"cashier": ["Cash on the counter. I don't do credit, and I don't do sad stories.",
+		"Anything you buy goes on the felt before you leave my window. House policy.",
+		"Count it twice. I already did."],
+	"pit_boss": ["I don't take dollars. I take chips, off your next stack.",
+		"Every rule you own, the next one costs more. Keeps the floor honest.",
+		"Rules are just bets the house already won."],
+	"dealer": ["Off shift, I deal in favours. Pay me in Take you didn't need.",
+		"Money's loud. Spare Take is quiet. I like quiet.",
+		"A spin here, a stack there. Vance never counts what's spare."],
+	"ballmaker": ["Ivory's honest. Honest is dull. Mine split, bounce and burst.",
+		"One throw, five pockets. Superstition pays, friend.",
+		"I engrave too. A number, a lacquer, a lucky seven."],
+	"fence": ["Half price. Don't ask where they're from.",
+		"Some are cracked, some are hot. All of them are cheap.",
+		"If the house finds a hot one, it was never mine."],
+}
 const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one who rotates
 const PIT_BOSS_STEP := 2                  ## +chips per House Rule already owned
 const MIN_STACK := 10                     ## the Pit Boss never leaves you fewer betting chips than this
@@ -218,7 +236,7 @@ const LINK_SHARE := 0.25
 const RED_STREAK_STEP := 0.10
 const RENT_CONTROL_CUT := 0.10
 const WILDCARD_BONUS := 15.0
-const HOT_HAND_MULT := 3.0
+const HOT_HAND_MULT := 4.0
 const SIGNATURE_RANGE := 3
 const SIGNATURE_BONUS := 0.5
 const ZERO_TAX := 0.10
@@ -372,7 +390,7 @@ const CHIPS := {
 		"note": "Every extra ball winds the spring a little tighter."},
 	"ivory_tower": {"name": "Ivory Tower", "desc": "Any bet wins: your highest-level chip also pays half.",
 		"more": "Half its own bet's pay, on top of whatever else hit.",
-		"price": 8, "tier": 0,
+		"price": 9, "tier": 0,
 		"note": "The tallest stack on the felt, paid every time anything lands."},
 	"odd_fellow": {"name": "Odd Fellow", "desc": "Odd number wins: +1 Take per chip you have on odd ones.", "per": "level",
 		"price": 5, "tier": 0, "trigger": {"on": "odd", "take": 1.0, "per_chip": true},
@@ -457,7 +475,7 @@ const CHIPS := {
 		"price": 8, "tier": 0, "note": "A whole street of neighbours on the wheel, throwing a party when the ball drops in."},
 	"true_colours": {"name": "True Colours", "desc": "All your number chips on one colour: Take x1.5, +0.5/level.",
 		"more": "Needs two or more chips on numbers, all the same colour (zeros don't count).",
-		"price": 8, "tier": 0, "note": "Commit to a colour and the colour commits to you."},
+		"price": 7, "tier": 0, "note": "Commit to a colour and the colour commits to you."},
 	"amplifier": {"name": "Amplifier", "desc": "Your other chips on outside boxes pay double bonuses.", "per": "stack",
 		"more": "Bonuses and cash from chips on columns, dozens and even-money boxes, Hedge included.",
 		"price": 6, "tier": 0, "box_only": true, "note": "Turns up the volume on the outside boxes."},
@@ -506,9 +524,9 @@ const SPECIAL_ON_STRAIGHT := ["magnet", "compounding", "croupier", "wildcard_zer
 ## Rarity: how often something shows up in the Cage (common unless listed) and the frame it gets.
 const RARITY := {
 	"sals_whistle": "legendary", "oros_coin": "legendary", "accountants_book": "legendary", "velvet_rope": "legendary", "klines_watch": "legendary", "conductor": "legendary",
-	"relay": "rare", "fuse": "rare", "spotlight": "rare", "crescendo": "legendary", "block_party": "legendary", "true_colours": "legendary",
+	"relay": "rare", "fuse": "rare", "spotlight": "rare", "crescendo": "legendary", "block_party": "legendary", "true_colours": "rare",
 	"crowd_pleaser": "legendary", "purist": "rare", "compounding": "rare", "wildcard_zero": "rare", "respin": "rare", "ledger": "rare",
-	"collector": "rare", "night_owl": "rare", "heart_of_gold": "rare", "golden_goose": "rare", "ivory_tower": "rare", "standing_ovation": "legendary",
+	"collector": "rare", "night_owl": "rare", "heart_of_gold": "rare", "golden_goose": "rare", "ivory_tower": "legendary", "standing_ovation": "legendary",
 	"house_odds": "legendary", "keystone": "rare", "tall_stack": "rare", "wind_up": "rare", "high_rise": "rare", "encore": "rare",
 	"second_wind": "rare", "zero_tolerance": "rare", "double_down": "rare", "patron": "rare", "late_bloomer": "rare", "veterans": "legendary",
 	"wheel_spoke": "rare", "echo": "legendary", "ace": "legendary", "compound": "rare", "landslide": "rare", "hinge": "legendary",
@@ -516,10 +534,10 @@ const RARITY := {
 	"thirteen": "rare", "cornerstone": "rare", "hot": "rare", "gold_trim": "rare", "jackpot_bell": "legendary", "war_chest": "rare",
 	"fractal": "legendary", "green_thumb": "rare", "diamond": "rare", "magnetized": "rare", "twin_square": "rare", "spoke": "rare",
 	"repeat_box": "rare", "lucky_colour": "rare", "mirror": "rare", "kingmaker": "legendary", "snowball": "rare", "crown": "legendary",
-	"sentinel": "rare", "sweet_spot": "legendary", "silk": "rare", "last_call": "rare", "insurance": "rare", "high_society": "rare",
+	"sentinel": "rare", "sweet_spot": "rare", "silk": "rare", "last_call": "rare", "insurance": "rare", "high_society": "rare",
 	"link": "rare", "double_felt": "legendary", "pinned": "rare", "rent_control": "rare", "dealer_signature": "rare", "satin_gloves": "rare",
 	"hot_hand": "legendary", "momentum": "legendary", "sevens": "rare", "porch_light": "rare", "clover": "rare",
-	"seedling": "rare", "gilded": "rare",
+	"seedling": "rare", "gilded": "rare", "big_spender": "rare",
 }
 
 const RARITY_WEIGHT := {"common": 6, "rare": 3, "legendary": 1}
@@ -590,7 +608,7 @@ const BLOCK_CAP := 5                     ## ...up to 5 numbers
 const BLOCK_LEVEL := 0.05                ## ...and +5% more each per level past one
 const TRUE_COLOURS_STEP := 0.5           ## True Colours: all number chips on one colour, +0.5 per level
 const TALL_STACK_STEP := 1.0             ## Skyline: +Take per chip of yours in its column
-const HIGH_RISE_LEVEL := 5
+const HIGH_RISE_LEVEL := 4
 
 
 ## Build families, for "works with your ..." hints in the Cage.
@@ -951,7 +969,7 @@ const UPGRADES := {
 	"silk": {"name": "Silk Box", "desc": "Losing bets on this box go back to your stack.", "target": "outside",
 		"price": 6, "tier": 0, "note": "A safety net woven into one outside box."},
 	"sweet_spot": {"name": "Sweet Spot", "desc": "Ball lands here: every bet covering it scores x1.5.", "target": "number",
-		"price": 8, "tier": 2, "note": "One square where every kind of bet pays better."},
+		"price": 7, "tier": 2, "note": "One square where every kind of bet pays better."},
 	"cornerstone": {"name": "Cornerstone", "desc": "Ball lands here: splits and corners over it score x2.", "target": "number",
 		"price": 6, "tier": 0, "note": "Rewards building inside bets around one square of the grid."},
 }
@@ -968,7 +986,7 @@ const HOUSE_RULES := {
 		"price": 6, "tier": 0, "note": "Superstition around a specific number on the layout."},
 	"en_prison": {"name": "En Prison", "desc": "Ball lands on 0: losing even-money bets stay for next spin.", "more": "They ride again on the next spin. Even-money bets: red, black, odd, even, 1-18 and 19-36.",
 		"price": 6, "tier": 2, "note": "A real French-table rule: the bet is 'imprisoned'."},
-	"hot_hand": {"name": "Hot Hand", "desc": "Same number wins twice in a row: that spin's Take x3.",
+	"hot_hand": {"name": "Hot Hand", "desc": "Same number wins twice in a row: that spin's Take x4.",
 		"price": 8, "tier": 3, "note": "Every roulette player has seen a number hit twice."},
 	"dealer_signature": {"name": "Dealer's Signature", "desc": "Ball lands within 3 pockets of the last one: Take +50%.",
 		"price": 7, "tier": 3, "note": "The myth that a croupier's throw lands in the same sector."},
@@ -999,7 +1017,7 @@ const HOUSE_RULES := {
 	"corner_office": {"name": "Corner Office", "desc": "Corner bets (4 numbers) pay 10 to 1 (not 8 to 1).",
 		"price": 6, "tier": 0, "note": "The best seat on the felt is a corner."},
 	"big_spender": {"name": "Big Spender", "desc": "Any spin scoring 50+ Take also pays +$3.",
-		"price": 5, "tier": 0, "note": "Big nights get comped."},
+		"price": 6, "tier": 0, "note": "Big nights get comped."},
 	"patron": {"name": "Patron", "desc": "Enforcer tables give you 1 extra spin.",
 		"price": 8, "tier": 2, "note": "Someone upstairs likes you."},
 	"late_bloomer": {"name": "Late Bloomer", "desc": "From each table's 4th spin on, Take x1.5.",
@@ -1031,7 +1049,7 @@ const HOUSE_RULES := {
 		"price": 9, "tier": 0, "note": "The more you've built, the louder the room gets."},
 	"purist": {"name": "Purist", "desc": "Take x2 on a spin where only straight bets won.",
 		"price": 8, "tier": 0, "note": "No hedging, no splits: just numbers."},
-	"high_rise": {"name": "High Rise", "desc": "Your chips at level 5 or more score x2.", "more": "Stacks with Old Timers.",
+	"high_rise": {"name": "High Rise", "desc": "Your chips at level 4 or more score x2.", "more": "Stacks with Old Timers.",
 		"price": 8, "tier": 0, "note": "The penthouse stacks: chips piled high enough get the top-floor rate."},
 	"encore": {"name": "Encore", "desc": "Extra spins (past the table's usual count) score x2.", "more": "An extra ball is any past the table's usual count: respins, Second Wind...",
 		"price": 7, "tier": 0, "note": "The crowd wants one more spin, and pays to see it."},
@@ -1050,7 +1068,7 @@ const HOUSE_RULES := {
 
 # --- Unlockable table features --------------------------------------------------------------
 const FEATURES := {
-	"call_bets": {"name": "Call Bets", "desc": "Adds Voisins, Tiers and Orphelins bets.", "more": "Bets on arcs of the wheel.",
+	"call_bets": {"name": "Call Bets", "desc": "Adds Voisins, Tiers and Orphelins bets.", "more": "Three bets on slices of the wheel instead of the felt: the numbers around 0, the ones opposite it, and the rest.",
 		"unlock": 2, "note": "Real French call bets; finally makes wheel order matter."},
 }
 

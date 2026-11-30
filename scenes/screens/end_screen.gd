@@ -445,18 +445,18 @@ func _feat_markers(ids: Array) -> int:
 
 
 func _continue() -> void:
-	var beats: Array = Story.beats_due(main.profile)
-	var lines := []
-	for b in beats:
-		lines.append_array(b.lines)
-		main.profile.seen_beats.append(b.id)
+	# The first win of each act gets its card (once).
+	var p = main.profile
+	var act2_done: bool = p.act2_wins >= 1 and "act2_card" not in p.seen_beats and "act2_free" not in p.seen_beats
+	var act_done: bool = p.wins >= 1 and "act1_card" not in p.seen_beats and "free" not in p.seen_beats
+	if act2_done:
+		p.seen_beats.append("act2_card")
+	if act_done:
+		p.seen_beats.append("act1_card")
 	main.save_profile()
-	var act_done := beats.any(func(b): return b.id == "free")
-	var act2_done := beats.any(func(b): return b.id == "act2_free")
-	main.say(lines, func():
-		if act2_done:
-			main.go("title", "END OF ACT II", "The house is yours", P.GOLD)
-		elif act_done:
-			main.go("title", "END OF ACT I", "The Floor Above is waiting", P.GOLD)
-		else:
-			main.show_screen("title"))
+	if act2_done:
+		main.go("title", "END OF ACT II", "The house is yours", P.GOLD)
+	elif act_done:
+		main.go("title", "END OF ACT I", "The Floor Above is waiting", P.GOLD)
+	else:
+		main.show_screen("title")

@@ -14,6 +14,7 @@ var texts: Array = []     ## {text, pos, col, t, dur} small floating labels anyw
 var tally: Dictionary = {}  ## {title, rows: [[label, value, col]], t, dur, shown}
 var flash_a := 0.0
 var toasts: Array = []    ## {title, sub, t, dur} Feat notifications sliding in at the top
+var quips: Array = []     ## {who, lines, t, dur}: a character's one-liner in the corner, one at a time, never blocking
 var beams: Array = []     ## {from, to, col, t, dur} a spotlight from the wheel to the felt
 var drops: Array = []     ## {to, col, t, dur, h} payout chips falling onto a winning square
 var rakes: Array = []     ## {pts, to, t, dur} the magic rake sweeping losing chips off the felt
@@ -136,7 +137,39 @@ func busy() -> bool:
 	return not parts.is_empty() or not banners.is_empty() or not stamps.is_empty() or not tally.is_empty()
 
 
+## Someone says a line from the bottom-left corner: their portrait slides in with a speech bubble
+## for a few seconds. Play never stops for it; later quips wait their turn.
+func quip(who: String, text: String) -> void:
+	if quips.size() >= 3:
+		return
+	var font := P.font()
+	var lines: Array = []
+	var cur := ""
+	for w in text.split(" "):
+		var trial: String = w if cur == "" else cur + " " + w
+		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > QUIP_W:
+			lines.append(cur)
+			cur = w
+		else:
+			cur = trial
+	lines.append(cur)
+	quips.append({"who": who, "lines": lines.slice(0, 3), "t": 0.0, "dur": 2.4 + 0.035 * text.length()})
+
+
+func skip_quip() -> void:
+	if not quips.is_empty():
+		quips[0].t = maxf(quips[0].t, quips[0].dur - 0.25)
+
+
+const QUIP_W := 200.0
+
+
 func _process(delta: float) -> void:
+	if not quips.is_empty():
+		quips[0].t += delta
+		if quips[0].t >= quips[0].dur:
+			quips.pop_front()
+		queue_redraw()
 	for p in parts:
 		p.v.y += 260.0 * delta
 		p.p += p.v * delta
@@ -273,6 +306,8 @@ func _draw() -> void:
 		var bub := Rect2(pr.end.x + 4, pr.position.y + 6, bw, 14)
 		Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.9 * e), Color(P.GOLD, e), 3)
 		draw_string(small, bub.position + Vector2(5, 10), corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.CREAM, e))
+	if not quips.is_empty():
+		_draw_quip(quips[0], small)
 	var ty := 30.0
 	for x in toasts:
 		if x.t < 0.0:
@@ -290,6 +325,26 @@ func _draw() -> void:
 		ty += 30.0
 	if flash_a > 0.0:
 		draw_rect(Rect2(-4000, -4000, 8640, 8360), Color(1, 0.97, 0.88, flash_a))
+
+
+func _draw_quip(q: Dictionary, small: Font) -> void:
+	var k: float = q.t
+	var e: float = clampf(k / 0.25, 0.0, 1.0) * clampf((q.dur - k) / 0.25, 0.0, 1.0)
+	e = 1.0 - pow(1.0 - e, 3.0)
+	var lift: float = 50.0 if corner_k > 0.01 else 0.0   # sit above Rosa when she's watching the last ball
+	var pr := Rect2(Vector2(6 - 50.0 * (1.0 - e), P.H - 46 - lift), Vector2(40, 40))
+	draw_rect(pr.grow(2), Color(0, 0, 0, 0.55 * e))
+	Portraits.draw(self, q.who, pr)
+	var w := 0.0
+	for ln in q.lines:
+		w = maxf(w, small.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+	var h: float = 14.0 + 10.0 * q.lines.size()
+	var bub := Rect2(pr.end.x + 6, pr.end.y - h, w + 12, h)
+	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.92 * e), Color(P.GOLD, e), 3)
+	draw_colored_polygon(PackedVector2Array([Vector2(bub.position.x, bub.end.y - 10), Vector2(bub.position.x - 6, bub.end.y - 4), Vector2(bub.position.x, bub.end.y - 4)]), Color(P.GOLD, e))
+	draw_string(small, bub.position + Vector2(6, 10), q.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.GOLD, e))
+	for i in range(q.lines.size()):
+		draw_string(small, bub.position + Vector2(6, 20 + 10 * i), q.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.CREAM, e))
 
 
 func _draw_tally(font: Font, small: Font) -> void:

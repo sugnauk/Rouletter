@@ -456,6 +456,13 @@ func _on_clear() -> void:
 ##  - a square with your permanent chips: cyan on the pockets those chips pay on
 func _on_hover(k: String) -> void:
 	felt_view.preview = {}
+	# A call bet covers a slice of the wheel: light it there and on the felt.
+	var sector: bool = k != "" and main.run.felt.board.has_bet(k) and main.run.felt.board.bet(k).type == "sector"
+	wheel_view.highlight = main.run.felt.board.bet(k).numbers.duplicate() if sector else []
+	wheel_view.queue_redraw()
+	if sector:
+		for n in main.run.felt.board.bet(k).numbers:
+			felt_view.preview[Board.straight_key(n)] = P.CYAN
 	# Chips you own on this spot: show what they do.
 	var perms: Array = Placing.perms_on(main.run, k) if k != "" and main.run.felt.board.has_bet(k) else []
 	if perms.is_empty() or spinning or selected_item >= 0:
@@ -504,6 +511,34 @@ func _on_hover(k: String) -> void:
 				txt += "   |   if %s hits: +%s Take%s" % [B.label(Board.straight_number(k)), P.num(f.take), ("  +$%d" % f.cash) if f.cash > 0 else ""]
 	_status(txt)
 	felt_view.queue_redraw()
+
+
+## Rosa's coach (core/lessons.gd) points at these by name.
+func coach_target(name: String):
+	match name:
+		"hud":
+			return hud
+		"balls":
+			return balls_view
+		"felt":
+			return felt_view
+		"rack":
+			return rack_grid
+		"bet":
+			return denom_box
+		"gauges":
+			return gauge_view
+		"spin":
+			return spin_btn
+		"offer":
+			return overlays.offer_panel
+		"boss":
+			return boss_panel
+		"job":
+			return job_panel
+		"rules":
+			return rules_flow
+	return null
 
 
 ## Work out the HUD's odds, Take per spin and rings for this layout within `budget_usec`.
@@ -729,7 +764,9 @@ func refresh() -> void:
 		var key := "%d-%d" % [run.night, run.table_idx]
 		if announced != key and t.spins_used == 0:
 			announced = key
-			main.say([{"speaker": e.name, "text": e.intro}])
+			main.quip(e.name, e.intro, 0.6)
+			if "met_" + t.enforcer not in main.profile.seen_beats:   # for the Casebook's Faces
+				main.profile.seen_beats.append("met_" + t.enforcer)
 	else:
 		boss_panel.visible = false
 		var lines := []
