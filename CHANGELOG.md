@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.16
+- (Testing tool) The sim's strength report measures 10 late-game builds instead of 24, so it finishes in reasonable time.
+
 ## 0.1.15
 - **Payments ease off a little:** each table now asks 1.5x the one before (was 1.6x), about x3.4 a night. Night 1: 10 / 15 / 23. Night 2: 34 / 51 / 77. Night 3: 115 / 173 / 259. Night 4: 384 / 577 / 865. Night 8 reaches about 11,000, and the millions arrive around night 12.
 

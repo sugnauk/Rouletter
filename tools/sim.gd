@@ -80,7 +80,7 @@ func _initialize() -> void:
 ## same). Chips at level 1; House Rules added; felt upgrades on their best target.
 func strength_report(unlocks: Array) -> void:
 	var picked := []
-	var step: int = maxi(1, snapshots.size() / 24)
+	var step: int = maxi(1, snapshots.size() / 10)
 	for i in range(0, snapshots.size(), step):
 		picked.append(snapshots[i])
 	print("== Strength: %d late-game builds (night 5+) ==" % picked.size())
