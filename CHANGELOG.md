@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.1
+- **AUTO spin, from night 8.** An AUTO toggle joins the SPIN button once the nights get long. On, it throws again after every count with the bets that went back down, until you tap it off, your bets are gone or the table ends.
+- **The version shows in more places:** the pause menu and the end screen now carry it next to the seed (the title screen and credits already did), so a screenshot or a bug report says which build it came from.
+
 ## 0.2.0
 A change of direction: the run chases a **Take goal** instead of a debt, and builds can now scale for as long as they compound.
 

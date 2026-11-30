@@ -64,6 +64,9 @@ var info_btn   ## opens the run at a glance: rules, felt, bag
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
 var spin_btn: Button
+var auto_btn: Button        ## AUTO spin (from night 8): keeps spinning the same bets until you stop it
+var auto_spin := false
+var _spin_full := Rect2()   ## where SPIN sits at full width (AUTO takes its right end when it shows)
 var clear_btn: Button
 var undo_btn: Button
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
@@ -163,6 +166,9 @@ func setup() -> void:
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		spin_btn.add_theme_color_override(s, P.WOOD_DARK)
 	P.place(spin_btn, Vector2(8, 204))
+	auto_btn = P.button(self, "AUTO", _toggle_auto, Vector2(40, 22), P.FONT_SMALL)
+	auto_btn.visible = false
+	auto_btn.mouse_entered.connect(func(): _status("AUTO spin: throws again with the same bets after every count, until you tap it off, run out of chips or the table ends."))
 	# Undo / Clear sit just under the felt, at its right-hand end.
 	undo_btn = P.button(self, "UNDO", _on_undo, Vector2(44, 14), P.FONT_SMALL)
 	P.place(undo_btn, Vector2(MID_X + 236, 134))
@@ -314,6 +320,7 @@ func relayout(tall: bool) -> void:
 		P.place(wheel_view, Vector2(4, 26), Vector2(176, 176))
 		P.place(balls_view, Vector2(4, 204), Vector2(176, 13))
 		P.place(spin_btn, Vector2(8, 219), Vector2(168, 24))
+		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		P.place(gauge_view, Vector2(4, 250), Vector2(176, 56))
 		P.place(history_view, Vector2(4, 310), Vector2(176, 40))
 		P.place(boss_panel, Vector2(186, 27), Vector2(450, 20))
@@ -347,6 +354,7 @@ func relayout(tall: bool) -> void:
 		P.place(wheel_view, Vector2(4, 46), Vector2(122, 122))
 		P.place(balls_view, Vector2(130, 48), Vector2(226, 13))
 		P.place(spin_btn, Vector2(132, 64), Vector2(222, 24))
+		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		P.place(gauge_view, Vector2(130, 92), Vector2(226, 56))
 		P.place(history_view, Vector2(130, 148), Vector2(226, 20))
 		P.place(boss_panel, Vector2(4, 172), Vector2(352, 20))
@@ -765,6 +773,7 @@ func refresh() -> void:
 	spin_btn.disabled = spinning or run.phase != RunState.Phase.TABLE
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()
+	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() else "SPIN"))
 	_refresh_tokens()
 	speed_btn.text = Profile.SPEEDS[main.speed()].label
@@ -1551,6 +1560,53 @@ func _on_spin() -> void:
 			Sfx.play("chip_place")
 		main.save_run()
 		refresh()
+		_auto_next()
+
+
+## AUTO spin: from night 8 a toggle shares SPIN's spot. On, it throws again after every count
+## with the bets that went back down, and stops when you tap it, the bets are gone or the table ends.
+func _auto_available(run) -> bool:
+	return run.phase == RunState.Phase.TABLE and run.night >= Content.AUTOSPIN_NIGHT
+
+
+func _layout_auto(run) -> void:
+	if _spin_full.size == Vector2.ZERO:
+		_spin_full = Rect2(spin_btn.position, spin_btn.size)
+	var on: bool = _auto_available(run)
+	auto_btn.visible = on
+	if not on:
+		auto_spin = false
+		P.place(spin_btn, _spin_full.position, _spin_full.size)
+		return
+	var aw := 46.0
+	P.place(spin_btn, _spin_full.position, Vector2(_spin_full.size.x - aw - 4, _spin_full.size.y))
+	P.place(auto_btn, _spin_full.position + Vector2(_spin_full.size.x - aw, 0), Vector2(aw, _spin_full.size.y))
+	auto_btn.text = "AUTO\nON" if auto_spin else "AUTO"
+	auto_btn.add_theme_color_override("font_color", P.GOLD if auto_spin else P.CREAM)
+
+
+func _toggle_auto() -> void:
+	auto_spin = not auto_spin
+	Sfx.play("click")
+	_layout_auto(main.run)
+	if auto_spin:
+		_status("AUTO spin on: the same bets go down and spin until you tap AUTO again.")
+		if not spinning:
+			_on_spin()
+
+
+func _auto_next() -> void:
+	if not auto_spin:
+		return
+	var run = main.run
+	if run.phase != RunState.Phase.TABLE or not _has_bets() or not run.table_offer.is_empty() or run.has_unplaced_chips():
+		auto_spin = false   # nothing to throw with: hand it back to the player
+		_layout_auto(run)
+		return
+	await get_tree().create_timer(0.15 if fast() else 0.45).timeout
+	if auto_spin and not spinning and run.phase == RunState.Phase.TABLE and not main.dialogue.is_open() \
+			and not main.pause.visible and not main.info_panel.visible:
+		_on_spin()
 
 
 ## The ball clicking over a fret: higher and brighter while it's fast.

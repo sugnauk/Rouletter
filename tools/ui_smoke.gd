@@ -18,6 +18,7 @@ var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
 var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
 var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
+var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: Rosa's coach and the call-bet lesson
@@ -1124,6 +1125,30 @@ func _features_plan() -> Array:
 			main.show_screen("casebook")],
 		[28.0, func():
 			shot("f13_casebook_titles")
+			var r = main.run
+			r.night = 7
+			r.table_idx = 0
+			r.phase = 1   # (shop) -> the next table
+			r.leave_shop()
+			r.table_offer = []
+			r.inventory = []
+			r.table.target = 1e12
+			r.table.spins_left = 12
+			main.show_screen("table")],
+		[28.8, func():
+			_close_dialogue()
+			var t = main.screens.table
+			main.run.place_bet("RED", 1)
+			t.refresh()
+			_auto_from = int(main.run.table.spins_used)
+			print("AUTO SHOWN: ", "OK" if t.auto_btn.visible else "FAIL")
+			t._toggle_auto()],
+		[29.6, func(): shot("f18_autospin")],
+		[38.0, func():
+			var t = main.screens.table
+			var thrown: int = int(main.run.table.spins_used) - _auto_from
+			print("AUTO SPIN: ", "OK (%d spins)" % thrown if thrown >= 2 else "FAIL (%d)" % thrown)
+			t._toggle_auto()
 			get_tree().quit()],
 	]
 

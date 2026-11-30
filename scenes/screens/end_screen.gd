@@ -171,7 +171,7 @@ func refresh() -> void:
 	replay_btn.visible = not main.run.best_spin_info.is_empty()
 	if not main.run.best_spin_info.is_empty() and not main.fast_ui:
 		get_tree().create_timer(0.8).timeout.connect(replay_best)   # the recap opens on your best spin
-	share_lbl.text = "Seed %d%s" % [main.run.run_seed, ("  -  " + Content.CHALLENGES[main.run.challenge].name) if main.run.challenge != "" else ("  -  weekly " + main.run.weekly if main.run.weekly != "" else "")]
+	share_lbl.text = "v%s  -  Seed %d%s" % [preload("res://core/version.gd").VERSION, main.run.run_seed, ("  -  " + Content.CHALLENGES[main.run.challenge].name) if main.run.challenge != "" else ("  -  weekly " + main.run.weekly if main.run.weekly != "" else "")]
 	if main.run.weekly != "" and main.last_share_code != "":
 		share_lbl.text = "Weekly code (copied): %s" % main.last_share_code
 	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Goal", "Still to go", "Enforcers beaten", "Markers earned", "Feats", "Next unlock"])
