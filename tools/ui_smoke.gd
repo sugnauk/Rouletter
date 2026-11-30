@@ -851,9 +851,6 @@ func _perf_plan() -> Array:
 		var pa := 0.0
 		for x in _proc:
 			pa += x
-		var pa := 0.0
-		for x in _proc:
-			pa += x
 		print("PERF %s: script process time avg %.1f ms" % [label, 1000.0 * pa / maxi(1, _proc.size())])
 		_frames = []
 		_proc = []

@@ -3,10 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.18
+- (Testing tool) Fixed a typo in the screenshot tour script that stopped it running.
+
 ## 0.1.17
 - **Fixed the freeze on big late-game tables.** The pay-off chance in the HUD tracked every distinct total your remaining spins could add up to; with lots of balls and late-game payments in the millions that number exploded, freezing the table (you couldn't spin or place chips). It now counts in 256 steps between zero and what you owe: exact for small payments, a close estimate for big ones, the same tiny cost however big the numbers get, and cached per layout. On a 70-chip night-12 felt the screen's per-frame work dropped from about 95 ms to about 2 ms.
 - A crowded felt with legendary chips redraws its shimmer half as often.
 - (Testing tool) A `perf` smoke run measures frame times on a crowded late-game table.
+
 
 ## 0.1.16
 - (Testing tool) The sim's strength report measures 10 late-game builds instead of 24, so it finishes in reasonable time.
