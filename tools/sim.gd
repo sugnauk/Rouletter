@@ -23,6 +23,8 @@ const Profile := preload("res://core/profile.gd")
 const Preview := preload("res://core/preview.gd")
 
 var smart := false
+var strength := false  ## `strength`: rank every item by how much it adds to late-game builds
+var snapshots := []     ## late-game runs saved for the strength report (run.to_dict())
 var playon := false   ## `playon`: keep going past the marker until a table is lost, and report how deep builds get
 
 
@@ -43,6 +45,9 @@ func _initialize() -> void:
 		elif a == "bot=smart":
 			smart = true
 		elif a == "playon":
+			playon = true
+		elif a == "strength":
+			strength = true
 			playon = true
 		elif a.begins_with("act="):
 			acts = int(a.substr(4))
@@ -65,7 +70,72 @@ func _initialize() -> void:
 			sim_wheel(id, runs, unlocks, acts, grade)
 	if want_report:
 		print_report()
+	if strength:
+		strength_report(unlocks)
 	quit()
+
+
+## How much each item adds to the late-game builds in `snapshots`: its best placement's gain in
+## expected Take per spin, as a share of the build's Take (so big and small builds weigh the
+## same). Chips at level 1; House Rules added; felt upgrades on their best target.
+func strength_report(unlocks: Array) -> void:
+	var picked := []
+	var step: int = maxi(1, snapshots.size() / 24)
+	for i in range(0, snapshots.size(), step):
+		picked.append(snapshots[i])
+	print("== Strength: %d late-game builds (night 5+) ==" % picked.size())
+	var runs := []
+	for d in picked:
+		var r = RunState.new()
+		r.start_run(1, d.wheel_id, unlocks)
+		if r.from_dict(d):
+			runs.append(r)
+	var cats := [["CHIPS", Content.CHIPS], ["HOUSE RULES", Content.HOUSE_RULES], ["FELT UPGRADES", Content.UPGRADES]]
+	for cat in cats:
+		var rows := []
+		for id in cat[1]:
+			var tot := 0.0
+			var n := 0
+			for r in runs:
+				var base_f = Preview.with_layout(r.felt, r.last_bets)
+				var base: float = Resolver.expected_value(base_f).take
+				if base <= 0.0:
+					continue
+				var g := 0.0
+				if cat[0] == "CHIPS":
+					g = maxf(0.0, best_key(r, id)[1])
+				elif cat[0] == "HOUSE RULES":
+					if id in base_f.house_rules:
+						continue
+					var f = base_f.copy()
+					f.house_rules.append(id)
+					g = Resolver.expected_value(f).take - base
+				else:
+					var keys: Array = []
+					r.shop["pending_upgrade"] = id
+					keys = r._targets_for(id)
+					r.shop.erase("pending_upgrade")
+					var tried := 0
+					for k in keys:
+						var bk: Array = r.last_bets.keys() + r.felt.perm_chips().map(func(c): return c.bet)
+						if not k in bk:
+							continue
+						var f = base_f.copy()
+						if Board.is_straight(k):
+							f.square_upgrades[Board.straight_number(k)] = id
+						else:
+							f.bet_upgrades[k] = id
+						g = maxf(g, Resolver.expected_value(f).take - base)
+						tried += 1
+						if tried >= 8:
+							break
+				tot += g / base
+				n += 1
+			rows.append([id, tot / maxf(1, n), Content.rarity_of(id)])
+		rows.sort_custom(func(a, b): return a[1] > b[1])
+		print("== %s (gain in Take per spin, %% of the build) ==" % cat[0])
+		for i in range(rows.size()):
+			print("  %3d  %-20s %-9s %+7.1f%%" % [i + 1, rows[i][0], rows[i][2], 100.0 * rows[i][1]])
 
 
 func _big(x: float) -> String:
@@ -132,6 +202,12 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 			guard += 1
 			if not run.table.is_empty():
 				top_table = maxf(top_table, float(run.table.get("take", 0.0)))
+			if strength and run.phase == RunState.Phase.TABLE and run.night >= 4 and run.table_idx == 0 \
+					and run.table.spins_used == 0 and run.felt.perm_chips().size() >= 4 and snapshots.size() < 400:
+				var d: Dictionary = run.to_dict()
+				if snapshots.is_empty() or snapshots.back().get("_tag", "") != "%d-%d" % [s, run.night]:
+					d["_tag"] = "%d-%d" % [s, run.night]
+					snapshots.append(d)
 			if run.paid_off() and not playon:   # the marker's paid: that's a win (the run would play on from here)
 				break
 			if run.phase == RunState.Phase.TABLE:
@@ -359,7 +435,7 @@ func best_key(run, kind: String, flaw: String = "") -> Array:
 		for c in f.chips_on(k):
 			if not c.is_bet() and c.kind == kind and c.flaw == flaw:
 				tw = c
-		var lv: int = Content.arrival_level(kind)
+		var lv: int = 1 if strength else Content.arrival_level(kind)   # strength compares every chip at level 1
 		if tw != null:
 			tw.value += lv
 			tw.copies += 1

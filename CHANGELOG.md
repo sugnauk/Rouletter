@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.11
+- (Testing tool) The balance sim has a `strength` report: it saves late-game builds from play-on runs and ranks every chip, House Rule and felt upgrade by how much it adds to them, so rarity can follow late-game power.
+
 ## 0.1.10
 - **Multi-ball spins count up the exciting way round.** When a ball lights several pockets (Twin Balls, Triplets, Comet, Cue Ball, the Twin Ball wheel and the rest), every ball's Take is added first, then all the multipliers slam in together on the whole pile, ending on one big total. Before, the first ball's multipliers fired, then the other balls' amounts trickled in after the TOTAL.
   - Each multiplier counts once per spin, at its biggest (a Kingmaker hit on two balls is x1.5 once, applied to both balls' Take).
