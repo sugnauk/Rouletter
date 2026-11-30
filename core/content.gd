@@ -11,11 +11,29 @@ const NIGHTS := 4
 const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
-## Take target of each night's first table (nights 5-8 are Act II only).
-## Every table asks TABLE_GROWTH times the one before, from FIRST_TARGET on night 1's Floor:
-## about x3 a night, all run long. A build has to keep multiplying to keep up.
+## Take target of each night's first table (three tables a night: Floor, High Roller, Enforcer).
+## A few chips on night 1, ten thousand by night 7, and the run's million-Take goal around night
+## 10. After that payments keep climbing x3 a night, steep but playable: a solid build keeps up
+## for a while. The towering numbers (quadrillions by night 14, e-notation by 17 or 18) are what
+## a perfect build's spins reach, not what the tables ask.
 const FIRST_TARGET := 8.0
-const TABLE_GROWTH := 1.45
+const NIGHT_TARGETS := [8.0, 25.0, 90.0, 400.0, 1200.0, 3500.0, 10000.0, 28000.0, 75000.0, 200000.0]
+## Building up pays off: levels compound, a crowded square lifts every chip on it, and a
+## crowded neighbourhood lifts the chips in it. These are what carry a build up the wall.
+## Each kicks in once you've committed: levels compound past level 3, a stack counts from three
+## chips on a number, a neighbourhood from four chips touching it.
+const LEVEL_COMPOUND := 1.1          ## a permanent number chip pays x1.1 more per level past 3 (on top of the level itself)
+## (Only chips on single numbers compound: straight bets are the backbone of a big build.)
+const COMPOUND_FROM := 3             ## levels past this compound (chip payouts and multiplier chips)
+const STACK_STEP := 1.15             ## with 3+ chips of yours on a number: x1.15 to each per other chip there
+const STACK_FROM := 2                ## (other chips needed on the number)
+const NEIGHBOUR_STEP := 1.06         ## with 4+ chips of yours on the numbers right next to it (above, below, left, right): x1.06 per chip
+const NEIGHBOUR_FROM := 4
+const TOWER_STEP := 0.5              ## Tower: chips on its number x(1 + 0.5 per chip there), per level
+const CAPTAIN_BONUS := 3.0           ## Block Captain: +3 Take per chip of yours touching its number, per level
+const PACKED_STEP := 1.1             ## Packed House: Take x1.1 per chip of yours touching the ball's number
+const WALL_GROWTH := 3.0      ## each night past the table above asks this much more
+const TABLE_GROWTH := 1.45    ## (the old flat curve's step: kept for tools)
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
 const ARC_LEN := 7                      ## Carousel: pockets in the hot arc...
@@ -115,7 +133,7 @@ const VENDOR_QUIPS := {
 		"Some are cracked, some are hot. All of them are cheap.",
 		"If the house finds a hot one, it was never mine."],
 }
-const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one who rotates
+const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one merchant, in rotation
 const PIT_BOSS_STEP := 2                  ## +chips per House Rule already owned
 const MIN_STACK := 10                     ## the Pit Boss never leaves you fewer betting chips than this
 
@@ -188,33 +206,92 @@ const CHAIN_MAX := 5
 const POPCORN_MAX := 3
 const FIREWORK_COUNT := 3
 const SNOWBALL_STEP := 0.25
-## Engravings: the croupier's craft and gamblers' superstition. One per ball.
-const ENGRAVINGS := {
-	"number": {"name": "Engraved Number", "price": 5,
+## Enchants: balls arrive from the Ballmaker already enchanted, now and then (one enchant per
+## ball, it never comes off). Rarer enchants turn up more on later nights. Several compound:
+## they grow every time their ball scores, so a ball kept all run becomes a monster.
+## (Saves and code call the field `eng`, from when they were engravings bought separately.)
+const ENCHANTS := {
+	"number": {"name": "Engraved Number", "rarity": "rare",
 		"desc": "A number is carved on it: landing there, Take x3."},
-	"seven": {"name": "Lucky Seven", "price": 4,
+	"seven": {"name": "Lucky Seven", "rarity": "common",
 		"desc": "Landing on 7, 17 or 27: +15 Take."},
-	"red_lacquer": {"name": "Red Lacquer", "price": 4,
+	"red_lacquer": {"name": "Red Lacquer", "rarity": "common",
 		"desc": "On red: Take x1.5. On black: x0.75."},
-	"black_lacquer": {"name": "Black Lacquer", "price": 4,
+	"black_lacquer": {"name": "Black Lacquer", "rarity": "common",
 		"desc": "On black: Take x1.5. On red: x0.75."},
-	"chalk": {"name": "Chalk Mark", "price": 4,
+	"chalk": {"name": "Chalk Mark", "rarity": "common",
 		"desc": "Marks where it lands: a later ball near it, +8 Take."},
-	"rabbit": {"name": "Rabbit's Foot", "price": 5,
+	"rabbit": {"name": "Rabbit's Foot", "rarity": "rare",
 		"desc": "Your straight bet's wheel neighbours also pay half."},
-	"horseshoe": {"name": "Horseshoe", "price": 5,
+	"horseshoe": {"name": "Horseshoe", "rarity": "rare",
 		"desc": "Its first miss at each table: +1 ball."},
-	"crest": {"name": "House Crest", "price": 4,
+	"crest": {"name": "House Crest", "rarity": "common",
 		"desc": "+$1 for each bet its throw wins."},
-	"kiss": {"name": "Kissed for Luck", "price": 5,
+	"kiss": {"name": "Kissed for Luck", "rarity": "common",
 		"desc": "Take x1.25 (x1.5 if it's the table's first throw)."},
-	"oiled": {"name": "Oiled", "price": 5,
+	"oiled": {"name": "Oiled", "rarity": "rare",
 		"desc": "On a miss it rolls on into a neighbour (once a table)."},
-	"seam": {"name": "Split Seam", "price": 6,
+	"seam": {"name": "Split Seam", "rarity": "rare",
 		"desc": "Splits once a table: a random pocket scores at half."},
-	"weighted": {"name": "Weighted", "price": 3,
+	"weighted": {"name": "Weighted", "rarity": "common",
 		"desc": "The Enforcers can't touch it."},
+	"golden_touch": {"name": "Golden Touch", "rarity": "common",
+		"desc": "+3 Take per chip of yours on the number it lands on."},
+	"lucky_zero": {"name": "Lucky Zero", "rarity": "common",
+		"desc": "Landing on a zero: +20 Take and +$5."},
+	"midas": {"name": "Midas", "rarity": "common",
+		"desc": "+$2 for each bet its throw wins."},
+	"straight_shooter": {"name": "Straight Shooter", "rarity": "rare",
+		"desc": "Straight-up bets it wins pay double."},
+	"compound": {"name": "Compound", "rarity": "rare",
+		"desc": "Take x1, +0.1 for every win it's scored this run."},
+	"gilded_ball": {"name": "Gilded Ball", "rarity": "rare",
+		"desc": "Lands on your chip: that chip gains a level."},
+	"fever": {"name": "Fever", "rarity": "rare",
+		"desc": "Take x1.5, x1.5 again per scoring throw in a row."},
+	"echo": {"name": "Echo", "rarity": "rare",
+		"desc": "Its throw's Take scores again at half: x1.5."},
+	"hex": {"name": "Hex", "rarity": "rare",
+		"desc": "Slips past the Enforcer's twist."},
+	"crowd": {"name": "Crowd Favourite", "rarity": "rare",
+		"desc": "Take x1.1 per chip of yours touching its number."},
+	"royal": {"name": "Royal", "rarity": "legendary",
+		"desc": "Every multiplier on its throw counts x1.5 more."},
+	"infinity": {"name": "Infinity", "rarity": "legendary",
+		"desc": "Take x1.15 for every win it's scored this run. Forever."},
+	"jackpot_charm": {"name": "Jackpot Charm", "rarity": "legendary",
+		"desc": "Take x3; x10 if your straight-up bet hits."},
 }
+const ENGRAVINGS := ENCHANTS   ## (the old name: saves and older code)
+const ENCHANT_PRICE := {"common": 3, "rare": 5, "legendary": 9}   ## added to an enchanted ball's price
+const ENCHANT_CHANCE := 0.25          ## a Ballmaker ball's chance to arrive enchanted on night 1...
+const ENCHANT_CHANCE_STEP := 0.03     ## ...rising this much a night...
+const ENCHANT_CHANCE_MAX := 0.45      ## ...up to this
+const GOLDEN_TOUCH := 3.0
+const LUCKY_ZERO_TAKE := 20.0
+const LUCKY_ZERO_CASH := 5
+const MIDAS_CASH := 2
+const ENCH_COMPOUND_STEP := 0.1
+const FEVER_MULT := 1.5
+const FEVER_MAX := 6                  ## Fever stacks at most this many times
+const ECHO_MULT := 1.5
+const ENCH_CROWD_STEP := 1.1
+const ROYAL_MULT := 1.5
+const INFINITY_STEP := 1.15
+const CHARM_MULT := 3.0
+const CHARM_STRAIGHT := 10.0
+
+
+## How likely a rarity of enchant is on `night` (rare and legendary grow more common late).
+static func enchant_weight(rarity: String, night: int) -> float:
+	match rarity:
+		"rare":
+			return 2.0 + 0.5 * night
+		"legendary":
+			return 0.25 + 0.2 * night
+	return 6.0
+
+
 const SEVENS := [7, 17, 27]
 const SEVEN_BONUS := 15.0
 const NUMBER_MULT := 3.0
@@ -226,8 +303,8 @@ const RABBIT_SHARE := 0.5
 const KISS_MULT := 1.25
 const KISS_FIRST := 1.5
 const SEAM_SHARE := 0.5
-const BALLMAKER_BALLS := 1
-const BALLMAKER_ENGRAVINGS := 2
+const BALLMAKER_BALLS := 3            ## balls on the Ballmaker's counter (some arrive enchanted)
+const BALLMAKER_ENGRAVINGS := 0       ## (enchants come on the balls now)
 const JUGGLE_SHARE := 0.5               ## The Juggler: extra pockets score half
 const COLLECTOR_TAKES := 2              ## The Collector holds your best balls as a deposit
 
@@ -259,7 +336,7 @@ const MOMENTUM_STEP := 0.25               ## Momentum: +25% per scoring spin in 
 ## Marker grades: the difficulty ladder. Winning at a grade opens the next. Each grade keeps
 ## every twist of the grades below it.
 const GRADES := [
-	{"name": "House Marker", "desc": "The standard marker."},
+	{"name": "House Stakes", "desc": "The standard goal."},
 	{"name": "Short Stack", "desc": "You start every table with 5 fewer betting chips."},
 	{"name": "Tight Cage", "desc": "Everything sold for cash in the Cage costs $1 more."},
 	{"name": "Heavy Payments", "desc": "Every payment is 10% bigger."},
@@ -267,14 +344,25 @@ const GRADES := [
 	{"name": "Fast Tables", "desc": "High Roller and Enforcer tables have one spin fewer."},
 	{"name": "Mean Enforcers", "desc": "Enforcer tables ask 10% more."},
 	{"name": "One Window", "desc": "Only the Cashier works the Cage."},
-	{"name": "Vance's Own Marker", "desc": "Every payment is a further 10% bigger. Mr. Vance's personal paper."},
+	{"name": "Vance's Own Stakes", "desc": "Every payment is a further 10% bigger. Mr. Vance's personal table."},
 ]
-const MARKER_GRADE_STEP := 0.25          ## each grade adds 25% to the marker's face value
+## House Rules that level up: buying one you already own raises its level instead of taking a
+## slot. A multiplying rule multiplies again per level (x1.5 -> x2.25 -> x3.38); a payout rule
+## adds its bonus again per level. Safety, money and bridge rules don't level.
+const LEVELLING_RULES := ["split_decision", "corner_office", "sevens", "satin_gloves", "high_society", "black_tie", "thirteen",
+	"veterans", "red_streak", "hot_hand", "dealer_signature", "momentum", "last_call", "double_down", "late_bloomer",
+	"crowd_pleaser", "purist", "high_stakes", "high_rise", "encore", "house_odds", "sals_whistle", "oros_coin"]
+const RULE_LEVEL_PRICE_STEP := 3      ## each level a rule already has adds this to its price
+const AUTOSPIN_NIGHT := 7               ## AUTO spin unlocks from night 8 (0-based 7): the late nights have a lot of spins
+const GOAL_GRADE_STEP := 0.25            ## each grade adds 25% to the run's Take goal
+const MARKER_GRADE_STEP := GOAL_GRADE_STEP
 
-## Every run is one marker owed to Mr. Vance; each table cleared pays its share (weighted by
-## that table's payment). Clearing the last night pays it in full.
-const MARKER_ACT1 := 1000000
-const MARKER_ACT2 := 5000000             ## Act II (and endless) runs carry the Floor Above's marker
+## Every run chases a Take goal: score this much in all (every table's Take counts) and the run
+## is won. It's tuned to arrive around night 10; after it the run plays on, every table asking
+## more than the last, until one beats you (endless runs never stop at all).
+const GOAL_ACT1 := 1000000.0
+const GOAL_ACT2 := 5000000.0             ## Act II (the Floor Above's high-stakes run) aims higher
+const GOAL_NIGHTS := 10                  ## about how many nights a winning run takes (shown in hints)
 const MARKERS_PER_NIGHT := 1
 const MARKERS_VICTORY := 3
 
@@ -515,6 +603,18 @@ const CHIPS := {
 		"more": "Multiplies with every other cluster chip over the same number.",
 		"price": 6, "tier": 0, "sixline_only": true,
 		"note": "Six numbers, six chambers."},
+	"tower": {"name": "Tower", "desc": "Your chips on its number score x1.5 more per chip there.", "per": "level",
+		"more": "Counts every chip of yours on its number, itself included. Each level adds the bonus again.",
+		"price": 9, "tier": 1, "note": "Pile them high. The house hates a skyline."},
+	"block_captain": {"name": "Block Captain", "desc": "Its number wins: +3 Take per chip of yours touching it.", "per": "level",
+		"more": "Touching: the numbers right next to it on the felt (above, below, left, right). Each level adds the bonus again.",
+		"price": 6, "tier": 0, "note": "Knows every neighbour by name, and what they owe."},
+	"landlord": {"name": "Landlord", "desc": "Its number wins: every chip touching it gains a level.",
+		"more": "Touching: the numbers right next to it on the felt (above, below, left, right). Levels compound, so the block grows fast.",
+		"price": 11, "tier": 2, "note": "Collects rent in levels, not dollars."},
+	"packed_house": {"name": "Packed House", "desc": "Ball lands: Take x1.1 per chip of yours touching its number.", "per": "level",
+		"more": "Counts the number itself and the ones right next to it on the felt. Compounds: 12 chips is x3.1. Each level counts every chip again.",
+		"price": 14, "tier": 2, "note": "Standing room only, and every seat is yours."},
 	"kingmaker": {"name": "Kingmaker", "desc": "Ball lands on it: the whole spin's Take x1.5, +0.5/level.", "more": "Level 4 is x3.",
 		"price": 7, "tier": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
@@ -533,7 +633,7 @@ const RARITY := {
 	"street_sign": "legendary", "corner_post": "legendary", "six_shooter": "rare", "black_tie": "rare", "red_streak": "rare", "high_stakes": "rare",
 	"thirteen": "rare", "cornerstone": "rare", "hot": "rare", "gold_trim": "rare", "jackpot_bell": "legendary", "war_chest": "rare",
 	"fractal": "legendary", "green_thumb": "rare", "diamond": "rare", "magnetized": "rare", "twin_square": "rare", "spoke": "rare",
-	"repeat_box": "rare", "lucky_colour": "rare", "mirror": "rare", "kingmaker": "legendary", "snowball": "rare", "crown": "legendary",
+	"repeat_box": "rare", "lucky_colour": "rare", "mirror": "rare", "kingmaker": "legendary", "snowball": "rare", "tower": "rare", "block_captain": "common", "landlord": "rare", "packed_house": "legendary", "crown": "legendary",
 	"sentinel": "rare", "sweet_spot": "rare", "silk": "rare", "last_call": "rare", "insurance": "rare", "high_society": "rare",
 	"link": "rare", "double_felt": "legendary", "pinned": "rare", "rent_control": "rare", "dealer_signature": "rare", "satin_gloves": "rare",
 	"hot_hand": "legendary", "momentum": "legendary", "sevens": "rare", "porch_light": "rare", "clover": "rare",
@@ -613,6 +713,8 @@ const HIGH_RISE_LEVEL := 4
 
 ## Build families, for "works with your ..." hints in the Cage.
 const TAGS := {
+	"tower": ["numbers", "multiplier", "stack"], "block_captain": ["numbers", "neighbours"], "landlord": ["numbers", "neighbours", "grow"],
+	"packed_house": ["numbers", "neighbours", "multiplier"],
 	"perm": ["numbers"], "magnet": ["numbers"], "mirror": ["numbers"], "kingmaker": ["numbers", "multiplier"],
 	"hinge": ["multiplier", "numbers", "cluster"], "street_sign": ["multiplier", "numbers", "cluster"], "corner_post": ["multiplier", "numbers", "cluster"], "six_shooter": ["multiplier", "numbers", "cluster"],
 	"compound": ["multiplier", "grow"], "landslide": ["numbers", "grow"], "jackpot_bell": ["multiplier", "grow"],
@@ -742,7 +844,7 @@ const CHIP_CROWD := 3                   ## +$1 on chips for every this many perm
 const FREE_PICK_TABLES := [0]           ## which tables of a night open with a free pick of 3 chips
 const PERM_CHANCE := 0.15               ## chance a shop chip slot is a plain Permanent
 
-## Named challenges: handcrafted runs with their own Feat (Act I, base marker).
+## Named challenges: handcrafted runs with their own Feat (Act I, base goal).
 const CHALLENGES := {
 	"no_outside": {"name": "No Outside Bets", "wheel": "european",
 		"desc": "The outside boxes are closed all run. Numbers, splits and streets only."},
@@ -775,6 +877,7 @@ const ALMANAC := [
 	["SCORING CHIPS", "CHIPS", ["perm", "magnet", "mirror", "porch_light", "black_cat", "red_herring", "street_light", "wheel_spoke", "hedge", "croupier", "collector", "ledger"]],
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
+	["CROWD CHIPS", "CHIPS", ["tower", "block_captain", "landlord", "packed_house"]],
 	["CLUSTER CHIPS", "CHIPS", ["hinge", "street_sign", "corner_post", "six_shooter"]],
 	["SCALING CHIPS", "CHIPS", ["compound", "landslide", "jackpot_bell", "war_chest", "fractal"]],
 	["CHAIN CHIPS", "CHIPS", ["conductor", "relay", "fuse", "spotlight", "crescendo", "block_party", "true_colours", "amplifier"]],
@@ -832,6 +935,8 @@ static func arrival_level(kind: String) -> int:
 ## One hand-picked nudge per chip: chips that play off it. Cards name only ones the player has
 ## already seen, and never say why; working out the synergy is the player's job.
 const PAIRS := {
+	"tower": ["landlord", "kingmaker"], "block_captain": ["landlord", "packed_house"], "landlord": ["tower", "packed_house"],
+	"packed_house": ["block_captain", "tower"],
 	"perm": ["kingmaker", "keystone"], "magnet": ["keystone", "spotlight"], "compounding": ["tall_stack", "ivory_tower"],
 	"croupier": ["tip_jar", "hedge"], "wildcard_zero": ["sentinel", "green_thumb"], "mint": ["golden_goose", "piggy_bank"],
 	"respin": ["wind_up", "night_owl"], "ledger": ["fuse", "block_party"], "collector": ["box_office", "pillar"],
@@ -1167,7 +1272,7 @@ const ENFORCERS := {
 	"owner": {"name": "Mr. Vance", "rule": "owner", "act": 2, "final": true,
 		"desc": "The Owner's table: every zero costs 10% of your Take, and every 3rd spin is called.",
 		"intro": "My wheel. My felt. My rules. Sit down. You've earned the chair, if not the room.",
-		"defeat": "...Well played. I'll have the marker drawn up in your favour. Don't spend it all downstairs."},
+		"defeat": "...Well played. The house will remember your name. Don't spend it all downstairs."},
 }
 ## The Owner's table combines these Enforcer rules.
 const OWNER_RULES := ["zero_tax", "called"]
@@ -1177,10 +1282,30 @@ const SHORT_SPINS := 4
 
 
 static func targets_for(night: int) -> Array:
+	var first: float = night_first(night)
+	var next: float = night_first(night + 1)
+	var step: float = pow(next / first, 1.0 / 3.0)   # the night's three tables climb evenly towards the next night
 	var out := []
 	for i in range(3):
-		out.append(int(round(FIRST_TARGET * pow(TABLE_GROWTH, night * 3 + i))))
+		out.append(big_round(first * pow(step, i)))
 	return out
+
+
+## The first table's payment on night `night` (0-based).
+static func night_first(night: int) -> float:
+	if night < NIGHT_TARGETS.size():
+		return NIGHT_TARGETS[maxi(0, night)]
+	return minf(NIGHT_TARGETS[-1] * pow(WALL_GROWTH, night - NIGHT_TARGETS.size() + 1), 1e300)
+
+
+## Round a Take-sized number to a whole one while it's small enough to matter; past 1e15 the
+## float is left as it is (whole-number precision runs out there anyway). Never overflows.
+static func big_round(x: float) -> float:
+	return minf(round(x), 1e300) if absf(x) < 1e15 else minf(x, 1e300)
+
+
+static func big_ceil(x: float) -> float:
+	return ceil(x) if absf(x) < 1e15 else minf(x, 1e300)
 
 
 ## Pattern chips (odd/even/low/high/set triggers) only go on numbers they watch, so the square

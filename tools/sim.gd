@@ -169,17 +169,7 @@ func _play_table(src, rule: String) -> Array:
 
 
 func _big(x: float) -> String:
-	if x >= 1e15:
-		return "%.1fQ" % (x / 1e15)
-	if x >= 1e12:
-		return "%.1fT" % (x / 1e12)
-	if x >= 1e9:
-		return "%.1fB" % (x / 1e9)
-	if x >= 1e6:
-		return "%.2fM" % (x / 1e6)
-	if x >= 1e3:
-		return "%.1fk" % (x / 1e3)
-	return "%d" % int(x)
+	return preload("res://core/num.gd").num(x)
 
 
 func _bump(d: Dictionary, k: String, i: int = -1) -> void:
@@ -238,7 +228,7 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				if snapshots.is_empty() or snapshots.back().get("_tag", "") != "%d-%d" % [s, run.night]:
 					d["_tag"] = "%d-%d" % [s, run.night]
 					snapshots.append(d)
-			if run.paid_off() and not playon:   # the marker's paid: that's a win (the run would play on from here)
+			if run.goal_reached() and not playon:   # the goal is reached: that is a win (the run would play on from here)
 				break
 			if run.phase == RunState.Phase.TABLE:
 				var idx: int = run.night * 3 + run.table_idx
@@ -289,9 +279,9 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				run.leave_shop()
 			else:
 				break
-		if run.phase == RunState.Phase.VICTORY or run.paid_off():
+		if run.phase == RunState.Phase.VICTORY or run.goal_reached():
 			wins += 1
-		depth.append([run.nights_cleared, run.best_spin, top_table])
+		depth.append([run.nights_cleared, run.best_spin, top_table, run.total_take])
 	var line := "  %-12s" % wheel
 	for i in range(reached.size()):
 		var rate: float = 0.0 if reached[i] == 0 else 100.0 * cleared[i] / reached[i]
@@ -306,6 +296,12 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 			spin_top = maxf(spin_top, d[1])
 			table_top = maxf(table_top, d[2])
 		var best: Array = depth[0]
+		var at := func(nn: int) -> int: return depth.filter(func(d): return d[0] >= nn).size()
+		var takes: Array = depth.map(func(d): return d[3])
+		takes.sort()
+		print("  %-12s reached night 8: %d%%, 12: %d%%, 15: %d%%  |  run Take median %s, best %s" % [wheel,
+			100 * at.call(7) / depth.size(), 100 * at.call(11) / depth.size(), 100 * at.call(14) / depth.size(),
+			_big(takes[takes.size() / 2]), _big(takes[-1])])
 		print("  %-12s paid %3.0f%% | nights avg %.1f, best %d (top 10%%: %d) | biggest spin %s, biggest table Take %s" % [wheel, 100.0 * wins / runs,
 			avg / depth.size(), best[0], depth[maxi(0, depth.size() / 10 - 1)][0], _big(spin_top), _big(table_top)])
 		return

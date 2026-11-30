@@ -4,6 +4,7 @@ extends Control
 ##               bars for seen / bought / unlocked. Locked items point at the Pawn Shop.
 ##   STORY       every story scene you've seen, by chapter, ready to replay.
 ##   HOW TO PLAY short guide pages; Rosa can talk you through each one again.
+##   TITLES      every win title a spin can earn, HAHA! to LEGENDARY!!!, and the ones you've reached.
 ##   RUNS        your recent runs and this week's weekly-challenge results.
 ## (Feats live in the Pawn Shop, next to the unlocks they pay for.)
 
@@ -16,8 +17,9 @@ const Wheels := preload("res://core/wheels.gd")
 const Board := preload("res://core/board.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
+const Moments := preload("res://scenes/ui/moments.gd")
 
-const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
+const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["titles", "TITLES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
 const LIST_W := 372.0
 
 ## How to Play pages: [title, text, story keys Rosa can replay (TUTORIAL.<k> or TIPS.<k>)].
@@ -27,7 +29,7 @@ const GUIDE := [
 	["Chips and levels", "Permanent chips stay on the felt all run and score every time their spot hits. Put a chip on its twin and it levels up: a level 3 chip pays three times a level 1. Rare chips arrive at level 2, legendary at level 3.", ["level"]],
 	["Clusters and areas", "Area chips (Black Cat, Pillar, Odd Fellow and friends) pay per chip of yours in their part of the felt, so committing to a colour, column or set grows them. Cluster chips (Hinge, Street Sign, Corner Post, Six Shooter) sit on the lines between numbers and multiply the number chips under them; overlapping ones multiply each other.", []],
 	["Call bets", "Unlocked at the Pawn Shop: three bets on slices of the wheel, not the felt. Voisins du Zero is the 17 numbers around 0 on the wheel, Tiers du Cylindre the 12 opposite 0, Orphelins the 8 left over between them. Hover or hold one to see its numbers light up on the wheel.", []],
-	["Paying off and playing on", "Clear every table of the last night and the marker is paid: you've won. The run goes on until a table beats you, each table asking more than the last, and still counts as a win however it ends.", []],
+	["The goal and playing on", "Every run chases a Take goal: 1,000,000 across all its tables (5,000,000 on the Floor Above's Act II), usually around night 10. Reach it and you've won. The run goes on until a table beats you, each table asking more than the last, and still counts as a win however it ends. With the perfect build the numbers never stop: quadrillions, decillions, and beyond.", []],
 	["Free chips", "Every table opens with a free special chip: pick one of three, each pointing your build a different way, or pass.", ["free_chip"]],
 	["Side jobs and conditions", "Tables can carry a side job (an optional goal that pays cash when you clear) and, from night 2, a condition: a twist like Tight Felt or Spread Out. Both show in the panel on the right of the table.", ["job", "condition"]],
 	["Cage events", "Before the Enforcer, someone in the Cage may offer a deal. Every table has a fixed number of balls; only purchases add more.", ["event"]],
@@ -54,9 +56,9 @@ var _action: Callable
 
 func setup() -> void:
 	P.place(P.label(self, "CASEBOOK", P.FONT_BIG, P.GOLD), Vector2(16, 6))
-	var x := 216.0
+	var x := 196.0
 	for t in TABS:
-		var w: float = 96.0 if t[0] != "guide" else 104.0
+		var w: float = 80.0 if t[0] != "guide" else 96.0
 		var b := P.button(self, t[1], func():
 			tab = t[0]
 			Sfx.play("click")
@@ -100,9 +102,9 @@ func setup() -> void:
 func relayout(tall: bool) -> void:
 	var k: float = P.text_k()
 	list_w = 328.0 if tall else lerpf(LIST_W, 272.0, P.text_k())
-	var x := 16.0 if tall else 216.0
+	var x := 16.0 if tall else 196.0
 	for t in TABS:
-		var w: float = 78.0 if tall else (96.0 if t[0] != "guide" else 104.0)
+		var w: float = (60.0 if t[0] != "guide" else 76.0) if tall else (80.0 if t[0] != "guide" else 96.0)
 		P.place(tab_btns[t[0]], Vector2(x, 28 if tall else 6), Vector2(w, 16))
 		x += w + 4
 	P.place(summary_lbl, Vector2(16, 50) if tall else Vector2(16, 30))
@@ -163,6 +165,8 @@ func refresh() -> void:
 			_guide()
 		"runs":
 			_runs()
+		"titles":
+			_titles()
 
 
 ## A section header with a label, a count and a thin progress bar.
@@ -349,6 +353,58 @@ func _guide_page(g: Array) -> void:
 
 # --- RUNS ---------------------------------------------------------------------------------------
 
+## The win titles, bottom to top: the ones you've reached in their own colours, the rest locked.
+func _titles() -> void:
+	var got: Dictionary = main.profile.titles
+	var n: int = Moments.TITLES.size()
+	var have: int = 0
+	for T in Moments.TITLES:
+		if T[0] == "haha" or got.has(T[0]):
+			have += 1
+	_header("WIN TITLES", "%d / %d" % [have, n], float(have) / n, P.GOLD)
+	summary_lbl.text = "TITLES  every spin earns one: the bigger the Take, the bigger the title"
+	for i in range(n):
+		var T: Array = Moments.TITLES[i]
+		var id: String = T[0]
+		var reached: bool = id == "haha" or got.has(id)
+		var row := Control.new()
+		row.custom_minimum_size = Vector2(list_w - 12, 26)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		list.add_child(row)
+		var from: String = "any win" if T[2] <= 0.0 else "from %s Take" % P.num(T[2])
+		row.draw.connect(func():
+			var r := Rect2(Vector2.ZERO, row.size)
+			Art.rbox(row, r, Color(0, 0, 0, 0.25), T[3].darkened(0.5) if reached else P.LINE.darkened(0.6), 3)
+			var tf := P.title_font()
+			var txt: String = T[1] if reached else "? ? ?"
+			var col: Color = T[3] if reached else P.DIM.darkened(0.3)
+			if reached and id == "legendary":
+				col = Color.from_hsv(fmod(Time.get_ticks_msec() / 1500.0, 1.0), 0.7, 1.0)
+			Art.text(row, tf, Vector2(8, 20), txt, 16, col)
+			Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(from, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 11), from, 8, P.DIM)
+			if reached and got.has(id):
+				var best := "best +" + P.num(float(got[id].get("take", 0.0)))
+				Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(best, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 21), best, 8, P.GOLD))
+		if id == "legendary" and reached:
+			row.set_process(true)
+			var tick := Timer.new()
+			tick.wait_time = 0.1
+			tick.autostart = true
+			tick.timeout.connect(row.queue_redraw)
+			row.add_child(tick)
+		row.gui_input.connect(func(e):
+			if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+				var body: String
+				if reached:
+					body = "A spin of %s or more.\n\n" % P.num(T[2]) if T[2] > 0.0 else "Any winning spin.\n\n"
+					if got.has(id):
+						body += "Your best: +%s (%s)." % [P.num(float(got[id].get("take", 0.0))), str(got[id].get("date", ""))]
+				else:
+					body = "Locked. Score %s or more Take in a single spin to earn it." % P.num(T[2])
+				_show(T[1] if reached else "? ? ?", body))
+	_show("WIN TITLES", "Every spin's Take earns a title, shouted over the felt as the count climbs. Reach one and it's yours for good. The ladder runs from a few chips to decillions: LEGENDARY takes a near-perfect build.")
+
+
 func _runs() -> void:
 	var prof = main.profile
 	var h: Array = prof.history
@@ -363,13 +419,13 @@ func _runs() -> void:
 			mode = " - " + Content.CHALLENGES[e.challenge].name
 		elif e.get("weekly", "") != "":
 			mode = " - daily" if str(e.weekly).begins_with("D") else " - weekly"
-		var txt := "%s  %s%s  -  %d night%s, Take %d" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", e.take]
+		var txt := "%s  %s%s  -  %d night%s, Take %s" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", P.num(e.take)]
 		var b = P.button(list, txt, func(): pass, Vector2(list_w - 12, 18), P.FONT_SMALL)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.accent = P.GOOD if e.won else P.LINE.darkened(0.4)
 		b.mouse_entered.connect(func():
 			var lines := ["%s on the %s%s." % ["Won" if e.won else "Lost", wname, mode],
-				"Nights cleared: %d.  Total Take: %d.  Best spin: +%d." % [e.nights, e.take, e.get("best_spin", 0)]]
+				"Nights cleared: %d.  Total Take: %s.  Best spin: +%s." % [e.nights, P.num(e.take), P.num(e.get("best_spin", 0))]]
 			if e.get("kit", []).size() > 0:
 				lines.append("Key chips: " + ", ".join(e.kit) + ".")
 			if e.get("seed", 0) != 0:
@@ -383,11 +439,11 @@ func _runs() -> void:
 		_header(sec[0], "%d run%s" % [shared.size(), "" if shared.size() == 1 else "s"], 1.0, P.CYAN)
 		for r in shared:
 			var mode_name: String = sec[2]
-			var b := P.button(list, "%s  %d nights, Take %d   %s" % ["WON " if r.won else "LOST", r.nights, r.take, r.code], func():
+			var b := P.button(list, "%s  %d nights, Take %s   %s" % ["WON " if r.won else "LOST", r.nights, P.num(r.take), r.code], func():
 				DisplayServer.clipboard_set(r.code)
 				_show("SHARE CODE COPIED", "%s\n\nPaste it to a friend; they can compare it in %s mode on the wheel screen." % [r.code, mode_name]), Vector2(list_w - 12, 18), P.FONT_SMALL)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %d" % [prof.runs, prof.wins, prof.best_night, prof.best_take]
+	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %s" % [prof.runs, prof.wins, prof.best_night, P.num(prof.best_take)]
 	_show("YOUR RUNS", "Your last 10 runs, newest first. Hover one for its details and seed. Weekly results can be clicked to copy their share code.")
 
 

@@ -34,6 +34,7 @@ var service_box: HBoxContainer
 var desc_title: Label
 var desc_body: Label
 var next_lbl: Label
+var night_track: Control   ## tonight's three tables as pips (the boss a red star); tap for the night card
 var felt_view
 var mode_box: HFlowContainer   ## PLACE / MOVE / SELL / TRADE / REFINE (wraps in portrait)
 var rack: HFlowContainer
@@ -93,6 +94,11 @@ func setup() -> void:
 	shop_rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_rules.add_theme_constant_override("line_spacing", -2)
 	shop_rules.clip_text = true
+	shop_rules.mouse_filter = Control.MOUSE_FILTER_STOP   # tap it for the full list (rules, felt, bag)
+	shop_rules.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			main.open_info("rules"))
+	shop_rules.mouse_entered.connect(func(): _describe("YOUR RUN", "Tap for every House Rule, every chip on the felt and your bag of balls (Tab)."))
 	P.place(desc_body, Vector2(6, 18), Vector2(276, 62))
 	next_lbl = P.label(self, "", P.FONT_SMALL, P.CREAM)
 	next_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -101,6 +107,17 @@ func setup() -> void:
 	next_lbl.add_theme_constant_override("line_spacing", -2)
 	next_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
 	next_lbl.mouse_entered.connect(func(): _describe("NEXT TABLE", main.run.next_table_detail()))
+	next_lbl.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			main.show_night())
+	night_track = Control.new()
+	night_track.mouse_filter = Control.MOUSE_FILTER_STOP
+	night_track.draw.connect(_draw_track)
+	night_track.mouse_entered.connect(func(): _describe("TONIGHT", "Three tables a night: the Floor, the High Roller, then the Enforcer (the boss). Tap to see all three."))
+	night_track.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			main.show_night())
+	add_child(night_track)
 	nb = P.button(self, "NEXT TABLE >", _next, Vector2(84, 30), P.FONT_SMALL)
 	mb = P.button(self, "MENU", func(): main.open_pause(), Vector2(40, 14), P.FONT_SMALL)
 	P.place(mb, Vector2(594, 6))
@@ -190,7 +207,8 @@ func relayout(tall: bool) -> void:
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
 		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
-		P.place(next_lbl, Vector2(290, 4), Vector2(168, 20))
+		P.place(night_track, Vector2(276, 4), Vector2(44, 20))
+		P.place(next_lbl, Vector2(322, 4), Vector2(136, 20))
 		P.place(nb, Vector2(462, 4), Vector2(96, 20))
 		P.place(mb, Vector2(594, 6))
 		P.place(speed_btn, Vector2(564, 6))
@@ -229,7 +247,8 @@ func relayout(tall: bool) -> void:
 		status_lbl.clip_text = false
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = 2
-		P.place(next_lbl, Vector2(8, 584), Vector2(200, 18))
+		P.place(night_track, Vector2(8, 584), Vector2(44, 18))
+		P.place(next_lbl, Vector2(54, 584), Vector2(154, 18))
 		P.place(mode_box, Vector2(8, 610), Vector2(200, 0))
 		P.place(nb, Vector2(272, 606), Vector2(84, 28))
 		P.place(buy_zones[0], Vector2(4, by - 2), Vector2(352, 542 - by))
@@ -363,6 +382,7 @@ func _process(delta: float) -> void:
 	if visible:
 		t += delta
 		cage_view.queue_redraw()
+		night_track.queue_redraw()   # the next table's ring pulses
 		# The hovered square's chips: how often they pay, worked out a few pockets a frame.
 		if not _jobs.is_empty():
 			if felt_view.hover_key != _jobs_key:
@@ -383,7 +403,7 @@ func _draw_cage() -> void:
 	if run.overflow > 0 or "dealer" in run.shop.get("vendors", []):
 		var sx: float = 222.0
 		Art.text(c, P.font(), Vector2(sx, 12), "SPARE TAKE", 8, P.DIM)
-		Art.text(c, P.font(), Vector2(sx, 22), str(run.overflow), 8, P.VIOLET)
+		Art.text(c, P.font(), Vector2(sx, 22), P.num(run.overflow), 8, P.VIOLET)
 	for win in windows:
 		_draw_window(c, win.rect, win.vendor)
 
@@ -535,7 +555,7 @@ func refresh() -> void:
 	var rl := []
 	for r in run.felt.house_rules:
 		rl.append(Content.HOUSE_RULES[r].name)
-	rules.text = "HOUSE RULES %d/%d\n%s" % [rl.size(), run.relic_slots(), ", ".join(rl) if not rl.is_empty() else "none yet"]
+	rules.text = "HOUSE RULES %d/%d  [+ MORE]\n%s" % [rl.size(), run.relic_slots(), ", ".join(rl) if not rl.is_empty() else "none yet"]
 	if run.balls.any(func(b): return not Balls.is_plain(b)):
 		rules.text += "\nBAG: " + _bag_text(run)
 	if not run.vouchers.is_empty() or not run.favours.is_empty():
@@ -545,12 +565,13 @@ func refresh() -> void:
 		for f in run.favours:
 			vn.append(Content.FAVOURS[f].name + " (next)")
 		rules.text += "\nPERKS: " + ", ".join(vn)
-	var nxt := "NEXT: Night %d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.current_target())]
+	var nxt := "NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.night_plan()[run.table_idx].target)]
 	if run.stack_owed > 0:
 		nxt += "  (stack %d, -%d to the Pit Boss)" % [run.stack_size - run.stack_owed, run.stack_owed]
 	for l in run.next_table_lines():
 		nxt += "\n" + l
 	next_lbl.text = nxt
+	night_track.queue_redraw()
 	next_lbl.add_theme_color_override("font_color", P.DANGER if run.table_idx == 2 else P.CREAM)
 	for b in mode_box.get_children():
 		b.button_pressed = b.get_meta("mode") == mode
@@ -571,7 +592,7 @@ func refresh() -> void:
 func _lessons(run) -> void:
 	if not visible or main.tutorial_on():
 		return
-	if run.paid_off() and main.lesson("paid_off"):
+	if run.goal_reached() and main.lesson("paid_off"):
 		return
 	if "ballmaker" in run.shop.get("vendors", []) and main.lesson("ball_bag"):
 		return
@@ -642,13 +663,14 @@ func _refresh_choice(run) -> void:
 	choice.add_child(row)
 	if not pb.is_empty():
 		var is_ball: bool = pb.type == "ball"
-		var what: String = Content.BALLS[pb.id].name if is_ball else Balls.engraving_name(pb.id, int(pb.get("num", -1)))
+		var what: String = Balls.ball_name({"kind": pb.id, "eng": pb.get("eng", ""), "num": pb.get("num", -1)}) if is_ball else Balls.engraving_name(pb.id, int(pb.get("num", -1)))
 		title.text = ("YOUR BAG: PICK THE BALL YOUR %s REPLACES" if is_ball else "YOUR BAG: PICK A BALL FOR %s") % what.to_upper()
 		row.add_theme_constant_override("separation", 4)
 		for slot in run.pending_ball_slots():
 			var joins: bool = slot >= run.balls.size()
 			var cur: Dictionary = Balls.ivory() if joins else run.balls[slot]
-			var icon: String = "ball:" + (pb.id if joins else cur.kind)
+			var icon: String = ("ball:" + pb.id + (":" + str(pb.eng) if str(pb.get("eng", "")) != "" else "")) if joins \
+				else ("ball:" + cur.kind + (":" + str(cur.eng) if str(cur.get("eng", "")) != "" else ""))
 			var head: String = "JOIN" if joins else ("BALL %d" % (slot + 1))
 			var nm: String = "Add to bag" if joins else Balls.ball_name(cur)
 			var body: String = ("%s joins the bag (%d of %d)." % [what, run.balls.size() + 1, Content.BAG_MAX]) if joins else Balls.ball_desc(cur)
@@ -790,7 +812,7 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var tok = Token.new(icon, Vector2(minf(46.0, wide), minf(46.0, wide)))
 	tok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tok.rarity = Content.BALLS.get(icon.substr(5), {}).get("rarity", "common") if icon.begins_with("ball:") else (Content.rarity_of(rar_id) if rar_id != "" else "common")
+	tok.rarity = Content.BALLS.get(icon.substr(5).split(":")[0], {}).get("rarity", "common") if icon.begins_with("ball:") else (Content.rarity_of(rar_id) if rar_id != "" else "common")
 	var cd: Dictionary = card if not card.is_empty() else InfoCard.for_text(name, head, body, icon)
 	if card.is_empty() and rar_id != "":
 		cd.rarity = Content.rarity_of(rar_id)
@@ -836,7 +858,9 @@ func _build_windows(run) -> void:
 	for v in run.shop.vendors:
 		groups[v] = []
 	for i in range(run.shop.stock.size()):
-		groups[run.shop.stock[i].vendor].append(i)
+		# (stock from a window that has since closed, and anything you could never buy now, stays hidden)
+		if groups.has(run.shop.stock[i].vendor) and not run.item_hidden(i):
+			groups[run.shop.stock[i].vendor].append(i)
 	const GAP := 8.0
 	# Tokens shrink (46 wide down to 36) when a busy counter wouldn't otherwise fit the Cage.
 	var n_tok := 0
@@ -880,8 +904,12 @@ func _build_windows(run) -> void:
 				tok.price = tok.price.replace(" DUE", "").replace(" CHIPS", " CH").replace(" TAKE", " TK")
 			if item.type in ["chip", "upgrade", "rule"]:
 				tok.rarity = Content.rarity_of(item.id)
+			if item.get("level_up", false):
+				tok.badge = "LV%d" % (int(run.felt.rule_levels.get(item.id, 1)) + 1)
 			elif item.type == "ball":
-				tok.rarity = Content.BALLS[item.id].rarity
+				tok.rarity = InfoCard._ball_rarity(item)
+				if item.get("eng", "") != "":
+					tok.badge = "ENC"
 			if item.get("flaw", "") != "":
 				tok.badge = Content.FLAWS[item.flaw].short
 			elif item.type == "loan":
@@ -976,6 +1004,8 @@ func _describe_stock(i: int) -> void:
 		tag = rar.to_upper() + " " + tag
 	if item.type == "ball":
 		tag = Content.BALLS[item.id].rarity.to_upper() + " " + tag
+		if item.get("eng", "") != "":
+			tag = "ENCHANTED " + tag
 	if item.type in ["ball", "engraving"]:
 		body += "\nYour bag: %s." % _bag_text(run)
 	if item.type == "chip" and run.felt.perm_chips().any(func(c): return c.kind == item.id and c.flaw == item.get("flaw", "")):
@@ -1119,7 +1149,7 @@ func _buy(i: int) -> void:
 		if item.type == "loan":
 			_describe("Already borrowed", "Each loan once per visit.")
 		elif item.get("currency", "cash") == "take":
-			_describe("Not enough spare Take", "The Dealer takes what you scored past each payment. You have %d." % run.overflow)
+			_describe("Not enough spare Take", "The Dealer takes what you scored past each payment. You have %s." % P.num(run.overflow))
 		elif item.get("currency", "cash") == "stack":
 			_describe("Can't buy that", "The Pit Boss won't leave you fewer than %d betting chips, or your House Rule slots are full." % Content.MIN_STACK)
 		else:
@@ -1229,3 +1259,32 @@ func _on_felt(key: String, button: int) -> void:
 	elif mode == "sell" and run.sell_chip(mine[0].id):
 		main.fx.burst(main.fx.local(felt_view.key_global(key)), 12, [P.GOLD])
 		Sfx.play("cash")
+
+
+## Tonight's three tables as pips: paid ones filled gold, the next one ringed and pulsing, the
+## boss a red star at the end.
+func _draw_track() -> void:
+	var c := night_track
+	if main == null or main.run == null:
+		return
+	var plan: Array = main.run.night_plan()
+	var cy: float = c.size.y / 2.0
+	for i in range(plan.size()):
+		var e: Dictionary = plan[i]
+		var p := Vector2(7 + i * 14, cy)
+		if i > 0:
+			c.draw_rect(Rect2(p + Vector2(-9, 0), Vector2(4, 1)), Color(P.LINE, 0.6))
+		var col: Color = P.DANGER if e.boss else P.GOLD
+		if e.state == "cleared":
+			c.draw_circle(p, 4.5, col, true, -1.0, false)
+		else:
+			c.draw_circle(p, 4.5, Color(col, 0.25), true, -1.0, false)
+			c.draw_arc(p, 4.5, 0, TAU, 12, col, 1.0, false)
+		if e.boss:   # the boss: a little star
+			for k in range(5):
+				var a: float = -PI / 2.0 + k * TAU / 5.0
+				c.draw_line(p, p + Vector2(cos(a), sin(a)) * 3.5, P.CREAM, 1.0)
+		if e.state == "next" or e.state == "now":
+			var g: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
+			c.draw_arc(p, 6.5, 0, TAU, 14, Color(P.GOLD, 0.5 + 0.5 * g), 1.0, false)
+

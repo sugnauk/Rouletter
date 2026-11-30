@@ -184,6 +184,15 @@ func show_landing(key: String) -> void:
 		t.felt_view.flash(k, 0.7)
 
 
+## The card for a square: every permanent chip on it (a stack lists them all), or what it is.
+func _inspect(key: String) -> void:
+	var run = t.main.run
+	var perms: Array = run.felt.chips_on(key).filter(func(c): return not c.is_bet())
+	var d: Dictionary = InfoCard.for_square(perms, run) if not perms.is_empty() \
+		else InfoCard.for_text(run.felt.board.label(Board.straight_number(key)) if Board.is_straight(key) else key, "", t.felt_view.describe(key))
+	t.main.card_at_felt(t.felt_view, key, d)
+
+
 func on_bet_held(key: String) -> void:
 	var run = t.main.run
 	if t.spinning or run.phase != RunState.Phase.TABLE or t.main.dialogue.is_open():
@@ -198,10 +207,7 @@ func on_bet_held(key: String) -> void:
 	var lines := line_bets(key) if Board.is_straight(key) and t.main.touch_mode else []
 	if not has_bet and not outside and not has_fresh and lines.is_empty():
 		# Nothing to edit: a long press inspects instead (phones have no hover).
-		var perms: Array = run.felt.chips_on(key).filter(func(c): return not c.is_bet())
-		var d: Dictionary = InfoCard.for_chip(perms[0], run) if not perms.is_empty() \
-			else InfoCard.for_text(run.felt.board.label(Board.straight_number(key)) if Board.is_straight(key) else key, "", t.felt_view.describe(key))
-		t.main.card_at_felt(t.felt_view, key, d)
+		_inspect(key)
 		t.main.buzz("tick")
 		return
 	bet_menu = Control.new()
@@ -222,12 +228,9 @@ func on_bet_held(key: String) -> void:
 		items.append(["Clear inside", func(): edit_clear_area(key)])
 	if has_fresh:
 		items.append(["Pick up chip", func(): t.unplace_at(key)])
+	# Every square can be read on a touch screen: all your chips on it, or what it is.
+	items.append(["Inspect", func(): _inspect(key)])
 	if not lines.is_empty():
-		items.append(["Inspect", func():
-			var perms: Array = run.felt.chips_on(key).filter(func(c): return not c.is_bet())
-			var d: Dictionary = InfoCard.for_chip(perms[0], run) if not perms.is_empty() \
-				else InfoCard.for_text(run.felt.board.label(Board.straight_number(key)), "", t.felt_view.describe(key))
-			t.main.card_at_felt(t.felt_view, key, d)])
 		for lk in lines:
 			items.append(["Bet " + line_name(lk), func(): t.felt_view.bet_clicked.emit(lk, MOUSE_BUTTON_LEFT)])
 	var bg := Panel.new()

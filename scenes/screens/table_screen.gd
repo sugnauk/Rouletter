@@ -60,9 +60,13 @@ var bet_lbl: Label
 var rack_lbl: Label
 var rules_lbl: Label
 var menu_btn
+var info_btn   ## opens the run at a glance: rules, felt, bag
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
 var spin_btn: Button
+var auto_btn: Button        ## AUTO spin (from night 8): keeps spinning the same bets until you stop it
+var auto_spin := false
+var _spin_full := Rect2()   ## where SPIN sits at full width (AUTO takes its right end when it shows)
 var clear_btn: Button
 var undo_btn: Button
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
@@ -94,7 +98,12 @@ var board_id := ""
 var announced := ""
 var table_key := ""
 var history: Array = []
-var score_rows: Array = []      ## {kind, text, amount}
+var score_rows: Array = []      ## {kind, text, amount, icon, sub}: one line per scoring step
+var score_scroll := 0.0         ## how far the spin's lines are scrolled
+var score_follow := true        ## while counting, the list keeps the newest line in view
+var _score_dragged := 0.0
+const SCORE_LIST_Y := 45.0
+const SCORE_ROW_H := 12.0
 var spin_score := 0.0
 var spin_score_vis := false
 var score_pop := 0.0
@@ -157,6 +166,9 @@ func setup() -> void:
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		spin_btn.add_theme_color_override(s, P.WOOD_DARK)
 	P.place(spin_btn, Vector2(8, 204))
+	auto_btn = P.button(self, "AUTO", _toggle_auto, Vector2(40, 22), P.FONT_SMALL)
+	auto_btn.visible = false
+	auto_btn.mouse_entered.connect(func(): _status("AUTO spin: throws again with the same bets after every count, until you tap it off, run out of chips or the table ends."))
 	# Undo / Clear sit just under the felt, at its right-hand end.
 	undo_btn = P.button(self, "UNDO", _on_undo, Vector2(44, 14), P.FONT_SMALL)
 	P.place(undo_btn, Vector2(MID_X + 236, 134))
@@ -181,6 +193,9 @@ func setup() -> void:
 	P.place(status_lbl, Vector2(MID_X, 150), Vector2(330, 10))
 	history_view = _canvas(Vector2(MID_X, 162), Vector2(330, 18), _draw_history)
 	score_view = _canvas(Vector2(MID_X, 184), Vector2(330, 170), _draw_score)
+	score_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	score_view.clip_contents = true
+	score_view.gui_input.connect(_on_score_input)
 	# The spin's result shows over the tray while it counts, then fades back to the tray.
 	score_view.visible = false
 	log_box = RichTextLabel.new()
@@ -195,6 +210,8 @@ func setup() -> void:
 	P.place(bet_lbl, Vector2(RIGHT_X, 26))
 	menu_btn = P.button(self, "MENU", func(): main.open_pause(), Vector2(40, 12), P.FONT_SMALL)
 	P.place(menu_btn, Vector2(RIGHT_X + 72, 6))
+	info_btn = P.button(self, "i", func(): main.open_info(), Vector2(18, 12), P.FONT_SMALL)
+	info_btn.mouse_entered.connect(func(): _status("Your run: House Rules, every chip on the felt and your bag of balls (Tab)."))
 	# Fast-forward: Normal > Fast >> Fastest >>> (F on the keyboard).
 	speed_btn = P.button(self, ">", func():
 		main.cycle_speed()
@@ -224,7 +241,11 @@ func setup() -> void:
 	rack_grid.add_theme_constant_override("v_separation", 4)
 	P.place(rack_grid, Vector2(RIGHT_X, 80))
 	add_child(rack_grid)
-	rules_lbl = P.label(self, "HOUSE RULES", P.FONT_SMALL, P.DIM)
+	rules_lbl = P.label(self, "HOUSE RULES  +", P.FONT_SMALL, P.DIM)
+	rules_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+	rules_lbl.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			main.open_info("rules"))
 	P.place(rules_lbl, Vector2(RIGHT_X, 146))
 	rules_flow = GridContainer.new()
 	rules_flow.columns = 6
@@ -299,6 +320,7 @@ func relayout(tall: bool) -> void:
 		P.place(wheel_view, Vector2(4, 26), Vector2(176, 176))
 		P.place(balls_view, Vector2(4, 204), Vector2(176, 13))
 		P.place(spin_btn, Vector2(8, 219), Vector2(168, 24))
+		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		P.place(gauge_view, Vector2(4, 250), Vector2(176, 56))
 		P.place(history_view, Vector2(4, 310), Vector2(176, 40))
 		P.place(boss_panel, Vector2(186, 27), Vector2(450, 20))
@@ -324,13 +346,15 @@ func relayout(tall: bool) -> void:
 		P.place(rules_lbl, Vector2(480, 252))
 		P.place(rules_flow, Vector2(478, 262))
 		rules_flow.columns = 6
-		P.place(menu_btn, Vector2(RIGHT_X + 72, 6))
-		P.place(speed_btn, Vector2(RIGHT_X + 44, 6))
+		P.place(menu_btn, Vector2(RIGHT_X + 76, 6), Vector2(40, 12))
+		P.place(speed_btn, Vector2(RIGHT_X + 52, 6), Vector2(22, 12))
+		P.place(info_btn, Vector2(RIGHT_X + 32, 6), Vector2(18, 12))
 	else:
 		P.place(hud, Vector2.ZERO, Vector2(360, 44))
 		P.place(wheel_view, Vector2(4, 46), Vector2(122, 122))
 		P.place(balls_view, Vector2(130, 48), Vector2(226, 13))
 		P.place(spin_btn, Vector2(132, 64), Vector2(222, 24))
+		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		P.place(gauge_view, Vector2(130, 92), Vector2(226, 56))
 		P.place(history_view, Vector2(130, 148), Vector2(226, 20))
 		P.place(boss_panel, Vector2(4, 172), Vector2(352, 20))
@@ -358,6 +382,7 @@ func relayout(tall: bool) -> void:
 		rules_flow.columns = 4
 		P.place(menu_btn, Vector2(316, 4))
 		P.place(speed_btn, Vector2(286, 4))
+		P.place(info_btn, Vector2(258, 4), Vector2(24, 12))
 	if not zoomed:
 		felt_view.position = felt_home
 	zoom_lbl.size.x = P.W
@@ -622,10 +647,10 @@ func _process(delta: float) -> void:
 	score_pop = maxf(0.0, score_pop - delta * 5.0)
 	if not is_equal_approx(shown_score, spin_score):
 		var gap: float = absf(spin_score - shown_score)
-		var was := int(shown_score)
+		var was: float = floor(shown_score)
 		# Fast while it's far off, slowing for the last few digits: the big numbers land with weight.
 		shown_score = move_toward(shown_score, spin_score, maxf(2.0, gap * (9.0 if gap > 12.0 else 4.0)) * delta)
-		if int(shown_score) != was and spin_score > shown_score:
+		if floor(shown_score) != was and spin_score > shown_score:
 			score_pop = maxf(score_pop, 0.32)
 		score_view.queue_redraw()
 	var cash: int = main.run.cash
@@ -691,6 +716,12 @@ func _process(delta: float) -> void:
 		main.fx.corner_text = "Last ball. Fingers crossed."
 	balls_view.queue_redraw()
 	tray_view.queue_redraw()
+	score_view.mouse_filter = Control.MOUSE_FILTER_STOP if spin_score_vis and score_view.visible else Control.MOUSE_FILTER_IGNORE
+	if spin_score_vis and score_follow:
+		var most: float = maxf(0.0, score_rows.size() * SCORE_ROW_H - (score_view.size.y - SCORE_LIST_Y - 3.0))
+		if absf(score_scroll - most) > 0.5:
+			score_scroll = move_toward(score_scroll, most, maxf(60.0, (most - score_scroll) * 10.0) * delta)
+			score_view.queue_redraw()
 	if spinning:
 		score_view.queue_redraw()
 	elif score_hold > 0.0:
@@ -742,6 +773,7 @@ func refresh() -> void:
 	spin_btn.disabled = spinning or run.phase != RunState.Phase.TABLE
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()
+	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() else "SPIN"))
 	_refresh_tokens()
 	speed_btn.text = Profile.SPEEDS[main.speed()].label
@@ -845,10 +877,13 @@ func _refresh_tokens() -> void:
 	var rs: float = 24.0 if portrait else 22.0
 	for r in run.felt.wheel_rules + run.felt.house_rules:
 		var tok = Token.new(r, Vector2(rs, rs))
+		tok.level = run.felt.rule_level(r)
 		var built_in: bool = r in run.felt.wheel_rules
 		tok.rarity = Content.rarity_of(r)
 		tok.hover_target = func(_s): main.card_near(tok, InfoCard.for_rule(r, built_in))
 		tok.hover_exit = main.hide_card
+		tok.pressed.connect(func(): main.card_near(tok, InfoCard.for_rule(r, built_in)))   # a tap on a phone
+		tok.long_pressed = func(): main.open_info("rules")
 		rules_flow.add_child(tok)
 	# Dealer vouchers last the whole run: they sit with the rules.
 	for v in run.vouchers:
@@ -856,10 +891,13 @@ func _refresh_tokens() -> void:
 		var vid: String = v
 		vt.hover_target = func(_s): main.card_near(vt, InfoCard.for_voucher(vid))
 		vt.hover_exit = main.hide_card
+		vt.pressed.connect(func(): main.card_near(vt, InfoCard.for_voucher(vid)))
+		vt.long_pressed = func(): main.open_info("rules")
 		rules_flow.add_child(vt)
 	if run.felt.wheel_rules.is_empty() and run.felt.house_rules.is_empty() and run.vouchers.is_empty():
 		P.label(rules_flow, "none yet", P.FONT_SMALL, P.DIM)
 	rack_lbl.text = "RACK"
+	rules_lbl.text = "HOUSE RULES  +"
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.
@@ -910,6 +948,8 @@ func _place_selected(key: String) -> void:
 		selected_item = 0 if not run.inventory.is_empty() else -1
 		felt_view.pop(key)
 		main.fx.burst(main.fx.local(felt_view.key_global(key)), 8 if not twin else 20, [P.GOLD, P.CREAM] if not twin else [P.GOOD, P.GOLD, P.CREAM], 60.0)
+		main.fx.clatter(main.fx.local(felt_view.key_global(key)), P.GOLD if not twin else P.GOOD, 10 if not twin else 18)
+		main.fx.glint(main.fx.local(felt_view.key_global(key)), 6 if not twin else 12)
 		if twin:
 			main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), "LEVEL UP!", P.GOOD)
 		Sfx.play("stack" if twin else "chip_place")
@@ -1105,14 +1145,16 @@ func _draw_gauges(c: Control) -> void:
 	Art.text(c, font, Vector2(168 - font.get_string_size("%d%%" % int(round(chance * 100)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 8), "%d%%" % int(round(chance * 100)), 8, col)
 	Art.text(c, font, Vector2(4, 32), "TAKE/SPIN", 8, P.DIM)
 	Art.text(c, font, Vector2(84, 32), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num(take_per_spin), 8, P.CREAM)
-	# Tonight's marker: what's still owed to Mr. Vance across the whole run.
-	var mt: int = run.marker_total()
-	var mp: int = run.marker_paid()
-	Art.text(c, font, Vector2(4, 46), "MARKER", 8, P.DIM)
-	var owed := "$%s LEFT" % P.money(maxi(0, mt - mp)) if mp < mt else ("PAID +%d" % run.nights_past_marker() if run.paid_off() else "PAID")
-	Art.text(c, font, Vector2(168 - font.get_string_size(owed, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 46), owed, 8, P.DANGER.lerp(P.GOLD, clampf(float(mp) / mt, 0.0, 1.0)))
+	# The run's goal: Take scored across every table, against what wins the run. The bar fills on a
+	# log scale, so the early nights still move it.
+	var mt: float = run.goal_total()
+	var mp: float = run.goal_progress()
+	var gk: float = clampf(log(1.0 + mp) / log(1.0 + mt), 0.0, 1.0)
+	Art.text(c, font, Vector2(4, 46), "GOAL " + P.num(mt), 8, P.DIM)
+	var owed := "%s TO GO" % P.num(mt - mp) if mp < mt else ("MADE IT +%d" % run.nights_past_goal() if run.goal_reached() else "MADE IT")
+	Art.text(c, font, Vector2(168 - font.get_string_size(owed, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 46), owed, 8, P.DANGER.lerp(P.GOLD, gk) if mp < mt else P.GOOD)
 	c.draw_rect(Rect2(4, 49, 168, 4), P.BLACK)
-	c.draw_rect(Rect2(5, 50, floor(166.0 * clampf(float(mp) / mt, 0.0, 1.0)), 2), P.GOLD)
+	c.draw_rect(Rect2(5, 50, floor(166.0 * gk), 2), P.GOLD if mp < mt else P.GOOD)
 
 
 ## The last numbers, newest first, as felt-coloured pills (wrapping onto a second row).
@@ -1188,26 +1230,100 @@ func _draw_score(c: Control) -> void:
 		Art.text(c, tfont, Vector2(x + 12 + bw, 29), "x%d HITS" % hits, 8, cc)
 	elif spin_score <= 0.0 and not spinning:
 		Art.text(c, font, Vector2(x + 12 + bw, 28), "NOTHING ON IT", 8, P.DIM)
-	# One pill per scoring event: its icon and amount, coloured by kind.
-	var px := 6.0
-	var py := 48.0
-	for row in score_rows:
-		var col: Color = {"win": P.GOOD, "bonus": P.CYAN, "loss": P.DANGER, "mult": P.VIOLET, "cash": P.GOLD, "push": P.DIM}.get(row.kind, P.CREAM)
-		var amt: String = row.amount
-		var w: float = 22.0 + font.get_string_size(amt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		if px + w > c.size.x - 6:
-			px = 6.0
-			py += 20.0
-			if py + 18 > c.size.y:
-				break
-		var pr := Rect2(px, py, w, 17)
-		Art.rbox(c, pr, col.darkened(0.75), col.darkened(0.2), 3)
+	# One line per scoring step: the bet or chip, each modifier under it, multipliers, losses.
+	# The list follows the newest line while it counts; afterwards it scrolls (wheel, drag, swipe).
+	var top := SCORE_LIST_Y
+	var rh := SCORE_ROW_H
+	var view_h: float = c.size.y - top - 3.0
+	var y0: float = top - score_scroll
+	var tw: float = c.size.x - 12.0
+	for i in range(score_rows.size()):
+		var y: float = y0 + i * rh
+		if y + rh < top or y > c.size.y - 3.0:
+			continue
+		var row: Dictionary = score_rows[i]
+		var sub: bool = row.get("sub", false)
+		var col: Color = {"win": P.GOOD, "bonus": P.CYAN, "loss": P.DANGER, "mult": P.VIOLET, "cash": P.GOLD, "push": P.DIM, "grow": P.CYAN, "mod": P.VIOLET.lightened(0.25)}.get(row.kind, P.CREAM)
+		if row.get("neg", false):
+			col = P.DANGER
+		var x0: float = 6.0 + (12.0 if sub else 0.0)
+		if i % 2 == 0:
+			c.draw_rect(Rect2(4, y, c.size.x - 8, rh), Color(1, 1, 1, 0.035))
+		if i == score_rows.size() - 1 and spinning:
+			c.draw_rect(Rect2(4, y, c.size.x - 8, rh), Color(col, 0.12 + 0.08 * score_pop))
 		var ic: String = row.get("icon", "")
-		if ic == "":
-			ic = {"win": "bet", "loss": "bet", "mult": "red_streak", "cash": "cash", "push": "bet"}.get(row.kind, "bet")
-		Art.icon(c, ic, Vector2(px + 9, py + 8), 1)
-		Art.text(c, font, Vector2(px + 18, py + 12), amt, 8, col)
-		px += w + 4.0
+		if ic == "" and not sub:
+			ic = {"win": "bet", "loss": "bet", "mult": "red_streak", "cash": "cash", "push": "bet"}.get(row.kind, "")
+		if sub:
+			c.draw_rect(Rect2(x0 - 7, y + rh / 2.0, 5, 1), Color(col, 0.6))
+		if ic != "":
+			Art.icon(c, ic, Vector2(x0 + 5, y + rh / 2.0), 1, true)
+		var amt: String = row.amount
+		var aw: float = font.get_string_size(amt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		Art.text(c, font, Vector2(c.size.x - 8 - aw, y + rh - 3), amt, 8, col)
+		var txt: String = row.get("text", "")
+		var room: float = tw - aw - (x0 + 14) - 6
+		Art.text(c, font, Vector2(x0 + 13, y + rh - 3), _clip(font, txt, room), 8, P.CREAM if not sub else Color(P.CREAM, 0.8))
+	var full: float = score_rows.size() * rh
+	if full > view_h:
+		# A thin scroll bar, and how many lines are off-screen.
+		var bar_h: float = maxf(8.0, view_h * view_h / full)
+		var bar_y: float = top + (view_h - bar_h) * clampf(score_scroll / (full - view_h), 0.0, 1.0)
+		c.draw_rect(Rect2(c.size.x - 3, bar_y, 2, bar_h), Color(P.GOLD, 0.6))
+		if not spinning:
+			var hidden: int = score_rows.size() - int(view_h / rh)
+			var tag := "%d LINES  -  SCROLL  -  ALL >" % score_rows.size()
+			var gw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			Art.text(c, font, Vector2(c.size.x - gw - 8, 12), tag, 8, P.DIM if hidden <= 0 else P.GOLD)
+
+
+## `s` cut to fit `w` pixels, with ".." when it doesn't.
+func _clip(font: Font, s: String, w: float) -> String:
+	if w <= 8.0:
+		return ""
+	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= w:
+		return s
+	var lo := 0
+	var hi := s.length()
+	while lo < hi:
+		var mid := (lo + hi + 1) / 2
+		if font.get_string_size(s.substr(0, mid) + "..", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= w:
+			lo = mid
+		else:
+			hi = mid - 1
+	return s.substr(0, lo) + ".."
+
+
+## The spin's lines scroll: the wheel or a drag on the result. A tap with no drag hands the tray
+## back (or, on "ALL >", opens every line in the run panel).
+func _on_score_input(e: InputEvent) -> void:
+	if not spin_score_vis:
+		return
+	var full: float = score_rows.size() * SCORE_ROW_H
+	var view_h: float = score_view.size.y - SCORE_LIST_Y - 3.0
+	var most: float = maxf(0.0, full - view_h)
+	if e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_DOWN or e.button_index == MOUSE_BUTTON_WHEEL_UP):
+		score_scroll = clampf(score_scroll + (SCORE_ROW_H * 2.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -SCORE_ROW_H * 2.0), 0.0, most)
+		score_follow = false
+		score_hold = maxf(score_hold, 30.0)
+		score_view.queue_redraw()
+		score_view.accept_event()
+	elif e is InputEventScreenDrag or (e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0):
+		score_scroll = clampf(score_scroll - e.relative.y, 0.0, most)
+		_score_dragged += absf(e.relative.y)
+		score_follow = false
+		score_hold = maxf(score_hold, 30.0)
+		score_view.queue_redraw()
+		score_view.accept_event()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_score_dragged = 0.0
+		elif _score_dragged < 4.0 and not spinning:
+			if e.position.y < SCORE_LIST_Y and e.position.x > score_view.size.x * 0.55 and full > view_h:
+				main.open_info("spin")
+			else:
+				_dismiss_score()
+		score_view.accept_event()
 
 
 # --- Input ------------------------------------------------------------------------
@@ -1354,6 +1470,8 @@ func _on_spin() -> void:
 	spin_btn.disabled = true
 	selected_item = -1
 	score_rows = []
+	score_scroll = 0.0
+	score_follow = true
 	spin_score = 0.0
 	shown_score = 0.0
 	spin_score_vis = false
@@ -1380,6 +1498,8 @@ func _on_spin() -> void:
 	main.fx.beam(main.fx.local(wheel_view.pocket_global(pocket)), main.fx.local(felt_view.key_global(Board.straight_key(pocket))))
 	var ctx := {"before": run.table.take, "target": run.table.target, "spins_before": run.table.spins_left,
 		"stakes": run.felt.bet_stakes(), "layout": run.felt.chips.filter(func(c): return c.is_bet()).map(func(c): return [c.bet, c.value])}
+	felt_view.held_bets = run.felt.bet_chips().map(func(c): return c.copy())   # they stay in view through the count
+	felt_view.win_glow = {}
 	var res: Dictionary = run.spin(pocket, pocket2)
 	# A multi ball: extra balls split off on the wheel; every pocket it lit rings on the felt.
 	var lit: Array = res.get("lit", [])
@@ -1401,14 +1521,23 @@ func _on_spin() -> void:
 	last_pocket = pocket
 	last_pocket2 = pocket2
 	await count.play(res, ctx)
+	# The winning bets go home to your stack now the count is done.
+	for hc in felt_view.held_bets:
+		_chips_home(hc.bet)
+	felt_view.held_bets = []
+	for gk in felt_view.win_glow.keys():   # the winning spot glows on a few seconds, then fades
+		felt_view.win_glow[gk] = 4.0
+	felt_view.queue_redraw()
 	_log(res)
-	score_hold = 3.5   # the result stays over the tray a moment, then the tray comes back
+	# The result stays over the tray a moment, then the tray comes back; a long list stays up
+	# until you're done reading it (tap it, or bet).
+	score_hold = 3.5 if score_rows.size() * SCORE_ROW_H <= score_view.size.y - SCORE_LIST_Y - 3.0 else 30.0
 	var cleared: bool = run.phase == RunState.Phase.SHOP or run.phase == RunState.Phase.VICTORY
 	if cleared and ctx.spins_before <= 1:
 		log_box.append_text("[color=#f2c14e][b]*** PAID ON THE LAST BALL ***[/b][/color]\n")
 		main.pending_lines.append({"speaker": "Dealer", "text": ["Last ball. Paid in full. I've seen grown men faint for less.", "The house hates a finish like that. I love it.", "On the very last ball. Somebody upstairs just spilled his drink."][randi() % 3]})
 	if run.phase == RunState.Phase.GAME_OVER:
-		main.last_layout = {"layout": ctx.layout, "short": maxi(0, int(ceil(run.table.target - run.table.take))), "target": run.table.target, "take": int(run.table.take)}
+		main.last_layout = {"layout": ctx.layout, "short": maxf(0.0, ceil(run.table.target - run.table.take)), "target": run.table.target, "take": run.table.take}
 	if run.phase != RunState.Phase.TABLE:
 		if run.phase == RunState.Phase.GAME_OVER:
 			main.fx.stamp("BUSTED", P.DANGER, 1.6)
@@ -1431,6 +1560,53 @@ func _on_spin() -> void:
 			Sfx.play("chip_place")
 		main.save_run()
 		refresh()
+		_auto_next()
+
+
+## AUTO spin: from night 8 a toggle shares SPIN's spot. On, it throws again after every count
+## with the bets that went back down, and stops when you tap it, the bets are gone or the table ends.
+func _auto_available(run) -> bool:
+	return run.phase == RunState.Phase.TABLE and run.night >= Content.AUTOSPIN_NIGHT
+
+
+func _layout_auto(run) -> void:
+	if _spin_full.size == Vector2.ZERO:
+		_spin_full = Rect2(spin_btn.position, spin_btn.size)
+	var on: bool = _auto_available(run)
+	auto_btn.visible = on
+	if not on:
+		auto_spin = false
+		P.place(spin_btn, _spin_full.position, _spin_full.size)
+		return
+	var aw := 46.0
+	P.place(spin_btn, _spin_full.position, Vector2(_spin_full.size.x - aw - 4, _spin_full.size.y))
+	P.place(auto_btn, _spin_full.position + Vector2(_spin_full.size.x - aw, 0), Vector2(aw, _spin_full.size.y))
+	auto_btn.text = "AUTO\nON" if auto_spin else "AUTO"
+	auto_btn.add_theme_color_override("font_color", P.GOLD if auto_spin else P.CREAM)
+
+
+func _toggle_auto() -> void:
+	auto_spin = not auto_spin
+	Sfx.play("click")
+	_layout_auto(main.run)
+	if auto_spin:
+		_status("AUTO spin on: the same bets go down and spin until you tap AUTO again.")
+		if not spinning:
+			_on_spin()
+
+
+func _auto_next() -> void:
+	if not auto_spin:
+		return
+	var run = main.run
+	if run.phase != RunState.Phase.TABLE or not _has_bets() or not run.table_offer.is_empty() or run.has_unplaced_chips():
+		auto_spin = false   # nothing to throw with: hand it back to the player
+		_layout_auto(run)
+		return
+	await get_tree().create_timer(0.15 if fast() else 0.45).timeout
+	if auto_spin and not spinning and run.phase == RunState.Phase.TABLE and not main.dialogue.is_open() \
+			and not main.pause.visible and not main.info_panel.visible:
+		_on_spin()
 
 
 ## The ball clicking over a fret: higher and brighter while it's fast.
@@ -1587,12 +1763,12 @@ func _chip_icon(key: String) -> String:
 func _fmt(x: float) -> String:
 	if absf(x) >= 1000.0:
 		return P.num(x)
-	return str(int(x)) if is_equal_approx(x, round(x)) else "%.1f" % x
+	return str(int(x)) if is_equal_approx(x, round(x)) else "%.1f" % x   # |x| < 1000 here
 
 
 func _log(res: Dictionary) -> void:
 	var B = main.run.felt.board
-	log_box.append_text("[color=#f2c14e]Ball: %s %s   Take +%d (paid %d, lost %d)[/color]\n" % [
-		B.label(res.pocket), B.colour_name(res.pocket), int(res.take), int(res.gross), res.lost])
+	log_box.append_text("[color=#f2c14e]Ball: %s %s   Take +%s (paid %s, lost %d)[/color]\n" % [
+		B.label(res.pocket), B.colour_name(res.pocket), P.num(res.take), P.num(res.gross), res.lost])
 	for l in Resolver.log_lines(res):
 		log_box.append_text("  " + l + "\n")

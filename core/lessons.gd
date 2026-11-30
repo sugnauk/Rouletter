@@ -33,7 +33,7 @@ const LESSONS := {
 		["Tiers du Cylindre is the 12 numbers opposite 0.", "felt:TIE"],
 		["Orphelins, the orphans, are the 8 numbers left over between them. Each pays a little, but covers a whole slice.", "felt:ORP"]]},
 	"paid_off": {"covers": [], "lines": [
-		["The marker's paid. You've won the run, and every table from here asks more than the last.", "hud"],
+		["You made it: the run's Take goal is reached. You've won, and every table from here asks more than the last.", "hud"],
 		["Play on as long as your build keeps up. The run ends at the first table that beats you, and it still counts as a win.", "hud"]]},
 }
 

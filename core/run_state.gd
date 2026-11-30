@@ -95,14 +95,39 @@ func _enforcer_stash(enforcer: String) -> Array:
 	return out
 
 
+## Can you take House Rule `id`? A new one needs a free slot; one you own (that levels) doesn't.
+func can_gain_rule(id: String) -> bool:
+	if id in felt.house_rules:
+		return id in Content.LEVELLING_RULES
+	return felt.house_rules.size() < relic_slots()
+
+
+## Add House Rule `id`, or level it up if you already have it.
+func gain_rule(id: String) -> bool:
+	if not can_gain_rule(id):
+		return false
+	if id in felt.house_rules:
+		felt.rule_levels[id] = int(felt.rule_levels.get(id, 1)) + 1
+		note("House Rule: %s levels up to %d" % [Content.HOUSE_RULES[id].name, felt.rule_levels[id]])
+	else:
+		felt.house_rules.append(id)
+	return true
+
+
+## Is counter item `i` one you could never buy right now (not just short of money)? Those stay
+## off the counter: a rule with no slot for it, an upgrade with nowhere to go.
+func item_hidden(i: int) -> bool:
+	var b := buy_block(i)
+	return b == "Your House Rule slots are full." or b == "There's no room left on the felt for that."
+
+
 func take_stash(i: int) -> bool:
 	if phase != Phase.SHOP or i < 0 or i >= shop.get("stash", []).size():
 		return false
 	var item: Dictionary = shop.stash[i]
 	if item.type == "rule":
-		if felt.house_rules.size() >= relic_slots():
+		if not gain_rule(item.id):
 			return false
-		felt.house_rules.append(item.id)
 	else:
 		inventory.append({"kind": item.id, "value": Content.arrival_level(item.id)})
 	shop.stash = []
@@ -115,9 +140,8 @@ func take_offer(i: int) -> bool:
 		return false
 	var item: Dictionary = shop.offer[i]
 	if item.type == "rule":
-		if felt.house_rules.size() >= relic_slots():
+		if not gain_rule(item.id):
 			return false
-		felt.house_rules.append(item.id)
 	else:
 		inventory.append({"kind": item.id, "value": Content.arrival_level(item.id)})
 	shop.offer = []
@@ -323,24 +347,25 @@ func _pick_vendors() -> Array:
 		return ["fence"]
 	if graded(7):   # One Window
 		return [Content.ALWAYS_VENDOR]
-	var vendors := [Content.ALWAYS_VENDOR]
 	var pool := []
 	for v in Content.VENDORS:
-		if challenge == "shoestring" and v == "pit_boss":
+		if challenge == "shoestring" and (v == "pit_boss" or v == "ballmaker"):
 			continue
-		if v != Content.ALWAYS_VENDOR and v != "ballmaker" and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
+		if v != Content.ALWAYS_VENDOR and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
 			pool.append(v)
-	pool = rng.shuffle(pool)
-	while vendors.size() < Content.VENDORS_PER_VISIT and not pool.is_empty():
-		vendors.append(pool.pop_front())
-	# The Ballmaker keeps the window after each night's Floor table (and after the High Roller
-	# on the last night of an act, when there's a long table ahead).
-	if challenge != "shoestring" and _vendor_open("ballmaker") and table_idx == 1:
-		if vendors.size() < Content.VENDORS_PER_VISIT:
-			vendors.append("ballmaker")
-		else:
-			vendors[vendors.size() - 1] = "ballmaker"
-	return vendors
+	if pool.is_empty():
+		return [Content.ALWAYS_VENDOR]
+	# One merchant beside the Cashier, taken in turn from a shuffled rotation: everyone gets a
+	# visit before anyone comes back, and nobody works two Cages in a row.
+	var cycle: Array = vendor_cycle.filter(func(v): return v in pool)
+	if cycle.is_empty():
+		cycle = rng.shuffle(pool.duplicate())
+		if cycle.size() > 1 and cycle[0] == last_vendor:
+			cycle.push_back(cycle.pop_front())
+	var pick: String = cycle.pop_front()
+	vendor_cycle = cycle
+	last_vendor = pick
+	return [Content.ALWAYS_VENDOR, pick]
 
 
 func _restock() -> void:
@@ -400,16 +425,25 @@ func _vendor_stock(v: String) -> Array:
 				var vo: String = rng.pick(vs)
 				out.append({"type": "voucher", "id": vo, "icon": Content.VOUCHERS[vo].icon, "price": Content.VOUCHERS[vo].price})
 		"pit_boss":
+			# New rules while you have a slot free; level-ups of the rules you own (that can level)
+			# whenever. Nothing you couldn't buy goes on the counter.
 			var rules := []
+			var full: bool = felt.house_rules.size() >= relic_slots()
 			for k in Content.HOUSE_RULES:
-				if k in unlocked and not felt.has_rule(k) and not Content.HOUSE_RULES[k].get("trophy", false):
+				if Content.HOUSE_RULES[k].get("trophy", false) or k in felt.wheel_rules:
+					continue
+				if k in felt.house_rules:
+					if k in Content.LEVELLING_RULES:
+						rules.append(k)
+				elif k in unlocked and not full:
 					rules.append(k)
 			for n in range(2):
 				if rules.is_empty():
 					break
 				var r: String = _pick_rare(rules)
 				rules.erase(r)
-				out.append({"type": "rule", "id": r, "price": Content.HOUSE_RULES[r].price})
+				var lv: int = int(felt.rule_levels.get(r, 1)) if r in felt.house_rules else 0
+				out.append({"type": "rule", "id": r, "price": Content.HOUSE_RULES[r].price + Content.RULE_LEVEL_PRICE_STEP * lv, "level_up": lv > 0})
 		"ballmaker":
 			var brng = GameRng.new(hash([run_seed, night, table_idx, "ballmaker", shop.get("reroll", 0), cash]))
 			var pool := []
@@ -425,14 +459,19 @@ func _vendor_stock(v: String) -> Array:
 				var bi: int = pool.find(bk)
 				pool.remove_at(bi)
 				wts.remove_at(bi)
-				out.append({"type": "ball", "id": bk, "icon": "ball:" + bk, "price": Content.BALLS[bk].price})
-			var engs: Array = brng.shuffle(Content.ENGRAVINGS.keys())
-			for i in range(mini(Content.BALLMAKER_ENGRAVINGS, engs.size())):
-				var e: String = engs[i]
-				var item := {"type": "engraving", "id": e, "icon": "eng:" + e, "price": Content.ENGRAVINGS[e].price}
-				if e == "number":
-					item.num = brng.range_i(1, felt.board.numbers)
-				out.append(item)
+				var bitem := {"type": "ball", "id": bk, "icon": "ball:" + bk, "price": Content.BALLS[bk].price}
+				# Now and then a ball comes enchanted: more often, and rarer enchants, later on.
+				var chance: float = minf(Content.ENCHANT_CHANCE_MAX, Content.ENCHANT_CHANCE + Content.ENCHANT_CHANCE_STEP * night)
+				if brng.chance(chance):
+					var ek: Array = Content.ENCHANTS.keys()
+					var ew: Array = ek.map(func(e): return Content.enchant_weight(Content.ENCHANTS[e].rarity, night))
+					var e: String = brng.pick_weighted(ek, ew)
+					bitem.eng = e
+					bitem.icon = "ball:%s:%s" % [bk, e]
+					bitem.price += Content.ENCHANT_PRICE[Content.ENCHANTS[e].rarity]
+					if e == "number":
+						bitem.num = brng.range_i(1, felt.board.numbers)
+				out.append(bitem)
 		"fence":
 			for i in range(2):
 				var k: String = _shop_chip()
@@ -450,7 +489,7 @@ func price_of(item: Dictionary) -> int:
 	if item.get("vendor", "") == "pit_boss":
 		return item.price + Content.PIT_BOSS_STEP * felt.house_rules.size()
 	if item.get("currency", "cash") == "take":
-		return int(ceil(item.price * Content.targets_for(night)[0] / float(Content.targets_for(0)[0])))
+		return int(minf(ceil(item.price * Content.targets_for(night)[0] / float(Content.targets_for(0)[0])), 4.0e18))
 	var p: int = item.price + price_markup(item)
 	if item.get("type", "") == "chip" and item.get("currency", "cash") == "cash":
 		p += int(Content.RARITY_PRICE.get(Content.rarity_of(item.id), 0))   # they arrive levelled, so they cost more
@@ -565,9 +604,11 @@ func item_name(item: Dictionary) -> String:
 		"upgrade":
 			return Content.UPGRADES[item.id].name
 		"ball":
-			return Content.BALLS[item.id].name
+			return Balls.ball_name({"kind": item.id, "eng": item.get("eng", ""), "num": item.get("num", -1)})
 		"engraving":
 			return Balls.engraving_name(item.id, int(item.get("num", -1)))
+	if item.get("level_up", false):
+		return "%s, level %d" % [Content.HOUSE_RULES[item.id].name, int(felt.rule_levels.get(item.id, 1)) + 1]
 	return Content.HOUSE_RULES[item.id].name
 
 
@@ -583,7 +624,7 @@ func item_desc(item: Dictionary) -> String:
 		"upgrade":
 			return Content.UPGRADES[item.id].desc
 		"ball":
-			return Content.BALLS[item.id].desc
+			return Balls.ball_desc({"kind": item.id, "eng": item.get("eng", ""), "num": item.get("num", -1)})
 		"engraving":
 			if item.id == "number":
 				return "Cut into a ball: landing on %d, Take x3." % int(item.get("num", -1))
@@ -609,7 +650,7 @@ func buy_block(i: int) -> String:
 			"stack":
 				return "Your next stack can't spare the chips."
 		return "Not enough cash."
-	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
+	if item.type == "rule" and not can_gain_rule(item.id):
 		return "Your House Rule slots are full."
 	if item.type == "upgrade" and _targets_for(item.id).is_empty():
 		return "There's no room left on the felt for that."   # (buying it would leave nowhere to lay it)
@@ -646,7 +687,7 @@ func buy(i: int) -> bool:
 	var item: Dictionary = shop.stock[i]
 	if item.sold or not can_afford(item):
 		return false
-	if item.type == "rule" and felt.house_rules.size() >= relic_slots():
+	if item.type == "rule" and not can_gain_rule(item.id):
 		return false
 	match item.get("currency", "cash"):
 		"stack":
@@ -664,7 +705,7 @@ func buy(i: int) -> bool:
 				inv.flaw = item.flaw
 			inventory.append(inv)
 		"rule":
-			felt.house_rules.append(item.id)
+			gain_rule(item.id)
 		"upgrade":
 			shop.pending_upgrade = item.id
 		"favour":
@@ -672,7 +713,7 @@ func buy(i: int) -> bool:
 		"voucher":
 			vouchers.append(item.id)
 		"ball", "engraving":
-			shop.pending_ball = {"type": item.type, "id": item.id, "num": int(item.get("num", -1))}
+			shop.pending_ball = {"type": item.type, "id": item.id, "num": int(item.get("num", -1)), "eng": str(item.get("eng", ""))}
 	changed.emit()
 	return true
 
@@ -696,11 +737,14 @@ func apply_ball(slot: int) -> bool:
 		return false
 	if pb.type == "ball":
 		var nb := Balls.make(pb.id)
+		if str(pb.get("eng", "")) != "":
+			nb.eng = pb.eng
+			nb.num = int(pb.get("num", -1))
 		if slot == balls.size():
 			balls.append(nb)
-			note("Bag: %s joins the bag" % Content.BALLS[pb.id].name)
+			note("Bag: %s joins the bag" % Balls.ball_name(nb))
 		else:
-			note("Bag: %s replaces %s" % [Content.BALLS[pb.id].name, Balls.ball_name(balls[slot])])
+			note("Bag: %s replaces %s" % [Balls.ball_name(nb), Balls.ball_name(balls[slot])])
 			balls[slot] = nb
 	else:
 		balls[slot].eng = pb.id

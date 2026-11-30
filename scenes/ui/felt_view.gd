@@ -43,6 +43,8 @@ var twins: Dictionary = {}
 var ghost: String = ""
 var ghost_col: Color = P.GOLD
 var flashes: Dictionary = {}     ## key -> seconds left
+var held_bets: Array = []        ## copies of the bets on the felt as the ball was thrown, shown through the count
+var win_glow: Dictionary = {}    ## key -> seconds left: the winning spot keeps glowing after the spin
 var pops: Dictionary = {}        ## key -> seconds left (chip placed)
 var nears: Dictionary = {}       ## key -> seconds left (near miss shudder)
 var floaters: Array = []         ## {text, pos, t, col}
@@ -285,6 +287,12 @@ func flash(key: String, t: float = 0.8) -> void:
 	flashes[key] = t
 
 
+## The winning spot: a gold pulse and border that lingers for `t` seconds (or until the next spin).
+func glow_win(key: String, t: float = 6.0) -> void:
+	win_glow[key] = t
+	queue_redraw()
+
+
 func near(key: String) -> void:
 	nears[key] = 0.5
 
@@ -331,6 +339,13 @@ func _build_index() -> void:
 		if not _index.has(c.bet):
 			_index[c.bet] = []
 		_index[c.bet].append(c)
+	# The bets you threw with stay in view while the spin is counted (the rules have already
+	# taken them back to the stack or swept them off): winners sit there until the count ends.
+	for c in held_bets:
+		if not _index.has(c.bet):
+			_index[c.bet] = []
+		if not _index[c.bet].any(func(o): return o.is_bet()):
+			_index[c.bet].append(c)
 
 
 func _process(delta: float) -> void:
@@ -357,7 +372,7 @@ func _process(delta: float) -> void:
 		dirty = true
 		if lit[k].t <= 0.0:
 			lit.erase(k)
-	for d in [flashes, pops, nears]:
+	for d in [flashes, pops, nears, win_glow]:
 		for k in d.keys():
 			d[k] -= delta
 			dirty = true
@@ -465,6 +480,9 @@ func _draw_felt() -> void:
 			bg = bg.lerp(P.GOOD if twins.has(k) else P.GOLD, 0.12 + 0.08 * glow)
 		if flashes.has(k):
 			bg = bg.lerp(P.GOLD, clampf(flashes[k], 0.0, 0.7))
+		if win_glow.has(k):   # the winning spot keeps a soft gold pulse after the spin
+			var wg: float = clampf(win_glow[k] / 0.6, 0.0, 1.0) * (0.32 + 0.18 * sin(Time.get_ticks_msec() / 150.0))
+			bg = bg.lerp(P.GOLD, wg)
 		if nears.has(k):
 			bg = bg.lerp(P.DANGER, 0.5 * nears[k] / 0.5)
 			r.position.x += round(sin(nears[k] * 60.0) * 1.5)
@@ -482,6 +500,11 @@ func _draw_felt() -> void:
 			if wr.size.x > 2 and wr.size.y > 2:
 				draw_texture_rect(_weave_tile(weave), wr, true, Color(bg.lightened(0.5), 0.22))
 		_cell(r, k, Color(0, 0, 0, 0), Color(trim_col, 0.55))
+		if win_glow.has(k):
+			var wa: float = clampf(win_glow[k] / 0.6, 0.0, 1.0)
+			var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
+			draw_rect(r.grow(-1.0), Color(P.GOLD, wa * pulse), false, 2.0)
+			draw_rect(r.grow(1.0), Color(P.CREAM, wa * pulse * 0.5), false, 1.0)
 		if marks and Board.is_straight(k) and B.is_red(Board.straight_number(k)):
 			var m := (r.position + Vector2(3, r.size.y - 4)).floor()
 			draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.CREAM)

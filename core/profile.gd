@@ -1,6 +1,6 @@
 extends RefCounted
 ## Persistent meta-progression between runs: Markers, unlocks, story beats, stats, options.
-## (The debt itself belongs to each run: see RunState.marker_total.)
+## (Each run's Take goal belongs to the run: see RunState.goal_total.)
 ## Plain data + JSON so tests can round-trip it to any path.
 
 const Content := preload("res://core/content.gd")
@@ -15,9 +15,10 @@ var runs: int = 0
 var wins: int = 0
 var best_night: int = 0
 var total_paid: int = 0      ## lifetime dollars paid on markers (a stat)
-var best_take: int = 0       ## best single-run Take (a stat)
-var best_spin: int = 0       ## best single spin ever (personal-best celebrations)
+var best_take: float = 0.0       ## best single-run Take (a stat)
+var best_spin: float = 0.0       ## best single spin ever (personal-best celebrations)
 var feats: Array = []        ## Feats earned (core/feats.gd)
+var titles: Dictionary = {}  ## win titles reached (scenes/ui/moments.gd TITLES): id -> {take, date}
 var seen_items: Array = []   ## Almanac: content ids that have appeared in the Cage
 var used_items: Array = []   ## Almanac: content ids you have bought
 var challenge_level: Dictionary = {}   ## challenge id -> levels beaten (0-3); level N+1 opens after N
@@ -33,7 +34,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "tutorial": true}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "tutorial": true, "particles": -1}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -209,12 +210,20 @@ func note_used(id: String) -> void:
 		used_items.append(id)
 
 
-## Act II opens once you have won an Act I run (paid a marker in full).
+## Act II opens once you have won an Act I run (reached its Take goal).
 func act2_unlocked() -> bool:
 	return wins > 0 or "free" in seen_beats
 
 
-## Called once when a run ends. `paid` is how much of that run's marker was paid off.
+## Called once when a run ends. `paid` is how much of that run's goal was reached (a stat).
+## A spin reached title `id` with this Take: keep the best. True the first time it's reached.
+func note_title(id: String, take: float, date: String = "") -> bool:
+	var fresh: bool = not titles.has(id)
+	if fresh or take > float(titles[id].get("take", 0.0)):
+		titles[id] = {"take": take, "date": date if date != "" else Time.get_date_string_from_system()}
+	return fresh
+
+
 func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1, paid: int = 0, grade: int = 0) -> Dictionary:
 	runs += 1
 	if won:
@@ -224,7 +233,7 @@ func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1
 		if won:
 			act2_wins += 1
 	total_paid += paid
-	best_take = maxi(best_take, int(total_take))
+	best_take = maxf(best_take, total_take)
 	var earned := nights_cleared * Content.MARKERS_PER_NIGHT + (Content.MARKERS_VICTORY if won else 0)
 	markers += earned
 	if won:
@@ -267,7 +276,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -296,9 +305,10 @@ func from_dict(d_in: Dictionary) -> void:
 	wins = int(d.get("wins", 0))
 	best_night = int(d.get("best_night", 0))
 	total_paid = int(d.get("total_paid", 0))
-	best_take = int(d.get("best_take", 0))
-	best_spin = int(d.get("best_spin", 0))
+	best_take = float(d.get("best_take", 0))
+	best_spin = float(d.get("best_spin", 0))
 	feats = d.get("feats", [])
+	titles = d.get("titles", {})
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])
 	history = d.get("history", [])
