@@ -622,10 +622,10 @@ func _process(delta: float) -> void:
 	score_pop = maxf(0.0, score_pop - delta * 5.0)
 	if not is_equal_approx(shown_score, spin_score):
 		var gap: float = absf(spin_score - shown_score)
-		var was := int(shown_score)
+		var was: float = floor(shown_score)
 		# Fast while it's far off, slowing for the last few digits: the big numbers land with weight.
 		shown_score = move_toward(shown_score, spin_score, maxf(2.0, gap * (9.0 if gap > 12.0 else 4.0)) * delta)
-		if int(shown_score) != was and spin_score > shown_score:
+		if floor(shown_score) != was and spin_score > shown_score:
 			score_pop = maxf(score_pop, 0.32)
 		score_view.queue_redraw()
 	var cash: int = main.run.cash
@@ -1408,7 +1408,7 @@ func _on_spin() -> void:
 		log_box.append_text("[color=#f2c14e][b]*** PAID ON THE LAST BALL ***[/b][/color]\n")
 		main.pending_lines.append({"speaker": "Dealer", "text": ["Last ball. Paid in full. I've seen grown men faint for less.", "The house hates a finish like that. I love it.", "On the very last ball. Somebody upstairs just spilled his drink."][randi() % 3]})
 	if run.phase == RunState.Phase.GAME_OVER:
-		main.last_layout = {"layout": ctx.layout, "short": maxi(0, int(ceil(run.table.target - run.table.take))), "target": run.table.target, "take": int(run.table.take)}
+		main.last_layout = {"layout": ctx.layout, "short": maxf(0.0, ceil(run.table.target - run.table.take)), "target": run.table.target, "take": run.table.take}
 	if run.phase != RunState.Phase.TABLE:
 		if run.phase == RunState.Phase.GAME_OVER:
 			main.fx.stamp("BUSTED", P.DANGER, 1.6)
@@ -1587,12 +1587,12 @@ func _chip_icon(key: String) -> String:
 func _fmt(x: float) -> String:
 	if absf(x) >= 1000.0:
 		return P.num(x)
-	return str(int(x)) if is_equal_approx(x, round(x)) else "%.1f" % x
+	return str(int(x)) if is_equal_approx(x, round(x)) else "%.1f" % x   # |x| < 1000 here
 
 
 func _log(res: Dictionary) -> void:
 	var B = main.run.felt.board
-	log_box.append_text("[color=#f2c14e]Ball: %s %s   Take +%d (paid %d, lost %d)[/color]\n" % [
-		B.label(res.pocket), B.colour_name(res.pocket), int(res.take), int(res.gross), res.lost])
+	log_box.append_text("[color=#f2c14e]Ball: %s %s   Take +%s (paid %s, lost %d)[/color]\n" % [
+		B.label(res.pocket), B.colour_name(res.pocket), P.num(res.take), P.num(res.gross), res.lost])
 	for l in Resolver.log_lines(res):
 		log_box.append_text("  " + l + "\n")

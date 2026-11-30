@@ -159,7 +159,7 @@ func refresh() -> void:
 		var bets := []
 		for b in ll.layout:
 			bets.append("%s x%d" % [_bet_label(b[0]), b[1]])
-		msg_lbl.text += "  Short by %d Take (%d of %d).  Your layout: %s." % [P.num(ll.short), P.num(ll.take), P.num(ll.target), ", ".join(bets) if not bets.is_empty() else "no bets"]
+		msg_lbl.text += "  Short by %s Take (%s of %s).  Your layout: %s." % [P.num(ll.short), P.num(ll.take), P.num(ll.target), ", ".join(bets) if not bets.is_empty() else "no bets"]
 	felt_view.run = main.run
 	felt_view.layout()
 	felt_view.queue_redraw()
@@ -316,9 +316,9 @@ func _draw_build() -> void:
 		Art.text(c, font, Vector2(16, y + 9), run.item_title(top[i][0]), 8, P.CREAM)
 		var w: float = 50.0 * top[i][1] / most
 		c.draw_rect(Rect2(76, y + 3, w, 5), P.GOLD.darkened(0.2))
-		Art.text(c, font, Vector2(130, y + 9), "+%d" % top[i][1], 8, P.GOLD)
+		Art.text(c, font, Vector2(130, y + 9), "+" + P.num(top[i][1]), 8, P.GOLD)
 	var b: Dictionary = run.best_spin_info
-	Art.text(c, font, Vector2(0, 62), "BEST SPIN" + ("  +%d on %s" % [b.take, b.pocket] if not b.is_empty() else ""), 8, P.DIM)
+	Art.text(c, font, Vector2(0, 62), "BEST SPIN" + ("  +%s on %s" % [P.num(b.take), b.pocket] if not b.is_empty() else ""), 8, P.DIM)
 	if not b.is_empty():
 		var parts: Array = b.parts
 		for i in range(mini(mini(parts.size(), 6), shown_parts)):

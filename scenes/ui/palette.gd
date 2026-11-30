@@ -129,23 +129,9 @@ static func _pixel(path: String) -> FontFile:
 	return f
 
 
-## A Take for display, short enough for the meter and the pills: 950, 12,400, 45.3K, 1.25M, 2.1B.
+## A Take for display, short enough for the meter and the pills: 950, 12,400, 45.3K, 1.25M ... 4.20Dc.
 static func num(x: float) -> String:
-	var n: float = absf(x)
-	var sg := "-" if x < 0.0 else ""
-	if n < 100000.0:
-		return sg + money(int(round(n)))
-	if n < 1000000.0:
-		return sg + "%.1fK" % (n / 1000.0) if n < 999950.0 else sg + "1.00M"
-	if n < 1000000000.0:
-		return sg + "%.2fM" % (n / 1000000.0)
-	if n < 1e12:
-		return sg + "%.2fB" % (n / 1e9)
-	if n < 1e15:
-		return sg + "%.2fT" % (n / 1e12)
-	if n < 1e18:
-		return sg + "%.2fQ" % (n / 1e15)
-	return sg + "%.2e" % n
+	return preload("res://core/num.gd").num(x)
 
 
 static func money(n: int) -> String:

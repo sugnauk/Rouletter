@@ -1264,4 +1264,6 @@ static func _value(res: Dictionary, c, delta: int) -> void:
 
 
 static func _fmt(x: float) -> String:
+	if absf(x) >= 100000.0:
+		return preload("res://core/num.gd").num(x)
 	return str(int(x)) if is_equal_approx(x, round(x)) else "%.2f" % x

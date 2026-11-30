@@ -15,8 +15,8 @@ var runs: int = 0
 var wins: int = 0
 var best_night: int = 0
 var total_paid: int = 0      ## lifetime dollars paid on markers (a stat)
-var best_take: int = 0       ## best single-run Take (a stat)
-var best_spin: int = 0       ## best single spin ever (personal-best celebrations)
+var best_take: float = 0.0       ## best single-run Take (a stat)
+var best_spin: float = 0.0       ## best single spin ever (personal-best celebrations)
 var feats: Array = []        ## Feats earned (core/feats.gd)
 var seen_items: Array = []   ## Almanac: content ids that have appeared in the Cage
 var used_items: Array = []   ## Almanac: content ids you have bought
@@ -224,7 +224,7 @@ func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1
 		if won:
 			act2_wins += 1
 	total_paid += paid
-	best_take = maxi(best_take, int(total_take))
+	best_take = maxf(best_take, total_take)
 	var earned := nights_cleared * Content.MARKERS_PER_NIGHT + (Content.MARKERS_VICTORY if won else 0)
 	markers += earned
 	if won:
@@ -296,8 +296,8 @@ func from_dict(d_in: Dictionary) -> void:
 	wins = int(d.get("wins", 0))
 	best_night = int(d.get("best_night", 0))
 	total_paid = int(d.get("total_paid", 0))
-	best_take = int(d.get("best_take", 0))
-	best_spin = int(d.get("best_spin", 0))
+	best_take = float(d.get("best_take", 0))
+	best_spin = float(d.get("best_spin", 0))
 	feats = d.get("feats", [])
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])

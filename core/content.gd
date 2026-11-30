@@ -1179,8 +1179,18 @@ const SHORT_SPINS := 4
 static func targets_for(night: int) -> Array:
 	var out := []
 	for i in range(3):
-		out.append(int(round(FIRST_TARGET * pow(TABLE_GROWTH, night * 3 + i))))
+		out.append(big_round(FIRST_TARGET * pow(TABLE_GROWTH, night * 3 + i)))
 	return out
+
+
+## Round a Take-sized number to a whole one while it's small enough to matter; past 1e15 the
+## float is left as it is (whole-number precision runs out there anyway). Never overflows.
+static func big_round(x: float) -> float:
+	return minf(round(x), 1e300) if absf(x) < 1e15 else minf(x, 1e300)
+
+
+static func big_ceil(x: float) -> float:
+	return ceil(x) if absf(x) < 1e15 else minf(x, 1e300)
 
 
 ## Pattern chips (odd/even/low/high/set triggers) only go on numbers they watch, so the square

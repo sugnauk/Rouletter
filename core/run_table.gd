@@ -21,6 +21,7 @@ const Profile := preload("res://core/profile.gd")
 const GameRng := preload("res://core/rng.gd")
 const Balls := preload("res://core/balls.gd")
 const Preview := preload("res://core/preview.gd")
+const Num := preload("res://core/num.gd")
 
 enum Phase { TABLE, SHOP, GAME_OVER, VICTORY }
 
@@ -51,7 +52,7 @@ var enforcer_order: Array = []
 var paid_off_night: int = -1   ## the night the marker was paid in full (-1: not yet); the run plays on after it
 var just_paid_off := false     ## set for the Cage visit straight after paying off (not saved)
 var acts: int = 1               ## 1: the Floor (4 nights). 2: on upstairs to the Owner (8 nights). 3: endless.
-var overflow: int = 0            ## spare Take (scored past each payment): the Dealer's currency
+var overflow: float = 0.0            ## spare Take (scored past each payment): the Dealer's currency
 var favours: Array = []          ## Dealer favours waiting for the next table
 var vouchers: Array = []         ## run-wide perks from the Dealer
 var best_spin: float = 0.0       ## run summary: the biggest single spin
@@ -329,10 +330,10 @@ func has_feature(id: String) -> bool:
 # --- Tables -----------------------------------------------------------------------------
 
 ## Payment due at the current night/table (also used by the shop to preview the next table).
-func current_target() -> int:
-	var target: int = int(round(Content.targets_for(night)[table_idx] * Wheels.get_def(wheel_id).get("target", 1.0)))
+func current_target() -> float:
+	var target: float = Content.big_round(Content.targets_for(night)[table_idx] * Wheels.get_def(wheel_id).get("target", 1.0))
 	if felt.has_rule("rent_control"):
-		target = int(round(target * (1.0 - Content.RENT_CONTROL_CUT)))
+		target = Content.big_round(target * (1.0 - Content.RENT_CONTROL_CUT))
 	var gm := 1.0
 	if graded(3):
 		gm *= 1.1
@@ -341,7 +342,7 @@ func current_target() -> int:
 	if graded(8):
 		gm *= 1.1
 	if gm > 1.0:
-		target = int(ceil(target * gm))
+		target = Content.big_ceil(target * gm)
 	return target
 
 
@@ -442,7 +443,7 @@ func table_enforcer(idx: int) -> String:
 
 
 func _start_table() -> void:
-	var target: int = current_target()
+	var target: float = current_target()
 	var loan := 0.0
 	loan_pct = 0.0   # the Loan Shark is retired (0.0.95); the field stays for older saves
 	var boss := table_is_boss(table_idx)
@@ -465,7 +466,7 @@ func _start_table() -> void:
 	_wheel_twists()
 	var route: Dictionary = Content.ROUTES.get(shop.get("route", ""), {}) if not boss else {}
 	if not route.is_empty():
-		target = int(ceil(target * route.target))
+		target = Content.big_ceil(target * route.target)
 	# The last night of the run's first act, and every table upstairs, run an extra ball.
 	var late: bool = night >= Content.NIGHTS - 1
 	var base_spins: int = felt.board.def.get("spins", Content.SPINS) + (Content.UPSTAIRS_SPINS - Content.SPINS if late else 0)
@@ -493,7 +494,7 @@ func _start_table() -> void:
 		table.stack = maxi(Content.MIN_STACK, table.stack - 4)
 	table.objective = shop.get("next_objective", _roll_objective())
 	if table.rigged:   # the Pit Boss's special table asks more
-		table.target = int(ceil(table.target * Content.RIGGED_TARGET))
+		table.target = Content.big_ceil(table.target * Content.RIGGED_TARGET)
 		table.base_target = table.target
 		target = table.target
 	for f in favours:
@@ -512,7 +513,7 @@ func _start_table() -> void:
 	if boss:
 		message = "%s: %s" % [Content.ENFORCERS[enforcer].name, Content.ENFORCERS[enforcer].desc]
 	else:
-		message = "Night %d, %s table. Payment due: %d." % [night + 1, table_name(), target]
+		message = "Night %d, %s table. Payment due: %s." % [night + 1, table_name(), Num.num(target)]
 	if table.docked > 0:
 		message += " The Pit Boss takes %d chips off your stack." % table.docked
 	# Cracked Luck (grade 5): from night 2, each night one permanent chip cracks.
@@ -933,7 +934,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	if felt.boss_is("tempo") and res.take <= 0.0 and table.take > 0.0:
 		var cut: float = floor(table.take * Content.TEMPO_CUT)
 		table.take -= cut
-		res.log.rules.append("Miss Tempo: a missed beat costs %d Take" % int(cut))
+		res.log.rules.append("Miss Tempo: a missed beat costs %s Take" % Num.num(cut))
 		res.tempo_cut = cut
 	table.take += res.take
 	# Streaks: scoring throws in a row (hot), and misses in a row (cold), for the table's juice.
@@ -999,13 +1000,13 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	_ready_ball()
 	last_result = res
 	if felt.boss_is("clock") and table.take < table.target:
-		var grow := int(ceil(table.get("base_target", table.target) * Content.CLOCK_STEP))
+		var grow: float = Content.big_ceil(table.get("base_target", table.target) * Content.CLOCK_STEP)
 		table.target += grow
-		res.log.rules.append("The Timekeeper: the payment grows by %d" % grow)
+		res.log.rules.append("The Timekeeper: the payment grows by %s" % Num.num(grow))
 	if table.take >= table.target:
 		_clear_table()
 	elif table.spins_left <= 0:
-		_lose("Payment missed: %d of %d. Mr. Vance's men walk you out back." % [int(table.take), table.target])
+		_lose("Payment missed: %s of %s. Mr. Vance's men walk you out back." % [Num.num(table.take), Num.num(table.target)])
 	elif table.stack <= 0 and felt.chips.is_empty():
 		_lose("Out of chips with nothing on the felt. Bust.")
 	changed.emit()
@@ -1093,7 +1094,7 @@ func _clear_table() -> void:
 		for ci in felt.perm_chips():   # Compound Interest: a level for every night cleared
 			if ci.kind == "compound":
 				ci.value += ci.copies
-	overflow += maxi(0, int(t - table.target))
+	overflow += maxf(0.0, floor(t - table.target))
 	total_take += t
 	felt.clear_bets()
 	felt.frozen_id = -1
@@ -1121,9 +1122,9 @@ func _clear_table() -> void:
 ## One report line for the table just finished ("cleared" or "lost").
 func note_table(result: String, take_now: float) -> void:
 	var mix: Dictionary = table.get("mix", {})
-	var bits := ["N%d %s%s: pay %d, %s with %d in %d spin%s" % [night + 1, table_name(),
+	var bits := ["N%d %s%s: pay %s, %s with %s in %d spin%s" % [night + 1, table_name(),
 		(" vs " + Content.ENFORCERS[table.enforcer].name) if table.get("boss", false) and table.get("enforcer", "") != "" else "",
-		table.get("target", 0), result, int(take_now), table.get("spins_used", 0), "" if table.get("spins_used", 0) == 1 else "s"]]
+		Num.num(table.get("target", 0)), result, Num.num(take_now), table.get("spins_used", 0), "" if table.get("spins_used", 0) == 1 else "s"]]
 	bits.append("bets %d straight / %d inside / %d outside" % [mix.get("straight", 0), mix.get("inside", 0), mix.get("outside", 0)])
 	if table.get("condition", "") != "":
 		bits.append("condition " + Content.CONDITIONS[table.condition].name)
@@ -1145,8 +1146,8 @@ func run_report() -> String:
 	var lines := ["ROULETTER RUN REPORT  v%s" % preload("res://core/version.gd").VERSION,
 		"%s, %s%s, seed %d" % [Wheels.get_def(wheel_id).name, ["", "Act I", "Act II", "endless"][clampi(acts, 0, 3)],
 			(", " + Content.CHALLENGES[challenge].name) if challenge != "" else (", weekly" if weekly != "" else (", grade %d" % (grade + 1) if grade > 0 else "")), run_seed],
-		"Result: %s. Nights cleared %d. Total Take %d. Best spin +%d." % [
-			"WON" if phase == Phase.VICTORY else ("lost" if phase == Phase.GAME_OVER else "in progress"), nights_cleared, int(total_take), int(best_spin)], ""]
+		"Result: %s. Nights cleared %d. Total Take %s. Best spin +%s." % [
+			"WON" if phase == Phase.VICTORY else ("lost" if phase == Phase.GAME_OVER else "in progress"), nights_cleared, Num.num(total_take), Num.num(best_spin)], ""]
 	lines.append_array(report)
 	lines.append("")
 	lines.append("Money: " + ", ".join(cash_sources().slice(0, 6).map(func(x): return "%s $%d" % [x[0], x[1]])))
@@ -1183,7 +1184,7 @@ func spin_breakdown(res: Dictionary) -> Dictionary:
 	for e in res.events:
 		if e.kind == "mult":
 			parts.append([e.label, "x%s" % (str(snappedf(e.amount, 0.01)))])
-	return {"take": int(res.take), "pocket": felt.board.label(res.pocket), "parts": parts.slice(0, 7)}
+	return {"take": res.take, "pocket": felt.board.label(res.pocket), "parts": parts.slice(0, 7)}
 
 
 ## A chip's or a ball's name, for summaries.

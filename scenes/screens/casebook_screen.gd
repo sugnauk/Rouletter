@@ -363,13 +363,13 @@ func _runs() -> void:
 			mode = " - " + Content.CHALLENGES[e.challenge].name
 		elif e.get("weekly", "") != "":
 			mode = " - daily" if str(e.weekly).begins_with("D") else " - weekly"
-		var txt := "%s  %s%s  -  %d night%s, Take %d" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", e.take]
+		var txt := "%s  %s%s  -  %d night%s, Take %s" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", P.num(e.take)]
 		var b = P.button(list, txt, func(): pass, Vector2(list_w - 12, 18), P.FONT_SMALL)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.accent = P.GOOD if e.won else P.LINE.darkened(0.4)
 		b.mouse_entered.connect(func():
 			var lines := ["%s on the %s%s." % ["Won" if e.won else "Lost", wname, mode],
-				"Nights cleared: %d.  Total Take: %d.  Best spin: +%d." % [e.nights, e.take, e.get("best_spin", 0)]]
+				"Nights cleared: %d.  Total Take: %s.  Best spin: +%s." % [e.nights, P.num(e.take), P.num(e.get("best_spin", 0))]]
 			if e.get("kit", []).size() > 0:
 				lines.append("Key chips: " + ", ".join(e.kit) + ".")
 			if e.get("seed", 0) != 0:
@@ -383,11 +383,11 @@ func _runs() -> void:
 		_header(sec[0], "%d run%s" % [shared.size(), "" if shared.size() == 1 else "s"], 1.0, P.CYAN)
 		for r in shared:
 			var mode_name: String = sec[2]
-			var b := P.button(list, "%s  %d nights, Take %d   %s" % ["WON " if r.won else "LOST", r.nights, r.take, r.code], func():
+			var b := P.button(list, "%s  %d nights, Take %s   %s" % ["WON " if r.won else "LOST", r.nights, P.num(r.take), r.code], func():
 				DisplayServer.clipboard_set(r.code)
 				_show("SHARE CODE COPIED", "%s\n\nPaste it to a friend; they can compare it in %s mode on the wheel screen." % [r.code, mode_name]), Vector2(list_w - 12, 18), P.FONT_SMALL)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %d" % [prof.runs, prof.wins, prof.best_night, prof.best_take]
+	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %s" % [prof.runs, prof.wins, prof.best_night, P.num(prof.best_take)]
 	_show("YOUR RUNS", "Your last 10 runs, newest first. Hover one for its details and seed. Weekly results can be clicked to copy their share code.")
 
 

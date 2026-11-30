@@ -497,15 +497,15 @@ func _on_run_ended(won_in: bool) -> void:
 		var lvl: int = run.grade / 2 + 1
 		profile.challenge_level[run.challenge] = maxi(int(profile.challenge_level.get(run.challenge, 0)), lvl)
 	if run.weekly != "":
-		var code: String = RunState.share_code(run.weekly, run.nights_cleared, int(run.total_take), won)
-		profile.record_shared(run.weekly, run.nights_cleared, int(run.total_take), won, code)
+		var code: String = RunState.share_code(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won)
+		profile.record_shared(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won, code)
 		last_share_code = code
 		DisplayServer.clipboard_set(code)
 	if won and not run.wheel_id in profile.wheels_won:
 		profile.wheels_won.append(run.wheel_id)
 	var paid: int = run.marker_paid()
 	profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
-		"take": int(run.total_take), "best_spin": int(run.best_spin), "won": won, "grade": run.grade,
+		"take": run.total_take, "best_spin": run.best_spin, "won": won, "grade": run.grade,
 		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(),
 		"build": run.felt.perm_chips().map(func(c): return [c.bet, c.kind, c.value])})   # the final felt, for the Casebook
 	var res: Dictionary = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)

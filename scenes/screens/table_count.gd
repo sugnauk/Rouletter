@@ -149,7 +149,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				Sfx.play("lose")
 			"refund":
 				lost -= e.amount
-				t.score_rows.append({"kind": "push", "text": e.label.to_upper(), "amount": "+%d BACK" % int(e.amount), "icon": "insurance" if e.label == "insurance" else ""})
+				t.score_rows.append({"kind": "push", "text": e.label.to_upper(), "amount": "+%s BACK" % P.num(e.amount), "icon": "insurance" if e.label == "insurance" else ""})
 			"ball2":
 				g1 += gross
 				gross = 0.0
@@ -224,7 +224,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var final_ball: bool = cleared and ctx.spins_before <= 1
 	var personal_best: bool = res.take > 0.0 and res.take > main.profile.best_spin
 	if personal_best:
-		main.profile.best_spin = int(res.take)
+		main.profile.best_spin = res.take
 	var ratio: float = res.take / maxf(1.0, target)
 	var exceptional: bool = final_ball or ratio >= 1.0 or (personal_best and res.take >= 20.0) or t.hits >= 5
 	if res.take > 0.0:
@@ -257,7 +257,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		elif ratio >= 0.15:
 			fx.banner("NICE", P.GOOD, 0.8, 100, 8)
 		if personal_best and res.take >= 20.0 and not final_ball and ratio < 1.0:
-			fx.banner("PERSONAL BEST +%d" % int(res.take), P.CYAN, 1.4, 150, 8)
+			fx.banner("PERSONAL BEST +" + P.num(res.take), P.CYAN, 1.4, 150, 8)
 			Sfx.play("sting")
 		if exceptional and not t.fast():
 			Engine.time_scale = 0.45 * t.main.base_time_scale()
@@ -366,9 +366,9 @@ func receipt(res: Dictionary) -> String:
 			"bonus":
 				bonus += e.amount
 	if wins > 0.0:
-		parts.append("Bets +%d" % int(wins))
+		parts.append("Bets +" + P.num(wins))
 	if bonus > 0.0:
-		parts.append("Chips +%d" % int(bonus))
+		parts.append("Chips +" + P.num(bonus))
 	for e in res.events:
 		if e.kind == "mult":
 			parts.append("%s x%s" % [e.label, t._fmt(e.amount)])
@@ -378,7 +378,7 @@ func receipt(res: Dictionary) -> String:
 		parts.append("+$%d" % res.cash)
 	if parts.is_empty():
 		return "%s %s: nothing on it" % [B.label(res.pocket), B.colour_name(res.pocket)]
-	return "  ·  ".join(parts) + "   =  +%d" % int(res.take)
+	return "  ·  ".join(parts) + "   =  +" + P.num(res.take)
 
 
 ## The ball landed right next to one of your numbers: let the player feel it.
@@ -417,8 +417,8 @@ func show_tally() -> void:
 		rows.append(["INTEREST", "+$%d" % info.comps, P.GOLD])
 	for x in info.get("extras", []):
 		rows.append([x[0], "+$%d" % x[1], P.CYAN])
-	var spare: int = maxi(0, int(info.take - info.target))
-	if spare > 0:
-		rows.append(["SPARE TAKE", "+%d" % spare, P.VIOLET])
+	var spare: float = maxf(0.0, floor(info.take - info.target))
+	if spare > 0.0:
+		rows.append(["SPARE TAKE", "+" + P.num(spare), P.VIOLET])
 	rows.append(["MARKER LEFT", "$" + P.money(run.marker_left()) if run.marker_left() > 0 else "PAID IN FULL", P.DANGER if run.marker_left() > 0 else P.GOOD])
 	t.main.fx.show_tally("TABLE CLEARED  +$%d" % info.reward, rows)

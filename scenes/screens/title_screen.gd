@@ -265,4 +265,4 @@ func refresh() -> void:
 	else:
 		board_text[1] = "Next: %s at %d" % [nu.name, nu.cost]
 		board_text[2] = float(p.markers) / float(nu.cost)
-	info_lbl.text = "RUNS %d    WINS %d    BEST NIGHT %d    BEST TAKE %d" % [p.runs, p.wins, p.best_night, p.best_take]
+	info_lbl.text = "RUNS %d    WINS %d    BEST NIGHT %d    BEST TAKE %s" % [p.runs, p.wins, p.best_night, P.num(p.best_take)]

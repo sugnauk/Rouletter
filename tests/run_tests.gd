@@ -30,6 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
+		"test_big_numbers",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -464,7 +465,7 @@ func test_act2() -> void:
 	check(a1.phase == RunState.Phase.SHOP and a1.night == 4 and a1.just_paid_off, "...and plays on to night 5")
 	a1.leave_shop()
 	check(a1.table.target > 0 and a1.phase == RunState.Phase.TABLE, "the next table after the marker")
-	var t5: int = Content.targets_for(4)[0]
+	var t5: float = Content.targets_for(4)[0]
 	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and t5 > Content.targets_for(3)[2], "the Take keeps climbing past the marker")
 	var ended := []
 	a1.run_ended.connect(func(wn): ended.append(wn))
@@ -537,8 +538,8 @@ func test_dealer_and_endless() -> void:
 	var e = RunState.new()
 	e.start_run(3, "european", Profile.default_unlocks(), 3)
 	check(e.endless() and e.nights_total() > 1000, "endless never ends on a win")
-	var t8: int = Content.targets_for(8)[0]
-	var t9: int = Content.targets_for(9)[0]
+	var t8: float = Content.targets_for(8)[0]
+	var t9: float = Content.targets_for(9)[0]
 	check(t8 > Content.targets_for(7)[2] and t9 > t8, "endless targets keep climbing")
 	check(Content.ENFORCERS.has(e.enforcer_order[8 % e.enforcer_order.size()]), "Enforcers cycle")
 
@@ -1740,7 +1741,7 @@ func test_fast_odds() -> void:
 			res[p] = Resolver.resolve_spin(f, p)
 		for a in f.board.pockets:
 			for b in f.board.pockets:
-				var t := int(floor(Resolver.combine_twin(f, res[a], res[b]).take))
+				var t: float = floor(Resolver.combine_twin(f, res[a], res[b]).take)
 				exact[t] = exact.get(t, 0.0) + f.pocket_chance(a) * f.pocket_chance(b)
 		var fast: Dictionary = Odds._spin_distribution(f)
 		var same := exact.size() == fast.size()
@@ -3281,3 +3282,18 @@ func test_lessons() -> void:
 		check(FV.CALL_BETS.has(k) and FV.CALL_BETS[k].contains("%d"), "call bet %s explained" % k)
 	var b = Board.new("european")
 	check(b.bet("VOI").numbers.size() == 17 and b.bet("TIE").numbers.size() == 12 and b.bet("ORP").numbers.size() == 8, "call bets cover 17 / 12 / 8 numbers")
+
+
+func test_big_numbers() -> void:
+	var N := preload("res://core/num.gd")
+	check(N.num(950) == "950" and N.num(12400) == "12,400" and N.num(45300) == "45,300", "small Takes show in full")
+	check(N.num(453000) == "453.0K" and N.num(1250000) == "1.25M" and N.num(2.1e9) == "2.10B", "K, M, B")
+	check(N.num(3.2e15) == "3.20Q" and N.num(4.0e18) == "4.00Qi" and N.num(5.5e33) == "5.50Dc", "quadrillions to decillions")
+	check(N.num(1.234e45) == "1.23e45" and N.num(1e60) == "1.00e60", "past decillions: mantissa and exponent")
+	check(N.num(-2.5e6) == "-2.50M" and N.num(INF) == "INF" and N.num(NAN) == "0", "signs, infinity and NaN never crash")
+	check(N.money_f(1e20) == N.num(1e20), "whole numbers past the int range don't overflow")
+	check(Content.big_round(1e25) > 0.0 and Content.big_ceil(3.4e40) > 0.0 and Content.big_round(12.4) == 12.0, "big targets stay positive")
+	var r = RunState.new()
+	r.start_run(3, "european", Profile.default_unlocks(), 7)
+	r.night = 60
+	check(r.current_target() > 9.3e18, "a target past the int64 limit stays positive (%s)" % N.num(r.current_target()))

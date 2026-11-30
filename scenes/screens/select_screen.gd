@@ -428,13 +428,13 @@ func refresh() -> void:
 		if not mine.is_empty():
 			var bits := []
 			for r in mine.slice(0, 3):
-				bits.append("WON" if r.won else "%dN %d" % [r.nights, r.take])
+				bits.append("WON" if r.won else "%dN %s" % [r.nights, P.num(r.take)])
 			desc_lbl.text += "  Your runs: " + ", ".join(bits) + "."
 		elif wb.get("id", "") == w.id:
 			desc_lbl.text += "  Your best: %s." % ("PAID IN FULL" if wb.won else "%d night%s" % [wb.nights, "" if wb.nights == 1 else "s"])
 		var friend: Dictionary = RunState.read_share_code(seed_edit.text) if seed_edit.text.strip_edges() != "" else {}
 		if not friend.is_empty():
-			desc_lbl.text += "  Friend's code: %s, %d nights, %d Take%s." % ["won" if friend.won else "lost", friend.nights, friend.take, "" if friend.week == w.id else (" (a different day)" if mode == "daily" else " (a different week)")]
+			desc_lbl.text += "  Friend's code: %s, %d nights, %s Take%s." % ["won" if friend.won else "lost", friend.nights, P.num(friend.take), "" if friend.week == w.id else (" (a different day)" if mode == "daily" else " (a different week)")]
 		elif seed_edit.text.strip_edges() != "":
 			desc_lbl.text += "  That code doesn't check out."
 	elif mode != "":

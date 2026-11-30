@@ -383,7 +383,7 @@ func _draw_cage() -> void:
 	if run.overflow > 0 or "dealer" in run.shop.get("vendors", []):
 		var sx: float = 222.0
 		Art.text(c, P.font(), Vector2(sx, 12), "SPARE TAKE", 8, P.DIM)
-		Art.text(c, P.font(), Vector2(sx, 22), str(run.overflow), 8, P.VIOLET)
+		Art.text(c, P.font(), Vector2(sx, 22), P.num(run.overflow), 8, P.VIOLET)
 	for win in windows:
 		_draw_window(c, win.rect, win.vendor)
 
@@ -1119,7 +1119,7 @@ func _buy(i: int) -> void:
 		if item.type == "loan":
 			_describe("Already borrowed", "Each loan once per visit.")
 		elif item.get("currency", "cash") == "take":
-			_describe("Not enough spare Take", "The Dealer takes what you scored past each payment. You have %d." % run.overflow)
+			_describe("Not enough spare Take", "The Dealer takes what you scored past each payment. You have %s." % P.num(run.overflow))
 		elif item.get("currency", "cash") == "stack":
 			_describe("Can't buy that", "The Pit Boss won't leave you fewer than %d betting chips, or your House Rule slots are full." % Content.MIN_STACK)
 		else:
