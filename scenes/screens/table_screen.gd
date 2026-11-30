@@ -60,6 +60,7 @@ var bet_lbl: Label
 var rack_lbl: Label
 var rules_lbl: Label
 var menu_btn
+var info_btn   ## opens the run at a glance: rules, felt, bag
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
 var spin_btn: Button
@@ -195,6 +196,8 @@ func setup() -> void:
 	P.place(bet_lbl, Vector2(RIGHT_X, 26))
 	menu_btn = P.button(self, "MENU", func(): main.open_pause(), Vector2(40, 12), P.FONT_SMALL)
 	P.place(menu_btn, Vector2(RIGHT_X + 72, 6))
+	info_btn = P.button(self, "i", func(): main.open_info(), Vector2(18, 12), P.FONT_SMALL)
+	info_btn.mouse_entered.connect(func(): _status("Your run: House Rules, every chip on the felt and your bag of balls (Tab)."))
 	# Fast-forward: Normal > Fast >> Fastest >>> (F on the keyboard).
 	speed_btn = P.button(self, ">", func():
 		main.cycle_speed()
@@ -224,7 +227,11 @@ func setup() -> void:
 	rack_grid.add_theme_constant_override("v_separation", 4)
 	P.place(rack_grid, Vector2(RIGHT_X, 80))
 	add_child(rack_grid)
-	rules_lbl = P.label(self, "HOUSE RULES", P.FONT_SMALL, P.DIM)
+	rules_lbl = P.label(self, "HOUSE RULES  +", P.FONT_SMALL, P.DIM)
+	rules_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+	rules_lbl.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			main.open_info("rules"))
 	P.place(rules_lbl, Vector2(RIGHT_X, 146))
 	rules_flow = GridContainer.new()
 	rules_flow.columns = 6
@@ -324,8 +331,9 @@ func relayout(tall: bool) -> void:
 		P.place(rules_lbl, Vector2(480, 252))
 		P.place(rules_flow, Vector2(478, 262))
 		rules_flow.columns = 6
-		P.place(menu_btn, Vector2(RIGHT_X + 72, 6))
-		P.place(speed_btn, Vector2(RIGHT_X + 44, 6))
+		P.place(menu_btn, Vector2(RIGHT_X + 76, 6), Vector2(40, 12))
+		P.place(speed_btn, Vector2(RIGHT_X + 52, 6), Vector2(22, 12))
+		P.place(info_btn, Vector2(RIGHT_X + 32, 6), Vector2(18, 12))
 	else:
 		P.place(hud, Vector2.ZERO, Vector2(360, 44))
 		P.place(wheel_view, Vector2(4, 46), Vector2(122, 122))
@@ -358,6 +366,7 @@ func relayout(tall: bool) -> void:
 		rules_flow.columns = 4
 		P.place(menu_btn, Vector2(316, 4))
 		P.place(speed_btn, Vector2(286, 4))
+		P.place(info_btn, Vector2(258, 4), Vector2(24, 12))
 	if not zoomed:
 		felt_view.position = felt_home
 	zoom_lbl.size.x = P.W
@@ -849,6 +858,8 @@ func _refresh_tokens() -> void:
 		tok.rarity = Content.rarity_of(r)
 		tok.hover_target = func(_s): main.card_near(tok, InfoCard.for_rule(r, built_in))
 		tok.hover_exit = main.hide_card
+		tok.pressed.connect(func(): main.card_near(tok, InfoCard.for_rule(r, built_in)))   # a tap on a phone
+		tok.long_pressed = func(): main.open_info("rules")
 		rules_flow.add_child(tok)
 	# Dealer vouchers last the whole run: they sit with the rules.
 	for v in run.vouchers:
@@ -856,10 +867,13 @@ func _refresh_tokens() -> void:
 		var vid: String = v
 		vt.hover_target = func(_s): main.card_near(vt, InfoCard.for_voucher(vid))
 		vt.hover_exit = main.hide_card
+		vt.pressed.connect(func(): main.card_near(vt, InfoCard.for_voucher(vid)))
+		vt.long_pressed = func(): main.open_info("rules")
 		rules_flow.add_child(vt)
 	if run.felt.wheel_rules.is_empty() and run.felt.house_rules.is_empty() and run.vouchers.is_empty():
 		P.label(rules_flow, "none yet", P.FONT_SMALL, P.DIM)
 	rack_lbl.text = "RACK"
+	rules_lbl.text = "HOUSE RULES  +"
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.

@@ -13,6 +13,7 @@ const CoachPointer := preload("res://scenes/ui/coach_pointer.gd")
 const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
+const RunInfo := preload("res://scenes/ui/run_info.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
@@ -49,6 +50,7 @@ var payoff               ## the "paid in full" ceremony (scenes/ui/payoff.gd)
 var pointer              ## the guided run's pulsing frame on the thing to touch (scenes/ui/coach_pointer.gd)
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
+var info_panel   ## the run at a glance: rules, felt chips, bag (scenes/ui/run_info.gd)
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
 var options_return := ""   ## screen the Options screen goes back to (when opened mid-run)
 var fast_ui := false
@@ -109,6 +111,9 @@ func _ready() -> void:
 	dialogue = DialogueBox.new()
 	frame.add_child(dialogue)
 	pointer.dialogue = dialogue
+	info_panel = RunInfo.new()
+	info_panel.main = self
+	frame.add_child(info_panel)
 	pause = PauseMenu.new()
 	pause.main = self
 	frame.add_child(pause)
@@ -195,9 +200,11 @@ func _set_portrait(on: bool) -> void:
 	for k in screens:
 		if screens[k].has_method("relayout"):
 			screens[k].relayout(on)
-	for o in [dialogue, pause]:
+	for o in [dialogue, pause, info_panel]:
 		if o != null:
 			o.relayout()
+	if info_panel != null and info_panel.visible:
+		info_panel.refresh()
 	if card != null:
 		card.hide_card()
 	_upright_tip()
@@ -766,6 +773,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE and in_run() and not pause.visible and not dialogue.is_open():
 			open_pause()
 			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_TAB and in_run() and not dialogue.is_open() and not pause.visible:
+			open_info()
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F and in_run() and not dialogue.is_open():
 			cycle_speed()
 			get_viewport().set_input_as_handled()
@@ -779,6 +789,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func in_run() -> bool:
 	return current in ["table", "shop"] and (run.phase == RunState.Phase.TABLE or run.phase == RunState.Phase.SHOP)
+
+
+## The run at a glance: House Rules, every chip on the felt, the bag of balls.
+func open_info(which: String = "") -> void:
+	if current == "table" and screens.table.spinning:
+		return
+	info_panel.open(which)
 
 
 func open_pause() -> void:

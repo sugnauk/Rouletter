@@ -18,6 +18,7 @@ var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
 var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
 var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
+var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: Rosa's coach and the call-bet lesson
 var perf := false       ## `-- perf`: frame times on a crowded late-game table
@@ -53,6 +54,9 @@ func _process(delta: float) -> void:
 		return
 	if phoneux:
 		_run_plan(_phoneux_plan())
+		return
+	if features:
+		_run_plan(_features_plan())
 		return
 	if coach:
 		_run_plan(_coach_plan())
@@ -965,6 +969,52 @@ func _perf_plan() -> Array:
 
 
 ## Phone UX: a busy portrait Cage (bottom bar, scroll arrows) and the number-hold line picker.
+## The newer screens, one stop each, with room between stops for the frame to land.
+## `-- features upright` runs it in the portrait layout.
+func _features_plan() -> Array:
+	return [
+		[0.6, func():
+			main.profile.seen_beats.append("tutorial_done")
+			main.start_run("european")],
+		[1.6, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			if "upright" in OS.get_cmdline_user_args():
+				main._set_portrait(true)
+			r.felt.add_chip("ace", "S17", 2)
+			r.felt.add_chip("kingmaker", "S17", 1)
+			r.felt.add_chip("magnet", "S17", 1)
+			r.felt.add_chip("porch_light", "S20", 1)
+			r.felt.add_chip("box_office", "DOZ2", 1)
+			r.felt.square_upgrades[17] = "gilded"
+			r.felt.house_rules.append_array(["satin_gloves", "crowd_pleaser"])
+			var B = load("res://core/balls.gd")
+			r.balls[1] = B.make("gold")
+			r.balls[2] = B.make("glass")
+			r.balls[2].eng = "kiss"
+			main.screens.table.refresh()
+			main.open_info("rules")],
+		[2.4, func(): shot("f01_info_rules")],
+		[2.5, func():
+			main.info_panel.tab = "felt"
+			main.info_panel.refresh()],
+		[3.0, func(): shot("f02_info_felt")],
+		[3.1, func():
+			main.info_panel.tab = "bag"
+			main.info_panel.refresh()],
+		[3.6, func():
+			shot("f03_info_bag")
+			print("RUN INFO: ", "OK" if main.info_panel.visible and main.info_panel.list.get_child_count() >= 3 else "FAIL")
+			main.info_panel.close()
+			main.screens.table.overlays.on_bet_held("S17")],
+		[4.2, func():
+			shot("f04_hold_inspect")
+			main.screens.table.overlays.close_bet_menu()
+			get_tree().quit()],
+	]
+
+
 func _phoneux_plan() -> Array:
 	return [
 		[0.6, func():

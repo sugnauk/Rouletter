@@ -93,6 +93,11 @@ func setup() -> void:
 	shop_rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shop_rules.add_theme_constant_override("line_spacing", -2)
 	shop_rules.clip_text = true
+	shop_rules.mouse_filter = Control.MOUSE_FILTER_STOP   # tap it for the full list (rules, felt, bag)
+	shop_rules.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			main.open_info("rules"))
+	shop_rules.mouse_entered.connect(func(): _describe("YOUR RUN", "Tap for every House Rule, every chip on the felt and your bag of balls (Tab)."))
 	P.place(desc_body, Vector2(6, 18), Vector2(276, 62))
 	next_lbl = P.label(self, "", P.FONT_SMALL, P.CREAM)
 	next_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -535,7 +540,7 @@ func refresh() -> void:
 	var rl := []
 	for r in run.felt.house_rules:
 		rl.append(Content.HOUSE_RULES[r].name)
-	rules.text = "HOUSE RULES %d/%d\n%s" % [rl.size(), run.relic_slots(), ", ".join(rl) if not rl.is_empty() else "none yet"]
+	rules.text = "HOUSE RULES %d/%d  [+ MORE]\n%s" % [rl.size(), run.relic_slots(), ", ".join(rl) if not rl.is_empty() else "none yet"]
 	if run.balls.any(func(b): return not Balls.is_plain(b)):
 		rules.text += "\nBAG: " + _bag_text(run)
 	if not run.vouchers.is_empty() or not run.favours.is_empty():
