@@ -3,6 +3,53 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.22
+- **Payments ease off: about 20% lower to start, and a gentler climb.** Night 1's first table asks 8 (was 10), and each table asks 1.45x the one before (was 1.5x), about x3 a night:
+
+| Night | Floor | High Roller | Enforcer |
+|---|---|---|---|
+| 1 | 8 | 12 | 17 |
+| 2 | 24 | 35 | 51 |
+| 3 | 74 | 108 | 156 |
+| 4 | 227 | 329 | 477 |
+| 5 | 691 | 1,002 | 1,453 |
+| 8 | 19,580 | 28,391 | 41,167 |
+| 12 | 1.7M | 2.5M | 3.6M |
+
+  (So night 4's Enforcer asks 477, down from 865; night 8's from about 112,000 to 41,000.)
+
+## 0.1.21
+- **Balance pass from the sim's measurements** (each item's gain to late-game builds):
+  - **Block Party toned down** (it measured +473%, five times anything else): +15% per number of yours near the ball (was +20% per chip), counting each number once and at most 5, so x1.75 a level at most.
+  - **Crescendo toned down** (+185%): counts at most 8 kinds of chip, so x1.8 a level at most.
+  - **The weakest chips buffed** (they measured under +3%): Seventh Heaven +6 per chip (was +3), Nickel +2 (was +1), Odds Maker +0.5x a level (was +0.25x: red pays 2 to 1 at level 2), Hedge +4 (was +2), Sentinel +18 (was +8), Bridge +2 per number covered (was +1), Wildcard Zero +15 (was +6).
+- (Testing tool) The strength report now plays House Rules through a real table of spins (same seed, with and without the rule), so streaks, first and last spins, zeros, extra balls and cash all count; it samples builds from night 4 on.
+
+## 0.1.20
+- Added `docs/rarity_ranking.md`: the measured late-game strength of every item and its rarity change.
+
+## 0.1.19
+- **Rarity now follows late-game strength.** Every chip and felt upgrade was measured by how much it adds to late-game builds (see `docs/rarity_ranking.md` for the full table), then re-ranked: the strongest are legendary, the solid ones rare, the rest common. Multipliers are never common; a few favourites (Echo, Mirror, Landslide, Jackpot Bell, Fractal, Wildcard Zero, Magnet) and the cash/utility chips keep their rarity. Prices move $1 with each step.
+  - Up to legendary: Block Party, Crescendo, True Colours, Street Sign, Corner Post; Double Felt, Sweet Spot (upgrades); Crowd Pleaser (House Rule).
+  - Up to rare: Porch Light, Four-Leaf Clover, Seedling; Gilded Number (upgrade).
+  - Down to rare: Compound Interest, Ivory Tower.
+  - Down to common: Jackpot Jar, Far Side, Square Deal.
+
+## 0.1.18
+- (Testing tool) Fixed a typo in the screenshot tour script that stopped it running.
+
+## 0.1.17
+- **Fixed the freeze on big late-game tables.** The pay-off chance in the HUD tracked every distinct total your remaining spins could add up to; with lots of balls and late-game payments in the millions that number exploded, freezing the table (you couldn't spin or place chips). It now counts in 256 steps between zero and what you owe: exact for small payments, a close estimate for big ones, the same tiny cost however big the numbers get, and cached per layout. On a 70-chip night-12 felt the screen's per-frame work dropped from about 95 ms to about 2 ms.
+- A crowded felt with legendary chips redraws its shimmer half as often.
+- (Testing tool) A `perf` smoke run measures frame times on a crowded late-game table.
+
+
+## 0.1.16
+- (Testing tool) The sim's strength report measures 10 late-game builds instead of 24, so it finishes in reasonable time.
+
+## 0.1.15
+- **Payments ease off a little:** each table now asks 1.5x the one before (was 1.6x), about x3.4 a night. Night 1: 10 / 15 / 23. Night 2: 34 / 51 / 77. Night 3: 115 / 173 / 259. Night 4: 384 / 577 / 865. Night 8 reaches about 11,000, and the millions arrive around night 12.
+
 ## 0.1.14
 - Night 1's first table asks 10 (was 15); every table after still asks 1.6x the one before (night 1: 10 / 16 / 26, night 2: 41 / 66 / 105, night 4: about 1,800 at the Enforcer). At 15, even the sim's bots failed the very first table a third of the time.
 

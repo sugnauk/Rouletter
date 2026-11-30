@@ -18,6 +18,10 @@ var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
 var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
 var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
+var perf := false       ## `-- perf`: frame times on a crowded late-game table
+var _frames: Array = []
+var _measure := false
+var _proc: Array = []
 
 
 func _process(delta: float) -> void:
@@ -43,6 +47,12 @@ func _process(delta: float) -> void:
 		return
 	if phoneux:
 		_run_plan(_phoneux_plan())
+		return
+	if perf:
+		if _measure:
+			_frames.append(delta)
+			_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
+		_run_plan(_perf_plan())
 		return
 	var plan := [
 		[0.6, func():
@@ -826,6 +836,65 @@ func _check_motion() -> void:
 				wrong.append([rnd, ph, want, got])
 	print("BALL POCKET: ", "OK" if wrong.is_empty() else "FAIL %s" % [wrong.slice(0, 4)])
 	print("RAKE SMOOTH: ", "OK" if worst_rake < 4.0 else "FAIL", " (worst step %.2f)" % worst_rake)
+
+
+## A crowded late-game table: ~70 chips on the felt; prints frame times while idle, hovering
+## and placing.
+func _perf_plan() -> Array:
+	var report := func(label: String):
+		_frames.sort()
+		var n: int = _frames.size()
+		var avg := 0.0
+		for f in _frames:
+			avg += f
+		print("PERF %s: %d frames, avg %.1f ms, p90 %.1f ms, max %.1f ms" % [label, n, 1000.0 * avg / maxi(1, n), 1000.0 * _frames[int(n * 0.9)] if n > 0 else 0.0, 1000.0 * _frames.back() if n > 0 else 0.0])
+		var pa := 0.0
+		for x in _proc:
+			pa += x
+		print("PERF %s: script process time avg %.1f ms" % [label, 1000.0 * pa / maxi(1, _proc.size())])
+		_frames = []
+		_proc = []
+	return [
+		[0.6, func():
+			main.profile.seen_beats.append("tutorial_done")
+			main.start_run("european")],
+		[1.6, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.night = 11
+			r.table_idx = 0
+			var kinds: Array = Content.CHIPS.keys()
+			var placed := 0
+			var i := 0
+			var want: int = 70 if not "empty" in OS.get_cmdline_user_args() else 0
+			while placed < want and i < 3000:
+				var k: String = kinds[i % kinds.size()]
+				var key: String = "S%d" % (i % 37) if i % 5 != 0 else ["COL1", "COL2", "DOZ3", "BLACK", "SP17_20", "CO16", "ST16", "LN16"][i % 8]
+				if r.can_place_chip(k, key):
+					r.felt.add_chip(k, key, 2)
+					placed += 1
+				i += 1
+			r._start_table()
+			r.skip_table_offer()
+			main.show_screen("table")],
+		[3.0, func():
+			_close_dialogue()
+			_measure = true],
+		[6.0, func():
+			report.call("idle")
+			main.screens.table.felt_view.hover_key = "S17"
+			main.screens.table._on_hover("S17")],
+		[9.0, func(): report.call("hover number")],
+		[9.1, func():
+			for n in range(6):
+				main.run.place_bet("S%d" % (n * 5 + 2), 1)
+				main.screens.table.refresh()],
+		[12.0, func():
+			report.call("after 6 bets")
+			shot("perf_table")
+			get_tree().quit()],
+	]
 
 
 ## Phone UX: a busy portrait Cage (bottom bar, scroll arrows) and the number-hold line picker.

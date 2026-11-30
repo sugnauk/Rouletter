@@ -66,18 +66,34 @@ static func hit_chance(felt, need: float, spins: int) -> float:
 		return 1.0
 	if spins <= 0:
 		return 0.0
-	var step := spin_distribution(felt)
+	return Preview._cached("hc%d/%d#%s" % [int(ceil(need)), spins, Preview.signature(felt)], func(): return _hit_chance(felt, need, spins))
+
+
+## Sums are counted in BINS steps between 0 and the target (exact for small targets), so the
+## work stays the same however big the late-game numbers get: a spin's Take rounds down to a
+## step, so the estimate errs a hair low, never high.
+const BINS := 256
+
+
+static func _hit_chance(felt, need: float, spins: int) -> float:
 	var target := int(ceil(need))
-	# Cap sums at the target: everything at or above it counts as a hit.
+	var scale: float = maxf(1.0, float(target) / BINS)
+	var goal: int = int(ceil(target / scale))
+	var step := {}
+	var dist := spin_distribution(felt)
+	for d in dist:
+		var b: int = mini(int(floor(d / scale)), goal)
+		step[b] = step.get(b, 0.0) + dist[d]
+	# Cap sums at the goal: everything at or above it counts as a hit.
 	var cur := {0: 1.0}
 	for i in range(spins):
 		var nxt := {}
 		for a in cur:
-			if a >= target:
+			if a >= goal:
 				nxt[a] = nxt.get(a, 0.0) + cur[a]
 				continue
 			for d in step:
-				var s := mini(a + d, target)
+				var s := mini(a + d, goal)
 				nxt[s] = nxt.get(s, 0.0) + cur[a] * step[d]
 		cur = nxt
-	return clampf(cur.get(target, 0.0), 0.0, 1.0)
+	return clampf(cur.get(goal, 0.0), 0.0, 1.0)
