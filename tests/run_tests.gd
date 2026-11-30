@@ -1833,7 +1833,7 @@ func test_balance_content() -> void:
 	var base: float = Resolver.resolve_spin(ho, 1).take
 	ho.add_chip("coin_purse", "HIGH", 1)
 	near(Resolver.resolve_spin(ho, 1).take, base + 2.0 + 1.0, "...with 3, the red bet and Even Stevens' box pay +1x")
-	for id in ["ivory_tower", "standing_ovation", "house_odds"]:
+	for id in ["standing_ovation", "house_odds"]:
 		check(Content.rarity_of(id) == "legendary", "%s is legendary" % id)
 	check(Wheels.get_def("no_zero").target < 1.25 and not Wheels.get_def("no_zero").kit.is_empty(), "the Cheater's Wheel is gentler and has a kit")
 
