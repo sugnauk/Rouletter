@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.14
+- Night 1's first table asks 10 (was 15); every table after still asks 1.6x the one before (night 1: 10 / 16 / 26, night 2: 41 / 66 / 105, night 4: about 1,800 at the Enforcer). At 15, even the sim's bots failed the very first table a third of the time.
+
 ## 0.1.13
 - **Every description rewritten for players new to roulette.** Chips, felt upgrades, House Rules, balls and engravings now say plainly when they trigger ("Ball lands on it", "Its column wins", "Ball stops next to it on the wheel") and what they do, still in one short line. Terms like even-money bets and call bets get a one-line explainer on the card.
 
