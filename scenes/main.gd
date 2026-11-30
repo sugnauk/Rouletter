@@ -344,9 +344,7 @@ func route() -> void:
 				profile.note_seen(it.id)
 			for v in run.shop.vendors:
 				names.append(Content.VENDORS[v].name)
-				var intro: Dictionary = Story.VENDOR_INTROS.get(v, {})
-				if not intro.is_empty() and intro.id not in profile.seen_beats:
-					_queue_scene(intro)
+			_vendor_quip(run.shop.vendors)
 			if run.overflow > 0:
 				tip("spare")
 			if run.shop.stock.any(func(it): return it.get("flaw", "") != ""):
@@ -356,7 +354,9 @@ func route() -> void:
 			if run.just_paid_off:   # the marker's clear: stamp it PAID, then the house lets you play on
 				run.just_paid_off = false
 				var cage_line := " and ".join(names) + (" is open" if names.size() == 1 else " are open")
-				var on_done := func(): go("shop", "PLAY ON", cage_line, P.GOOD)
+				var on_done := func():
+					go("shop", "PLAY ON", cage_line, P.GOOD)
+					quip("Rosa", "Paid in full. Nobody leaves a winning table, though.", 1.4)
 				if fast_ui:
 					on_done.call()
 				else:
@@ -375,13 +375,7 @@ func route() -> void:
 
 func begin_flow() -> void:
 	_drop_tutorial()
-	if "intro" not in profile.seen_beats:
-		say(Story.INTRO, func():
-			profile.seen_beats.append("intro")
-			save_profile()
-			show_screen("select"))
-	else:
-		show_screen("select")
+	show_screen("select")
 
 
 ## opts: {seed (0 = random), challenge, starter, weekly}
@@ -426,6 +420,8 @@ func check_feats(event: String, ctx: Dictionary) -> void:
 		profile.markers += f.reward
 		run_feats.append(id)
 		fx.toast("FEAT: " + f.name.to_upper(), "+%d Marker%s" % [f.reward, "" if f.reward == 1 else "s"])
+		if id == "millionaire":
+			quip("Rosa", "A million on one spin. I'm going to need a bigger rake.", 1.2)
 	save_profile()
 
 
@@ -438,9 +434,35 @@ func _on_table_cleared(info: Dictionary) -> void:
 	check_feats("clear", {"info": info})
 	if info.boss:
 		var e: Dictionary = Content.ENFORCERS[info.enforcer]
-		pending_lines.append({"speaker": e.name, "text": e.defeat})
-		if run.phase == RunState.Phase.SHOP:
-			_queue_scene(Story.interlude(run.night + 1, profile))
+		quip(e.name, e.defeat, 0.4)
+
+
+## A character says a line from the corner (scenes/ui/fx.gd quip): never blocks play.
+func quip(who: String, text: String, delay: float = 0.0) -> void:
+	if text == "":
+		return
+	if delay <= 0.0 or fast_ui:
+		fx.quip(who, text)
+	else:
+		get_tree().create_timer(delay).timeout.connect(func(): fx.quip(who, text))
+
+
+## Entering the Cage: a vendor you haven't met says hello; after that, now and then, one chats.
+func _vendor_quip(vendors: Array) -> void:
+	var pick := ""
+	for v in vendors:
+		if Content.VENDOR_QUIPS.has(v) and "met_" + v not in profile.seen_beats:
+			pick = v
+			profile.seen_beats.append("met_" + v)
+			save_profile()
+			break
+	if pick == "" and randf() < 0.33:
+		var known: Array = vendors.filter(func(v): return Content.VENDOR_QUIPS.has(v))
+		if not known.is_empty():
+			pick = known[randi() % known.size()]
+	if pick != "":
+		var lines: Array = Content.VENDOR_QUIPS[pick]
+		quip(Content.VENDORS[pick].name, lines[randi() % lines.size()], 1.0)
 
 
 ## Queue a one-time tip (Story.TIPS) if it hasn't been shown before.

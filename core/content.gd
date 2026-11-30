@@ -97,6 +97,24 @@ const FLAWS := {
 }
 const FENCE_SHARE := 0.5
 const ALWAYS_VENDOR := "cashier"
+## A line from each Cage vendor when their window opens: always the first time, now and then after.
+const VENDOR_QUIPS := {
+	"cashier": ["Cash on the counter. I don't do credit, and I don't do sad stories.",
+		"Anything you buy goes on the felt before you leave my window. House policy.",
+		"Count it twice. I already did."],
+	"pit_boss": ["I don't take dollars. I take chips, off your next stack.",
+		"Every rule you own, the next one costs more. Keeps the floor honest.",
+		"Rules are just bets the house already won."],
+	"dealer": ["Off shift, I deal in favours. Pay me in Take you didn't need.",
+		"Money's loud. Spare Take is quiet. I like quiet.",
+		"A spin here, a stack there. Vance never counts what's spare."],
+	"ballmaker": ["Ivory's honest. Honest is dull. Mine split, bounce and burst.",
+		"One throw, five pockets. Superstition pays, friend.",
+		"I engrave too. A number, a lacquer, a lucky seven."],
+	"fence": ["Half price. Don't ask where they're from.",
+		"Some are cracked, some are hot. All of them are cheap.",
+		"If the house finds a hot one, it was never mine."],
+}
 const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one who rotates
 const PIT_BOSS_STEP := 2                  ## +chips per House Rule already owned
 const MIN_STACK := 10                     ## the Pit Boss never leaves you fewer betting chips than this

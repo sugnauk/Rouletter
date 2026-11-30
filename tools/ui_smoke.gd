@@ -336,9 +336,9 @@ func _process(delta: float) -> void:
 		[34, func(): main.show_screen("pawn")],
 		[34.3, func(): shot("10_pawn")],
 		[34.5, func():
-			main.screens.casebook.tab = "story"
+			main.screens.casebook.tab = "faces"
 			main.show_screen("casebook")],
-		[34.7, func(): shot("10b_casebook_story")],
+		[34.7, func(): shot("10b_casebook_faces")],
 		[34.8, func(): main.show_screen("options")],
 		[35, func(): shot("10c_options")],
 		[35.2, func():
@@ -894,6 +894,15 @@ func _coach_plan() -> Array:
 			main.screens.table._on_hover("TIE")],
 		[5.8, func():
 			shot("c5_tiers_hover")
+			main.quip("The Sweeper", Content.ENFORCERS.sweeper.intro)],
+		[6.4, func():
+			shot("c6_quip")
+			main.profile.seen_beats.append("met_sweeper")
+			main.profile.seen_beats.append("met_cashier")
+			main.screens.casebook.tab = "faces"
+			main.show_screen("casebook")],
+		[7.0, func():
+			shot("c7_faces")
 			get_tree().quit()],
 	]
 

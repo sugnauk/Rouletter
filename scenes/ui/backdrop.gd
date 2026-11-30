@@ -93,13 +93,15 @@ func _draw() -> void:
 			draw_circle(Vector2(W * 0.5, H * 1.05), H * (0.9 - i * 0.18), Color(1.0, 0.5, 0.15, 0.035 * warm), true, -1.0, false)
 	if cool > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.2, 0.35, 0.7, 0.1 * cool))
-	# A soft vignette pulls the eye to the middle (banded, to stay pixel-crisp).
-	for i in range(6):
-		var a := 0.16 - i * 0.025
-		draw_rect(Rect2(0, 0, W, (6 - i) * 5.0), Color(0, 0, 0, a))
-		draw_rect(Rect2(0, H - (6 - i) * 5.0, W, (6 - i) * 5.0), Color(0, 0, 0, a))
-		draw_rect(Rect2(0, 0, (6 - i) * 6.0, H), Color(0, 0, 0, a))
-		draw_rect(Rect2(W - (6 - i) * 6.0, 0, (6 - i) * 6.0, H), Color(0, 0, 0, a))
+	# A soft vignette pulls the eye to the middle: a gentle radial falloff with no straight edges
+	# (stepped strips along the window's edges read as hard borders on a phone). Upright phone
+	# screens skip it: the play area already fills them.
+	if W > H:
+		var c := Vector2(W * 0.5, H * 0.5)
+		var R: float = c.length()
+		for i in range(8):
+			var k: float = float(i) / 7.0
+			draw_arc(c, R * (0.78 + 0.22 * k), 0.0, TAU, 64, Color(0, 0, 0, 0.05 + 0.04 * k), R * 0.06, false)
 
 
 ## Small neon sign, drawn by screens that have room for it.

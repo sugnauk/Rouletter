@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.25
+- **No more story scenes.** The intro, the between-run scenes and the night interludes are gone: like Balatro, the game's personality now lives in quick lines, not text boxes you have to click through.
+  - **Quips:** a character's portrait slides into the corner with a speech bubble for a few seconds and slides out. Play never stops for it (tap it to dismiss).
+  - **Enforcers** say their line as their table starts and when you beat them.
+  - **Cage vendors** greet you the first time their window opens, and chat now and then after.
+  - **Rosa** chimes in on big moments: paying off the marker, a million-Take spin. She still coaches you through the game.
+  - The "END OF ACT I / II" cards still mark your first win of each act.
+- **Casebook: the Story tab is now Faces**, a gallery of everyone at the Gilded Ace: Rosa, the Cage vendors and every Enforcer. Faces you've met show their portrait, who they are and their line; the rest stay in shadow until you meet them.
+- **Fixed the dark bands along the edges on iPhone.** The room behind the game drew a stepped vignette along the window's edges that read as hard borders on a phone; it's now a soft radial shade on wide screens and gone on upright phones. The CRT filter's own vignette is gentler too.
+
 ## 0.1.24
 - **Rosa coaches you through the game, Balatro-style.** When she explains something, the room dims except for the thing she's talking about, with a gold frame and an arrow pointing at it; tap to move on. While she's waiting for you to do something, a pulsing frame and a bobbing arrow sit on what to touch.
   - **The guided first table and Cage** now point at everything as she explains it: your Take and the payment, your balls, the felt and its odds, your rack, the bet sizes, RED, the pay-off chance, SPIN, the Cage counter and NEXT TABLE.

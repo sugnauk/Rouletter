@@ -2058,38 +2058,15 @@ func test_sfx_synth() -> void:
 
 
 func test_story_beats() -> void:
-	var p = Profile.new()
-	check(Story.beats_due(p).is_empty(), "no beats before the first run")
-	p.runs = 1
-	check(Story.beats_due(p).size() == 1, "first-night beat")
-	p.seen_beats = ["first_night"]
-	p.best_night = 1
-	p.runs = 3
-	var ids := []
-	for b in Story.beats_due(p):
-		ids.append(b.id)
-	check(ids == ["first_enforcer", "regular", "nine_hundred"], "milestone beats in order (first Enforcer, third run, second run)")
-	p.runs = 6
-	check(Story.beats_due(p).any(func(b): return b.id == "the_fixture"), "six runs without a win")
-	p.wins = 1
-	ids = []
-	for b in Story.beats_due(p):
-		ids.append(b.id)
-	check("first_win" in ids and "the_fixture" not in ids, "a win replaces the fixture beat")
-	var i2: Dictionary = Story.interlude(2, p)
-	check(i2.id == "n2_dolores", "first unseen interlude")
-	p.seen_beats.append("n2_dolores")
-	check(Story.interlude(2, p).id == "n2_lou", "next unseen interlude")
-	p.seen_beats.append("n2_lou")
-	check(not Story.interlude(2, p).is_empty() and Story.interlude(1, p).is_empty() and Story.interlude(9, p).is_empty(), "interludes rotate once seen, only before nights 2-8")
-	var ids_all := {}
-	for sc in Story.all_scenes():
-		check(not ids_all.has(sc.id) and sc.title != "" and not sc.lines.is_empty(), "scene %s is unique and complete" % sc.id)
-		ids_all[sc.id] = true
+	# No story: the personality is in quips. Every Enforcer has a short intro and defeat line, every
+	# Cage vendor a few one-liners, and every one of them a portrait.
+	var Portraits = load("res://scenes/ui/portraits.gd")
+	for k in Content.ENFORCERS:
+		var e: Dictionary = Content.ENFORCERS[k]
+		check(e.intro.length() <= 100 and e.defeat.length() <= 100, "%s's quips fit the bubble" % e.name)
 	for v in Content.VENDORS:
-		check(Story.VENDOR_INTROS.has(v), "vendor %s has an intro" % v)
-
-
+		check(Content.VENDOR_QUIPS.has(v) and Content.VENDOR_QUIPS[v].size() >= 2, "vendor %s has quips" % v)
+		check(Portraits.has(Content.VENDORS[v].name), "vendor %s has a portrait" % v)
 func test_chip_faces() -> void:
 	var Art = load("res://scenes/ui/art.gd")
 	var P = load("res://scenes/ui/palette.gd")
@@ -2187,8 +2164,6 @@ func test_cast() -> void:
 	for k in Story.TUTORIAL:
 		for l in Story.TUTORIAL[k].lines:
 			speakers[l.speaker] = true
-	for l in Story.INTRO:
-		speakers[l.speaker] = true
 	for k in Content.ENFORCERS:
 		speakers[Content.ENFORCERS[k].name] = true
 	for who in speakers:
