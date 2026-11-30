@@ -487,7 +487,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.red_streak = 0
 	if w.has_rule("hot_hand") and pocket == felt.last_pocket and take > 0.0:
 		take *= Content.HOT_HAND_MULT
-		res.log.rules.append("Hot Hand: %s again! x3" % B.label(pocket))
+		res.log.rules.append("Hot Hand: %s again! x%s" % [B.label(pocket), _fmt(Content.HOT_HAND_MULT)])
 		_mult(res, Content.HOT_HAND_MULT, "Hot Hand")
 	if w.has_rule("dealer_signature") and felt.last_pocket != -99 and take > 0.0 \
 			and B.wheel_distance(pocket, felt.last_pocket) <= Content.SIGNATURE_RANGE:

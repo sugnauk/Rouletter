@@ -241,7 +241,7 @@ func test_hot_hand() -> void:
 	var f = felt("european", [["perm", "S8", 1]])
 	f.house_rules.append("hot_hand")
 	f.last_pocket = 8
-	check(Resolver.resolve_spin(f, 8).take == 105.0, "repeat triples")
+	check(Resolver.resolve_spin(f, 8).take == 140.0, "repeat: x4")
 
 
 func test_signature() -> void:
@@ -1693,10 +1693,10 @@ func test_run_arc() -> void:
 	near(Resolver.resolve_spin(ks, 9).take, 35.0 + 12.0, "Keystone: +4 per chip stacked on it")
 	var ts = felt("european", [["tall_stack", "S1", 1], ["perm", "S4", 6], ["perm", "S2", 1]])
 	near(Resolver.resolve_spin(ts, 20).take, 2.0, "Skyline: +1 per chip in its column, every spin")
-	var hr = felt("european", [["perm", "S5", 5], ["perm", "S6", 4]])
+	var hr = felt("european", [["perm", "S5", 4], ["perm", "S6", 3]])
 	hr.house_rules = ["high_rise"]
-	near(Resolver.resolve_spin(hr, 5).take, 5 * 35.0 * 2.0, "High Rise: level 5 scores x2")
-	near(Resolver.resolve_spin(hr, 6).take, 4 * 35.0, "...level 4 doesn't")
+	near(Resolver.resolve_spin(hr, 5).take, 4 * 35.0 * 2.0, "High Rise: level 4 scores x2")
+	near(Resolver.resolve_spin(hr, 6).take, 3 * 35.0, "...level 3 doesn't")
 	# Late: extra balls, Encore, Wind-Up, Second Wind.
 	var en = felt("european", [["perm", "S5", 1]])
 	en.house_rules = ["encore"]

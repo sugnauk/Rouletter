@@ -42,7 +42,7 @@ const WHEELS := {
 	"american": {
 		"felt": "#1d6b38", "rail": "#6b2a1e", "trim": "#d4a84a", "weave": "diamond",
 		"name": "Zero Wheel", "numbers": 36, "zeros": [0, -1, -2], "order": TRIPLE_ORDER, "red": RED_36,
-		"rules": [], "cash": 5, "kit": [{"kind": "sentinel", "value": 1}, {"kind": "wildcard_zero", "value": 1}], "unlock": 3,
+		"rules": [], "cash": 5, "kit": [{"kind": "sentinel", "value": 1}, {"kind": "wildcard_zero", "value": 1}], "unlock": 3, "target": 0.85,
 		"style": "ZERO ECONOMY: three green pockets, all yours",
 		"desc": "0, 00 and 000: the worst odds in the house, but zero chips fire three times as often. A Sentinel, a Wildcard Zero and +$2.",
 	},

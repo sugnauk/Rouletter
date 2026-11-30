@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.23
+- **Second balance pass from the sim** (full numbers in `docs/rarity_ranking.md`):
+  - The v0.1.21 nerfs landed: Block Party now adds about +33% to a late build (was +473%), Crescendo +64% (was +185%), in line with the other legendaries.
+  - Ivory Tower measured third-strongest: now **legendary**. True Colours and Sweet Spot measured mid-pack: now **rare**. Big Spender (+15% and about +$11 a table) is now **rare**.
+  - **Hot Hand** is x4 (was x3). **High Rise** works from level 4 (was 5).
+  - **The Zero Wheel asks 15% less**: its zero-chip kit measured among the weakest, and it was the hardest wheel to pay off.
+- With v0.1.22's easier payments, the sim's bots now pay off Act I 7-53% of the time depending on the wheel (the synergy bot: European 53%, Mini 47%, French 43%, Twin/Crooked/Cheater's 40%).
+- (Testing tool) The strength report measures House Rules by playing a real table of spins.
+
 ## 0.1.22
 - **Payments ease off: about 20% lower to start, and a gentler climb.** Night 1's first table asks 8 (was 10), and each table asks 1.45x the one before (was 1.5x), about x3 a night:
 
