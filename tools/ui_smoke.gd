@@ -1049,6 +1049,20 @@ func _features_plan() -> Array:
 		[19.4, func():
 			shot("f08_info_spin")
 			main.info_panel.close()
+			main.screens.table._dismiss_score()
+			main.screens.table.count._title_banner(9, true)],   # OBSCENE!!
+		[19.9, func(): shot("f09_title_obscene")],
+		[21.5, func(): main.screens.table.count._title_banner(13, true)],   # LEGENDARY!!!
+		[21.65, func(): shot("f10_legendary_slam")],
+		[22.2, func(): shot("f11_legendary_mid")],
+		[23.4, func(): shot("f12_legendary_late")],
+		[25.6, func():
+			for i in [1, 3, 6, 9]:
+				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), load("res://scenes/ui/moments.gd").TITLES[i][2] * 1.7)
+			main.screens.casebook.tab = "titles"
+			main.show_screen("casebook")],
+		[26.4, func():
+			shot("f13_casebook_titles")
 			get_tree().quit()],
 	]
 

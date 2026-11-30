@@ -18,6 +18,7 @@ var total_paid: int = 0      ## lifetime dollars paid on markers (a stat)
 var best_take: float = 0.0       ## best single-run Take (a stat)
 var best_spin: float = 0.0       ## best single spin ever (personal-best celebrations)
 var feats: Array = []        ## Feats earned (core/feats.gd)
+var titles: Dictionary = {}  ## win titles reached (scenes/ui/moments.gd TITLES): id -> {take, date}
 var seen_items: Array = []   ## Almanac: content ids that have appeared in the Cage
 var used_items: Array = []   ## Almanac: content ids you have bought
 var challenge_level: Dictionary = {}   ## challenge id -> levels beaten (0-3); level N+1 opens after N
@@ -215,6 +216,14 @@ func act2_unlocked() -> bool:
 
 
 ## Called once when a run ends. `paid` is how much of that run's marker was paid off.
+## A spin reached title `id` with this Take: keep the best. True the first time it's reached.
+func note_title(id: String, take: float, date: String = "") -> bool:
+	var fresh: bool = not titles.has(id)
+	if fresh or take > float(titles[id].get("take", 0.0)):
+		titles[id] = {"take": take, "date": date if date != "" else Time.get_date_string_from_system()}
+	return fresh
+
+
 func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1, paid: int = 0, grade: int = 0) -> Dictionary:
 	runs += 1
 	if won:
@@ -267,7 +276,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -299,6 +308,7 @@ func from_dict(d_in: Dictionary) -> void:
 	best_take = float(d.get("best_take", 0))
 	best_spin = float(d.get("best_spin", 0))
 	feats = d.get("feats", [])
+	titles = d.get("titles", {})
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])
 	history = d.get("history", [])

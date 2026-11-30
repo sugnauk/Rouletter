@@ -18,6 +18,7 @@ var _pour_tw: Tween = null   ## the meter filling towards the running score
 var _target := 1.0
 var _last_tick := 0
 var _meter_at := Vector2.ZERO
+var shown_tier := 0   ## the highest win title shown during this spin's count (Moments.TITLES)
 
 
 func _init(table) -> void:
@@ -102,6 +103,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var raked := []   # the losing spots, swept off by the magic rake once the build is lit
 	var streak_pitch: float = 0.04 * mini(6, maxi(0, streak - 1))
 	var mult_total := 1.0   # the multiplier stack so far: it slams in bigger as it builds
+	shown_tier = 0
 	var n_mult := 0
 	for e in events:
 		var key: String = e.key
@@ -211,6 +213,11 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		t.score_pop = 1.0
 		t.score_view.queue_redraw()
 		_pour(before + t.spin_score, e.kind == "mult")
+		# The title climbs with the score: NOT BAD, ON FIRE, JACKPOT ... each new one slams in.
+		var tier: int = Moments.win_tier(t.spin_score)
+		if tier > shown_tier and tier >= 1:
+			shown_tier = tier
+			_title_banner(tier, false)
 		await _wait(delay)
 		delay = maxf(0.04 if events.size() > 20 else 0.08, delay * 0.82)   # a long count speeds up
 	# More than one multiplier: the whole stack lands at once.
@@ -277,8 +284,8 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			Sfx.play("sting")
 			main.buzz("jackpot")
 		elif ratio >= 1.0:
-			# One spin paid the whole table: the full jackpot treatment.
-			fx.banner("JACKPOT!", P.GOLD, 1.6, 100, 24)
+			# One spin paid the whole table: the full treatment, named for how big it was.
+			_title_banner(Moments.win_tier(res.take), true)
 			fx.flash(0.7)
 			main.shake(6.0, 0.5)
 			fx.coin_rain(60)
@@ -296,9 +303,11 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		if personal_best and res.take >= 20.0 and not final_ball and ratio < 1.0:
 			fx.banner("PERSONAL BEST +" + P.num(res.take), P.CYAN, 1.4, 150, 8)
 			Sfx.play("sting")
-		if exceptional and not t.fast():
-			Engine.time_scale = 0.45 * t.main.base_time_scale()
-			await t.get_tree().create_timer(0.35, true, false, true).timeout
+		_note_titles(res.take)
+		var legend: bool = Moments.title_id(Moments.win_tier(res.take)) == "legendary"
+		if (exceptional and not t.fast()) or legend:
+			Engine.time_scale = (0.3 if legend else 0.45) * t.main.base_time_scale()
+			await t.get_tree().create_timer(1.1 if legend else 0.35, true, false, true).timeout
 			t.main.apply_speed()
 		# The meter has mostly filled during the build; settle it on the real Take.
 		if _pour_tw != null and _pour_tw.is_valid():
@@ -318,6 +327,51 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	if run.phase == RunState.Phase.TABLE and run.table.target > target:
 		fx.pop_text(meter_at + Vector2(0, 14), "PAYMENT +" + P.num(run.table.target - target), P.DANGER, 1.0)
 	await _wait(0.6 if exceptional else 0.25)
+
+
+## A win title over the felt. `final`: the spin's last word (it paid the table, or it's the
+## biggest title yet), so it holds longer and lands harder. Every step up the ladder hits harder
+## than the last; LEGENDARY gets the works.
+func _title_banner(tier: int, final: bool) -> void:
+	var T: Array = Moments.TITLES[tier]
+	var fx = t.main.fx
+	var lvl: int = T[5]
+	var legend: bool = T[0] == "legendary"
+	var style: String = "legendary" if legend else ("wave" if lvl >= 4 else "")
+	fx.banners = fx.banners.filter(func(b): return b.y != 100.0)   # the new title replaces the last
+	var dur: float = 3.4 if legend else (0.9 + 0.12 * lvl + (0.6 if final else 0.0))
+	fx.banner(T[1], T[3], dur, 100, T[4], style)
+	fx.burst(_meter_at, 10 + 6 * lvl, [T[3], P.CREAM, P.GOLD], 100.0 + 15.0 * lvl)
+	t.main.shake(1.0 + 0.6 * lvl, 0.12 + 0.03 * lvl)
+	Sfx.play("sting", 1.0 + 0.05 * tier)
+	if lvl >= 5:
+		fx.edge_pulse(T[3], 0.4 + 0.06 * lvl)
+		t.main.buzz("big")
+	if lvl >= 6:
+		fx.flash(0.15 + 0.05 * (lvl - 6))
+		fx.coin_rain(20 + 10 * (lvl - 6))
+	if legend:
+		fx.flash(1.0)
+		fx.stamp("LEGENDARY", P.GOLD, 2.8)
+		fx.coin_rain(140)
+		for i in range(5):
+			fx.burst(Vector2(P.W * (0.1 + 0.2 * i), P.H * 0.3), 30, [Color.from_hsv(i / 5.0, 0.8, 1.0), P.GOLD, P.CREAM], 220.0)
+		t.main.shake(10.0, 1.2)
+		t.main.buzz("jackpot")
+		Sfx.play("jackpot")
+		Sfx.play("jackpot", 1.25)
+
+
+## Every title this spin reached goes in the Casebook; a new one gets a toast.
+func _note_titles(take: float) -> void:
+	var prof = t.main.profile
+	var top: int = Moments.win_tier(take)
+	var newest := ""
+	for i in range(1, top + 1):
+		if prof.note_title(Moments.title_id(i), take):
+			newest = Moments.TITLES[i][1]
+	if newest != "":
+		t.main.fx.toast("NEW TITLE: " + newest, "See them all in the Casebook.")
 
 
 ## Coins, layered by the size of the win: one tink for a small one, a cascade for a big one.

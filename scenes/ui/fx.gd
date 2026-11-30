@@ -53,8 +53,10 @@ func coin_rain(n: int) -> void:
 			"col": [P.GOLD, P.GOLD.lightened(0.3), P.CREAM][i % 3], "life": 2.4, "max": 2.4, "size": 3})
 
 
-func banner(text: String, col: Color, dur: float = 1.1, y: float = 120.0, size: int = 16) -> void:
-	banners.append({"text": text, "col": col, "t": 0.0, "dur": dur, "y": y, "size": size})
+## style: "" (plain), "wave" (letters ride a wave, shimmering), "legendary" (the works: rainbow
+## letters slamming in from three times the size, bobbing, outlined and glowing, shedding sparks).
+func banner(text: String, col: Color, dur: float = 1.1, y: float = 120.0, size: int = 16, style: String = "") -> void:
+	banners.append({"text": text, "col": col, "t": 0.0, "dur": dur, "y": y, "size": size, "style": style})
 
 
 func stamp(text: String, col: Color, dur: float = 1.4) -> void:
@@ -177,6 +179,11 @@ func _process(delta: float) -> void:
 	parts = parts.filter(func(p): return p.life > 0.0 and p.p.y < 380.0)
 	for b in banners:
 		b.t += delta
+		if b.get("style", "") == "legendary" and b.t > 0.15 and randf() < 0.9:
+			# Sparks shed from the letters as they bob.
+			var bw: float = P.title_font().get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fit(b)).x
+			var sp := Vector2(P.W / 2.0 + randf_range(-bw / 2.0, bw / 2.0), b.y * P.H / 360.0 - randf() * _fit(b))
+			burst(sp, 2, [Color.from_hsv(randf(), 0.7, 1.0), P.GOLD, P.CREAM], 90.0)
 	banners = banners.filter(func(b): return b.t < b.dur)
 	for s in stamps:
 		s.t += delta
@@ -268,6 +275,9 @@ func _draw() -> void:
 		draw_rect(Rect2(p.p.round(), Vector2(p.size, p.size)), Color(p.col, a))
 	var font := P.title_font()
 	for b in banners:
+		if b.get("style", "") != "":
+			_draw_fancy(b, font)
+			continue
 		var k: float = b.t / b.dur
 		var a := 1.0 if k < 0.75 else (1.0 - k) / 0.25
 		var size: int = b.size * (2 if b.t < 0.08 else 1)
@@ -325,6 +335,61 @@ func _draw() -> void:
 		ty += 30.0
 	if flash_a > 0.0:
 		draw_rect(Rect2(-4000, -4000, 8640, 8360), Color(1, 0.97, 0.88, flash_a))
+
+
+## A banner's size, shrunk until its text fits across the screen (portrait is narrow).
+func _fit(b: Dictionary) -> int:
+	var size: int = b.size
+	var font := P.title_font()
+	while size > 8 and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > P.W - 24:
+		size -= 8
+	return size
+
+
+## The big titles: each letter on its own, riding a wave. Legendary letters cycle the rainbow,
+## slam in from three times their size, wear a dark outline and a gold glow.
+func _draw_fancy(b: Dictionary, font: Font) -> void:
+	var legend: bool = b.style == "legendary"
+	var k: float = b.t / b.dur
+	var a: float = 1.0 if k < 0.8 else (1.0 - k) / 0.2
+	var base: int = _fit(b)
+	var slam: float = 1.0
+	if legend and b.t < 0.25:
+		slam = lerpf(3.0, 1.0, ease(b.t / 0.25, 0.4))
+	elif b.t < 0.08:
+		slam = 1.6
+	var size: int = int(round(base * slam / 8.0)) * 8
+	size = maxi(8, size)
+	var w: float = font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var x: float = P.W / 2.0 - w / 2.0
+	var y: float = b.y * P.H / 360.0 - (0.0 if legend else k * 6.0)
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if legend:   # a dark band behind it, pulsing gold at the edges
+		var band := Rect2(Vector2(0, y - size - 10), Vector2(P.W, size + 22))
+		draw_rect(band, Color(0, 0, 0, 0.7 * a))
+		var pulse: float = 0.5 + 0.5 * sin(now * 9.0)
+		draw_rect(Rect2(band.position, Vector2(P.W, 2)), Color(P.GOLD, a * (0.5 + 0.5 * pulse)))
+		draw_rect(Rect2(band.position + Vector2(0, band.size.y - 2), Vector2(P.W, 2)), Color(P.GOLD, a * (0.5 + 0.5 * pulse)))
+	else:
+		draw_rect(Rect2(Vector2(x - 8, y - size - 4), Vector2(w + 16, size + 12)), Color(0, 0, 0, 0.6 * a))
+	for i in range(b.text.length()):
+		var ch: String = b.text[i]
+		var cw: float = font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var bob: float = sin(now * (9.0 if legend else 6.0) + i * 0.7) * (size * (0.18 if legend else 0.08))
+		var p := Vector2(x, y + bob).round()
+		var col: Color = b.col
+		if legend:
+			col = Color.from_hsv(fmod(now * 0.9 + i * 0.08, 1.0), 0.75, 1.0)
+		else:
+			col = b.col.lerp(P.CREAM, 0.35 * (0.5 + 0.5 * sin(now * 7.0 + i * 0.9)))
+		if legend:
+			for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(2, 2)]:
+				draw_string(font, p + o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
+			draw_string(font, p + Vector2(0, 1), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(P.GOLD, 0.6 * a))
+		else:
+			draw_string(font, p + Vector2(2, 2), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
+		draw_string(font, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(col, a))
+		x += cw
 
 
 func _draw_quip(q: Dictionary, small: Font) -> void:

@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count",
+		"test_big_numbers", "test_itemised_count", "test_win_titles",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3346,3 +3346,25 @@ func test_itemised_count() -> void:
 			if e.kind == "bonus" and e.get("steps", []).any(func(st): return st.label == "Amplifier"):
 				any_amp = true
 	check(any_amp, "the Amplifier's x2 gets its own line")
+
+
+func test_win_titles() -> void:
+	var M := preload("res://scenes/ui/moments.gd")
+	check(M.TITLES.size() == 14, "14 win titles")
+	var want := [[20.0, "haha"], [49.0, "haha"], [50.0, "not_bad"], [124.0, "not_bad"], [125.0, "on_fire"], [499.0, "on_fire"],
+		[500.0, "jackpot"], [5000.0, "big_shot"], [1.2e6, "monster"], [3.0e15, "mythic"], [2.0e18, "cosmic"], [9.9e32, "godlike"], [1.0e33, "legendary"], [1e60, "legendary"]]
+	for w in want:
+		check(M.title_id(M.win_tier(w[0])) == w[1], "a spin of %s is %s" % [preload("res://core/num.gd").num(w[0]), w[1]])
+	var rising := true
+	for i in range(1, M.TITLES.size()):
+		rising = rising and M.TITLES[i][2] > M.TITLES[i - 1][2] and M.TITLES[i][5] >= M.TITLES[i - 1][5]
+	check(rising, "each title needs more Take and plays at least as big as the one below")
+	var p = Profile.new()
+	check(p.note_title("whale", 2.0e8, "2026-11-30") and not p.note_title("whale", 1.0e8), "a title is new only the first time")
+	p.note_title("whale", 5.0e8)
+	check(float(p.titles.whale.take) == 5.0e8, "a title keeps your best spin")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(p.to_dict())) if p.has_method("to_dict") else {}
+	if not d.is_empty():
+		var q = Profile.new()
+		q.from_dict(d) if q.has_method("from_dict") else null
+		check(q.titles.has("whale"), "titles are saved")

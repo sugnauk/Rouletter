@@ -4,6 +4,7 @@ extends Control
 ##               bars for seen / bought / unlocked. Locked items point at the Pawn Shop.
 ##   STORY       every story scene you've seen, by chapter, ready to replay.
 ##   HOW TO PLAY short guide pages; Rosa can talk you through each one again.
+##   TITLES      every win title a spin can earn, HAHA! to LEGENDARY!!!, and the ones you've reached.
 ##   RUNS        your recent runs and this week's weekly-challenge results.
 ## (Feats live in the Pawn Shop, next to the unlocks they pay for.)
 
@@ -16,8 +17,9 @@ const Wheels := preload("res://core/wheels.gd")
 const Board := preload("res://core/board.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
+const Moments := preload("res://scenes/ui/moments.gd")
 
-const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
+const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["titles", "TITLES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
 const LIST_W := 372.0
 
 ## How to Play pages: [title, text, story keys Rosa can replay (TUTORIAL.<k> or TIPS.<k>)].
@@ -54,9 +56,9 @@ var _action: Callable
 
 func setup() -> void:
 	P.place(P.label(self, "CASEBOOK", P.FONT_BIG, P.GOLD), Vector2(16, 6))
-	var x := 216.0
+	var x := 196.0
 	for t in TABS:
-		var w: float = 96.0 if t[0] != "guide" else 104.0
+		var w: float = 80.0 if t[0] != "guide" else 96.0
 		var b := P.button(self, t[1], func():
 			tab = t[0]
 			Sfx.play("click")
@@ -100,9 +102,9 @@ func setup() -> void:
 func relayout(tall: bool) -> void:
 	var k: float = P.text_k()
 	list_w = 328.0 if tall else lerpf(LIST_W, 272.0, P.text_k())
-	var x := 16.0 if tall else 216.0
+	var x := 16.0 if tall else 196.0
 	for t in TABS:
-		var w: float = 78.0 if tall else (96.0 if t[0] != "guide" else 104.0)
+		var w: float = (60.0 if t[0] != "guide" else 76.0) if tall else (80.0 if t[0] != "guide" else 96.0)
 		P.place(tab_btns[t[0]], Vector2(x, 28 if tall else 6), Vector2(w, 16))
 		x += w + 4
 	P.place(summary_lbl, Vector2(16, 50) if tall else Vector2(16, 30))
@@ -163,6 +165,8 @@ func refresh() -> void:
 			_guide()
 		"runs":
 			_runs()
+		"titles":
+			_titles()
 
 
 ## A section header with a label, a count and a thin progress bar.
@@ -348,6 +352,58 @@ func _guide_page(g: Array) -> void:
 
 
 # --- RUNS ---------------------------------------------------------------------------------------
+
+## The win titles, bottom to top: the ones you've reached in their own colours, the rest locked.
+func _titles() -> void:
+	var got: Dictionary = main.profile.titles
+	var n: int = Moments.TITLES.size()
+	var have: int = 0
+	for T in Moments.TITLES:
+		if T[0] == "haha" or got.has(T[0]):
+			have += 1
+	_header("WIN TITLES", "%d / %d" % [have, n], float(have) / n, P.GOLD)
+	summary_lbl.text = "TITLES  every spin earns one: the bigger the Take, the bigger the title"
+	for i in range(n):
+		var T: Array = Moments.TITLES[i]
+		var id: String = T[0]
+		var reached: bool = id == "haha" or got.has(id)
+		var row := Control.new()
+		row.custom_minimum_size = Vector2(list_w - 12, 26)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		list.add_child(row)
+		var from: String = "any win" if T[2] <= 0.0 else "from %s Take" % P.num(T[2])
+		row.draw.connect(func():
+			var r := Rect2(Vector2.ZERO, row.size)
+			Art.rbox(row, r, Color(0, 0, 0, 0.25), T[3].darkened(0.5) if reached else P.LINE.darkened(0.6), 3)
+			var tf := P.title_font()
+			var txt: String = T[1] if reached else "? ? ?"
+			var col: Color = T[3] if reached else P.DIM.darkened(0.3)
+			if reached and id == "legendary":
+				col = Color.from_hsv(fmod(Time.get_ticks_msec() / 1500.0, 1.0), 0.7, 1.0)
+			Art.text(row, tf, Vector2(8, 20), txt, 16, col)
+			Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(from, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 11), from, 8, P.DIM)
+			if reached and got.has(id):
+				var best := "best +" + P.num(float(got[id].get("take", 0.0)))
+				Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(best, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 21), best, 8, P.GOLD))
+		if id == "legendary" and reached:
+			row.set_process(true)
+			var tick := Timer.new()
+			tick.wait_time = 0.1
+			tick.autostart = true
+			tick.timeout.connect(row.queue_redraw)
+			row.add_child(tick)
+		row.gui_input.connect(func(e):
+			if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+				var body: String
+				if reached:
+					body = "A spin of %s or more.\n\n" % P.num(T[2]) if T[2] > 0.0 else "Any winning spin.\n\n"
+					if got.has(id):
+						body += "Your best: +%s (%s)." % [P.num(float(got[id].get("take", 0.0))), str(got[id].get("date", ""))]
+				else:
+					body = "Locked. Score %s or more Take in a single spin to earn it." % P.num(T[2])
+				_show(T[1] if reached else "? ? ?", body))
+	_show("WIN TITLES", "Every spin's Take earns a title, shouted over the felt as the count climbs. Reach one and it's yours for good. The ladder runs from a few chips to decillions: LEGENDARY takes a near-perfect build.")
+
 
 func _runs() -> void:
 	var prof = main.profile
