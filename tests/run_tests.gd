@@ -305,7 +305,7 @@ func test_run_table_flow() -> void:
 	for w in Wheels.ORDER:
 		check(Wheels.get_def(w).get("style", "") != "", "%s has a starter plan" % w)
 	check("satin_gloves" in new_run("no_zero").felt.house_rules, "Cheater's Wheel starts with Satin Gloves")
-	check(run.table.target == Content.NIGHT_BASE[0], "first target")
+	check(run.table.target == int(Content.FIRST_TARGET), "first target")
 	check(run.place_bet("S17", 3) and run.table.stack == Content.START_STACK - 3, "bet from stack")
 	check(run.place_bet("S17", 2) and run.felt.chips_on("S17")[0].value == 5, "bets merge")
 	check(run.take_back("S17") and run.table.stack == Content.START_STACK, "take back")
@@ -465,7 +465,7 @@ func test_act2() -> void:
 	a1.leave_shop()
 	check(a1.table.target > 0 and a1.phase == RunState.Phase.TABLE, "the next table after the marker")
 	var t5: int = Content.targets_for(4)[0]
-	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and Content.targets_for(8)[0] > Content.NIGHT_BASE[7] and t5 > Content.NIGHT_BASE[3] * 2, "the Take keeps climbing past the marker")
+	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and t5 > Content.targets_for(3)[2], "the Take keeps climbing past the marker")
 	var ended := []
 	a1.run_ended.connect(func(wn): ended.append(wn))
 	a1.table.spins_left = 1
@@ -539,7 +539,7 @@ func test_dealer_and_endless() -> void:
 	check(e.endless() and e.nights_total() > 1000, "endless never ends on a win")
 	var t8: int = Content.targets_for(8)[0]
 	var t9: int = Content.targets_for(9)[0]
-	check(t8 > Content.NIGHT_BASE[7] and t9 > t8, "endless targets keep climbing")
+	check(t8 > Content.targets_for(7)[2] and t9 > t8, "endless targets keep climbing")
 	check(Content.ENFORCERS.has(e.enforcer_order[8 % e.enforcer_order.size()]), "Enforcers cycle")
 
 
@@ -1944,7 +1944,7 @@ func test_shop() -> void:
 	check(run.place_chip(idx, "S33"), "re-place in shop")
 	check(run.sell_chip(run.felt.chips_on("S33")[0].id), "sell")
 	check(run.leave_shop() and run.phase == RunState.Phase.TABLE and run.table_name() == "High Roller", "next table")
-	check(run.table.target == int(round(Content.NIGHT_BASE[0] * Content.TABLE_MULT[1])), "high roller target")
+	check(run.table.target == Content.targets_for(0)[1], "high roller target")
 
 
 func test_lose_and_bust() -> void:
@@ -1963,11 +1963,13 @@ func test_rent_control_target() -> void:
 	var run = new_run()
 	run.felt.house_rules.append("rent_control")
 	run._start_table()
-	check(run.table.target == int(round(Content.NIGHT_BASE[0] * 0.9)), "rent control lowers the payment")
+	check(run.table.target == int(round(Content.FIRST_TARGET * 0.9)), "rent control lowers the payment")
 
 
 func test_full_run_victory() -> void:
 	var run = new_run("mini", 3)
+	run.felt.add_chip("perm", "S7", 400)   # a monster chip on the hot number keeps up with any payment
+	run.felt.add_chip("perm", "SP7_10", 800)   # ...and a spare for when an Enforcer freezes one
 	var ended := []
 	run.run_ended.connect(func(w): ended.append(w))
 	var guard := 0
@@ -1985,7 +1987,7 @@ func test_full_run_victory() -> void:
 		if run.felt.boss_rule == "frozen" and run.felt.bet_chips().is_empty():
 			run.place_bet("S7", mini(run.table.stack, 20))
 		run.spin(7)
-	check(run.paid_off(), "a hot number on every spin pays off the run (phase %d)" % run.phase)
+	check(run.paid_off(), "a hot number on every spin pays off the run (phase %d, night %d table %d, %s, %s)" % [run.phase, run.night, run.table_idx, run.felt.boss_rule, run.message])
 	check(run.nights_cleared == Content.NIGHTS and ended.is_empty(), "4 nights, then the run plays on")
 
 

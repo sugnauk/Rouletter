@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.12
+- **Payments climb much faster.** Every table now asks 1.6x the one before, starting at 15 on night 1's Floor (about x4 a night): night 1 is 15 / 24 / 38, night 2 61 / 98 / 157, night 4 about 1,000 / 1,600 / 2,600, night 8 about 740,000. Builds have to keep multiplying to keep up.
+- **Free picks on a phone show their card first.** The free chip at a table, the "On the house" pick, the Enforcer's stash and the bonus picks now take two taps on a touch screen: the first shows what it does, the second takes it (tap another to read that one instead). With a mouse, one click still takes it.
+
 ## 0.1.11
 - (Testing tool) The balance sim has a `strength` report: it saves late-game builds from play-on runs and ranks every chip, House Rule and felt upgrade by how much it adds to them, so rarity can follow late-game power.
 

@@ -89,12 +89,14 @@ func refresh_offer(run) -> void:
 				for p in Preview.pays_on(run.felt, o.id, Preview.rep_key(run.felt, o.id)):
 					t.felt_view.preview[Board.straight_key(p)] = P.CYAN
 			t.felt_view.queue_redraw()
-			t.main.card_near(tok, InfoCard.for_offer(o.id, "FREE CHIP  " + Content.DIRECTIONS[o.dir].to_upper(), "Free: click to take it, then place it."))
+			t.main.card_near(tok, InfoCard.for_offer(o.id, "FREE CHIP  " + Content.DIRECTIONS[o.dir].to_upper(), ("Free: tap again to take it, then place it." if t.main.touch_mode else "Free: click to take it, then place it.")))
 		tok.hover_exit = func():
 			t.main.hide_card()
 			t.felt_view.preview = {}
 			t.felt_view.queue_redraw()
 		tok.pressed.connect(func():
+			if not t.main.confirm_pick("offer|%d|%s" % [i, o.id], func(): tok.hover_target.call(tok)):
+				return
 			t.main.hide_card()
 			if run.take_table_offer(i):
 				t.main.profile.note_seen(o.id)

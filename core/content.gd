@@ -12,13 +12,10 @@ const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
 ## Take target of each night's first table (nights 5-8 are Act II only).
-## Payments climb about x2.6 a night through Act I (tuned so the simple sim bot wins Act I
-## about 10-20% of the time), then x2 a night through Act II (the Owner asks ~4,700). Builds
-## that compound (levelled multipliers, growth chips) outgrow them.
-const NIGHT_BASE := [8, 22, 70, 200, 500, 1300, 3400, 9000]
-const TABLE_MULT := [1.0, 1.4, 1.95]      ## Floor / High Roller / Enforcer
-## Act I's last night: the Floor and High Roller ease off so the Enforcer is the real wall.
-const FINALE_MULT := [0.85, 1.2, 2.0]
+## Every table asks TABLE_GROWTH times the one before, from FIRST_TARGET on night 1's Floor:
+## x4.1 a night, all run long. A build has to keep multiplying to keep up.
+const FIRST_TARGET := 15.0
+const TABLE_GROWTH := 1.6
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
 const ARC_LEN := 7                      ## Carousel: pockets in the hot arc...
@@ -92,7 +89,6 @@ const VOUCHERS := {
 const FAT_STACK := 8
 const HEAD_START := 0.2
 const COMP_CARD_CASH := 2
-const ENDLESS_GROWTH := 3.0               ## playing on past night 8: each night asks this much more
 ## Flaws on the Fence's chips (`short` is the badge on the token).
 const FLAWS := {
 	"cracked": {"name": "Cracked", "short": "CRK", "desc": "Scores half."},
@@ -1162,12 +1158,9 @@ const SHORT_SPINS := 4
 
 
 static func targets_for(night: int) -> Array:
-	var base: float = NIGHT_BASE[mini(night, NIGHT_BASE.size() - 1)]
-	if night >= NIGHT_BASE.size():  # endless mode keeps climbing
-		base *= pow(ENDLESS_GROWTH, night - NIGHT_BASE.size() + 1)
 	var out := []
-	for m in (FINALE_MULT if night == NIGHTS - 1 else TABLE_MULT):
-		out.append(int(round(base * m)))
+	for i in range(3):
+		out.append(int(round(FIRST_TARGET * pow(TABLE_GROWTH, night * 3 + i))))
 	return out
 
 

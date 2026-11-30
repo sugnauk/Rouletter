@@ -450,7 +450,7 @@ func price_of(item: Dictionary) -> int:
 	if item.get("vendor", "") == "pit_boss":
 		return item.price + Content.PIT_BOSS_STEP * felt.house_rules.size()
 	if item.get("currency", "cash") == "take":
-		return int(ceil(item.price * Content.targets_for(night)[0] / float(Content.NIGHT_BASE[0])))
+		return int(ceil(item.price * Content.targets_for(night)[0] / float(Content.targets_for(0)[0])))
 	var p: int = item.price + price_markup(item)
 	if item.get("type", "") == "chip" and item.get("currency", "cash") == "cash":
 		p += int(Content.RARITY_PRICE.get(Content.rarity_of(item.id), 0))   # they arrive levelled, so they cost more

@@ -743,6 +743,20 @@ func hide_card(force: bool = false) -> void:
 
 
 var touch_mode := false   ## the last input was a finger (set by _input), not a mouse
+var _armed_pick := ""     ## touch: the pick tapped once (its card is showing); a second tap takes it
+
+
+## A free pick tapped on a phone shows its card first; tapping the same one again takes it.
+## With a mouse (hover already shows the card) one click takes it. True when it should be taken.
+func confirm_pick(id: String, show: Callable) -> bool:
+	if not touch_mode or _armed_pick == id:
+		_armed_pick = ""
+		return true
+	_armed_pick = id
+	show.call()
+	fx.toast("TAP AGAIN TO TAKE IT", "Or tap another to read it first.")
+	Sfx.play("click")
+	return false
 const CARD_TAP_GRACE := 150   ## ms: a card opened by this same tap isn't closed by it
 
 
