@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.21
+- **Balance pass from the sim's measurements** (each item's gain to late-game builds):
+  - **Block Party toned down** (it measured +473%, five times anything else): +15% per number of yours near the ball (was +20% per chip), counting each number once and at most 5, so x1.75 a level at most.
+  - **Crescendo toned down** (+185%): counts at most 8 kinds of chip, so x1.8 a level at most.
+  - **The weakest chips buffed** (they measured under +3%): Seventh Heaven +6 per chip (was +3), Nickel +2 (was +1), Odds Maker +0.5x a level (was +0.25x: red pays 2 to 1 at level 2), Hedge +4 (was +2), Sentinel +18 (was +8), Bridge +2 per number covered (was +1), Wildcard Zero +15 (was +6).
+- (Testing tool) The strength report now plays House Rules through a real table of spins (same seed, with and without the rule), so streaks, first and last spins, zeros, extra balls and cash all count; it samples builds from night 4 on.
+
 ## 0.1.20
 - Added `docs/rarity_ranking.md`: the measured late-game strength of every item and its rarity change.
 

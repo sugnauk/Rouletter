@@ -680,13 +680,14 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 					if e.kind in ["win", "bonus"] and Content.CHIPS.has(e.get("chip", "")):
 						kinds[e.chip] = true
 				if not kinds.is_empty():
-					m = 1.0 + Content.CRESCENDO_STEP * kinds.size() * sc.value
+					m = 1.0 + Content.CRESCENDO_STEP * mini(kinds.size(), Content.CRESCENDO_CAP) * sc.value
 					why = "Crescendo"
 			"block_party":
-				var near := 0
+				var nums := {}   # distinct numbers of yours near the ball (a pile counts once)
 				for oc in w.perm_chips():
 					if Board.is_straight(oc.bet) and B.wheel_distance(Board.straight_number(oc.bet), pocket) <= Content.BLOCK_RANGE:
-						near += 1
+						nums[Board.straight_number(oc.bet)] = true
+				var near: int = mini(nums.size(), Content.BLOCK_CAP)
 				if near > 0:
 					m = 1.0 + Content.BLOCK_STEP * near * sc.value
 					why = "Block Party"

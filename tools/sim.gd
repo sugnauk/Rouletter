@@ -83,7 +83,7 @@ func strength_report(unlocks: Array) -> void:
 	var step: int = maxi(1, snapshots.size() / 10)
 	for i in range(0, snapshots.size(), step):
 		picked.append(snapshots[i])
-	print("== Strength: %d late-game builds (night 5+) ==" % picked.size())
+	print("== Strength: %d late-game builds (night 4+) ==" % picked.size())
 	var runs := []
 	for d in picked:
 		var r = RunState.new()
@@ -91,6 +91,9 @@ func strength_report(unlocks: Array) -> void:
 		if r.from_dict(d):
 			runs.append(r)
 	var cats := [["CHIPS", Content.CHIPS], ["HOUSE RULES", Content.HOUSE_RULES], ["FELT UPGRADES", Content.UPGRADES]]
+	if "rules_only" in OS.get_cmdline_user_args():
+		cats = [["HOUSE RULES", Content.HOUSE_RULES]]
+	var cash_gain := {}
 	for cat in cats:
 		var rows := []
 		for id in cat[1]:
@@ -105,11 +108,16 @@ func strength_report(unlocks: Array) -> void:
 				if cat[0] == "CHIPS":
 					g = maxf(0.0, best_key(r, id)[1])
 				elif cat[0] == "HOUSE RULES":
-					if id in base_f.house_rules:
+					# Played, not averaged: the table's spins with the same seed, with and without
+					# the rule, so streaks, first/last spins, zeros, extra balls and cash all count.
+					if id in r.felt.house_rules:
 						continue
-					var f = base_f.copy()
-					f.house_rules.append(id)
-					g = Resolver.expected_value(f).take - base
+					var without: Array = _play_table(r, "")
+					var with_r: Array = _play_table(r, id)
+					if without[0] <= 0.0:
+						continue
+					g = (with_r[0] - without[0]) / without[0] * base
+					cash_gain[id] = cash_gain.get(id, 0.0) + with_r[1] - without[1]
 				else:
 					var keys: Array = []
 					r.shop["pending_upgrade"] = id
@@ -131,11 +139,33 @@ func strength_report(unlocks: Array) -> void:
 							break
 				tot += g / base
 				n += 1
-			rows.append([id, tot / maxf(1, n), Content.rarity_of(id)])
+			rows.append([id, tot / maxf(1, n), Content.rarity_of(id), cash_gain.get(id, 0.0) / maxf(1, n)])
 		rows.sort_custom(func(a, b): return a[1] > b[1])
 		print("== %s (gain in Take per spin, %% of the build) ==" % cat[0])
 		for i in range(rows.size()):
-			print("  %3d  %-20s %-9s %+7.1f%%" % [i + 1, rows[i][0], rows[i][2], 100.0 * rows[i][1]])
+			print("  %3d  %-20s %-9s %+7.1f%%%s" % [i + 1, rows[i][0], rows[i][2], 100.0 * rows[i][1], ("   cash %+.1f a table" % rows[i][3]) if cat[0] == "HOUSE RULES" else ""])
+
+
+## Play `src`'s current table from a copy (same seed), with House Rule `rule` added ("" = none):
+## [Take scored at the table, cash gained].
+func _play_table(src, rule: String) -> Array:
+	var r = RunState.new()
+	r.start_run(1, src.wheel_id, src.unlocked)
+	r.from_dict(src.to_dict())
+	if rule != "":
+		r.felt.house_rules.append(rule)
+	var cash0: int = r.cash
+	var take := 0.0
+	var guard := 0
+	while r.phase == RunState.Phase.TABLE and guard < 40:
+		guard += 1
+		if not r.table_offer.is_empty():
+			r.skip_table_offer()
+		bot_bet(r)
+		var t0: float = r.table.take
+		var res: Dictionary = r.spin()
+		take += res.get("take", r.table.get("take", t0) - t0)
+	return [take, float(r.cash - cash0)]
 
 
 func _big(x: float) -> String:
@@ -202,7 +232,7 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 			guard += 1
 			if not run.table.is_empty():
 				top_table = maxf(top_table, float(run.table.get("take", 0.0)))
-			if strength and run.phase == RunState.Phase.TABLE and run.night >= 4 and run.table_idx == 0 \
+			if strength and run.phase == RunState.Phase.TABLE and run.night >= 3 and run.table_idx == 0 \
 					and run.table.spins_used == 0 and run.felt.perm_chips().size() >= 4 and snapshots.size() < 400:
 				var d: Dictionary = run.to_dict()
 				if snapshots.is_empty() or snapshots.back().get("_tag", "") != "%d-%d" % [s, run.night]:

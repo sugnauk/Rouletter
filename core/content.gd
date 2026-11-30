@@ -217,12 +217,12 @@ const COLLECTOR_TAKES := 2              ## The Collector holds your best balls a
 const LINK_SHARE := 0.25
 const RED_STREAK_STEP := 0.10
 const RENT_CONTROL_CUT := 0.10
-const WILDCARD_BONUS := 6.0
+const WILDCARD_BONUS := 15.0
 const HOT_HAND_MULT := 3.0
 const SIGNATURE_RANGE := 3
 const SIGNATURE_BONUS := 0.5
 const ZERO_TAX := 0.10
-const BRIDGE_PER_NUMBER := 1.0            ## Bridge: +Take per number its bet covers
+const BRIDGE_PER_NUMBER := 2.0            ## Bridge: +Take per number its bet covers
 const COMPOUND_STEP := 0.1               ## Compound Interest: any win +10% per level
 ## Cluster chips go on one kind of inside line bet: flag -> bet type.
 const LINE_FLAGS := {"split_only": "split", "street_only": "street", "corner_only": "corner", "sixline_only": "line"}
@@ -274,7 +274,7 @@ const CHIPS := {
 	"croupier": {"name": "Croupier", "desc": "Ball lands on it: +1 Take per betting chip you lost.", "per": "level",
 		"price": 5, "tier": 0,
 		"note": "The rake sweeping the losers off the layout, paid to you."},
-	"wildcard_zero": {"name": "Wildcard Zero", "desc": "Ball lands on 0: +6 Take, and outside bets aren't lost.", "per": "stack", "more": "Outside bets get their chips back instead of losing.",
+	"wildcard_zero": {"name": "Wildcard Zero", "desc": "Ball lands on 0: +15 Take, and outside bets aren't lost.", "per": "stack", "more": "Outside bets get their chips back instead of losing.",
 		"price": 6, "tier": 0, "zero_only": true,
 		"note": "Targets the green pockets, the literal source of the house edge."},
 	"mint": {"name": "Mint", "desc": "Every spin: +$1 per level, win or lose.", "per": "level",
@@ -289,7 +289,7 @@ const CHIPS := {
 	"collector": {"name": "Collector", "desc": "Ball on it: +1 Take per chip level in its dozen or column.", "per": "stack", "more": "Counts your other chips on single numbers that share its dozen or its column.",
 		"price": 6, "tier": 2,
 		"note": "Pays off roulette's own groupings when you crowd them."},
-	"bridge": {"name": "Bridge", "desc": "Its bet wins: +1 Take per number the bet covers.", "per": "level",
+	"bridge": {"name": "Bridge", "desc": "Its bet wins: +2 Take per number the bet covers.", "per": "level",
 		"price": 5, "tier": 0, "line_only": true,
 		"note": "Lives on the felt's lines, the inside bets only a roulette layout has."},
 	"mirror": {"name": "Mirror", "desc": "Also pays when its mirror wins: 1 & 36, 2 & 35, and so on.", "more": "Mirror = the same distance from the far end (1 and 36, 2 and 35...).",
@@ -316,7 +316,7 @@ const CHIPS := {
 	"jar": {"name": "Jackpot Jar", "desc": "Gains a level each miss. When it wins, pays big and resets.", "per": "stack", "more": "Resets to one level per chip stacked.",
 		"price": 5, "tier": 0,
 		"note": "Saving up for the one big night."},
-	"hedge": {"name": "Hedge", "desc": "Never wins itself. Each spin its bet loses: +2 Take.", "per": "level", "more": "Insurance, not a bet: it never pays its box's odds.",
+	"hedge": {"name": "Hedge", "desc": "Never wins itself. Each spin its bet loses: +4 Take.", "per": "level", "more": "Insurance, not a bet: it never pays its box's odds.",
 		"price": 5, "tier": 0, "even_only": true, "pays_odds": false,
 		"note": "Pays you a little for being wrong: a hedge, built into the felt."},
 	"wheel_spoke": {"name": "Wheel Spoke", "desc": "Ball stops 1 or 2 pockets from it on the wheel: +4 Take.", "per": "level",
@@ -337,7 +337,7 @@ const CHIPS := {
 	"signpost": {"name": "Signpost", "desc": "Its bet wins: +$2 per level.", "per": "level",
 		"price": 5, "tier": 0, "line_only": true,
 		"note": "Marks a crossroads on the felt's lines, and charges a toll."},
-	"sentinel": {"name": "Sentinel", "desc": "Ball lands on 0: +8 Take per level.", "per": "level",
+	"sentinel": {"name": "Sentinel", "desc": "Ball lands on 0: +18 Take per level.", "per": "level",
 		"price": 5, "tier": 0, "zero_only": true,
 		"note": "Guards the green pockets, where the house edge lives."},
 	"crown": {"name": "Column Crown", "desc": "Its column wins: the spin's Take x1.25, +0.25 per level.", "per": "level",
@@ -357,8 +357,8 @@ const CHIPS := {
 	"streak_rider": {"name": "Streak Rider", "desc": "Its box wins: it gains a level (up to 8).", "more": "Up to 8 levels per chip stacked.",
 		"price": 5, "tier": 0, "even_only": true, "trigger": {"on": "hit", "grow": 1, "cap": 8},
 		"note": "Rides a colour or a parity streak, the run gamblers swear by at the wheel."},
-	"odds_maker": {"name": "Odds Maker", "desc": "Bets on its box pay a quarter more per level.", "per": "level",
-		"more": "Your betting chips there too: at level 4, red pays 2 to 1.",
+	"odds_maker": {"name": "Odds Maker", "desc": "Bets on its box pay half a chip more per level.", "per": "level",
+		"more": "Your betting chips there too: at level 2, red pays 2 to 1.",
 		"price": 5, "tier": 0, "box_only": true,
 		"note": "Shortens the house's odds on the one place it's always been generous: the outside boxes."},
 	"keystone": {"name": "Keystone", "desc": "Ball lands on it: +4 Take per chip stacked on it.", "per": "stack",
@@ -416,11 +416,11 @@ const CHIPS := {
 	"fibonacci": {"name": "Fibonacci", "desc": "1, 2, 3, 5, 8, 13, 21 or 34 wins: +1 Take per chip on those.", "per": "level",
 		"price": 6, "tier": 2, "trigger": {"on": "set", "arg": [1, 2, 3, 5, 8, 13, 21, 34], "take": 1.0, "per_chip": true},
 		"note": "The sequence every system-better swears by."},
-	"nickel": {"name": "Nickel", "desc": "A number ending in 5 or 0 wins: +1 Take per chip on those.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [5, 10, 15, 20, 25, 30, 35], "take": 1.0, "per_chip": true},
+	"nickel": {"name": "Nickel", "desc": "A number ending in 5 or 0 wins: +2 Take per chip on those.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [5, 10, 15, 20, 25, 30, 35], "take": 2.0, "per_chip": true},
 		"note": "Pays on the round-ish numbers."},
-	"seventh_heaven": {"name": "Seventh Heaven", "desc": "7, 17 or 27 wins: +3 Take per chip you have on them.", "per": "level",
-		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [7, 17, 27], "take": 3.0, "per_chip": true},
+	"seventh_heaven": {"name": "Seventh Heaven", "desc": "7, 17 or 27 wins: +6 Take per chip you have on them.", "per": "level",
+		"price": 5, "tier": 0, "trigger": {"on": "set", "arg": [7, 17, 27], "take": 6.0, "per_chip": true},
 		"note": "For the gambler's favourite digit."},
 	"last_digit": {"name": "Last Digit", "desc": "A number ending like it wins: +2 Take per chip on those.", "more": "On 17: 7 or 27 pays. Zero never counts.", "per": "level",
 		"price": 5, "tier": 0, "trigger": {"on": "digit", "take": 2.0, "per_chip": true},
@@ -449,11 +449,11 @@ const CHIPS := {
 	# Chips that read the rest of your felt: how strong they are depends on what's around them.
 	"spotlight": {"name": "Spotlight", "desc": "Ball lands on it: other chips on its square pay half again.", "per": "stack",
 		"price": 7, "tier": 0, "note": "Puts the whole square on stage: pile your best chips under it."},
-	"crescendo": {"name": "Crescendo", "desc": "+10% Take per kind of your chip that scored this spin.", "per": "level",
+	"crescendo": {"name": "Crescendo", "desc": "+10% Take per kind of chip that scored (up to 8).", "per": "level",
 		"more": "Counts each kind of chip once, betting chips not included. Each level adds the bonus again.",
 		"price": 9, "tier": 0, "note": "The band gets louder with every instrument that comes in."},
-	"block_party": {"name": "Block Party", "desc": "+20% Take per chip you have within 2 pockets of the ball.", "per": "level",
-		"more": "Counts your chips on numbers near the ball on the wheel. Each level adds the bonus again.",
+	"block_party": {"name": "Block Party", "desc": "+15% Take per number of yours near the ball (up to 5).", "per": "level",
+		"more": "Counts each of your numbers within 2 wheel pockets of the ball once. Each level adds the bonus again.",
 		"price": 8, "tier": 0, "note": "A whole street of neighbours on the wheel, throwing a party when the ball drops in."},
 	"true_colours": {"name": "True Colours", "desc": "All your number chips on one colour: Take x1.5, +0.5/level.",
 		"more": "Needs two or more chips on numbers, all the same colour (zeros don't count).",
@@ -561,13 +561,13 @@ const REFINES := {
 }
 const INSIDE_TRACK_CAP := 5
 const PENNY_CASH := 2
-const SENTINEL_BONUS := 8.0
+const SENTINEL_BONUS := 18.0
 const CROWN_MULT := 1.25
 const CROWN_STEP := 0.25                ## Column Crown: +0.25 per level past the first
 const LAMP_CASH := 3
 const STREET_LIGHT_BONUS := 3.0
 const RED_HERRING_BONUS := 1.0   ## per chip of yours on red
-const HEDGE_BONUS := 2.0
+const HEDGE_BONUS := 4.0
 const SPOKE_CHIP_BONUS := 4.0
 const TIP_JAR_CAP := 5
 const SIGNPOST_CASH := 2
@@ -580,11 +580,13 @@ static func even_keys(B) -> Array:
 	return out + ["ODD", "EVEN", "LOW", "HIGH"]
 const COMPED_CASH := 3
 const KING_STEP := 0.5                   ## Kingmaker: +0.5x per level past the first
-const ODDS_STEP := 0.25                  ## Odds Maker: +payout per level on its box
+const ODDS_STEP := 0.5                   ## Odds Maker: +payout per level on its box
 const KEYSTONE_BONUS := 4.0              ## Keystone: +Take per chip stacked, on a hit
-const CRESCENDO_STEP := 0.1              ## Crescendo: +10% per kind of chip that scored, per level
+const CRESCENDO_STEP := 0.1              ## Crescendo: +10% per kind of chip that scored, per level...
+const CRESCENDO_CAP := 8                 ## ...counting up to 8 kinds
 const BLOCK_RANGE := 2                   ## Block Party: chips within this many wheel pockets of the ball...
-const BLOCK_STEP := 0.2                  ## ...add +20% each...
+const BLOCK_STEP := 0.15                 ## ...add +15% each (distinct numbers)...
+const BLOCK_CAP := 5                     ## ...up to 5 numbers
 const BLOCK_LEVEL := 0.05                ## ...and +5% more each per level past one
 const TRUE_COLOURS_STEP := 0.5           ## True Colours: all number chips on one colour, +0.5 per level
 const TALL_STACK_STEP := 1.0             ## Skyline: +Take per chip of yours in its column
