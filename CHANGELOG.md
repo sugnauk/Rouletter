@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.20
+- Added `docs/rarity_ranking.md`: the measured late-game strength of every item and its rarity change.
+
 ## 0.1.19
 - **Rarity now follows late-game strength.** Every chip and felt upgrade was measured by how much it adds to late-game builds (see `docs/rarity_ranking.md` for the full table), then re-ranked: the strongest are legendary, the solid ones rare, the rest common. Multipliers are never common; a few favourites (Echo, Mirror, Landslide, Jackpot Bell, Fractal, Wildcard Zero, Magnet) and the cash/utility chips keep their rarity. Prices move $1 with each step.
   - Up to legendary: Block Party, Crescendo, True Colours, Street Sign, Corner Post; Double Felt, Sweet Spot (upgrades); Crowd Pleaser (House Rule).
