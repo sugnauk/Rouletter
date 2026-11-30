@@ -13,9 +13,9 @@ const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
 ## Take target of each night's first table (nights 5-8 are Act II only).
 ## Every table asks TABLE_GROWTH times the one before, from FIRST_TARGET on night 1's Floor:
-## about x3.4 a night, all run long. A build has to keep multiplying to keep up.
-const FIRST_TARGET := 10.0
-const TABLE_GROWTH := 1.5
+## about x3 a night, all run long. A build has to keep multiplying to keep up.
+const FIRST_TARGET := 8.0
+const TABLE_GROWTH := 1.45
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
 const ARC_LEN := 7                      ## Carousel: pockets in the hot arc...

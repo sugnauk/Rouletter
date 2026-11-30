@@ -3,6 +3,21 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.22
+- **Payments ease off: about 20% lower to start, and a gentler climb.** Night 1's first table asks 8 (was 10), and each table asks 1.45x the one before (was 1.5x), about x3 a night:
+
+| Night | Floor | High Roller | Enforcer |
+|---|---|---|---|
+| 1 | 8 | 12 | 17 |
+| 2 | 24 | 35 | 51 |
+| 3 | 74 | 108 | 156 |
+| 4 | 227 | 329 | 477 |
+| 5 | 691 | 1,002 | 1,453 |
+| 8 | 19,580 | 28,391 | 41,167 |
+| 12 | 1.7M | 2.5M | 3.6M |
+
+  (So night 4's Enforcer asks 477, down from 865; night 8's from about 112,000 to 41,000.)
+
 ## 0.1.21
 - **Balance pass from the sim's measurements** (each item's gain to late-game builds):
   - **Block Party toned down** (it measured +473%, five times anything else): +15% per number of yours near the ball (was +20% per chip), counting each number once and at most 5, so x1.75 a level at most.
