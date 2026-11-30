@@ -11,13 +11,13 @@ const NIGHTS := 4
 const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
-## Take target of each night's first table. The climb steepens: a few chips on night 1, the
-## thousands by night 7, a million-Take goal around night 8, the millions by night 12 and then a
-## wall: x1000 a night, quadrillions by night 15 and on forever. Only a build that compounds
-## (levels that multiply, stacked squares, enchanted balls that grow) keeps up for long.
+## Take target of each night's first table (three tables a night: Floor, High Roller, Enforcer).
+## A few chips on night 1, ten thousand by night 7, and the run's million-Take goal around night
+## 10. After that payments keep climbing x3 a night, steep but playable: a solid build keeps up
+## for a while. The towering numbers (quadrillions by night 14, e-notation by 17 or 18) are what
+## a perfect build's spins reach, not what the tables ask.
 const FIRST_TARGET := 8.0
-const NIGHT_TARGETS := [8.0, 25.0, 70.0, 200.0, 700.0, 2500.0, 10000.0, 60000.0,
-	200000.0, 600000.0, 2.0e6, 8.0e6, 5.0e9, 5.0e12, 5.0e15]
+const NIGHT_TARGETS := [8.0, 25.0, 70.0, 200.0, 700.0, 2500.0, 10000.0, 30000.0, 80000.0, 200000.0]
 ## Building up pays off: levels compound, a crowded square lifts every chip on it, and a
 ## crowded neighbourhood lifts the chips in it. These are what carry a build up the wall.
 ## Each kicks in once you've committed: levels compound past level 3, a stack counts from three
@@ -32,7 +32,7 @@ const NEIGHBOUR_FROM := 4
 const TOWER_STEP := 0.5              ## Tower: chips on its number x(1 + 0.5 per chip there), per level
 const CAPTAIN_BONUS := 3.0           ## Block Captain: +3 Take per chip of yours touching its number, per level
 const PACKED_STEP := 1.1             ## Packed House: Take x1.1 per chip of yours touching the ball's number
-const WALL_GROWTH := 1000.0   ## each night past the table above asks this much more
+const WALL_GROWTH := 3.0      ## each night past the table above asks this much more
 const TABLE_GROWTH := 1.45    ## (the old flat curve's step: kept for tools)
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
@@ -357,11 +357,11 @@ const GOAL_GRADE_STEP := 0.25            ## each grade adds 25% to the run's Tak
 const MARKER_GRADE_STEP := GOAL_GRADE_STEP
 
 ## Every run chases a Take goal: score this much in all (every table's Take counts) and the run
-## is won. It's tuned to arrive around night 7 or 8; after it the run plays on, every table asking
+## is won. It's tuned to arrive around night 10; after it the run plays on, every table asking
 ## more than the last, until one beats you (endless runs never stop at all).
 const GOAL_ACT1 := 1000000.0
 const GOAL_ACT2 := 5000000.0             ## Act II (the Floor Above's high-stakes run) aims higher
-const GOAL_NIGHTS := 8                   ## about how many nights a winning run takes (shown in hints)
+const GOAL_NIGHTS := 10                  ## about how many nights a winning run takes (shown in hints)
 const MARKERS_PER_NIGHT := 1
 const MARKERS_VICTORY := 3
 
