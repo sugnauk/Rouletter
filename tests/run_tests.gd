@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers",
+		"test_big_numbers", "test_itemised_count",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3311,3 +3311,38 @@ func test_big_numbers() -> void:
 	r.start_run(3, "european", Profile.default_unlocks(), 7)
 	r.night = 60
 	check(r.current_target() > 9.3e18, "a target past the int64 limit stays positive (%s)" % N.num(r.current_target()))
+
+
+func test_itemised_count() -> void:
+	var f = felt("european", [["perm", "S17", 2], ["bet", "S17", 2], ["bet", "BLACK", 3], ["bet", "DOZ2", 1]])
+	f.house_rules.append_array(["black_tie", "satin_gloves", "high_society"])
+	f.square_upgrades[17] = "double_felt"
+	f.bet_upgrades["BLACK"] = "lucky_colour"
+	f.bet_upgrades["DOZ2"] = "hot"
+	var r := Resolver.resolve_spin(f, 17)
+	var wins: Array = r.events.filter(func(e): return e.kind == "win")
+	var stepped: Array = wins.filter(func(e): return not e.get("steps", []).is_empty())
+	check(stepped.size() >= 3, "every bet with modifiers lists them (%d of %d)" % [stepped.size(), wins.size()])
+	var adds_up := true
+	for e in stepped:
+		var sum: float = e.base
+		for st in e.steps:
+			sum += st.d
+		adds_up = adds_up and absf(sum - e.amount) < 1e-6
+	check(adds_up, "a bet's line plus its modifier lines add up to what it paid")
+	var labels := []
+	for e in stepped:
+		for st in e.steps:
+			labels.append(st.label)
+	for want in ["Black Tie", "Double Felt", "Satin Gloves", "Lucky Colour", "Hot Box", "High Society"]:
+		check(want in labels, "%s gets its own line" % want)
+	near(Resolver.replay(r), r.take, "the itemised count still adds up to the Take", 1e-6)
+	# An Amplifier's doubling shows under each box bonus it doubles.
+	var g = felt("european", [["box_office", "DOZ2", 1], ["perm", "S14", 1], ["amplifier", "DOZ1", 1]])
+	var any_amp := false
+	for p in range(1, 37):
+		var rr := Resolver.resolve_spin(g, p)
+		for e in rr.events:
+			if e.kind == "bonus" and e.get("steps", []).any(func(st): return st.label == "Amplifier"):
+				any_amp = true
+	check(any_amp, "the Amplifier's x2 gets its own line")

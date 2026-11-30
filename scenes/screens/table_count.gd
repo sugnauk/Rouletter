@@ -112,34 +112,58 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			post = maxf(0.0, g1 + gross - maxf(0.0, lost))
 		match e.kind:
 			"win":
+				# The bet's own payout first; then every felt upgrade, House Rule and cluster line
+				# that changed it, one line each, the score climbing with every one.
+				var parts := _parts(e)
+				var first: float = parts[0][2]
 				if is_post:
-					post += e.amount
+					post += first
 				else:
-					gross += e.amount
+					gross += first
 				felt_view.flash(key, 0.6)
 				felt_view.pop(key)
 				felt_view.float_text(key, "+" + P.num(e.amount), P.GOLD)
-				fx.burst(at, 6 + mini(20, int(e.amount / 4.0)), [P.GOLD, P.CREAM])
-				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(e.amount / 6.0)))
-				fx.chip_drop(at, 1 + int(e.amount / 6.0), P.GOLD)   # the payout lands on the square
+				fx.burst(at, 6 + mini(20, int(minf(e.amount, 1e6) / 4.0)), [P.GOLD, P.CREAM])
+				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(minf(e.amount, 1e6) / 6.0)))
+				fx.chip_drop(at, 1 + int(minf(e.amount, 48.0) / 6.0), P.GOLD)   # the payout lands on the square
 				t.hits += 1
-				t.score_rows.append({"kind": "win", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(e.amount), "icon": who[0]})
+				t.score_rows.append({"kind": "win", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(first), "icon": who[0]})
 				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
 				main.buzz("win")
 				combo += 1
+				for i in range(1, parts.size()):
+					var pt: Array = parts[i]
+					t.spin_score = post if post >= 0.0 else maxf(0.0, g1 + gross - maxf(0.0, lost))
+					t.score_view.queue_redraw()
+					await _wait(_step_delay(delay))
+					if is_post:
+						post += pt[2]
+					else:
+						gross += pt[2]
+					_mod_row(pt, at)
 			"bonus":
+				var bparts := _parts(e)
 				if is_post:
-					post += e.amount
+					post += bparts[0][2]
 				else:
-					gross += e.amount
+					gross += bparts[0][2]
 				felt_view.flash(key, 0.4)
 				felt_view.float_text(key, "+%s" % t._fmt(e.amount), P.CYAN)
 				fx.burst(at, 8, [P.CYAN, P.CREAM])
 				fx.fly(at, meter_at, P.CYAN, 2)
 				t.hits += 1
-				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(e.amount), "icon": who[0]})
+				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(bparts[0][2]), "icon": who[0]})
 				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
 				combo += 1
+				for i in range(1, bparts.size()):
+					t.spin_score = post if post >= 0.0 else maxf(0.0, g1 + gross - maxf(0.0, lost))
+					t.score_view.queue_redraw()
+					await _wait(_step_delay(delay))
+					if is_post:
+						post += bparts[i][2]
+					else:
+						gross += bparts[i][2]
+					_mod_row(bparts[i], at)
 			"loss":
 				lost += -e.amount
 				felt_view.float_text(key, P.num(e.amount), P.DANGER)
@@ -188,7 +212,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		t.score_view.queue_redraw()
 		_pour(before + t.spin_score, e.kind == "mult")
 		await _wait(delay)
-		delay = maxf(0.08, delay * 0.82)
+		delay = maxf(0.04 if events.size() > 20 else 0.08, delay * 0.82)   # a long count speeds up
 	# More than one multiplier: the whole stack lands at once.
 	if n_mult >= 2:
 		fx.banners = fx.banners.filter(func(b): return b.y != 92.0)
@@ -202,15 +226,28 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		t.last_rake = raked.size()
 		fx.rake(raked, fx.local(t.wheel_view.global_position + t.wheel_view.size / 2.0))
 		Sfx.play("clear_all")
-	# Permanent chips that grew: a ring of sparks where they sit.
+	# Permanent chips that grew: a ring of sparks where they sit, and a line each in the count.
 	for ef in res.get("effects", []):
 		if ef.get("type", "") == "value" and ef.get("delta", 0) > 0:
 			var gc = run.felt.find(ef.id)
 			if gc != null:
 				fx.ring(fx.local(felt_view.key_global(gc.bet)), P.CYAN)
 				felt_view.pop(gc.bet)
+				var gname: String = Content.CHIPS[gc.kind].name.to_upper() if Content.CHIPS.has(gc.kind) else gc.kind.to_upper()
+				t.score_rows.append({"kind": "grow", "text": "%s ON %s  LEVELS UP" % [gname, t._bet_name(gc.bet)], "amount": "LV +%d" % ef.delta, "icon": gc.kind})
 	if res.respins > 0:
 		fx.banner("+%d SPIN" % res.respins, P.CYAN, 0.9, 140, 8)
+		t.score_rows.append({"kind": "push", "text": "EXTRA BALL%s" % ("S" if res.respins > 1 else ""), "amount": "+%d" % res.respins, "icon": "ball"})
+	if res.get("zero_sweep", false):
+		t.score_rows.append({"kind": "loss", "text": "THE SWEEPER TAKES 20% OF THE TABLE", "amount": "-20%", "icon": ""})
+	if res.zero_tax:
+		t.score_rows.append({"kind": "loss", "text": "ORO TAKES 10% OF THE TABLE", "amount": "-10%", "icon": ""})
+	var listed_cash := 0.0
+	for e in res.events:
+		if e.kind == "cash":
+			listed_cash += e.amount
+	if res.cash > int(listed_cash):   # cash from felt upgrades and rules that have no line of their own
+		t.score_rows.append({"kind": "cash", "text": "OTHER CASH THIS SPIN", "amount": "+$%d" % (res.cash - int(listed_cash)), "icon": "cash"})
 	t.spin_score = res.take
 	t.score_pop = 1.0
 	if res.events.is_empty():
@@ -290,6 +327,36 @@ func _coins(ratio: float) -> void:
 		Sfx.play("cash", 1.0 + 0.07 * i + randf() * 0.05)
 		if i < n - 1:
 			await t.get_tree().create_timer(0.045).timeout
+
+
+## A win or bonus split into its lines: [label, tag, Take it adds, icon]. The first is the bet's
+## own payout; the rest are the modifiers the resolver recorded (e.steps). A share taken off later
+## (a multi ball's extra pocket) scales every line alike, so the lines always add up to e.amount.
+static func _parts(e: Dictionary) -> Array:
+	var steps: Array = e.get("steps", [])
+	if steps.is_empty():
+		return [["", "", e.amount, ""]]
+	var raw: float = float(e.get("base", 0.0))
+	for st in steps:
+		raw += st.d
+	var k: float = e.amount / raw if absf(raw) > 1e-9 else 1.0
+	var out := [["", "", float(e.get("base", 0.0)) * k, ""]]
+	for st in steps:
+		out.append([st.label, st.tag, st.d * k, st.icon])
+	return out
+
+
+## The pause between one modifier line and the next: quick, and quicker on a crowded spin.
+func _step_delay(delay: float) -> float:
+	return clampf(delay * 0.5, 0.04, 0.12)
+
+
+## One modifier's line under the bet it changed, and a little flourish where it landed.
+func _mod_row(pt: Array, at: Vector2) -> void:
+	var neg: bool = pt[2] < 0.0
+	t.score_rows.append({"kind": "mod", "text": "%s  %s" % [str(pt[0]).to_upper(), pt[1]], "amount": ("-" if neg else "+") + t._fmt(absf(pt[2])), "icon": pt[3], "sub": true, "neg": neg})
+	t.main.fx.burst(at, 4, [P.VIOLET if not neg else P.DANGER, P.CREAM], 70.0)
+	Sfx.play("mult", 1.2 + 0.05 * mini(8, t.score_rows.size() % 9))
 
 
 ## Who a scoring step belongs to, for its pill: [icon, "Magnet on 17"]. Chips by their own kind

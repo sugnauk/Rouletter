@@ -173,11 +173,14 @@ func _process(delta: float) -> void:
 			main.run.inventory.clear()
 			main.run.cash = 0
 			main.run.shop.free_rerolls = 0
+			var keep_vendors: Array = main.run.shop.vendors
+			main.run.shop.vendors = ["cashier"]   # the rotating merchant may take chips or Take, not cash
 			sh.refresh()
 			var lit: bool = sh.nb.marquee
 			main.run.cash = 99
 			sh.refresh()
 			print("NEXT LIT: ", "OK" if lit and not sh.nb.marquee else "FAIL lit=%s rich=%s" % [lit, sh.nb.marquee])
+			main.run.shop.vendors = keep_vendors
 			main.run.shop.routes = keep_routes
 			main.run.shop.event = keep_event
 			main.run.cash = keep
@@ -1011,6 +1014,41 @@ func _features_plan() -> Array:
 		[4.2, func():
 			shot("f04_hold_inspect")
 			main.screens.table.overlays.close_bet_menu()
+			# A crowded spin: modifiers on every bet, so the count has a long list to scroll.
+			var r = main.run
+			r.felt.house_rules.append_array(["black_tie", "high_society", "veterans"])
+			r.felt.square_upgrades[17] = "double_felt"
+			r.felt.bet_upgrades["BLACK"] = "lucky_colour"
+			r.felt.bet_upgrades["DOZ2"] = "hot"
+			r.felt.add_chip("crown", "S17", 3)
+			r.felt.add_chip("hinge", "SP17_20", 2)
+			r.table.target = 999999
+			r.table.stack = 40
+			for k in ["S17", "BLACK", "DOZ2", "COL2", "ODD", "SP17_20", "ST16"]:
+				r.place_bet(k, 2)
+			r.table_offer = []
+			r.inventory = []
+			_close_dialogue()
+			var t = main.screens.table
+			t.overlays.close_offer() if t.overlays.has_method("close_offer") else null
+			t.refresh()
+			t.force_pocket = 17
+			t._on_spin()
+			print("SPIN STARTED: ", "OK" if t.spinning else "FAIL tut=%s dlg=%s" % [main.tutorial_on(), main.dialogue.is_open()])],
+		[7.0, func(): shot("f05_count_mid")],
+		[18.0, func():
+			shot("f06_count_done")
+			var t = main.screens.table
+			print("SCORE LINES: ", t.score_rows.size(), " ", "OK" if t.score_rows.size() >= 12 and t.score_rows.any(func(x): return x.get("sub", false)) else "FAIL")
+			t.score_follow = false
+			t.score_scroll = 0.0
+			t.score_view.queue_redraw()],
+		[18.6, func():
+			shot("f07_count_top")
+			main.open_info("spin")],
+		[19.4, func():
+			shot("f08_info_spin")
+			main.info_panel.close()
 			get_tree().quit()],
 	]
 

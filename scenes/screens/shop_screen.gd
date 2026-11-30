@@ -841,7 +841,8 @@ func _build_windows(run) -> void:
 	for v in run.shop.vendors:
 		groups[v] = []
 	for i in range(run.shop.stock.size()):
-		groups[run.shop.stock[i].vendor].append(i)
+		if groups.has(run.shop.stock[i].vendor):   # (stock from a window that has since closed stays hidden)
+			groups[run.shop.stock[i].vendor].append(i)
 	const GAP := 8.0
 	# Tokens shrink (46 wide down to 36) when a busy counter wouldn't otherwise fit the Cage.
 	var n_tok := 0

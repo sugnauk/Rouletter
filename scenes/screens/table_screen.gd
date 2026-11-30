@@ -95,7 +95,12 @@ var board_id := ""
 var announced := ""
 var table_key := ""
 var history: Array = []
-var score_rows: Array = []      ## {kind, text, amount}
+var score_rows: Array = []      ## {kind, text, amount, icon, sub}: one line per scoring step
+var score_scroll := 0.0         ## how far the spin's lines are scrolled
+var score_follow := true        ## while counting, the list keeps the newest line in view
+var _score_dragged := 0.0
+const SCORE_LIST_Y := 45.0
+const SCORE_ROW_H := 12.0
 var spin_score := 0.0
 var spin_score_vis := false
 var score_pop := 0.0
@@ -182,6 +187,9 @@ func setup() -> void:
 	P.place(status_lbl, Vector2(MID_X, 150), Vector2(330, 10))
 	history_view = _canvas(Vector2(MID_X, 162), Vector2(330, 18), _draw_history)
 	score_view = _canvas(Vector2(MID_X, 184), Vector2(330, 170), _draw_score)
+	score_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	score_view.clip_contents = true
+	score_view.gui_input.connect(_on_score_input)
 	# The spin's result shows over the tray while it counts, then fades back to the tray.
 	score_view.visible = false
 	log_box = RichTextLabel.new()
@@ -700,6 +708,12 @@ func _process(delta: float) -> void:
 		main.fx.corner_text = "Last ball. Fingers crossed."
 	balls_view.queue_redraw()
 	tray_view.queue_redraw()
+	score_view.mouse_filter = Control.MOUSE_FILTER_STOP if spin_score_vis and score_view.visible else Control.MOUSE_FILTER_IGNORE
+	if spin_score_vis and score_follow:
+		var most: float = maxf(0.0, score_rows.size() * SCORE_ROW_H - (score_view.size.y - SCORE_LIST_Y - 3.0))
+		if absf(score_scroll - most) > 0.5:
+			score_scroll = move_toward(score_scroll, most, maxf(60.0, (most - score_scroll) * 10.0) * delta)
+			score_view.queue_redraw()
 	if spinning:
 		score_view.queue_redraw()
 	elif score_hold > 0.0:
@@ -1202,26 +1216,100 @@ func _draw_score(c: Control) -> void:
 		Art.text(c, tfont, Vector2(x + 12 + bw, 29), "x%d HITS" % hits, 8, cc)
 	elif spin_score <= 0.0 and not spinning:
 		Art.text(c, font, Vector2(x + 12 + bw, 28), "NOTHING ON IT", 8, P.DIM)
-	# One pill per scoring event: its icon and amount, coloured by kind.
-	var px := 6.0
-	var py := 48.0
-	for row in score_rows:
-		var col: Color = {"win": P.GOOD, "bonus": P.CYAN, "loss": P.DANGER, "mult": P.VIOLET, "cash": P.GOLD, "push": P.DIM}.get(row.kind, P.CREAM)
-		var amt: String = row.amount
-		var w: float = 22.0 + font.get_string_size(amt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		if px + w > c.size.x - 6:
-			px = 6.0
-			py += 20.0
-			if py + 18 > c.size.y:
-				break
-		var pr := Rect2(px, py, w, 17)
-		Art.rbox(c, pr, col.darkened(0.75), col.darkened(0.2), 3)
+	# One line per scoring step: the bet or chip, each modifier under it, multipliers, losses.
+	# The list follows the newest line while it counts; afterwards it scrolls (wheel, drag, swipe).
+	var top := SCORE_LIST_Y
+	var rh := SCORE_ROW_H
+	var view_h: float = c.size.y - top - 3.0
+	var y0: float = top - score_scroll
+	var tw: float = c.size.x - 12.0
+	for i in range(score_rows.size()):
+		var y: float = y0 + i * rh
+		if y + rh < top or y > c.size.y - 3.0:
+			continue
+		var row: Dictionary = score_rows[i]
+		var sub: bool = row.get("sub", false)
+		var col: Color = {"win": P.GOOD, "bonus": P.CYAN, "loss": P.DANGER, "mult": P.VIOLET, "cash": P.GOLD, "push": P.DIM, "grow": P.CYAN, "mod": P.VIOLET.lightened(0.25)}.get(row.kind, P.CREAM)
+		if row.get("neg", false):
+			col = P.DANGER
+		var x0: float = 6.0 + (12.0 if sub else 0.0)
+		if i % 2 == 0:
+			c.draw_rect(Rect2(4, y, c.size.x - 8, rh), Color(1, 1, 1, 0.035))
+		if i == score_rows.size() - 1 and spinning:
+			c.draw_rect(Rect2(4, y, c.size.x - 8, rh), Color(col, 0.12 + 0.08 * score_pop))
 		var ic: String = row.get("icon", "")
-		if ic == "":
-			ic = {"win": "bet", "loss": "bet", "mult": "red_streak", "cash": "cash", "push": "bet"}.get(row.kind, "bet")
-		Art.icon(c, ic, Vector2(px + 9, py + 8), 1)
-		Art.text(c, font, Vector2(px + 18, py + 12), amt, 8, col)
-		px += w + 4.0
+		if ic == "" and not sub:
+			ic = {"win": "bet", "loss": "bet", "mult": "red_streak", "cash": "cash", "push": "bet"}.get(row.kind, "")
+		if sub:
+			c.draw_rect(Rect2(x0 - 7, y + rh / 2.0, 5, 1), Color(col, 0.6))
+		if ic != "":
+			Art.icon(c, ic, Vector2(x0 + 5, y + rh / 2.0), 1, true)
+		var amt: String = row.amount
+		var aw: float = font.get_string_size(amt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		Art.text(c, font, Vector2(c.size.x - 8 - aw, y + rh - 3), amt, 8, col)
+		var txt: String = row.get("text", "")
+		var room: float = tw - aw - (x0 + 14) - 6
+		Art.text(c, font, Vector2(x0 + 13, y + rh - 3), _clip(font, txt, room), 8, P.CREAM if not sub else Color(P.CREAM, 0.8))
+	var full: float = score_rows.size() * rh
+	if full > view_h:
+		# A thin scroll bar, and how many lines are off-screen.
+		var bar_h: float = maxf(8.0, view_h * view_h / full)
+		var bar_y: float = top + (view_h - bar_h) * clampf(score_scroll / (full - view_h), 0.0, 1.0)
+		c.draw_rect(Rect2(c.size.x - 3, bar_y, 2, bar_h), Color(P.GOLD, 0.6))
+		if not spinning:
+			var hidden: int = score_rows.size() - int(view_h / rh)
+			var tag := "%d LINES  -  SCROLL  -  ALL >" % score_rows.size()
+			var gw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			Art.text(c, font, Vector2(c.size.x - gw - 8, 12), tag, 8, P.DIM if hidden <= 0 else P.GOLD)
+
+
+## `s` cut to fit `w` pixels, with ".." when it doesn't.
+func _clip(font: Font, s: String, w: float) -> String:
+	if w <= 8.0:
+		return ""
+	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= w:
+		return s
+	var lo := 0
+	var hi := s.length()
+	while lo < hi:
+		var mid := (lo + hi + 1) / 2
+		if font.get_string_size(s.substr(0, mid) + "..", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= w:
+			lo = mid
+		else:
+			hi = mid - 1
+	return s.substr(0, lo) + ".."
+
+
+## The spin's lines scroll: the wheel or a drag on the result. A tap with no drag hands the tray
+## back (or, on "ALL >", opens every line in the run panel).
+func _on_score_input(e: InputEvent) -> void:
+	if not spin_score_vis:
+		return
+	var full: float = score_rows.size() * SCORE_ROW_H
+	var view_h: float = score_view.size.y - SCORE_LIST_Y - 3.0
+	var most: float = maxf(0.0, full - view_h)
+	if e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_DOWN or e.button_index == MOUSE_BUTTON_WHEEL_UP):
+		score_scroll = clampf(score_scroll + (SCORE_ROW_H * 2.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -SCORE_ROW_H * 2.0), 0.0, most)
+		score_follow = false
+		score_hold = maxf(score_hold, 30.0)
+		score_view.queue_redraw()
+		score_view.accept_event()
+	elif e is InputEventScreenDrag or (e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0):
+		score_scroll = clampf(score_scroll - e.relative.y, 0.0, most)
+		_score_dragged += absf(e.relative.y)
+		score_follow = false
+		score_hold = maxf(score_hold, 30.0)
+		score_view.queue_redraw()
+		score_view.accept_event()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_score_dragged = 0.0
+		elif _score_dragged < 4.0 and not spinning:
+			if e.position.y < SCORE_LIST_Y and e.position.x > score_view.size.x * 0.55 and full > view_h:
+				main.open_info("spin")
+			else:
+				_dismiss_score()
+		score_view.accept_event()
 
 
 # --- Input ------------------------------------------------------------------------
@@ -1368,6 +1456,8 @@ func _on_spin() -> void:
 	spin_btn.disabled = true
 	selected_item = -1
 	score_rows = []
+	score_scroll = 0.0
+	score_follow = true
 	spin_score = 0.0
 	shown_score = 0.0
 	spin_score_vis = false
@@ -1416,7 +1506,9 @@ func _on_spin() -> void:
 	last_pocket2 = pocket2
 	await count.play(res, ctx)
 	_log(res)
-	score_hold = 3.5   # the result stays over the tray a moment, then the tray comes back
+	# The result stays over the tray a moment, then the tray comes back; a long list stays up
+	# until you're done reading it (tap it, or bet).
+	score_hold = 3.5 if score_rows.size() * SCORE_ROW_H <= score_view.size.y - SCORE_LIST_Y - 3.0 else 30.0
 	var cleared: bool = run.phase == RunState.Phase.SHOP or run.phase == RunState.Phase.VICTORY
 	if cleared and ctx.spins_before <= 1:
 		log_box.append_text("[color=#f2c14e][b]*** PAID ON THE LAST BALL ***[/b][/color]\n")

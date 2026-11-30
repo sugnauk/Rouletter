@@ -3,6 +3,7 @@ extends Control
 ##   RULES  wheel rules, House Rules and Dealer vouchers, each with its full text
 ##   FELT   every permanent chip and felt upgrade, square by square (tap one to find it)
 ##   BAG    every ball in your bag with its enchant, and the order still to come at this table
+##   SPIN   every line of the last spin's count, from the bet to the last multiplier
 ## A modal panel like the pause menu; it scrolls with the wheel, a drag or a swipe.
 
 const P := preload("res://scenes/ui/palette.gd")
@@ -11,7 +12,7 @@ const Content := preload("res://core/content.gd")
 const Board := preload("res://core/board.gd")
 const Balls := preload("res://core/balls.gd")
 
-const TABS := [["rules", "RULES"], ["felt", "FELT"], ["bag", "BAG"]]
+const TABS := [["rules", "RULES"], ["felt", "FELT"], ["bag", "BAG"], ["spin", "LAST SPIN"]]
 
 var main
 var tab := "rules"
@@ -62,11 +63,12 @@ func relayout() -> void:
 	panel.size = sz
 	panel.position = (Vector2(P.W, P.H) / 2.0 - sz / 2.0).floor()
 	P.place(title, Vector2(10, 6))
-	var x := 10.0 if P.portrait else 180.0
+	var x := 10.0 if P.portrait else 150.0
 	var y := 28.0 if P.portrait else 8.0
 	for t in TABS:
-		P.place(tab_btns[t[0]], Vector2(x, y), Vector2(70, 18))
-		x += 74.0
+		var bw: float = 56.0 if P.portrait else 70.0
+		P.place(tab_btns[t[0]], Vector2(x, y), Vector2(bw, 18))
+		x += bw + 4.0
 	P.place(close_btn, Vector2(sz.x - 80, y), Vector2(70, 18))
 	var top: float = y + 26.0
 	P.place(scroll, Vector2(10, top), Vector2(sz.x - 20, sz.y - top - 8))
@@ -104,6 +106,8 @@ func refresh() -> void:
 			_felt(run)
 		"bag":
 			_bag(run)
+		"spin":
+			_spin()
 
 
 func rows_for(run, which: String) -> Array:
@@ -257,6 +261,36 @@ func _bag(run) -> void:
 			_note("Still to throw at this table: %s" % ("hidden by the Juggler" if hidden else ", ".join(up.map(func(b): return Balls.ball_name(b)))))
 	for r in rows:
 		_row(r)
+
+
+## The last spin's count, line by line (the table keeps it in score_rows).
+func _spin() -> void:
+	var tbl = main.screens.get("table")
+	var rows: Array = tbl.score_rows if tbl != null else []
+	if rows.is_empty():
+		_note("No spin counted at this table yet.")
+		return
+	var total: float = tbl.spin_score if tbl != null else 0.0
+	_note("%d lines. Take this spin: +%s" % [rows.size(), P.num(total)])
+	for r in rows:
+		var col: Color = {"win": P.GOOD, "bonus": P.CYAN, "loss": P.DANGER, "mult": P.VIOLET, "cash": P.GOLD, "push": P.DIM, "grow": P.CYAN, "mod": P.VIOLET}.get(r.kind, P.CREAM)
+		var line := HBoxContainer.new()
+		list.add_child(line)
+		var pad := Control.new()
+		pad.custom_minimum_size = Vector2(14.0 if r.get("sub", false) else 0.0, 12)
+		line.add_child(pad)
+		var pic := Control.new()
+		pic.custom_minimum_size = Vector2(14, 12)
+		var ic: String = r.get("icon", "")
+		pic.draw.connect(func():
+			if ic != "":
+				Art.icon(pic, ic, Vector2(7, 6), 1, true))
+		line.add_child(pic)
+		var t := P.label(line, r.get("text", ""), P.FONT_SMALL, P.CREAM)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.clip_text = true
+		var a := P.label(line, r.amount, P.FONT_SMALL, col)
+		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
 func _note(text: String) -> void:

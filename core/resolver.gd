@@ -21,6 +21,7 @@ const STAGES := ["base", "upgrades", "chips", "rules"]
 
 
 static func resolve_spin(felt, pocket: int) -> Dictionary:
+	_bonus_mods = []
 	var w = felt.copy()
 	var B = w.board
 	var res := {
@@ -65,12 +66,14 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				or c.id == w.frozen_id or _marked(w, c)
 		if c.is_bet():
 			if covers and not dead:
-				var amt := _score(w, c, b, pocket, res)
+				var bsteps := []
+				var amt := _score(w, c, b, pocket, res, bsteps)
 				if w.boss_is("crowd") and c.value >= Content.CROWD_PILE:
-					amt *= 0.5
+					amt = _times(bsteps, amt, 0.5, "The Duchess", "")
 					res.log.rules.append("The Duchess: the %d-chip pile on %s pays half" % [c.value, c.bet])
 				take += amt
 				_event(res, "win", c.bet, amt, "straight" if b.type == "straight" else b.type, "bet")
+				_attach_steps(res, bsteps)
 				res.stack += c.value
 				_remove(res, w, c, "won")
 			elif zero_hit and outside and wildcards > 0:
@@ -113,18 +116,20 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			continue
 		if not Content.CHIPS[c.kind].get("pays_odds", true):
 			continue  # Hedge: insurance, not a bet
-		var pamt := _score(w, c, b, pocket, res)
+		var psteps := []
+		var pamt := _score(w, c, b, pocket, res, psteps)
 		if b.type == "straight" and not c.is_bet() and not mirrored and region_m > 1.0:
-			pamt *= region_m   # Hinge, Street Sign, Corner Post, Six Shooter over this number
+			pamt = _times(psteps, pamt, region_m, "Cluster lines", "hinge")   # Hinge, Street Sign, Corner Post, Six Shooter over this number
 			res.log.chips.append("Cluster: %s chip on %s x%s" % [c.kind, c.bet, _fmt(region_m)])
 		if w.boss_is("cold_red") and b.type == "straight" and B.is_red(pocket):
-			pamt *= 0.5
+			pamt = _times(psteps, pamt, 0.5, "Mr. Winter", "")
 			res.log.rules.append("Mr. Winter: the %s chip on red scores half" % c.kind)
 		if c.mod == "focused" and b.type == "straight" and not mirrored:
-			pamt *= 2.0
+			pamt = _times(psteps, pamt, 2.0, "Focused", "")
 			res.log.chips.append("Focused chip on %s scores double" % c.bet)
 		take += pamt
 		_event(res, "win", c.bet, pamt, "mirror" if mirrored else ("straight" if b.type == "straight" else b.type), c.kind)
+		_attach_steps(res, psteps)
 		if mirrored:
 			res.log.chips.append("Mirror on %s catches %s" % [c.bet, B.label(pocket)])
 		hits.append(c)
@@ -292,6 +297,11 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		var crack: float = 0.5 if c.flaw == "cracked" else 1.0
 		var amp: int = (1 + amps) if amps > 0 and c.kind != "amplifier" and B.is_outside(c.bet) else 1
 		crack *= amp
+		_bonus_mods = []   # the count shows these as their own lines under each bonus this chip pays
+		if amp > 1:
+			_bonus_mods.append(["Amplifier", "amplifier", float(amp)])
+		if c.flaw == "cracked":
+			_bonus_mods.append(["Cracked", "", 0.5])
 		var own: int = Board.straight_number(c.bet) if Board.is_straight(c.bet) else -99
 		if c.mod == "steady" and own != pocket:
 			var st: float = Content.STEADY_BONUS * c.value * crack
@@ -375,6 +385,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			take += sb
 			res.log.chips.append("Sentinel: +%s on the zero" % _fmt(sb))
 			_event(res, "bonus", c.bet, sb, "sentinel", c.kind)
+	_bonus_mods = []
 	if w.square_upgrades.get(pocket, "") == "spoke":
 		var idx: int = B.order.find(pocket)
 		for d in [-1, 1]:
@@ -935,9 +946,36 @@ static func _trigger_area(t: Dictionary, B, own: int, bet: String) -> Array:
 	return B.bet(bet).numbers
 
 
+## The modifiers behind the win event just added: the count lists each one on its own line.
+## `base` is what the bet paid before them; base + every step's `d` = the event's amount.
+static func _attach_steps(res: Dictionary, steps: Array) -> void:
+	if steps.is_empty():
+		return
+	var e: Dictionary = res.events[-1]
+	var sum := 0.0
+	for st in steps:
+		sum += st.d
+	e.steps = steps
+	e.base = e.amount - sum
+
+
+## Multipliers acting on the bonuses the chip being scored pays (Amplifier, a cracked flaw):
+## [label, icon, factor]. Set per chip in the bonus pass, empty everywhere else.
+static var _bonus_mods: Array = []
+
+
 static func _bonus(res: Dictionary, c, amount: float, label: String) -> void:
 	res.log.chips.append("%s on %s: +%s" % [label.capitalize(), c.bet, _fmt(amount)])
 	_event(res, "bonus", c.bet, amount, label, c.kind)
+	if not _bonus_mods.is_empty() and amount != 0.0:
+		var m := 1.0
+		for bm in _bonus_mods:
+			m *= bm[2]
+		var cur: float = amount / m
+		var steps := []
+		for bm in _bonus_mods:
+			cur = _times(steps, cur, bm[2], bm[0], bm[1])
+		_attach_steps(res, steps)
 
 
 static func _mult(res: Dictionary, m: float, label: String) -> void:
@@ -1123,22 +1161,29 @@ static func _marked(w, c) -> bool:
 	return w.boss_is("marked") and w.last_pocket > 0 and Board.is_straight(c.bet) and Board.straight_number(c.bet) == w.last_pocket
 
 
-static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
+static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Array = []) -> float:
+	# `steps` collects every modifier as its own line for the count: {label, icon, d (Take it
+	# adds), tag ("+1x", "x2")}. The base line's d plus every step's d adds up to the result.
 	var B = w.board
 	var straight: bool = b.type == "straight"
 	var payout: float = w.payout_of(b.key)
 	var up: String = w.square_upgrades.get(pocket, "")
 	var base: float = c.value * payout
 	res.log.base.append("%s x%d on %s pays %s:1 = %s" % [c.kind, c.value, c.bet, _fmt(payout), _fmt(base)])
+	var v: float = c.value
 	if straight and up == "gilded":
-		payout *= 8.0 / 7.0
+		var add: float = payout * (8.0 / 7.0 - 1.0)
+		payout += add
+		steps.append({"label": "Gilded Number", "icon": "gilded", "d": v * add, "tag": "%s:1" % _fmt(payout)})
 		res.log.upgrades.append("Gilded %s: pays %s:1" % [B.label(pocket), _fmt(payout)])
 	if w.bet_upgrades.get(c.bet, "") == "hot":
 		payout += 1.0
+		steps.append({"label": "Hot Box", "icon": "hot", "d": v, "tag": "+1x"})
 		res.log.upgrades.append("Hot %s: +1x" % c.bet)
 	for om in w.chips_on(c.bet):
 		if om.kind == "odds_maker" and om.id != w.frozen_id:
 			payout += Content.ODDS_STEP * om.value
+			steps.append({"label": "Odds Maker", "icon": "odds_maker", "d": v * Content.ODDS_STEP * om.value, "tag": "+%sx" % _fmt(Content.ODDS_STEP * om.value)})
 			res.log.chips.append("Odds Maker on %s: +%s" % [c.bet, _fmt(Content.ODDS_STEP * om.value)])
 	if w.has_rule("house_odds") and B.is_outside(c.bet) and b.type != "sector":
 		var boxes := 0
@@ -1147,69 +1192,84 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary) -> float:
 				boxes += 1
 		if boxes >= 3:
 			payout += 1.0
+			steps.append({"label": "House Odds", "icon": "house_odds", "d": v, "tag": "+1x"})
 			res.log.rules.append("House Odds: %s pays +1x" % c.bet)
 	if w.has_rule("satin_gloves") and b.type in ["red", "black", "odd", "even", "low", "high"]:
 		payout += 0.5
+		steps.append({"label": "Satin Gloves", "icon": "satin_gloves", "d": v * 0.5, "tag": "+0.5x"})
 		res.log.rules.append("Satin Gloves: %s pays 1.5:1" % c.bet)
 	var bu: String = w.bet_upgrades.get(c.bet, "")
 	if bu == "gold_trim":
 		payout += 0.5
 		res.cash += 1
+		steps.append({"label": "Gold Trim (+$1)", "icon": "gold_trim", "d": v * 0.5, "tag": "+0.5x"})
 		res.log.upgrades.append("Gold Trim %s: +0.5x and +$1" % c.bet)
 	elif bu == "lucky_colour":
 		payout += 1.0
+		steps.append({"label": "Lucky Colour", "icon": "lucky_colour", "d": v, "tag": "+1x"})
 		res.log.upgrades.append("Lucky Colour %s pays 2:1" % c.bet)
 	if w.has_rule("corner_office") and b.type == "corner":
 		payout += 2.0
+		steps.append({"label": "Corner Office", "icon": "corner_office", "d": v * 2.0, "tag": "+2x"})
 		res.log.rules.append("Corner Office: %s +2x" % c.bet)
 	if w.has_rule("high_society") and b.type in ["column", "dozen"]:
 		payout += 1.0
+		steps.append({"label": "High Society", "icon": "high_society", "d": v, "tag": "+1x"})
 		res.log.rules.append("High Society: %s +1x" % c.bet)
 	if w.has_rule("split_decision") and b.type in Board.LINE_TYPES:
 		payout += 1.0
+		steps.append({"label": "Split Decision", "icon": "split_decision", "d": v, "tag": "+1x"})
 		res.log.rules.append("Split Decision: %s +1x" % c.bet)
 	var amount: float = c.value * payout
 	if b.type in Board.LINE_TYPES and up == "cornerstone":
-		amount *= 2.0
+		amount = _times(steps, amount, 2.0, "Cornerstone", "cornerstone")
 		res.log.upgrades.append("Cornerstone %s: x2" % B.label(pocket))
 	if bu == "fat_box":
 		amount += 2.0 * c.value
+		steps.append({"label": "Fat Box", "icon": "fat_box", "d": 2.0 * c.value, "tag": "+%d" % (2 * c.value)})
 		res.log.upgrades.append("Fat Box %s: +%d" % [c.bet, 2 * c.value])
 	elif bu == "repeat_box" and w.last_pocket in b.numbers:
-		amount *= 2.0
+		amount = _times(steps, amount, 2.0, "Repeat Box", "repeat_box")
 		res.log.upgrades.append("Repeat Box %s: same box again, x2" % c.bet)
 	if w.has_rule("veterans") and not c.is_bet() and c.value >= 3:
-		amount *= 1.5
+		amount = _times(steps, amount, 1.5, "Old Timers", "veterans")
 		res.log.rules.append("Old Timers: level %d chip x1.5" % c.value)
 	if w.has_rule("high_rise") and not c.is_bet() and c.value >= Content.HIGH_RISE_LEVEL:
-		amount *= 2.0
+		amount = _times(steps, amount, 2.0, "High Rise", "high_rise")
 		res.log.rules.append("High Rise: level %d chip x2" % c.value)
 	if up == "sweet_spot":
-		amount *= 1.5
+		amount = _times(steps, amount, 1.5, "Sweet Spot", "sweet_spot")
 		res.log.upgrades.append("Sweet Spot %s: x1.5" % B.label(pocket))
 	if w.has_rule("black_tie") and straight and B.is_black(pocket):
-		amount *= 1.5
+		amount = _times(steps, amount, 1.5, "Black Tie", "black_tie")
 		res.log.rules.append("Black Tie: black %s x1.5" % B.label(pocket))
 	if w.has_rule("sevens") and straight and pocket > 0 and "7" in B.label(pocket):
-		amount *= 2.0
+		amount = _times(steps, amount, 2.0, "Lucky Sevens", "sevens")
 		res.log.rules.append("Lucky Sevens: %s x2" % B.label(pocket))
 	if c.flaw == "cracked":
-		amount *= 0.5
+		amount = _times(steps, amount, 0.5, "Cracked", "")
 		res.log.chips.append("Cracked chip on %s scores half" % c.bet)
 	if straight and up == "double_felt":
-		amount *= 2.0
+		amount = _times(steps, amount, 2.0, "Double Felt", "double_felt")
 		res.log.upgrades.append("Double Felt: x2")
 	if b.type == "sector" and up == "pinned":
-		amount *= 2.0
+		amount = _times(steps, amount, 2.0, "Pinned Pocket", "pinned")
 		res.log.upgrades.append("Pinned Pocket: call bet x2")
 	if w.has_rule("thirteen") and straight and B.numbers >= 13:
 		if pocket == 13:
 			res.log.rules.append("Thirteen: cursed, pays nothing")
+			steps.append({"label": "Thirteen: cursed", "icon": "thirteen", "d": -amount, "tag": "x0"})
 			return 0.0
 		if 13 in B.neighbours(pocket):
-			amount *= 2.0
+			amount = _times(steps, amount, 2.0, "Thirteen's neighbour", "thirteen")
 			res.log.rules.append("Thirteen's neighbour: x2")
 	return amount
+
+
+## One multiplying modifier on a chip's score, recorded as its own line for the count.
+static func _times(steps: Array, amount: float, m: float, label: String, icon: String) -> float:
+	steps.append({"label": label, "icon": icon, "d": amount * (m - 1.0), "tag": "x" + _fmt(m)})
+	return amount * m
 
 
 ## Cluster multipliers (chips with a `region` step, on split / street / corner / six-line bets):
