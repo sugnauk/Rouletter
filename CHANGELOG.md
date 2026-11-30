@@ -3,6 +3,27 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.0
+A change of direction: the run chases a **Take goal** instead of a debt, and builds can now scale for as long as they compound.
+
+- **The goal is a million Take, not a million-dollar marker.** Every table's Take counts towards the run's goal: **1,000,000** (5,000,000 in Act II, +25% a grade). Reach it at any table and you've won; the run plays on until a table beats you. The HUD meter, the table cards, the cleared-table tally, the ceremony (a goal ticket stamped MADE IT), the end screen and the Casebook all speak in Take. Old saves' paid-off markers count as a reached goal.
+- **A new payment curve.** Three tables a night (Floor, High Roller, Enforcer): 8 on night 1, 400 on night 4, 10,000 on night 7, 200,000 on night 10 (where the million usually lands), then x3 a night after it.
+- **Builds that compound.** Small setups score exactly as before; committed ones grow:
+  - number chips' levels compound past level 3 (x1.1 a level); Kingmaker, Ace and Crown multiply again past level 3;
+  - **crowded squares:** 3+ of your chips on one number lift each other (x1.15 per other chip);
+  - **neighbourhoods:** 4+ chips on the numbers right next to one lift it (x1.06 each);
+  - four new **Crowd chips**: Tower, Block Captain, Landlord, Packed House.
+- **House Rules level up.** Buy a rule you own and it levels instead of taking a slot: payout bonuses count once more per level, multipliers multiply again. With your slots full the Pit Boss offers only level-ups, and the Cage never shows anything you couldn't buy.
+- **Enchanted balls replace engravings.** The Ballmaker sells three balls a visit; each may arrive enchanted (more often, and rarer, later on) and keeps it for good. 13 new enchants join the old 12, among them Infinity (x1.15 per win, forever), Royal, Fever, Echo, Straight Shooter and Jackpot Charm.
+- **The Cage: the Cashier plus one rotating merchant.** Everyone gets a turn before anyone comes back; nobody works two visits in a row.
+- **Every line of the count.** Each felt upgrade, House Rule, cluster line, Amplifier, level, stack and enchant gets its own line under the bet it changed, the score climbing with each one. The result scrolls; ALL > opens every line.
+- **Win titles.** The banner climbs as the score is counted: HAHA!, NOT BAD!, ON FIRE!, JACKPOT! ... up to LEGENDARY!!! for a decillion-Take spin (rainbow letters, sparks, slow motion). Titles you reach are kept in a new Casebook TITLES tab.
+- **Night view.** Each night opens on its three tables with the Enforcer marked BOSS; the Cage shows the night as three pips (tap for the card), and the run panel has a NIGHT tab.
+- **Run info on every platform.** The "i" button (or Tab) opens NIGHT, RULES, FELT, BAG and LAST SPIN tabs. Rule tokens open on a tap; holding any square can Inspect every chip on it.
+- **The table:** your bets stay on the felt while the spin is counted (winners fly home at the end), and the winning number glows.
+- **More particles, for less.** Four times the particle budget in one batched draw; gold spills from winning spots, glints, sparkle trails and chip clatter. Options > Particles (AUTO is MEDIUM on phones and the web).
+- **Big numbers everywhere.** Takes and payments are floats shown up to decillions (K, M, B, T, Q, Qi ... Dc, then 1.23e45). Fixed the lost-run end screen's message.
+
 ## 0.1.25
 - **No more story scenes.** The intro, the between-run scenes and the night interludes are gone: like Balatro, the game's personality now lives in quick lines, not text boxes you have to click through.
   - **Quips:** a character's portrait slides into the corner with a speech bubble for a few seconds and slides out. Play never stops for it (tap it to dismiss).
