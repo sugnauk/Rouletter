@@ -38,6 +38,8 @@ var fresh: Dictionary = {}       ## chips placed since the last spin (provisiona
 var report: Array = []           ## playtest report: one readable line per table, free pick and Cage buy
 var contrib: Dictionary = {}     ## run summary: Take scored per chip kind ("bet" for betting chips)
 var best_spin_info: Dictionary = {}   ## run summary: the biggest spin's breakdown
+var vendor_cycle: Array = []   ## merchants still to take their turn in the Cage (see _pick_vendors)
+var last_vendor := ""          ## ...and who worked the last visit
 var table_offer: Array = []      ## the free pick-1-of-3 special chip waiting at this table
 var stack_size: int = Content.START_STACK
 var stack_buys: int = 0
@@ -132,6 +134,8 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	used_outside = false
 	contrib = {}
 	best_spin_info = {}
+	vendor_cycle = []
+	last_vendor = ""
 	night = 0
 	table_idx = 0
 	total_take = 0.0
@@ -215,7 +219,8 @@ const SAVE_VERSION := 4   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
-	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "paid_off_night": -1}
+	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "paid_off_night": -1,
+	"vendor_cycle": [], "last_vendor": ""}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "stack_size", "stack_buys",
 	"stack_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]

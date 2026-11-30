@@ -671,7 +671,7 @@ func test_staged_vendors() -> void:
 	run.night = 1
 	for i in range(10):
 		var v: Array = run._pick_vendors()
-		check(v.size() == 2 and v[1] == "pit_boss", "night 2: the Pit Boss joins")
+		check(v.size() == 2 and v[1] in ["pit_boss", "ballmaker"], "night 2: the Pit Boss or the Ballmaker joins")
 	run.beaten = ["sal"]
 	var seen := {}
 	for i in range(40):
@@ -2508,7 +2508,21 @@ func test_ballmaker() -> void:
 	var v = new_run()
 	v.night = 1
 	v.table_idx = 1
-	check("ballmaker" in v._pick_vendors(), "the Ballmaker works the Cage after the Floor")
+	var turns := []
+	for k in range(12):
+		turns.append(v._pick_vendors())
+	check(turns.all(func(x): return x.size() == 2 and x[0] == "cashier"), "every Cage: the Cashier plus one merchant")
+	check(turns.any(func(x): return x[1] == "ballmaker"), "the Ballmaker takes a turn in the rotation")
+	var no_repeat := true
+	for k in range(1, turns.size()):
+		no_repeat = no_repeat and turns[k][1] != turns[k - 1][1]
+	check(no_repeat, "no merchant works two Cages in a row")
+	var first: Dictionary = {}
+	var w = new_run()
+	w.new_player = false
+	for k in range(3):
+		first[w._pick_vendors()[1]] = true
+	check(first.size() == 3, "everyone gets a turn before anyone comes back")
 	check(not Profile.catalogue().any(func(e): return Content.BALLS.has(e.id)), "balls are never locked")
 
 

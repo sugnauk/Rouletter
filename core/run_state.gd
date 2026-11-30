@@ -323,24 +323,25 @@ func _pick_vendors() -> Array:
 		return ["fence"]
 	if graded(7):   # One Window
 		return [Content.ALWAYS_VENDOR]
-	var vendors := [Content.ALWAYS_VENDOR]
 	var pool := []
 	for v in Content.VENDORS:
-		if challenge == "shoestring" and v == "pit_boss":
+		if challenge == "shoestring" and (v == "pit_boss" or v == "ballmaker"):
 			continue
-		if v != Content.ALWAYS_VENDOR and v != "ballmaker" and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
+		if v != Content.ALWAYS_VENDOR and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
 			pool.append(v)
-	pool = rng.shuffle(pool)
-	while vendors.size() < Content.VENDORS_PER_VISIT and not pool.is_empty():
-		vendors.append(pool.pop_front())
-	# The Ballmaker keeps the window after each night's Floor table (and after the High Roller
-	# on the last night of an act, when there's a long table ahead).
-	if challenge != "shoestring" and _vendor_open("ballmaker") and table_idx == 1:
-		if vendors.size() < Content.VENDORS_PER_VISIT:
-			vendors.append("ballmaker")
-		else:
-			vendors[vendors.size() - 1] = "ballmaker"
-	return vendors
+	if pool.is_empty():
+		return [Content.ALWAYS_VENDOR]
+	# One merchant beside the Cashier, taken in turn from a shuffled rotation: everyone gets a
+	# visit before anyone comes back, and nobody works two Cages in a row.
+	var cycle: Array = vendor_cycle.filter(func(v): return v in pool)
+	if cycle.is_empty():
+		cycle = rng.shuffle(pool.duplicate())
+		if cycle.size() > 1 and cycle[0] == last_vendor:
+			cycle.push_back(cycle.pop_front())
+	var pick: String = cycle.pop_front()
+	vendor_cycle = cycle
+	last_vendor = pick
+	return [Content.ALWAYS_VENDOR, pick]
 
 
 func _restock() -> void:

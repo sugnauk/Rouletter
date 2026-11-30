@@ -115,7 +115,7 @@ const VENDOR_QUIPS := {
 		"Some are cracked, some are hot. All of them are cheap.",
 		"If the house finds a hot one, it was never mine."],
 }
-const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one who rotates
+const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one merchant, in rotation
 const PIT_BOSS_STEP := 2                  ## +chips per House Rule already owned
 const MIN_STACK := 10                     ## the Pit Boss never leaves you fewer betting chips than this
 
