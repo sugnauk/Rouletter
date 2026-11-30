@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.24
+- **Rosa coaches you through the game, Balatro-style.** When she explains something, the room dims except for the thing she's talking about, with a gold frame and an arrow pointing at it; tap to move on. While she's waiting for you to do something, a pulsing frame and a bobbing arrow sit on what to touch.
+  - **The guided first table and Cage** now point at everything as she explains it: your Take and the payment, your balls, the felt and its odds, your rack, the bet sizes, RED, the pay-off chance, SPIN, the Cage counter and NEXT TABLE.
+  - **Lessons the first time you meet each part:** free chips, Enforcers, side jobs and conditions, House Rules, levels and stacking, area and cluster chips, the Ball Bag, call bets, and paying off the marker. Each plays once and replaces the older one-line tip it covered.
+  - **Options > Tutorial:** turn it off, or back on to replay every lesson. SKIP TUTORIAL in any lesson turns them all off.
+- **Call bets explained.** Hover or hold Voisins, Tiers or Orphelins: their numbers light up on the felt and their slice lights up on the wheel, and the description says what they are ("Voisins du Zero: the 17 numbers around 0 on the wheel"; Tiers: the 12 opposite 0; Orphelins: the 8 left over). Rosa walks you through them the first time you have them.
+- **Casebook > How to play** gains Call bets, Clusters and areas, and Paying off and playing on, and Chips and levels is updated for linear levels.
+- (Testing tool) A `coach` smoke run screenshots the coach and the call-bet lesson.
+
 ## 0.1.23
 - **Second balance pass from the sim** (full numbers in `docs/rarity_ranking.md`):
   - The v0.1.21 nerfs landed: Block Party now adds about +33% to a late build (was +473%), Crescendo +64% (was +185%), in line with the other legendaries.

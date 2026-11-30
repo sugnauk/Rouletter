@@ -1050,7 +1050,7 @@ const HOUSE_RULES := {
 
 # --- Unlockable table features --------------------------------------------------------------
 const FEATURES := {
-	"call_bets": {"name": "Call Bets", "desc": "Adds Voisins, Tiers and Orphelins bets.", "more": "Bets on arcs of the wheel.",
+	"call_bets": {"name": "Call Bets", "desc": "Adds Voisins, Tiers and Orphelins bets.", "more": "Three bets on slices of the wheel instead of the felt: the numbers around 0, the ones opposite it, and the rest.",
 		"unlock": 2, "note": "Real French call bets; finally makes wheel order matter."},
 }
 

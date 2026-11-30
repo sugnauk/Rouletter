@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3282,3 +3282,27 @@ func test_odds_fast_on_big_targets() -> void:
 	check(ms < 500.0, "pay-off chance on a 46M target stays quick (%.0f ms)" % ms)
 	check(hc >= 0.0 and hc <= 1.0, "...and is a chance")
 	near(Odds.hit_chance(f, 35.0, 1), Odds.hit_chance(f, 35.0, 1), "small targets are exact and cached")
+
+
+func test_lessons() -> void:
+	var L = load("res://core/lessons.gd")
+	var S = load("res://core/story.gd")
+	var T = load("res://core/tutorial.gd")
+	for id in L.LESSONS:
+		var l: Dictionary = L.LESSONS[id]
+		check(not l.lines.is_empty(), "lesson %s has lines" % id)
+		for ln in l.lines:
+			check(str(ln[0]).length() <= 200, "lesson %s line fits a bubble (%d)" % [id, str(ln[0]).length()])
+		for tk in l.covers:
+			check(S.TIPS.has(tk), "lesson %s covers a real tip (%s)" % [id, tk])
+	check(L.GUIDED_POINT.size() == T.STEPS.size(), "a pointer for every guided step")
+	for i in L.GUIDED_TARGETS:
+		check(L.GUIDED_TARGETS[i].size() == T.STEPS[i].say.size(), "guided step %d: a target per line" % i)
+	check(L.id_of("call_bets") == "lesson_call_bets", "lesson ids")
+	var p = Profile.new()
+	check(p.settings.get("tutorial", false) == true, "the tutorial is on by default")
+	var FV = load("res://scenes/ui/felt_view.gd")
+	for k in ["VOI", "TIE", "ORP"]:
+		check(FV.CALL_BETS.has(k) and FV.CALL_BETS[k].contains("%d"), "call bet %s explained" % k)
+	var b = Board.new("european")
+	check(b.bet("VOI").numbers.size() == 17 and b.bet("TIE").numbers.size() == 12 and b.bet("ORP").numbers.size() == 8, "call bets cover 17 / 12 / 8 numbers")

@@ -19,19 +19,23 @@ var on_skip: Callable
 var page := 0             ## which page of a long line is showing
 var pages: Array = [""]   ## the line, split to fit the box
 var page_lines := 3       ## lines that fit in the text box
+var shade: Control        ## the dimmed room; with a coach target it leaves a lit hole round it
+var spot := Rect2()       ## the coach target (local), or a zero rect for none
+var spot_t := 0.0
+var panel_top := false    ## the box sits at the top when the target is low on the screen
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.45)
+	shade = Control.new()
 	# Huge so it also covers the extra space around the 640x360 frame on wide/tall windows.
 	shade.position = Vector2(-4000, -4000)
 	shade.size = Vector2(8640, 8360)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.gui_input.connect(_gui_input)
+	shade.draw.connect(_draw_shade)
 	add_child(shade)
 	panel = Panel.new()
 	panel.add_theme_stylebox_override("panel", P.cosy(P.PANEL, P.GOLD.darkened(0.15)))
@@ -73,7 +77,7 @@ func relayout() -> void:
 	var k: float = P.text_k()   # SMALL 0, MEDIUM 0.5, LARGE 1
 	var fs: int = P.read_size()
 	var ph: float = lerpf(116.0, 200.0, k) if tall else lerpf(84.0, 130.0, k)
-	P.place(panel, Vector2(8 if tall else 12, P.H - ph - 10), Vector2(P.W - (16 if tall else 24), ph))
+	P.place(panel, Vector2(8 if tall else 12, 10.0 if panel_top else P.H - ph - 10), Vector2(P.W - (16 if tall else 24), ph))
 	P.read_style(name_lbl)
 	P.read_style(text_lbl)
 	text_lbl.add_theme_constant_override("line_spacing", 3 if P.text_level == 1 else 0)   # Press Start sits tight
@@ -109,6 +113,18 @@ func is_open() -> bool:
 func _show_line() -> void:
 	page = 0
 	name_lbl.text = lines[idx].speaker
+	# Coach lines can point at something: the room dims around it and the box moves out of its way.
+	spot = Rect2()
+	var tg = lines[idx].get("target", null)
+	if tg is Callable and tg.is_valid():
+		tg = tg.call()
+	if tg is Rect2 and tg.size != Vector2.ZERO:
+		spot = (get_global_transform().affine_inverse() * tg).grow(4.0)
+	var top := spot.size != Vector2.ZERO and spot.get_center().y > P.H * 0.5
+	if top != panel_top:
+		panel_top = top
+		relayout()
+	shade.queue_redraw()
 	_paginate()
 	portrait.queue_redraw()
 
@@ -147,6 +163,9 @@ static func split_pages(text: String, font: Font, fs: int, width: float, per: in
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if spot.size != Vector2.ZERO:
+		spot_t += delta
+		shade.queue_redraw()
 	shown += delta * 45.0
 	text_lbl.visible_characters = int(shown)
 
@@ -175,12 +194,43 @@ func advance() -> void:
 	idx += 1
 	if idx >= lines.size():
 		visible = false
+		spot = Rect2()
+		if panel_top:
+			panel_top = false
+			relayout()
 		var cb := on_done
 		on_done = Callable()
 		if cb.is_valid():
 			cb.call()
 		return
 	_show_line()
+
+
+## The dimmed room. With a coach target: darker, with a lit hole round the target, a pulsing gold
+## frame and an arrow from the box to it.
+func _draw_shade() -> void:
+	var o := shade.position   # the shade is offset (huge); draw in this box's own coordinates
+	if spot.size == Vector2.ZERO:
+		shade.draw_rect(Rect2(Vector2.ZERO, shade.size), Color(0, 0, 0, 0.45))
+		return
+	var a := 0.72
+	var big := Rect2(Vector2.ZERO, shade.size)
+	var h := Rect2(spot.position - o, spot.size)
+	shade.draw_rect(Rect2(big.position, Vector2(big.size.x, h.position.y)), Color(0, 0, 0, a))
+	shade.draw_rect(Rect2(Vector2(0, h.end.y), Vector2(big.size.x, big.size.y - h.end.y)), Color(0, 0, 0, a))
+	shade.draw_rect(Rect2(Vector2(0, h.position.y), Vector2(h.position.x, h.size.y)), Color(0, 0, 0, a))
+	shade.draw_rect(Rect2(Vector2(h.end.x, h.position.y), Vector2(big.size.x - h.end.x, h.size.y)), Color(0, 0, 0, a))
+	var pulse := 0.5 + 0.5 * sin(spot_t * 5.0)
+	shade.draw_rect(h.grow(1.0 + pulse * 2.0), Color(P.GOLD, 0.6 + 0.4 * pulse), false, 2.0)
+	# The arrow: from the box's edge to the hole.
+	var from := Vector2(clampf(h.get_center().x, panel.position.x + 40.0, panel.position.x + panel.size.x - 40.0) - o.x,
+		(panel.position.y + panel.size.y + 2.0 if panel_top else panel.position.y - 2.0) - o.y)
+	var to := Vector2(h.get_center().x, h.position.y - 4.0 if panel_top else h.end.y + 4.0)
+	if (to - from).length() > 12.0:
+		var d := (to - from).normalized()
+		to -= d * (4.0 + 3.0 * pulse)
+		shade.draw_line(from, to, P.GOLD, 2.0)
+		shade.draw_colored_polygon(PackedVector2Array([to + d * 6.0, to + d.orthogonal() * 5.0, to - d.orthogonal() * 5.0]), P.GOLD)
 
 
 ## Pixel portrait of whoever is speaking (scenes/ui/portraits.gd).

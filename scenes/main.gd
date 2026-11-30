@@ -9,6 +9,8 @@ const Backdrop := preload("res://scenes/ui/backdrop.gd")
 const TableScene := preload("res://scenes/ui/table_scene.gd")
 const FxLayer := preload("res://scenes/ui/fx.gd")
 const Payoff := preload("res://scenes/ui/payoff.gd")
+const CoachPointer := preload("res://scenes/ui/coach_pointer.gd")
+const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
@@ -44,6 +46,7 @@ var fx
 var crt: CanvasLayer
 var transition
 var payoff               ## the "paid in full" ceremony (scenes/ui/payoff.gd)
+var pointer              ## the guided run's pulsing frame on the thing to touch (scenes/ui/coach_pointer.gd)
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
@@ -94,6 +97,8 @@ func _ready() -> void:
 		stage.add_child(s)
 		s.call("setup")
 		screens[k] = s
+	pointer = CoachPointer.new()
+	frame.add_child(pointer)
 	payoff = Payoff.new()
 	frame.add_child(payoff)
 	payoff.setup(self)
@@ -103,6 +108,7 @@ func _ready() -> void:
 	frame.add_child(card)
 	dialogue = DialogueBox.new()
 	frame.add_child(dialogue)
+	pointer.dialogue = dialogue
 	pause = PauseMenu.new()
 	pause.main = self
 	frame.add_child(pause)
@@ -396,7 +402,7 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	# A brand-new player's first run on the European wheel is guided, one step at a time.
 	tutorial = null
 	_tut_said = -1
-	if Tutorial.DONE_ID not in profile.seen_beats and wheel == "european" and opts.get("challenge", "") == "" \
+	if Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "european" and opts.get("challenge", "") == "" \
 			and opts.get("weekly", "") == "" and opts.get("starter", "") == "":
 		tutorial = Tutorial.new()
 		tutorial.run_seed = run.run_seed
@@ -525,6 +531,8 @@ func tutorial_on() -> bool:
 ## Put the guided run away without marking it done (it runs again on the next fresh first run).
 func _drop_tutorial() -> void:
 	tutorial = null
+	if pointer != null:
+		pointer.target = Callable()
 	_tut_said = -1
 	if dialogue != null:
 		dialogue.on_skip = Callable()
@@ -538,8 +546,14 @@ func tutorial_prompt() -> void:
 		return
 	_tut_said = tutorial.idx
 	var lines := []
-	for t in tutorial.step().say:
-		lines.append({"speaker": "Rosa", "text": t})
+	var targets: Array = Lessons.GUIDED_TARGETS.get(tutorial.idx, [])
+	var says: Array = tutorial.step().say
+	for i in range(says.size()):
+		lines.append({"speaker": "Rosa", "text": says[i], "target": coach_rect.bind(targets[i] if i < targets.size() else "")})
+	var pt: String = Lessons.GUIDED_POINT[tutorial.idx] if tutorial.idx < Lessons.GUIDED_POINT.size() else ""
+	if pt == "felt:COL2":
+		pt = "felt:COL1"
+	pointer.target = coach_rect.bind(pt) if pt != "" else Callable()
 	dialogue.on_skip = end_tutorial
 	dialogue.say(lines, func():
 		dialogue.on_skip = Callable()
@@ -558,6 +572,7 @@ func tutorial_did(action: String, key: String = "") -> void:
 
 
 func end_tutorial() -> void:
+	pointer.target = Callable()
 	if tutorial != null:
 		tutorial.finish()
 	tutorial = null
@@ -570,6 +585,64 @@ func end_tutorial() -> void:
 				profile.seen_beats.append(id)
 		save_profile()
 	_refresh_current()
+
+
+# --- Rosa's lessons (core/lessons.gd): coached the first time you meet each part -----------------
+
+## The global rect of a named coach target on the current screen ("felt:KEY" for a felt spot), or
+## an empty rect when there's nothing to point at.
+func coach_rect(name: String) -> Rect2:
+	if name == "" or not screens.has(current):
+		return Rect2()
+	var sc = screens[current]
+	if name.begins_with("felt:"):
+		var fv = sc.get("felt_view")
+		var k := name.substr(5)
+		if fv == null or not fv.visible or run == null or not run.felt.board.has_bet(k):
+			return Rect2()
+		return fv.get_global_transform() * fv.rect_of(k)
+	if sc.has_method("coach_target"):
+		var n = sc.coach_target(name)
+		if n is Control and n.is_visible_in_tree():
+			return n.get_global_rect()
+	return Rect2()
+
+
+func tutorial_enabled() -> bool:
+	return profile.settings.get("tutorial", true)
+
+
+## Play lesson `id` if it hasn't been seen (and the tutorial is on). True if it plays.
+func lesson(id: String) -> bool:
+	var lid: String = Lessons.id_of(id)
+	if not tutorial_enabled() or lid in profile.seen_beats or dialogue.is_open() or tutorial_on() or not Lessons.LESSONS.has(id):
+		return false
+	var l: Dictionary = Lessons.LESSONS[id]
+	profile.seen_beats.append(lid)
+	for tk in l.covers:   # the older one-time tips this replaces
+		var tid: String = Story.TIPS[tk].id
+		if tid not in profile.seen_beats:
+			profile.seen_beats.append(tid)
+	save_profile()
+	var lines := []
+	for ln in l.lines:
+		lines.append({"speaker": "Rosa", "text": ln[0], "target": coach_rect.bind(ln[1] if ln.size() > 1 else "")})
+	dialogue.on_skip = skip_lessons
+	dialogue.say(lines, func(): dialogue.on_skip = Callable())
+	return true
+
+
+## SKIP TUTORIAL: turn every lesson (and the guided run) off.
+func skip_lessons() -> void:
+	set_option("tutorial", false)
+	end_tutorial()
+
+
+## Options > Tutorial: off marks every lesson seen; replay clears them for the next run.
+func replay_lessons() -> void:
+	profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
+	profile.settings["tutorial"] = true
+	save_profile()
 
 
 func _refresh_current() -> void:
@@ -793,6 +866,8 @@ func apply_styles() -> void:
 
 func set_option(key: String, value) -> void:
 	profile.settings[key] = value
+	if key == "tutorial" and bool(value):   # back on: every lesson plays again
+		profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 	if key == "text_size":
 		P.text_level = int(value)
 		for k in screens:

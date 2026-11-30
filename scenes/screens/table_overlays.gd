@@ -30,6 +30,13 @@ func first_time_tips(run) -> void:
 	if t.main.dialogue.is_open() or t.spinning or t.main.tutorial_on():
 		return
 	var td: Dictionary = run.table
+	# Rosa's lessons, the first time each thing turns up (one at a time).
+	for ls in [["free_chip", not run.table_offer.is_empty()], ["enforcer", td.get("boss", false)],
+			["jobs", td.get("objective", "") != "" or td.get("condition", "") != ""],
+			["call_bets", run.has_feature("call_bets")], ["house_rules", not run.felt.house_rules.is_empty()],
+			["clusters", run.felt.perm_chips().any(func(c): return Content.CHIPS.get(c.kind, {}).has("region") or Content.CHIPS.get(c.kind, {}).get("trigger", {}).get("per_chip", false))]]:
+		if ls[1] and t.main.lesson(ls[0]):
+			return
 	for pair in [["free_chip", not run.table_offer.is_empty()], ["job", td.get("objective", "") != ""],
 			["condition", td.get("condition", "") != ""], ["odds", run.night == 0 and run.table_offer.is_empty()]]:
 		if pair[1] and Story.TIPS[pair[0]].id not in t.main.profile.seen_beats:
