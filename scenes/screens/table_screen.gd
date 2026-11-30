@@ -868,6 +868,7 @@ func _refresh_tokens() -> void:
 	var rs: float = 24.0 if portrait else 22.0
 	for r in run.felt.wheel_rules + run.felt.house_rules:
 		var tok = Token.new(r, Vector2(rs, rs))
+		tok.level = run.felt.rule_level(r)
 		var built_in: bool = r in run.felt.wheel_rules
 		tok.rarity = Content.rarity_of(r)
 		tok.hover_target = func(_s): main.card_near(tok, InfoCard.for_rule(r, built_in))

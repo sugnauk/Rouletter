@@ -11,6 +11,7 @@ var chips: Array = []
 var square_upgrades: Dictionary = {}   ## pocket id -> upgrade id
 var bet_upgrades: Dictionary = {}      ## outside bet key -> upgrade id
 var house_rules: Array = []            ## relics bought in the shop
+var rule_levels: Dictionary = {}       ## House Rule id -> its level, when above 1 (Content.LEVELLING_RULES)
 var wheel_rules: Array = []            ## rules built into the wheel (French: la_partage)
 var boss_rule: String = ""             ## current Enforcer twist
 var condition: String = ""             ## current table condition (Content.CONDITIONS)
@@ -43,6 +44,7 @@ func copy():
 	f.square_upgrades = square_upgrades.duplicate()
 	f.bet_upgrades = bet_upgrades.duplicate()
 	f.house_rules = house_rules.duplicate()
+	f.rule_levels = rule_levels.duplicate()
 	f.wheel_rules = wheel_rules.duplicate()
 	f.boss_rule = boss_rule
 	f.condition = condition
@@ -70,7 +72,7 @@ func to_dict() -> Dictionary:
 	for c in chips:
 		cs.append({"id": c.id, "kind": c.kind, "bet": c.bet, "value": c.value, "flaw": c.flaw, "mod": c.mod, "copies": c.copies})
 	return {"wheel": board.wheel_id, "chips": cs, "square_upgrades": square_upgrades.duplicate(),
-		"bet_upgrades": bet_upgrades.duplicate(), "house_rules": house_rules.duplicate(),
+		"bet_upgrades": bet_upgrades.duplicate(), "house_rules": house_rules.duplicate(), "rule_levels": rule_levels.duplicate(),
 		"wheel_rules": wheel_rules.duplicate(), "boss_rule": boss_rule, "condition": condition, "frozen_id": frozen_id,
 		"red_streak": red_streak, "hit_streak": hit_streak, "last_pocket": last_pocket, "next_id": next_id,
 		"weights": weights.duplicate(), "arc_start": arc_start, "second_wind_used": second_wind_used, "ovation_used": ovation_used, "flat_scale": flat_scale}
@@ -87,6 +89,7 @@ static func from_dict(d: Dictionary):
 	f.square_upgrades = d.square_upgrades.duplicate()
 	f.bet_upgrades = d.bet_upgrades.duplicate()
 	f.house_rules = d.house_rules.duplicate()
+	f.rule_levels = d.get("rule_levels", {}).duplicate()
 	f.wheel_rules = d.wheel_rules.duplicate()
 	f.boss_rule = d.boss_rule
 	f.condition = d.get("condition", "")
@@ -156,6 +159,13 @@ func arc_pockets(offset: int = 0) -> Array:
 ## Is this Enforcer twist in force? (The Owner's table combines several.)
 func boss_is(rule: String) -> bool:
 	return boss_rule == rule or (boss_rule == "owner" and rule in Content.OWNER_RULES)
+
+
+## A rule's level: 0 if it isn't in force, 1 for a plain one, more once it's been levelled.
+func rule_level(id: String) -> int:
+	if not has_rule(id):
+		return 0
+	return maxi(1, int(rule_levels.get(id, 1)))
 
 
 func has_rule(id: String) -> bool:

@@ -129,7 +129,11 @@ static func rules_rows(run) -> Array:
 		out.append({"icon": r, "title": Content.HOUSE_RULES[r].name, "sub": "BUILT INTO THE WHEEL", "body": Content.HOUSE_RULES[r].desc, "col": P.CYAN})
 	for r in run.felt.house_rules:
 		var d: Dictionary = Content.HOUSE_RULES[r]
-		out.append({"icon": r, "title": d.name, "sub": "TROPHY HOUSE RULE" if d.get("trophy", false) else "HOUSE RULE", "body": d.desc, "col": P.GOLD})
+		var lv: int = run.felt.rule_level(r)
+		var tag: String = "TROPHY HOUSE RULE" if d.get("trophy", false) else "HOUSE RULE"
+		if lv > 1:
+			tag += "  LV %d" % lv
+		out.append({"icon": r, "title": d.name, "sub": tag, "body": d.desc + (" (Level %d: counts %d times.)" % [lv, lv] if lv > 1 else ""), "col": P.GOLD})
 	for v in run.vouchers:
 		var vd: Dictionary = Content.VOUCHERS[v]
 		out.append({"icon": vd.icon, "title": vd.name, "sub": "VOUCHER (WHOLE RUN)", "body": vd.desc, "col": P.VIOLET})

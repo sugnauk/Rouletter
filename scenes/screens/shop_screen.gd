@@ -842,7 +842,8 @@ func _build_windows(run) -> void:
 	for v in run.shop.vendors:
 		groups[v] = []
 	for i in range(run.shop.stock.size()):
-		if groups.has(run.shop.stock[i].vendor):   # (stock from a window that has since closed stays hidden)
+		# (stock from a window that has since closed, and anything you could never buy now, stays hidden)
+		if groups.has(run.shop.stock[i].vendor) and not run.item_hidden(i):
 			groups[run.shop.stock[i].vendor].append(i)
 	const GAP := 8.0
 	# Tokens shrink (46 wide down to 36) when a busy counter wouldn't otherwise fit the Cage.
@@ -887,6 +888,8 @@ func _build_windows(run) -> void:
 				tok.price = tok.price.replace(" DUE", "").replace(" CHIPS", " CH").replace(" TAKE", " TK")
 			if item.type in ["chip", "upgrade", "rule"]:
 				tok.rarity = Content.rarity_of(item.id)
+			if item.get("level_up", false):
+				tok.badge = "LV%d" % (int(run.felt.rule_levels.get(item.id, 1)) + 1)
 			elif item.type == "ball":
 				tok.rarity = InfoCard._ball_rarity(item)
 				if item.get("eng", "") != "":

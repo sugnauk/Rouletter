@@ -264,10 +264,13 @@ static func absolute_trigger(kind: String) -> bool:
 
 ## Average extra Take per spin from adding a House Rule to your felt as it stands.
 static func ev_gain_rule(felt, rule: String) -> float:
-	if rule in felt.house_rules:
-		return 0.0
 	var with = felt.copy()
-	with.house_rules.append(rule)
+	if rule in felt.house_rules:   # a level-up
+		if rule not in Content.LEVELLING_RULES:
+			return 0.0
+		with.rule_levels[rule] = int(with.rule_levels.get(rule, 1)) + 1
+	else:
+		with.house_rules.append(rule)
 	return Resolver.expected_value(with).take - Resolver.expected_value(felt).take
 
 

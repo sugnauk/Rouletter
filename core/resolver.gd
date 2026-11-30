@@ -503,6 +503,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.chips.append("Fractal: multipliers +%d level%s this spin" % [fractal, "" if fractal == 1 else "s"])
 
 	# House Rules multiply the spin.
+	var rule_ev0: int = res.events.size()
 	if w.has_rule("red_streak"):
 		if pocket > 0 and B.is_red(pocket):
 			var m: float = 1.0 + Content.RED_STREAK_STEP * felt.red_streak
@@ -624,6 +625,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.hit_streak = felt.hit_streak + 1
 		else:
 			res.hit_streak = 0
+	take = _rule_levels(res, w, rule_ev0, take)   # levelled House Rules multiply again
 	# The ball you threw (the Ball Bag): payout balls and engravings.
 	take = _ball_payout(res, w, felt, pocket, take)
 	if w.boss_is("skim") and take > 0.0:
@@ -1289,12 +1291,14 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 			if "box" in Content.tags_of(bc.kind):
 				boxes += 1
 		if boxes >= 3:
-			payout += 1.0
-			steps.append({"label": "House Odds", "icon": "house_odds", "d": v, "tag": "+1x"})
+			var hl: int = w.rule_level("house_odds")
+			payout += 1.0 * hl
+			steps.append({"label": _lv("House Odds", hl), "icon": "house_odds", "d": v * hl, "tag": "+%dx" % hl})
 			res.log.rules.append("House Odds: %s pays +1x" % c.bet)
 	if w.has_rule("satin_gloves") and b.type in ["red", "black", "odd", "even", "low", "high"]:
-		payout += 0.5
-		steps.append({"label": "Satin Gloves", "icon": "satin_gloves", "d": v * 0.5, "tag": "+0.5x"})
+		var sl: int = w.rule_level("satin_gloves")
+		payout += 0.5 * sl
+		steps.append({"label": _lv("Satin Gloves", sl), "icon": "satin_gloves", "d": v * 0.5 * sl, "tag": "+%sx" % _fmt(0.5 * sl)})
 		res.log.rules.append("Satin Gloves: %s pays 1.5:1" % c.bet)
 	var bu: String = w.bet_upgrades.get(c.bet, "")
 	if bu == "gold_trim":
@@ -1307,16 +1311,19 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 		steps.append({"label": "Lucky Colour", "icon": "lucky_colour", "d": v, "tag": "+1x"})
 		res.log.upgrades.append("Lucky Colour %s pays 2:1" % c.bet)
 	if w.has_rule("corner_office") and b.type == "corner":
-		payout += 2.0
-		steps.append({"label": "Corner Office", "icon": "corner_office", "d": v * 2.0, "tag": "+2x"})
+		var col: int = w.rule_level("corner_office")
+		payout += 2.0 * col
+		steps.append({"label": _lv("Corner Office", col), "icon": "corner_office", "d": v * 2.0 * col, "tag": "+%dx" % (2 * col)})
 		res.log.rules.append("Corner Office: %s +2x" % c.bet)
 	if w.has_rule("high_society") and b.type in ["column", "dozen"]:
-		payout += 1.0
-		steps.append({"label": "High Society", "icon": "high_society", "d": v, "tag": "+1x"})
+		var hsl: int = w.rule_level("high_society")
+		payout += 1.0 * hsl
+		steps.append({"label": _lv("High Society", hsl), "icon": "high_society", "d": v * hsl, "tag": "+%dx" % hsl})
 		res.log.rules.append("High Society: %s +1x" % c.bet)
 	if w.has_rule("split_decision") and b.type in Board.LINE_TYPES:
-		payout += 1.0
-		steps.append({"label": "Split Decision", "icon": "split_decision", "d": v, "tag": "+1x"})
+		var sdl: int = w.rule_level("split_decision")
+		payout += 1.0 * sdl
+		steps.append({"label": _lv("Split Decision", sdl), "icon": "split_decision", "d": v * sdl, "tag": "+%dx" % sdl})
 		res.log.rules.append("Split Decision: %s +1x" % c.bet)
 	var amount: float = c.value * payout
 	if not c.is_bet():
@@ -1332,19 +1339,19 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 		amount = _times(steps, amount, 2.0, "Repeat Box", "repeat_box")
 		res.log.upgrades.append("Repeat Box %s: same box again, x2" % c.bet)
 	if w.has_rule("veterans") and not c.is_bet() and c.value >= 3:
-		amount = _times(steps, amount, 1.5, "Old Timers", "veterans")
+		amount = _times(steps, amount, pow(1.5, w.rule_level("veterans")), _lv("Old Timers", w.rule_level("veterans")), "veterans")
 		res.log.rules.append("Old Timers: level %d chip x1.5" % c.value)
 	if w.has_rule("high_rise") and not c.is_bet() and c.value >= Content.HIGH_RISE_LEVEL:
-		amount = _times(steps, amount, 2.0, "High Rise", "high_rise")
+		amount = _times(steps, amount, pow(2.0, w.rule_level("high_rise")), _lv("High Rise", w.rule_level("high_rise")), "high_rise")
 		res.log.rules.append("High Rise: level %d chip x2" % c.value)
 	if up == "sweet_spot":
 		amount = _times(steps, amount, 1.5, "Sweet Spot", "sweet_spot")
 		res.log.upgrades.append("Sweet Spot %s: x1.5" % B.label(pocket))
 	if w.has_rule("black_tie") and straight and B.is_black(pocket):
-		amount = _times(steps, amount, 1.5, "Black Tie", "black_tie")
+		amount = _times(steps, amount, pow(1.5, w.rule_level("black_tie")), _lv("Black Tie", w.rule_level("black_tie")), "black_tie")
 		res.log.rules.append("Black Tie: black %s x1.5" % B.label(pocket))
 	if w.has_rule("sevens") and straight and pocket > 0 and "7" in B.label(pocket):
-		amount = _times(steps, amount, 2.0, "Lucky Sevens", "sevens")
+		amount = _times(steps, amount, pow(2.0, w.rule_level("sevens")), _lv("Lucky Sevens", w.rule_level("sevens")), "sevens")
 		res.log.rules.append("Lucky Sevens: %s x2" % B.label(pocket))
 	if c.flaw == "cracked":
 		amount = _times(steps, amount, 0.5, "Cracked", "")
@@ -1361,7 +1368,7 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 			steps.append({"label": "Thirteen: cursed", "icon": "thirteen", "d": -amount, "tag": "x0"})
 			return 0.0
 		if 13 in B.neighbours(pocket):
-			amount = _times(steps, amount, 2.0, "Thirteen's neighbour", "thirteen")
+			amount = _times(steps, amount, pow(2.0, w.rule_level("thirteen")), _lv("Thirteen's neighbour", w.rule_level("thirteen")), "thirteen")
 			res.log.rules.append("Thirteen's neighbour: x2")
 	return amount
 
@@ -1408,6 +1415,34 @@ static func _touching(w, n: int) -> int:
 
 
 const LEVEL_CAP := 400   ## levels past this stop compounding (keeps every number finite)
+
+
+## "Black Tie" at level 1, "Black Tie Lv 3" above it.
+static func _lv(label: String, level: int) -> String:
+	return label if level <= 1 else "%s Lv %d" % [label, level]
+
+
+## The spin's multiplier names a levelled House Rule fired under: each level past the first
+## multiplies by the rule's factor again (its own line in the count).
+const RULE_MULT_LABELS := {"Red Streak": "red_streak", "Hot Hand": "hot_hand", "Signature": "dealer_signature",
+	"Oro's Coin": "oros_coin", "Crowd Pleaser": "crowd_pleaser", "Purist": "purist", "High Stakes": "high_stakes",
+	"Sal's Whistle": "sals_whistle", "Double Down": "double_down", "Late Bloomer": "late_bloomer", "Last Call": "last_call",
+	"Encore": "encore", "Momentum": "momentum"}
+
+
+static func _rule_levels(res: Dictionary, w, from: int, take: float) -> float:
+	var n: int = res.events.size()
+	for i in range(from, n):
+		var e: Dictionary = res.events[i]
+		if e.kind != "mult" or not RULE_MULT_LABELS.has(e.label):
+			continue
+		var lv: int = w.rule_level(RULE_MULT_LABELS[e.label])
+		if lv > 1 and e.amount > 1.0:
+			var extra: float = pow(e.amount, lv - 1)
+			take *= extra
+			res.log.rules.append("%s Lv %d: x%s more" % [e.label, lv, _fmt(extra)])
+			_mult(res, extra, "%s Lv %d" % [e.label, lv])
+	return take
 
 
 ## One multiplying modifier on a chip's score, recorded as its own line for the count.

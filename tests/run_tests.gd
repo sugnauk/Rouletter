@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3472,3 +3472,37 @@ func test_enchants() -> void:
 	check(hx.spin(1).take == 10.0 and hx.felt.boss_rule == "skim", "Hex: the Enforcer's twist doesn't touch its throw")
 	# Old saves: an engraving reads as the same enchant.
 	check(Content.ENGRAVINGS == Content.ENCHANTS and Balls.engraving_name("kiss") == "Kissed for Luck", "old engravings load as enchants")
+
+
+func test_rule_levels() -> void:
+	# A levelled rule counts again per level: payout bonuses add, multipliers multiply.
+	var f = felt("european", [["bet", "RED", 4]])
+	f.house_rules = ["satin_gloves"]
+	near(Resolver.resolve_spin(f, 1).take, 6.0, "Satin Gloves Lv 1: red pays 1.5:1")
+	f.rule_levels["satin_gloves"] = 3
+	near(Resolver.resolve_spin(f, 1).take, 4.0 * 2.5, "Satin Gloves Lv 3: red pays 2.5:1")
+	var g = felt("european", [["bet", "S17", 1]])
+	g.house_rules = ["purist"]
+	g.rule_levels["purist"] = 3
+	near(Resolver.resolve_spin(g, 17).take, 35.0 * 8.0, "Purist Lv 3: x2, x2, x2")
+	var h = felt("european", [["perm", "S20", 1]])
+	h.house_rules = ["black_tie"]
+	h.rule_levels["black_tie"] = 2
+	near(Resolver.resolve_spin(h, 20).take, 35.0 * 2.25, "Black Tie Lv 2: x1.5 twice")
+	# The Cage: once the slots are full, the Pit Boss offers only level-ups of rules you own.
+	var run = new_run()
+	run.phase = RunState.Phase.SHOP
+	run.unlocked = Content.HOUSE_RULES.keys()
+	var owned: Array = Content.LEVELLING_RULES.slice(0, run.relic_slots())
+	run.felt.house_rules = owned.duplicate()
+	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["pit_boss"], "reserved": -1}
+	run._restock()
+	check(not run.shop.stock.is_empty() and run.shop.stock.all(func(it): return it.id in owned and it.get("level_up", false)), "full slots: only level-ups of your own rules")
+	var lv_id: String = run.shop.stock[0].id
+	run.stack_size = 99
+	check(run.buy(0) and run.felt.rule_levels.get(lv_id, 1) == 2 and run.felt.house_rules.size() == owned.size(), "buying it levels it up, no new slot")
+	# Nothing you can't buy is shown.
+	run.shop.stock.append({"type": "rule", "id": "la_partage", "price": 3, "vendor": "pit_boss", "currency": "stack", "sold": false})
+	check(run.item_hidden(run.shop.stock.size() - 1), "a new rule with no slot for it stays off the counter")
+	var save: Dictionary = run.felt.to_dict()
+	check(FeltState.from_dict(save).rule_levels.get(lv_id, 1) == 2, "rule levels are saved")

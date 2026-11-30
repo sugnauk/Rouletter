@@ -346,6 +346,13 @@ const GRADES := [
 	{"name": "One Window", "desc": "Only the Cashier works the Cage."},
 	{"name": "Vance's Own Stakes", "desc": "Every payment is a further 10% bigger. Mr. Vance's personal table."},
 ]
+## House Rules that level up: buying one you already own raises its level instead of taking a
+## slot. A multiplying rule multiplies again per level (x1.5 -> x2.25 -> x3.38); a payout rule
+## adds its bonus again per level. Safety, money and bridge rules don't level.
+const LEVELLING_RULES := ["split_decision", "corner_office", "sevens", "satin_gloves", "high_society", "black_tie", "thirteen",
+	"veterans", "red_streak", "hot_hand", "dealer_signature", "momentum", "last_call", "double_down", "late_bloomer",
+	"crowd_pleaser", "purist", "high_stakes", "high_rise", "encore", "house_odds", "sals_whistle", "oros_coin"]
+const RULE_LEVEL_PRICE_STEP := 3      ## each level a rule already has adds this to its price
 const GOAL_GRADE_STEP := 0.25            ## each grade adds 25% to the run's Take goal
 const MARKER_GRADE_STEP := GOAL_GRADE_STEP
 

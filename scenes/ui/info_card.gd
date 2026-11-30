@@ -353,6 +353,9 @@ static func for_stock(run, i: int) -> Dictionary:
 		"rule":
 			detail = str(Content.HOUSE_RULES[item.id].get("more", ""))
 			sub += "  HOUSE RULE"
+			if item.get("level_up", false):
+				sub += "  -  LEVEL UP"
+				detail = "You own it: this levels it up (no slot needed). Its bonus counts once more per level; multipliers multiply again.\n" + detail
 		"favour":
 			icon = Content.FAVOURS[item.id].icon
 			sub = "FAVOUR (NEXT TABLE)"
