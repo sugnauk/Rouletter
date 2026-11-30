@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3506,3 +3506,21 @@ func test_rule_levels() -> void:
 	check(run.item_hidden(run.shop.stock.size() - 1), "a new rule with no slot for it stays off the counter")
 	var save: Dictionary = run.felt.to_dict()
 	check(FeltState.from_dict(save).rule_levels.get(lv_id, 1) == 2, "rule levels are saved")
+
+
+func test_night_plan() -> void:
+	var run = new_run()
+	var plan: Array = run.night_plan()
+	check(plan.size() == 3 and not plan[0].boss and not plan[1].boss and plan[2].boss and plan[2].enforcer != "", "three tables a night, the boss last")
+	check(plan[0].target < plan[1].target and plan[1].target < plan[2].target, "each table asks more")
+	check(plan[0].state == "now" and plan[1].state == "later" and plan[2].state == "later", "at the first table")
+	check(plan[0].target == run.table.target, "the table being played shows its own payment")
+	run.table.take = run.table.target
+	run.place_bet("S17", 1)
+	run.spin(17)
+	plan = run.night_plan()
+	check(plan[0].state == "cleared" and plan[1].state == "next", "in the Cage: the first paid, the second next")
+	var promised: float = plan[1].target
+	run.leave_shop()
+	check(run.table.target == promised, "the Cage's promise is what the table asks (%s vs %s)" % [promised, run.table.target])
+	check(run.night_plan()[1].state == "now", "then it's being played")

@@ -338,14 +338,16 @@ func has_feature(id: String) -> bool:
 # --- Tables -----------------------------------------------------------------------------
 
 ## Payment due at the current night/table (also used by the shop to preview the next table).
-func current_target() -> float:
-	var target: float = Content.big_round(Content.targets_for(night)[table_idx] * Wheels.get_def(wheel_id).get("target", 1.0))
+func current_target(idx: int = -1) -> float:
+	if idx < 0:
+		idx = table_idx
+	var target: float = Content.big_round(Content.targets_for(night)[idx] * Wheels.get_def(wheel_id).get("target", 1.0))
 	if felt.has_rule("rent_control"):
 		target = Content.big_round(target * (1.0 - Content.RENT_CONTROL_CUT))
 	var gm := 1.0
 	if graded(3):
 		gm *= 1.1
-	if graded(6) and table_idx == 2:
+	if graded(6) and idx == 2:
 		gm *= 1.1
 	if graded(8):
 		gm *= 1.1
@@ -523,8 +525,40 @@ func _start_table() -> void:
 	changed.emit()
 
 
-func table_name() -> String:
-	return (Content.TABLE_NAMES_ACT2 if upstairs() else Content.TABLE_NAMES)[table_idx]
+func table_name(idx: int = -1) -> String:
+	return (Content.TABLE_NAMES_ACT2 if upstairs() else Content.TABLE_NAMES)[table_idx if idx < 0 else idx]
+
+
+## Tonight's three tables, Floor to Enforcer, for the night card, the Cage's track and the run
+## panel: [{idx, name, target, boss, enforcer, condition, job, state}]. A twist or side job is
+## only known for the table being played and the next one (the Cage rolls it); later ones are "".
+## state: "cleared", "now" (at it), "next" (the Cage's next table) or "later".
+func night_plan() -> Array:
+	var out := []
+	var at_table: bool = phase == Phase.TABLE and not table.is_empty()
+	for i in range(3):
+		var e := {"idx": i, "name": table_name(i), "boss": table_is_boss(i), "enforcer": table_enforcer(i) if table_is_boss(i) else "",
+			"condition": "", "job": "", "state": "later"}
+		if i < table_idx:
+			e.state = "cleared"
+		elif i == table_idx:
+			e.state = "now" if at_table else "next"
+		if at_table and i == table_idx:
+			e.target = float(table.target)
+			e.condition = str(table.get("condition", ""))
+			e.job = str(table.get("objective", ""))
+		else:
+			e.target = current_target(i)
+			if e.state == "next":
+				var route: Dictionary = Content.ROUTES.get(shop.get("route", ""), {}) if not e.boss else {}
+				e.condition = str(route.get("condition", shop.get("next_condition", "")))
+				e.job = str(shop.get("next_objective", ""))
+				if not route.is_empty():
+					e.target = Content.big_ceil(e.target * route.target)
+				if shop.get("rigged", false):
+					e.target = Content.big_ceil(e.target * Content.RIGGED_TARGET)
+		out.append(e)
+	return out
 
 
 ## Enforcer "Big Sal": every 3rd spin is called and new bets can't be placed.

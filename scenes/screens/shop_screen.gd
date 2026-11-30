@@ -34,6 +34,7 @@ var service_box: HBoxContainer
 var desc_title: Label
 var desc_body: Label
 var next_lbl: Label
+var night_track: Control   ## tonight's three tables as pips (the boss a red star); tap for the night card
 var felt_view
 var mode_box: HFlowContainer   ## PLACE / MOVE / SELL / TRADE / REFINE (wraps in portrait)
 var rack: HFlowContainer
@@ -106,6 +107,17 @@ func setup() -> void:
 	next_lbl.add_theme_constant_override("line_spacing", -2)
 	next_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
 	next_lbl.mouse_entered.connect(func(): _describe("NEXT TABLE", main.run.next_table_detail()))
+	next_lbl.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			main.show_night())
+	night_track = Control.new()
+	night_track.mouse_filter = Control.MOUSE_FILTER_STOP
+	night_track.draw.connect(_draw_track)
+	night_track.mouse_entered.connect(func(): _describe("TONIGHT", "Three tables a night: the Floor, the High Roller, then the Enforcer (the boss). Tap to see all three."))
+	night_track.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			main.show_night())
+	add_child(night_track)
 	nb = P.button(self, "NEXT TABLE >", _next, Vector2(84, 30), P.FONT_SMALL)
 	mb = P.button(self, "MENU", func(): main.open_pause(), Vector2(40, 14), P.FONT_SMALL)
 	P.place(mb, Vector2(594, 6))
@@ -195,7 +207,8 @@ func relayout(tall: bool) -> void:
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
 		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
-		P.place(next_lbl, Vector2(290, 4), Vector2(168, 20))
+		P.place(night_track, Vector2(276, 4), Vector2(44, 20))
+		P.place(next_lbl, Vector2(322, 4), Vector2(136, 20))
 		P.place(nb, Vector2(462, 4), Vector2(96, 20))
 		P.place(mb, Vector2(594, 6))
 		P.place(speed_btn, Vector2(564, 6))
@@ -234,7 +247,8 @@ func relayout(tall: bool) -> void:
 		status_lbl.clip_text = false
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = 2
-		P.place(next_lbl, Vector2(8, 584), Vector2(200, 18))
+		P.place(night_track, Vector2(8, 584), Vector2(44, 18))
+		P.place(next_lbl, Vector2(54, 584), Vector2(154, 18))
 		P.place(mode_box, Vector2(8, 610), Vector2(200, 0))
 		P.place(nb, Vector2(272, 606), Vector2(84, 28))
 		P.place(buy_zones[0], Vector2(4, by - 2), Vector2(352, 542 - by))
@@ -368,6 +382,7 @@ func _process(delta: float) -> void:
 	if visible:
 		t += delta
 		cage_view.queue_redraw()
+		night_track.queue_redraw()   # the next table's ring pulses
 		# The hovered square's chips: how often they pay, worked out a few pockets a frame.
 		if not _jobs.is_empty():
 			if felt_view.hover_key != _jobs_key:
@@ -550,12 +565,13 @@ func refresh() -> void:
 		for f in run.favours:
 			vn.append(Content.FAVOURS[f].name + " (next)")
 		rules.text += "\nPERKS: " + ", ".join(vn)
-	var nxt := "NEXT: Night %d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.current_target())]
+	var nxt := "NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.night_plan()[run.table_idx].target)]
 	if run.stack_owed > 0:
 		nxt += "  (stack %d, -%d to the Pit Boss)" % [run.stack_size - run.stack_owed, run.stack_owed]
 	for l in run.next_table_lines():
 		nxt += "\n" + l
 	next_lbl.text = nxt
+	night_track.queue_redraw()
 	next_lbl.add_theme_color_override("font_color", P.DANGER if run.table_idx == 2 else P.CREAM)
 	for b in mode_box.get_children():
 		b.button_pressed = b.get_meta("mode") == mode
@@ -1243,3 +1259,32 @@ func _on_felt(key: String, button: int) -> void:
 	elif mode == "sell" and run.sell_chip(mine[0].id):
 		main.fx.burst(main.fx.local(felt_view.key_global(key)), 12, [P.GOLD])
 		Sfx.play("cash")
+
+
+## Tonight's three tables as pips: paid ones filled gold, the next one ringed and pulsing, the
+## boss a red star at the end.
+func _draw_track() -> void:
+	var c := night_track
+	if main == null or main.run == null:
+		return
+	var plan: Array = main.run.night_plan()
+	var cy: float = c.size.y / 2.0
+	for i in range(plan.size()):
+		var e: Dictionary = plan[i]
+		var p := Vector2(7 + i * 14, cy)
+		if i > 0:
+			c.draw_rect(Rect2(p + Vector2(-9, 0), Vector2(4, 1)), Color(P.LINE, 0.6))
+		var col: Color = P.DANGER if e.boss else P.GOLD
+		if e.state == "cleared":
+			c.draw_circle(p, 4.5, col, true, -1.0, false)
+		else:
+			c.draw_circle(p, 4.5, Color(col, 0.25), true, -1.0, false)
+			c.draw_arc(p, 4.5, 0, TAU, 12, col, 1.0, false)
+		if e.boss:   # the boss: a little star
+			for k in range(5):
+				var a: float = -PI / 2.0 + k * TAU / 5.0
+				c.draw_line(p, p + Vector2(cos(a), sin(a)) * 3.5, P.CREAM, 1.0)
+		if e.state == "next" or e.state == "now":
+			var g: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
+			c.draw_arc(p, 6.5, 0, TAU, 14, Color(P.GOLD, 0.5 + 0.5 * g), 1.0, false)
+

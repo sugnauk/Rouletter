@@ -1102,13 +1102,27 @@ func _features_plan() -> Array:
 			main.card_near(sh.counter, preload("res://scenes/ui/info_card.gd").for_stock(main.run, bi))],
 		[25.4, func():
 			shot("f14_ballmaker_enchanted")
-			main.hide_card(true)],
-		[25.6, func():
+			main.hide_card(true)
+			main.run.night = 4   # upstairs, mid-run: the Floor paid, the High Roller next
+			main.run.table_idx = 1
+			main.screens.shop.refresh()],
+		[25.7, func():
+			shot("f15_cage_night_track")
+			main.show_night()],
+		[26.3, func():
+			shot("f16_night_card")
+			print("NIGHT CARD: ", "OK" if main.night_card.is_open() and main.night_card.plan.size() == 3 and main.night_card.plan[2].boss else "FAIL")
+			main.night_card.close()
+			main.open_info("night")],
+		[26.9, func():
+			shot("f17_info_night")
+			main.info_panel.close()],
+		[27.2, func():
 			for i in [1, 3, 6, 9]:
 				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), load("res://scenes/ui/moments.gd").TITLES[i][2] * 1.7)
 			main.screens.casebook.tab = "titles"
 			main.show_screen("casebook")],
-		[26.4, func():
+		[28.0, func():
 			shot("f13_casebook_titles")
 			get_tree().quit()],
 	]

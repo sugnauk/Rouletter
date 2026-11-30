@@ -14,6 +14,7 @@ const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const RunInfo := preload("res://scenes/ui/run_info.gd")
+const NightCard := preload("res://scenes/ui/night_card.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
@@ -50,6 +51,7 @@ var payoff               ## the "you made it" ceremony when the run's goal is re
 var pointer              ## the guided run's pulsing frame on the thing to touch (scenes/ui/coach_pointer.gd)
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
+var night_card   ## tonight's three tables (scenes/ui/night_card.gd)
 var info_panel   ## the run at a glance: rules, felt chips, bag (scenes/ui/run_info.gd)
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
 var options_return := ""   ## screen the Options screen goes back to (when opened mid-run)
@@ -104,6 +106,9 @@ func _ready() -> void:
 	payoff = Payoff.new()
 	frame.add_child(payoff)
 	payoff.setup(self)
+	night_card = NightCard.new()
+	frame.add_child(night_card)
+	night_card.setup(self)
 	fx = FxLayer.new()
 	frame.add_child(fx)
 	apply_particles()
@@ -206,6 +211,8 @@ func _set_portrait(on: bool) -> void:
 			o.relayout()
 	if info_panel != null and info_panel.visible:
 		info_panel.refresh()
+	if night_card != null and night_card.visible:
+		night_card.size = Vector2(P.W, P.H)
 	if card != null:
 		card.hide_card()
 	_upright_tip()
@@ -341,7 +348,14 @@ func route() -> void:
 	match run.phase:
 		RunState.Phase.TABLE:
 			var card := table_card()
-			go("table", card[0], card[1], card[2], card[3] if card.size() > 3 else "")
+			var to_table := func(): go("table", card[0], card[1], card[2], card[3] if card.size() > 3 else "")
+			# A new night opens on its three tables, the boss last.
+			if run.table_idx == 0 and int(run.table.get("spins_used", 0)) == 0 and not run.table.get("intro_seen", false) \
+					and not fast_ui and profile.settings.cards and not tutorial_on():
+				run.table.intro_seen = true
+				night_card.open(to_table)
+			else:
+				to_table.call()
 		RunState.Phase.SHOP:
 			var names := []
 			if tutorial_on():
@@ -790,6 +804,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func in_run() -> bool:
 	return current in ["table", "shop"] and (run.phase == RunState.Phase.TABLE or run.phase == RunState.Phase.SHOP)
+
+
+## Tonight's three tables (from the Cage's night track).
+func show_night() -> void:
+	if in_run():
+		night_card.open()
 
 
 ## The run at a glance: House Rules, every chip on the felt, the bag of balls.

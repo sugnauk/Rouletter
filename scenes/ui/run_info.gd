@@ -1,5 +1,6 @@
 extends Control
 ## The run at a glance, on every platform (the "i" button or Tab, at the table and in the Cage):
+##   NIGHT  tonight's three tables: the Floor, the High Roller, the Enforcer (the boss)
 ##   RULES  wheel rules, House Rules and Dealer vouchers, each with its full text
 ##   FELT   every permanent chip and felt upgrade, square by square (tap one to find it)
 ##   BAG    every ball in your bag with its enchant, and the order still to come at this table
@@ -12,10 +13,10 @@ const Content := preload("res://core/content.gd")
 const Board := preload("res://core/board.gd")
 const Balls := preload("res://core/balls.gd")
 
-const TABS := [["rules", "RULES"], ["felt", "FELT"], ["bag", "BAG"], ["spin", "LAST SPIN"]]
+const TABS := [["night", "NIGHT"], ["rules", "RULES"], ["felt", "FELT"], ["bag", "BAG"], ["spin", "LAST SPIN"]]
 
 var main
-var tab := "rules"
+var tab := "night"
 var panel: Panel
 var title: Label
 var tab_btns := {}
@@ -63,13 +64,13 @@ func relayout() -> void:
 	panel.size = sz
 	panel.position = (Vector2(P.W, P.H) / 2.0 - sz / 2.0).floor()
 	P.place(title, Vector2(10, 6))
-	var x := 10.0 if P.portrait else 150.0
+	var x := 10.0 if P.portrait else 140.0
 	var y := 28.0 if P.portrait else 8.0
 	for t in TABS:
-		var bw: float = 56.0 if P.portrait else 70.0
+		var bw: float = 60.0 if P.portrait else 66.0
 		P.place(tab_btns[t[0]], Vector2(x, y), Vector2(bw, 18))
 		x += bw + 4.0
-	P.place(close_btn, Vector2(sz.x - 80, y), Vector2(70, 18))
+	P.place(close_btn, Vector2(sz.x - 80, 6.0 if P.portrait else y), Vector2(70, 18))
 	var top: float = y + 26.0
 	P.place(scroll, Vector2(10, top), Vector2(sz.x - 20, sz.y - top - 8))
 	list.custom_minimum_size.x = sz.x - 34
@@ -100,6 +101,8 @@ func refresh() -> void:
 	if run == null:
 		return
 	match tab:
+		"night":
+			_night(run)
 		"rules":
 			_rules(run)
 		"felt":
@@ -112,6 +115,8 @@ func refresh() -> void:
 
 func rows_for(run, which: String) -> Array:
 	match which:
+		"night":
+			return night_rows(run)
 		"rules":
 			return rules_rows(run)
 		"felt":
@@ -122,6 +127,28 @@ func rows_for(run, which: String) -> Array:
 
 
 # --- Rows (pure data, so tests can read them) -----------------------------------------------
+
+static func night_rows(run) -> Array:
+	var out := []
+	for e in run.night_plan():
+		var tag: String = {"cleared": "PAID", "now": "PLAYING NOW", "next": "NEXT", "later": "LATER"}[e.state]
+		var lines := []
+		var title: String = e.name
+		var icon := ""
+		if e.boss and e.enforcer != "":
+			var en: Dictionary = Content.ENFORCERS[e.enforcer]
+			title = "BOSS: " + en.name
+			lines.append(en.desc)
+		if e.condition != "" and Content.CONDITIONS.has(e.condition):
+			lines.append("Twist: %s. %s" % [Content.CONDITIONS[e.condition].name, Content.CONDITIONS[e.condition].desc])
+		if e.job != "" and Content.OBJECTIVES.has(e.job):
+			lines.append("Side job: %s. %s (+$%d)" % [Content.OBJECTIVES[e.job].name, Content.OBJECTIVES[e.job].desc, Content.OBJECTIVES[e.job].cash])
+		if lines.is_empty():
+			lines.append("Its twist and side job show in the Cage before it." if e.state == "later" else "No twist, no side job.")
+		out.append({"icon": icon, "title": "%s  -  PAY %s" % [title, P.num(e.target)], "sub": tag, "body": "\n".join(lines),
+			"col": P.DANGER if e.boss else (P.DIM if e.state == "cleared" else P.GOLD)})
+	return out
+
 
 static func rules_rows(run) -> Array:
 	var out := []
@@ -237,6 +264,12 @@ static func _key_rank(f, key: String) -> float:
 
 # --- Drawing ---------------------------------------------------------------------------------
 
+func _night(run) -> void:
+	_note("NIGHT %d: three tables, each asking more, the boss last. %s of %s Take to win." % [run.night + 1, P.num(run.goal_progress()), P.num(run.goal_total())])
+	for r in night_rows(run):
+		_row(r)
+
+
 func _rules(run) -> void:
 	var rows := rules_rows(run)
 	if rows.is_empty():
@@ -318,8 +351,11 @@ func _row(r: Dictionary) -> void:
 	row.add_theme_constant_override("separation", 6)
 	list.add_child(row)
 	var pic := Control.new()
-	pic.custom_minimum_size = Vector2(26, 26)
+	pic.custom_minimum_size = Vector2(26, 26) if (r.has("ball") or str(r.get("icon", "")) != "") else Vector2(4, 26)
 	pic.draw.connect(func():
+		if pic.size.x < 10:   # no picture: a thin coloured edge instead
+			pic.draw_rect(Rect2(Vector2.ZERO, pic.size), Color(r.get("col", P.GOLD), 0.6))
+			return
 		pic.draw_rect(Rect2(Vector2.ZERO, pic.size), Color(0, 0, 0, 0.3))
 		if r.has("ball"):
 			Art.ball(pic, pic.size / 2.0, 8.0, r.ball.get("kind", "ivory"), r.ball.get("eng", ""))
