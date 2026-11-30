@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.10
+- **Multi-ball spins count up the exciting way round.** When a ball lights several pockets (Twin Balls, Triplets, Comet, Cue Ball, the Twin Ball wheel and the rest), every ball's Take is added first, then all the multipliers slam in together on the whole pile, ending on one big total. Before, the first ball's multipliers fired, then the other balls' amounts trickled in after the TOTAL.
+  - Each multiplier counts once per spin, at its biggest (a Kingmaker hit on two balls is x1.5 once, applied to both balls' Take).
+  - A split ball's share now scales its pocket's Take instead of being its own x0.6 slam.
+  - Bets that miss come off once, against the whole spin.
+
 ## 0.1.9
 - **No more lag on a crowded table.** The betting screen used to work out every pocket's result (for the pay-off chance, Take per spin and the gold "could clear" rings) in one go after every bet, and again for every square a held chip passed over: on a felt with 30+ chips that was a noticeable stall each click, worse on phones and in the browser. That work now runs a few milliseconds a frame, like the Cage already did; the HUD updates a moment later instead of freezing the screen. Holding a chip over the felt shows "working out where it pays..." for a beat on a busy felt.
 - The felt draws faster too: it looks each square's chips up once per redraw instead of scanning the whole felt for every square.

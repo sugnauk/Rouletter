@@ -154,6 +154,9 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				g1 += gross
 				gross = 0.0
 				t.score_rows.append({"kind": "push", "text": "SECOND BALL", "amount": "", "icon": ""})
+			"divider":   # another ball's Take joins the pile (multipliers come after them all)
+				t.score_rows.append({"kind": "push", "text": e.label.to_upper(), "amount": "", "icon": "ball"})
+				fx.banner(e.label.to_upper(), P.CYAN, 0.6, 140, 8)
 			"mult":
 				if is_post:
 					post *= e.amount

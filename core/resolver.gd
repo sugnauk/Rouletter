@@ -836,7 +836,7 @@ static func replay(res: Dictionary) -> float:
 				lost += -e.amount
 			"refund":
 				lost -= e.amount
-			"ball2":
+			"ball2":   # (older saves' replays)
 				g1 += g
 				g = 0.0
 	var take: float = maxf(0.0, g1 + g - maxf(0.0, lost))
@@ -981,6 +981,66 @@ static func resolve_twin(felt, p1: int, p2: int) -> Dictionary:
 	return combine_twin(felt, r1, r2)
 
 
+## Several balls in one spin, scored together: every ball's base Take (its wins and bonuses,
+## before multipliers) is added first, then every multiplier that fired on any ball applies once
+## (at its biggest) to the lot. `parts`: [{res, share, label}], the landing ball first.
+## Returns {events (base events scaled to their shares, a divider per extra ball, then the merged
+## multipliers), base, m}. Losses are left to the caller.
+static func pool_balls(parts: Array, losses_from_all: bool) -> Dictionary:
+	var events := []
+	var base := 0.0
+	var mult_of := {}    # label -> biggest factor
+	var mult_ev := {}    # label -> its event (first seen)
+	var order := []
+	for i in range(parts.size()):
+		var r: Dictionary = parts[i].res
+		var share: float = parts[i].share
+		var raw := 0.0
+		var m := 1.0
+		for e in r.events:
+			if e.get("post", false):
+				continue
+			if e.kind in ["win", "bonus"]:
+				raw += e.amount
+			elif e.kind == "mult":
+				m *= e.amount
+		var b: float = (r.gross / m if m > 0.0 else 0.0) * share
+		base += b
+		var k: float = b / raw if raw > 0.0 else 0.0
+		if i > 0:
+			events.append({"kind": "divider", "key": "", "amount": 0.0, "label": str(parts[i].get("label", "next ball")), "chip": ""})
+		for e in r.events:
+			if e.get("post", false):
+				continue
+			match e.kind:
+				"win", "bonus":
+					var e2: Dictionary = e.duplicate()
+					e2.amount = e.amount * k
+					if e2.amount > 0.0:
+						events.append(e2)
+				"mult":
+					var lb: String = e.label
+					if not mult_of.has(lb):
+						order.append(lb)
+						mult_ev[lb] = e.duplicate()
+						mult_of[lb] = e.amount
+					else:
+						mult_of[lb] = maxf(mult_of[lb], e.amount)
+				"loss", "refund":
+					if i == 0 or losses_from_all:
+						events.append(e)
+				_:
+					if i == 0 or losses_from_all:
+						events.append(e)
+	var mm := 1.0
+	for lb in order:
+		var me: Dictionary = mult_ev[lb]
+		me.amount = mult_of[lb]
+		mm *= me.amount
+		events.append(me)
+	return {"events": events, "base": base, "m": mm}
+
+
 ## Merge two balls' results into one spin (see resolve_twin). The odds also use it, with the
 ## balls resolved independently.
 static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
@@ -1005,7 +1065,9 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 	var res: Dictionary = r2.duplicate()
 	res.pocket = r1.pocket
 	res.pocket2 = r2.pocket
-	res.events = r1.events + [{"kind": "ball2", "key": "", "amount": 0.0, "label": "second ball", "chip": ""}] + r2.events
+	# Both balls' Take first, then every multiplier once (see pool_balls).
+	var pooled := pool_balls([{"res": r1, "share": 1.0}, {"res": r2, "share": 1.0, "label": "second ball"}], true)
+	res.events = pooled.events
 	if refund > 0:
 		res.events.append({"kind": "refund", "key": "", "amount": refund, "label": "charged once", "chip": ""})
 	res.effects = r1.effects + r2.effects
@@ -1016,7 +1078,7 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 	res.cash = r1.cash + r2.cash
 	res.respins = r1.respins + r2.respins
 	res.zero_tax = r1.zero_tax or r2.zero_tax
-	res.gross = r1.gross + r2.gross
+	res.gross = pooled.base * pooled.m
 	res.lost = maxi(0, r1.lost + r2.lost - refund)
 	var take: float = maxf(0.0, res.gross - res.lost)
 	if r1.pocket == r2.pocket and take > 0.0:

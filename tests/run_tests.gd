@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -2362,24 +2362,24 @@ func test_multi_balls() -> void:
 	bo.place_bet(Board.straight_key(_wheel_at(B, p, 1)), 1)
 	bo.place_bet(Board.straight_key(_wheel_at(B, p, -1)), 1)
 	var r: Dictionary = bo.spin(p)
-	check(r.lit.size() == 2 and is_equal_approx(r.take, 34.0 / 3.0), "Bouncing Ball: the hop scores a third (%s)" % r.take)
+	check(r.lit.size() == 2 and is_equal_approx(r.take, 35.0 / 3.0 - 2.0), "Bouncing Ball: the hop scores a third, the two lost chips come off once (%s)" % r.take)
 	# Comet: the two pockets it rolled through score a quarter.
 	var co = ball_run("comet")
 	co.place_bet(Board.straight_key(_wheel_at(B, p, 1)), 1)
 	r = co.spin(p)
 	check(r.lit.size() == 3 and r.lit[1].pocket == _wheel_at(B, p, 1) and r.lit[2].pocket == _wheel_at(B, p, 2), "Comet: its tail is the next two pockets")
-	near(r.take, 35.0 * 0.25, "Comet: the tail scores a quarter", 1e-6)
+	near(r.take, 35.0 * 0.25 - 1.0, "Comet: the tail scores a quarter (the chip lost on the landing pocket comes off)", 1e-6)
 	# Mirror: 37 minus the number at half.
 	var mi = ball_run("mirror_ball")
 	mi.place_bet("S27", 1)
 	r = mi.spin(10)
-	near(r.take, 17.5, "Mirror Ball: 10 lights 27 at half", 1e-6)
+	near(r.take, 17.5 - 1.0, "Mirror Ball: 10 lights 27 at half", 1e-6)
 	# Cue: straight across the wheel.
 	var cu = ball_run("cue")
 	var opp: int = _wheel_at(B, p, B.order.size() / 2)
 	cu.place_bet(Board.straight_key(opp), 2)
 	r = cu.spin(p)
-	near(r.take, 35.0, "Cue Ball: the pocket across scores at half", 1e-6)
+	near(r.take, 35.0 - 2.0, "Cue Ball: the pocket across scores at half", 1e-6)
 	# Twin Balls: two pockets at 60%.
 	var tw = ball_run("twin_balls")
 	tw.place_bet("RED", 10)
@@ -2416,7 +2416,7 @@ func test_multi_balls() -> void:
 	bm.place_bet("S0", 1) if p != 0 else null
 	r = bm.spin(p)
 	check(r.lit.size() == 3, "Bomb: both neighbours light")
-	near(r.take, (35.0 - 1.0) * 0.5, "Bomb: the neighbour pays half (net of the other lost chip)", 1e-6)
+	near(r.take, 35.0 * 0.5 - 4.0, "Bomb: the neighbour pays half; the landing losses come off (doubled)", 1e-6)
 	# Ghost: a miss rolls again once a table, in full.
 	var gh = ball_run("ghost")
 	gh.place_bet("S5", 1)
@@ -2440,7 +2440,7 @@ func test_multi_balls() -> void:
 	var ju = ball_run("cue")
 	ju.felt.boss_rule = "juggle"
 	ju.place_bet(Board.straight_key(opp), 2)
-	near(ju.spin(p).take, 17.5, "The Juggler: extra pockets score half", 1e-6)
+	near(ju.spin(p).take, 17.5 - 2.0, "The Juggler: extra pockets score half", 1e-6)
 	# Odds: multi balls are counted exactly.
 	var ev = ball_run("bomb")
 	ev.place_bet("RED", 1)
@@ -2495,7 +2495,7 @@ func test_engravings() -> void:
 	oi.place_bet(Board.straight_key(_wheel_at(B, 17, 1)), 1)
 	oi.place_bet(Board.straight_key(_wheel_at(B, 17, -1)), 1)
 	r = oi.spin(17)
-	check(r.lit.size() == 2 and r.take == 34.0, "Oiled: a miss rolls on into a neighbour in full")
+	check(r.lit.size() == 2 and r.take == 33.0, "Oiled: a miss rolls on into a neighbour in full")
 	# Split Seam: once a table, a random pocket at half.
 	var se = ball_run("ivory", "seam")
 	r = se.spin(17)
@@ -3253,3 +3253,18 @@ func test_cluster_chips() -> void:
 	check(r.can_place_chip("six_shooter", "LN16") and not r.can_place_chip("six_shooter", "SP17_20"), "a Six Shooter only goes on a six-line")
 	for id in ["kingmaker", "ace", "crown", "true_colours", "crescendo", "block_party", "compound", "jackpot_bell", "war_chest", "fractal", "hinge", "street_sign", "corner_post", "six_shooter", "black_tie", "red_streak", "high_stakes", "thirteen", "cornerstone", "hot", "gold_trim"]:
 		check(Content.rarity_of(id) != "common", "multiplier %s is rare or legendary" % id)
+
+
+func test_multi_ball_pooling() -> void:
+	# Two balls, one Kingmaker hit: both balls' Take is added first, then x1.5 once over the lot.
+	var tw = ball_run("cue")
+	tw.felt.add_chip("kingmaker", "S17", 1)
+	var B = tw.felt.board
+	var opp: int = _wheel_at(B, 17, B.order.size() / 2)
+	tw.felt.add_chip("perm", Board.straight_key(opp), 1)
+	var r: Dictionary = tw.spin(17)
+	var kinds: Array = r.events.map(func(e): return e.kind)
+	var last_add: int = kinds.rfind("win") if kinds.rfind("win") > kinds.rfind("bonus") else kinds.rfind("bonus")
+	check(kinds.has("divider") and kinds.find("mult") > last_add, "every ball's Take comes before the multipliers")
+	near(r.take, (35.0 + 35.0 * 0.5) * 1.5, "the Kingmaker multiplies both balls' Take, once", 1e-6)
+	near(Resolver.replay(r), r.take, "the count replays to the same Take")

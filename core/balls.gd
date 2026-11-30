@@ -217,30 +217,36 @@ static func apply(res: Dictionary, before, ball: Dictionary, draw: Callable, rnd
 	var sp: Dictionary = spec(k)
 	var name: String = sp.name
 	var main_share: float = sp.get("share", 1.0)
-	if main_share < 1.0 and res.take > 0.0:
-		res.take *= main_share
+	if main_share < 1.0:
 		res.log.rules.append("%s: the landing pocket scores %d%%" % [name, int(round(main_share * 100))])
-		res.events.append({"kind": "mult", "key": "", "amount": main_share, "label": "%s share" % name, "chip": "ball", "post": true})
-	res.lit[0].share = main_share
-	res.lit[0].take = res.take
 	var plain = _plain(before)
 	var cache := {}
-	var score_of := func(q: int) -> float:
+	var resolve_q := func(q: int) -> Dictionary:
 		if not cache.has(q):
-			cache[q] = Resolver.resolve_spin(plain, q).take
+			cache[q] = Resolver.resolve_spin(plain, q)
 		return cache[q]
-	var scores := func(q: int) -> bool: return score_of.call(q) > 0.0
+	var scores := func(q: int) -> bool: return resolve_q.call(q).take > 0.0
 	var xs := extras(ball, res.pocket, B, draw, rnd, scores, res.take > 0.0, once)
 	var juggle: bool = before.boss_is("juggle")
+	# Every ball's base Take first, then the multipliers once over the lot (Resolver.pool_balls).
+	var parts := [{"res": res, "share": main_share}]
 	for e in xs:
 		var share: float = e.share * (Content.JUGGLE_SHARE if juggle else 1.0)
-		var add: float = score_of.call(e.pocket) * share
-		res.take += add
-		res.lit.append({"pocket": e.pocket, "share": share, "take": add, "why": e.why})
 		var who: String = name if e.why not in ["oiled", "seam"] else Content.ENGRAVINGS[ball.eng].name
-		res.log.rules.append("%s: %s scores at %s, +%s" % [who, B.label(e.pocket), _share_text(share), Resolver._fmt(add)])
-		if add > 0.0:
-			res.events.append({"kind": "bonus", "key": Board.straight_key(e.pocket), "amount": add, "label": e.why, "chip": "ball", "post": true})
+		var rq: Dictionary = resolve_q.call(e.pocket)
+		parts.append({"res": rq, "share": share, "label": "%s: %s" % [who, B.label(e.pocket)], "pocket": e.pocket, "why": e.why})
+	var post: Array = res.events.filter(func(ev): return ev.get("post", false))
+	var pooled := Resolver.pool_balls(parts, false)
+	res.lit[0].share = main_share
+	for i in range(1, parts.size()):
+		var pt: Dictionary = parts[i]
+		var add: float = pt.res.gross * pt.share
+		res.lit.append({"pocket": pt.pocket, "share": pt.share, "take": add, "why": pt.why})
+		res.log.rules.append("%s scores at %s" % [pt.label, _share_text(pt.share)])
+	res.events = pooled.events + post
+	res.gross = pooled.base * pooled.m
+	res.take = Resolver.replay(res)
+	res.lit[0].take = res.take
 
 
 static func _share_text(s: float) -> String:
@@ -274,7 +280,7 @@ static func expected_take(felt, plain_spins: Dictionary = {}, ball_spins: Dictio
 	var avg := 0.0
 	var hit := 0.0
 	for p in B.pockets:
-		T[p] = plain_spins[p].take if plain_spins.has(p) else Resolver.resolve_spin(plain, p).take
+		T[p] = plain_spins[p].gross if plain_spins.has(p) else Resolver.resolve_spin(plain, p).gross   # extra balls add their base (multipliers pool)
 		avg += T[p] * felt.pocket_chance(p)
 		if T[p] > 0.0:
 			hit += felt.pocket_chance(p)
