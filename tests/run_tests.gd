@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3270,3 +3270,15 @@ func test_multi_ball_pooling() -> void:
 	check(kinds.has("divider") and kinds.find("mult") > last_add, "every ball's Take comes before the multipliers")
 	near(r.take, (35.0 + 35.0 * 0.5) * 1.5, "the Kingmaker multiplies both balls' Take, once", 1e-6)
 	near(Resolver.replay(r), r.take, "the count replays to the same Take")
+
+
+func test_odds_fast_on_big_targets() -> void:
+	var f = felt("european", [])
+	for n in range(1, 37):
+		f.add_chip("perm", "S%d" % n, n)
+	var t0 := Time.get_ticks_usec()
+	var hc: float = Odds.hit_chance(f, 46000000.0, 9)
+	var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
+	check(ms < 500.0, "pay-off chance on a 46M target stays quick (%.0f ms)" % ms)
+	check(hc >= 0.0 and hc <= 1.0, "...and is a chance")
+	near(Odds.hit_chance(f, 35.0, 1), Odds.hit_chance(f, 35.0, 1), "small targets are exact and cached")

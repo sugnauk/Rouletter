@@ -312,6 +312,7 @@ func float_text(key: String, text: String, col: Color = P.GOLD) -> void:
 
 ## The chips on `k`. While drawing, from an index built at the start of the draw (a busy felt
 ## asks for every square, several times, on each redraw); otherwise straight from the felt.
+var _slow_tick := false
 var _index := {}
 var _drawing := false
 
@@ -341,7 +342,10 @@ func _process(delta: float) -> void:
 		if (ghost != "" and hover_key != "") or not legal.is_empty() or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
 			queue_redraw()
 		elif run != null and (not ring_keys.is_empty() or _has_legendary()):
-			queue_redraw()
+			# Only a slow shimmer: every other tick, so a crowded felt isn't redrawn 20 times a second.
+			_slow_tick = not _slow_tick
+			if _slow_tick:
+				queue_redraw()
 	if press_key != "":
 		press_t += delta
 		if press_t >= HOLD_TIME:
