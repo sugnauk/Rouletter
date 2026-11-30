@@ -544,5 +544,5 @@ func show_tally() -> void:
 	var spare: float = maxf(0.0, floor(info.take - info.target))
 	if spare > 0.0:
 		rows.append(["SPARE TAKE", "+" + P.num(spare), P.VIOLET])
-	rows.append(["MARKER LEFT", "$" + P.money(run.marker_left()) if run.marker_left() > 0 else "PAID IN FULL", P.DANGER if run.marker_left() > 0 else P.GOOD])
+	rows.append(["GOAL", (P.num(run.goal_left()) + " TO GO") if run.goal_left() > 0.0 else "MADE IT", P.DANGER if run.goal_left() > 0.0 else P.GOOD])
 	t.main.fx.show_tally("TABLE CLEARED  +$%d" % info.reward, rows)

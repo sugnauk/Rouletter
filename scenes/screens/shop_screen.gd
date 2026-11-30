@@ -576,7 +576,7 @@ func refresh() -> void:
 func _lessons(run) -> void:
 	if not visible or main.tutorial_on():
 		return
-	if run.paid_off() and main.lesson("paid_off"):
+	if run.goal_reached() and main.lesson("paid_off"):
 		return
 	if "ballmaker" in run.shop.get("vendors", []) and main.lesson("ball_bag"):
 		return

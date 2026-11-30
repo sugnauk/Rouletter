@@ -1155,7 +1155,7 @@ func _phoneux_plan() -> Array:
 			shot("ux4_event")
 			main.run.shop.event = ""
 			main.fast_ui = false
-			main.run.just_paid_off = true
+			main.run.just_reached = true
 			main.route()],
 		[5.6, func():
 			shot("ux5_payoff")
@@ -1163,9 +1163,9 @@ func _phoneux_plan() -> Array:
 			main.payoff._finish()],
 		[6.2, func():
 			var r = main.run
-			r.paid_off_night = 3
+			r.goal_night = 3
 			r.nights_cleared = 6
-			main.last_summary = {"won": true, "take": 5400.0, "nights": 6, "paid": r.marker_total(), "marker": r.marker_total(),
+			main.last_summary = {"won": true, "take": 5400.0, "nights": 6, "paid": r.goal_total(), "marker": r.goal_total(),
 				"markers": 9, "feats": [], "best_spin": 900.0, "beaten": ["sweeper", "inspector"]}
 			main.show_screen("end")],
 		[7.6, func():
@@ -1270,7 +1270,7 @@ func _bigtext_plan() -> Array:
 		[0.6, func():
 			main.profile.seen_beats.append("tutorial_done")
 			main.set_option("text_size", 1 if "medium" in OS.get_cmdline_user_args() else 2)
-			main.say([{"speaker": "Mr. Vance", "text": "Sit down, friend. The marker you signed says one million dollars, and the house would like it back. You can pay it the slow way, a table at a time, or you can pay it the fast way. Nobody has ever picked the fast way twice."},
+			main.say([{"speaker": "Mr. Vance", "text": "Sit down, friend. You want to take this house for a million? Every table pays a little, if you keep up. Nobody keeps up forever."},
 				{"speaker": "Rosa", "text": "Short one."}])],
 		[1.2, func():
 			main.dialogue.advance()

@@ -249,9 +249,9 @@ func refresh() -> void:
 			elif r.weekly != "":
 				mode = "Weekly challenge"
 			elif r.grade > 0:
-				mode = "Grade %d marker" % (r.grade + 1)
+				mode = "Grade %d" % (r.grade + 1)
 			var ks: Array = main.kit_summary(r)
-			continue_info.text = "\n".join([top, "Marker $%s left  -  $%d cash  -  seed %d%s" % [P.money(r.marker_left()), r.cash, r.run_seed, ("  -  " + mode) if mode != "" else ""],
+			continue_info.text = "\n".join([top, "%s Take to go  -  $%d cash  -  seed %d%s" % [P.num(r.goal_left()), r.cash, r.run_seed, ("  -  " + mode) if mode != "" else ""],
 				", ".join(ks) if not ks.is_empty() else "No chips on the felt yet"])
 			ticket_view.visible = true
 	var nu: Dictionary = p.next_unlock()

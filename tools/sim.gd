@@ -238,7 +238,7 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				if snapshots.is_empty() or snapshots.back().get("_tag", "") != "%d-%d" % [s, run.night]:
 					d["_tag"] = "%d-%d" % [s, run.night]
 					snapshots.append(d)
-			if run.paid_off() and not playon:   # the marker's paid: that's a win (the run would play on from here)
+			if run.goal_reached() and not playon:   # the goal is reached: that is a win (the run would play on from here)
 				break
 			if run.phase == RunState.Phase.TABLE:
 				var idx: int = run.night * 3 + run.table_idx
@@ -289,7 +289,7 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				run.leave_shop()
 			else:
 				break
-		if run.phase == RunState.Phase.VICTORY or run.paid_off():
+		if run.phase == RunState.Phase.VICTORY or run.goal_reached():
 			wins += 1
 		depth.append([run.nights_cleared, run.best_spin, top_table])
 	var line := "  %-12s" % wheel

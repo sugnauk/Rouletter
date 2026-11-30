@@ -1,6 +1,6 @@
 extends RefCounted
 ## Persistent meta-progression between runs: Markers, unlocks, story beats, stats, options.
-## (The debt itself belongs to each run: see RunState.marker_total.)
+## (Each run's Take goal belongs to the run: see RunState.goal_total.)
 ## Plain data + JSON so tests can round-trip it to any path.
 
 const Content := preload("res://core/content.gd")
@@ -210,12 +210,12 @@ func note_used(id: String) -> void:
 		used_items.append(id)
 
 
-## Act II opens once you have won an Act I run (paid a marker in full).
+## Act II opens once you have won an Act I run (reached its Take goal).
 func act2_unlocked() -> bool:
 	return wins > 0 or "free" in seen_beats
 
 
-## Called once when a run ends. `paid` is how much of that run's marker was paid off.
+## Called once when a run ends. `paid` is how much of that run's goal was reached (a stat).
 ## A spin reached title `id` with this Take: keep the best. True the first time it's reached.
 func note_title(id: String, take: float, date: String = "") -> bool:
 	var fresh: bool = not titles.has(id)

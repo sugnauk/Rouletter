@@ -318,7 +318,7 @@ const MOMENTUM_STEP := 0.25               ## Momentum: +25% per scoring spin in 
 ## Marker grades: the difficulty ladder. Winning at a grade opens the next. Each grade keeps
 ## every twist of the grades below it.
 const GRADES := [
-	{"name": "House Marker", "desc": "The standard marker."},
+	{"name": "House Stakes", "desc": "The standard goal."},
 	{"name": "Short Stack", "desc": "You start every table with 5 fewer betting chips."},
 	{"name": "Tight Cage", "desc": "Everything sold for cash in the Cage costs $1 more."},
 	{"name": "Heavy Payments", "desc": "Every payment is 10% bigger."},
@@ -326,14 +326,17 @@ const GRADES := [
 	{"name": "Fast Tables", "desc": "High Roller and Enforcer tables have one spin fewer."},
 	{"name": "Mean Enforcers", "desc": "Enforcer tables ask 10% more."},
 	{"name": "One Window", "desc": "Only the Cashier works the Cage."},
-	{"name": "Vance's Own Marker", "desc": "Every payment is a further 10% bigger. Mr. Vance's personal paper."},
+	{"name": "Vance's Own Stakes", "desc": "Every payment is a further 10% bigger. Mr. Vance's personal table."},
 ]
-const MARKER_GRADE_STEP := 0.25          ## each grade adds 25% to the marker's face value
+const GOAL_GRADE_STEP := 0.25            ## each grade adds 25% to the run's Take goal
+const MARKER_GRADE_STEP := GOAL_GRADE_STEP
 
-## Every run is one marker owed to Mr. Vance; each table cleared pays its share (weighted by
-## that table's payment). Clearing the last night pays it in full.
-const MARKER_ACT1 := 1000000
-const MARKER_ACT2 := 5000000             ## Act II (and endless) runs carry the Floor Above's marker
+## Every run chases a Take goal: score this much in all (every table's Take counts) and the run
+## is won. It's tuned to arrive around night 7 or 8; after it the run plays on, every table asking
+## more than the last, until one beats you (endless runs never stop at all).
+const GOAL_ACT1 := 1000000.0
+const GOAL_ACT2 := 5000000.0             ## Act II (the Floor Above's high-stakes run) aims higher
+const GOAL_NIGHTS := 8                   ## about how many nights a winning run takes (shown in hints)
 const MARKERS_PER_NIGHT := 1
 const MARKERS_VICTORY := 3
 
@@ -801,7 +804,7 @@ const CHIP_CROWD := 3                   ## +$1 on chips for every this many perm
 const FREE_PICK_TABLES := [0]           ## which tables of a night open with a free pick of 3 chips
 const PERM_CHANCE := 0.15               ## chance a shop chip slot is a plain Permanent
 
-## Named challenges: handcrafted runs with their own Feat (Act I, base marker).
+## Named challenges: handcrafted runs with their own Feat (Act I, base goal).
 const CHALLENGES := {
 	"no_outside": {"name": "No Outside Bets", "wheel": "european",
 		"desc": "The outside boxes are closed all run. Numbers, splits and streets only."},
@@ -1226,7 +1229,7 @@ const ENFORCERS := {
 	"owner": {"name": "Mr. Vance", "rule": "owner", "act": 2, "final": true,
 		"desc": "The Owner's table: every zero costs 10% of your Take, and every 3rd spin is called.",
 		"intro": "My wheel. My felt. My rules. Sit down. You've earned the chair, if not the room.",
-		"defeat": "...Well played. I'll have the marker drawn up in your favour. Don't spend it all downstairs."},
+		"defeat": "...Well played. The house will remember your name. Don't spend it all downstairs."},
 }
 ## The Owner's table combines these Enforcer rules.
 const OWNER_RULES := ["zero_tax", "called"]

@@ -120,7 +120,7 @@ func relayout(tall: bool) -> void:
 func refresh() -> void:
 	var s: Dictionary = main.last_summary
 	var won: bool = s.get("won", false)
-	title_lbl.text = ("THE OWNER FALLS" if main.run.acts == 2 else "PAID IN FULL") if won else "THE HOUSE COLLECTS"
+	title_lbl.text = ("THE OWNER FALLS" if main.run.acts == 2 else "YOU MADE IT") if won else "THE HOUSE COLLECTS"
 	title_lbl.add_theme_color_override("font_color", P.GOLD if won else P.DANGER)
 	won_now = won
 	t = 0.0
@@ -150,9 +150,9 @@ func refresh() -> void:
 		title_lbl.modulate.a = 1.0
 		count_k = 1.0
 	msg_lbl.text = main.run.message
-	if won and main.run.paid_off():
-		var past: int = main.run.nights_past_marker()
-		msg_lbl.text = "Marker paid in full on night %d, then %d more night%s before a table beat you." % [main.run.paid_off_night + 1, past, "" if past == 1 else "s"]
+	if won and main.run.goal_reached():
+		var past: int = main.run.nights_past_goal()
+		msg_lbl.text = "%s Take reached on night %d, then %d more night%s before a table beat you." % [P.num(main.run.goal_total()), main.run.goal_night + 1, past, "" if past == 1 else "s"]
 	# A clean read of a missed payment: how far short, and what was on the felt.
 	var ll: Dictionary = main.last_layout
 	if not ll.is_empty() and main.run.phase == RunState.Phase.GAME_OVER:
@@ -174,15 +174,15 @@ func refresh() -> void:
 	share_lbl.text = "Seed %d%s" % [main.run.run_seed, ("  -  " + Content.CHALLENGES[main.run.challenge].name) if main.run.challenge != "" else ("  -  weekly " + main.run.weekly if main.run.weekly != "" else "")]
 	if main.run.weekly != "" and main.last_share_code != "":
 		share_lbl.text = "Weekly code (copied): %s" % main.last_share_code
-	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Marker paid", "Left unpaid", "Enforcers beaten", "Markers earned", "Feats", "Next unlock"])
+	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Goal", "Still to go", "Enforcers beaten", "Markers earned", "Feats", "Next unlock"])
 	vals = [
 		main.run.felt.board.def.name,
-		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else ("%d  (paid off on %d)" % [s.get("nights", 0), main.run.paid_off_night + 1] if main.run.paid_off() else "%d / %d" % [s.get("nights", 0), main.run.nights_total()]),
+		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else ("%d  (made it on %d)" % [s.get("nights", 0), main.run.goal_night + 1] if main.run.goal_reached() else "%d" % s.get("nights", 0)),
 		P.num(s.get("take", 0.0)),
 		"+" + P.num(s.get("best_spin", 0.0)),
 		_star_text(),
-		"$%s of $%s" % [P.money(s.get("paid", 0)), P.money(s.get("marker", 0))],
-		"$" + P.money(maxi(0, s.get("marker", 0) - s.get("paid", 0))),
+		"%s of %s" % [P.num(minf(float(s.get("paid", 0)), float(s.get("marker", 0)))), P.num(float(s.get("marker", 0)))],
+		"MADE IT" if float(s.get("paid", 0)) >= float(s.get("marker", 0)) else P.num(maxf(0.0, float(s.get("marker", 0)) - float(s.get("paid", 0)))),
 		_names(s.get("beaten", []), func(e): return Content.ENFORCERS[e].name),
 		"%d   (now %d)" % [s.get("markers", 0) + _feat_markers(s.get("feats", [])), main.profile.markers],
 		_names(s.get("feats", []), func(f): return Feats.FEATS[f].name),
@@ -224,7 +224,7 @@ func _process(delta: float) -> void:
 
 
 ## A won run: a slow gold sunburst from the title, warm light, chasing marquee bulbs round the
-## edge, and (on a wide screen) the run's marker stamped PAID beside the title.
+## edge, and (on a wide screen) the run's goal ticket stamped MADE IT beside the title.
 func _draw_backdrop() -> void:
 	if not won_now:
 		return
@@ -266,7 +266,7 @@ func _draw_backdrop() -> void:
 			c.draw_circle(pts[i], 5.0, Color(P.GOLD, 0.18), true, -1.0, false)
 	if tall_now:
 		return
-	# The marker, stamped PAID, pinned to the top right.
+	# The goal ticket, stamped MADE IT, pinned to the top right.
 	var nr := Rect2(Vector2(w - 150, 18), Vector2(120, 64))
 	c.draw_set_transform(nr.get_center(), deg_to_rad(4.0), Vector2.ONE)
 	var lr := Rect2(-nr.size / 2.0, nr.size)
@@ -276,15 +276,15 @@ func _draw_backdrop() -> void:
 	var font := P.font()
 	var tf := P.title_font()
 	var ink := Color("#3a2414")
-	Art.text(c, font, Vector2(0, lr.position.y + 14), "MARKER", 8, ink, true)
-	Art.text(c, font, Vector2(0, lr.position.y + 28), "$" + P.money(int(main.last_summary.get("marker", 0))), 8, Color("#6b1a14"), true)
+	Art.text(c, font, Vector2(0, lr.position.y + 14), "THE GOAL", 8, ink, true)
+	Art.text(c, font, Vector2(0, lr.position.y + 28), P.num(float(main.last_summary.get("marker", 0))) + " TAKE", 8, Color("#6b1a14"), true)
 	c.draw_line(Vector2(lr.position.x + 16, lr.end.y - 12), Vector2(lr.end.x - 16, lr.end.y - 12), Color(ink, 0.6), 1.0)
 	c.draw_set_transform(nr.get_center() + Vector2(26, 16), deg_to_rad(-12.0), Vector2(0.8, 0.8))
 	var red := Color("#c8302a")
-	var sw: float = tf.get_string_size("PAID", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var sw: float = tf.get_string_size("MADE IT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	var box := Rect2(Vector2(-sw / 2.0 - 6, -14), Vector2(sw + 12, 22))
 	c.draw_rect(box, red, false, 2.0)
-	c.draw_string(tf, Vector2(-sw / 2.0, 3), "PAID", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, red)
+	c.draw_string(tf, Vector2(-sw / 2.0, 3), "MADE IT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, red)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

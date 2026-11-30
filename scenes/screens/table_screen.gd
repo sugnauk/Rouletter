@@ -1135,14 +1135,16 @@ func _draw_gauges(c: Control) -> void:
 	Art.text(c, font, Vector2(168 - font.get_string_size("%d%%" % int(round(chance * 100)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 8), "%d%%" % int(round(chance * 100)), 8, col)
 	Art.text(c, font, Vector2(4, 32), "TAKE/SPIN", 8, P.DIM)
 	Art.text(c, font, Vector2(84, 32), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num(take_per_spin), 8, P.CREAM)
-	# Tonight's marker: what's still owed to Mr. Vance across the whole run.
-	var mt: int = run.marker_total()
-	var mp: int = run.marker_paid()
-	Art.text(c, font, Vector2(4, 46), "MARKER", 8, P.DIM)
-	var owed := "$%s LEFT" % P.money(maxi(0, mt - mp)) if mp < mt else ("PAID +%d" % run.nights_past_marker() if run.paid_off() else "PAID")
-	Art.text(c, font, Vector2(168 - font.get_string_size(owed, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 46), owed, 8, P.DANGER.lerp(P.GOLD, clampf(float(mp) / mt, 0.0, 1.0)))
+	# The run's goal: Take scored across every table, against what wins the run. The bar fills on a
+	# log scale, so the early nights still move it.
+	var mt: float = run.goal_total()
+	var mp: float = run.goal_progress()
+	var gk: float = clampf(log(1.0 + mp) / log(1.0 + mt), 0.0, 1.0)
+	Art.text(c, font, Vector2(4, 46), "GOAL " + P.num(mt), 8, P.DIM)
+	var owed := "%s TO GO" % P.num(mt - mp) if mp < mt else ("MADE IT +%d" % run.nights_past_goal() if run.goal_reached() else "MADE IT")
+	Art.text(c, font, Vector2(168 - font.get_string_size(owed, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 46), owed, 8, P.DANGER.lerp(P.GOLD, gk) if mp < mt else P.GOOD)
 	c.draw_rect(Rect2(4, 49, 168, 4), P.BLACK)
-	c.draw_rect(Rect2(5, 50, floor(166.0 * clampf(float(mp) / mt, 0.0, 1.0)), 2), P.GOLD)
+	c.draw_rect(Rect2(5, 50, floor(166.0 * gk), 2), P.GOLD if mp < mt else P.GOOD)
 
 
 ## The last numbers, newest first, as felt-coloured pills (wrapping onto a second row).

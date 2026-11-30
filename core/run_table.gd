@@ -4,7 +4,7 @@
 ##
 ## Run state machine.
 ##   Night 1..4, each: Floor -> High Roller -> Enforcer. Each table: reach the Take target
-##   within the spins. Clear -> SHOP -> next table. Clear Night 4's Enforcer -> VICTORY.
+##   within the spins. Clear -> SHOP -> next table. Reach the run's Take goal -> won (and play on).
 ##   Miss a target, or run out of chips with nothing on the felt -> GAME_OVER.
 ## Take (score) and cash (shop money) are separate. Scene-independent; UI and tests drive it.
 
@@ -51,8 +51,8 @@ var table_idx: int = 0
 var table: Dictionary = {}
 var shop: Dictionary = {}
 var enforcer_order: Array = []
-var paid_off_night: int = -1   ## the night the marker was paid in full (-1: not yet); the run plays on after it
-var just_paid_off := false     ## set for the Cage visit straight after paying off (not saved)
+var goal_night: int = -1      ## the night the run's Take goal was reached (-1: not yet); the run plays on after it
+var just_reached := false      ## set for the Cage visit straight after reaching the goal (not saved)
 var acts: int = 1               ## 1: the Floor (4 nights). 2: on upstairs to the Owner (8 nights). 3: endless.
 var overflow: float = 0.0            ## spare Take (scored past each payment): the Dealer's currency
 var favours: Array = []          ## Dealer favours waiting for the next table
@@ -82,8 +82,8 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 		acts_in = 1
 		grade_in = clampi(grade_in, 0, (Content.CHALLENGE_LEVELS - 1) * 2)
 	acts = acts_in
-	paid_off_night = -1
-	just_paid_off = false
+	goal_night = -1
+	just_reached = false
 	grade = clampi(grade_in, 0, Content.GRADES.size() - 1)
 	rng = GameRng.new(seed_in)
 	wheel_id = wheel
@@ -219,7 +219,7 @@ const SAVE_VERSION := 4   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
-	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "paid_off_night": -1,
+	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1,
 	"vendor_cycle": [], "last_vendor": ""}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "stack_size", "stack_buys",
 	"stack_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
@@ -291,6 +291,9 @@ func from_dict(d_in: Dictionary) -> bool:
 		var ov = d.get(k, OPTIONAL_FIELDS[k])
 		set(k, ov.duplicate(true) if (ov is Array or ov is Dictionary) else ov)
 	rng.set_state(d.rng)
+	# Saves from the marker days (before 0.2): a paid-off marker is a reached goal.
+	if int(d.get("paid_off_night", -1)) >= 0 and goal_night < 0:
+		goal_night = int(d.paid_off_night)
 	# Retired vouchers (Wide Felt, 0.0.82) drop out of older saves, and off the Cage counter.
 	vouchers = vouchers.filter(func(v): return Content.VOUCHERS.has(v))
 	if shop is Dictionary and shop.has("stock"):
@@ -357,56 +360,39 @@ func graded(n: int) -> bool:
 
 
 ## The Enforcer waiting at this night's boss table.
+## Runs have no last night: the Take goal is the win, and every run plays on until a table beats
+## it (endless ones never stop for the goal either).
 func nights_total() -> int:
-	match acts:
-		1:
-			return Content.NIGHTS
-		2:
-			return Content.ACT2_NIGHTS
-	return 1 << 30  # endless
+	return 1 << 30
 
 
-# --- The run's marker: what you owe Mr. Vance tonight ------------------------------------
+# --- The run's goal: Take to score across the whole run ----------------------------------
 
-func marker_total() -> int:
-	var base: int = Content.MARKER_ACT1 if acts == 1 else Content.MARKER_ACT2
-	return int(round(base * (1.0 + Content.MARKER_GRADE_STEP * grade)))
-
-
-## Each table's share of the marker is its base payment over the whole run's payments.
-func _marker_weight_total() -> float:
-	var t := 0.0
-	for n in range(mini(nights_total(), Content.ACT2_NIGHTS)):
-		for x in Content.targets_for(n):
-			t += x
-	return t
+func goal_total() -> float:
+	var base: float = Content.GOAL_ACT1 if acts == 1 else Content.GOAL_ACT2
+	return base * (1.0 + Content.GOAL_GRADE_STEP * grade)
 
 
-## Dollars paid so far: every table cleared before the current one (all of them on a win).
-func marker_paid() -> int:
-	if phase == Phase.VICTORY or paid_off():
-		return marker_total()
-	var w := 0.0
-	for n in range(night + 1):
-		var tg: Array = Content.targets_for(n)
-		for i in range(3):
-			if n < night or i < table_idx:
-				w += tg[i]
-	return int(round(marker_total() * w / _marker_weight_total() / 1000.0)) * 1000
+## Take banked towards the goal: every table cleared, plus what this table has scored so far.
+func goal_progress() -> float:
+	if phase == Phase.VICTORY or goal_reached():
+		return maxf(goal_total(), total_take)
+	var now: float = float(table.get("take", 0.0)) if phase == Phase.TABLE and not table.is_empty() else 0.0
+	return total_take + now
 
 
-func marker_left() -> int:
-	return maxi(0, marker_total() - marker_paid())
+func goal_left() -> float:
+	return maxf(0.0, goal_total() - goal_progress())
 
 
-## Has this run paid its marker in full? (It then plays on until a table is lost.)
-func paid_off() -> bool:
-	return paid_off_night >= 0
+## Has this run reached its goal? (It then plays on until a table is lost.)
+func goal_reached() -> bool:
+	return goal_night >= 0
 
 
-## Nights played past the night the marker was paid off.
-func nights_past_marker() -> int:
-	return maxi(0, nights_cleared - paid_off_night - 1) if paid_off() else 0
+## Nights played past the night the goal was reached.
+func nights_past_goal() -> int:
+	return maxi(0, nights_cleared - goal_night - 1) if goal_reached() else 0
 
 
 func endless() -> bool:
@@ -1110,13 +1096,13 @@ func _clear_table() -> void:
 		"enforcer": table.enforcer}
 	if table.boss:
 		beaten.append(table.enforcer)
+	if not goal_reached() and total_take >= goal_total():
+		# The goal's reached: the run is won, but the house lets you play on until a table beats you.
+		goal_night = night
+		just_reached = true
+		info["goal_reached"] = true
 	if table_idx == 2:
 		nights_cleared += 1
-		if not paid_off() and night >= nights_total() - 1:
-			# The marker is paid in full, but the house lets you play on until a table beats you.
-			paid_off_night = night
-			just_paid_off = true
-			info["paid_off"] = true
 		night += 1
 		table_idx = 0
 	else:
@@ -1246,7 +1232,7 @@ func abandon() -> bool:
 		return false
 	if table.is_empty():
 		table = {"take": 0.0}
-	_lose("You walk away from the table. Mr. Vance keeps what's left of the marker.")
+	_lose("You walk away from the table.")
 	return true
 
 

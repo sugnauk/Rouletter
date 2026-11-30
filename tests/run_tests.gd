@@ -438,7 +438,7 @@ func test_inside_content() -> void:
 func test_act2() -> void:
 	var run = RunState.new()
 	run.start_run(7, "european", Profile.default_unlocks(), 2)
-	check(run.nights_total() == 8 and run.enforcer_order.size() == 8 and run.enforcer_order[7] == "owner", "Act II: 8 nights, the Owner last")
+	check(run.enforcer_order.size() == 8 and run.enforcer_order[7] == "owner" and run.goal_total() == Content.GOAL_ACT2, "Act II: the Owner on night 8, a 5M goal")
 	for i in range(4):
 		check(Content.ENFORCERS[run.enforcer_order[i]].get("act", 1) == 1, "Act I Enforcers first")
 	# Jump to night 5's boss table: the Act II Enforcers, upstairs names.
@@ -452,29 +452,36 @@ func test_act2() -> void:
 	run.table.take = run.table.target - 1
 	run.place_bet("S17", 1)
 	run.spin(17)
-	check(run.paid_off() and run.phase == RunState.Phase.SHOP and run.night == 8, "beating the Owner pays off Act II, then plays on")
-	# Act I still ends after night 4.
+	check(not run.goal_reached() and run.phase == RunState.Phase.SHOP and run.night == 8, "beating the Owner without the Take doesn't win Act II: the run goes on")
+	# Act I: a run is won the moment its Take reaches the goal, at whatever table.
 	var a1 = new_run()
-	a1.night = 3
-	a1.table_idx = 2
+	a1.night = 6
+	a1.table_idx = 1
 	a1._start_table()
+	a1.total_take = a1.goal_total() - 10.0
+	check(a1.goal_left() > 0.0 and not a1.goal_reached(), "short of the goal")
 	a1.table.take = a1.table.target
 	a1.place_bet("S17", 1)
 	a1.spin(17)
-	check(a1.paid_off() and a1.paid_off_night == 3 and a1.nights_total() == 4, "Act I pays off after night 4")
-	check(a1.phase == RunState.Phase.SHOP and a1.night == 4 and a1.just_paid_off, "...and plays on to night 5")
+	check(a1.goal_reached() and a1.goal_night == 6 and a1.just_reached, "Act I is won when the run's Take reaches 1M")
+	check(a1.phase == RunState.Phase.SHOP and a1.night == 6 and a1.table_idx == 2, "...and plays on")
 	a1.leave_shop()
-	check(a1.table.target > 0 and a1.phase == RunState.Phase.TABLE, "the next table after the marker")
+	check(a1.table.target > 0 and a1.phase == RunState.Phase.TABLE, "the next table after the goal")
 	var t5: float = Content.targets_for(4)[0]
-	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and t5 > Content.targets_for(3)[2], "the Take keeps climbing past the marker")
+	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and t5 > Content.targets_for(3)[2], "the Take keeps climbing past the goal")
 	var ended := []
 	a1.run_ended.connect(func(wn): ended.append(wn))
 	a1.table.spins_left = 1
 	a1.spin(17)
-	check(ended == [false] and a1.paid_off() and a1.nights_past_marker() == 0, "losing after the marker ends the run (still a paid-off run)")
+	check(ended == [false] and a1.goal_reached() and a1.nights_past_goal() == 0, "losing after the goal ends the run (still a won run)")
 	var a1d: Dictionary = a1.to_dict()
 	var a1b = RunState.new()
-	check(a1b.from_dict(a1d) and a1b.paid_off_night == 3, "the pay-off night survives a save")
+	check(a1b.from_dict(a1d) and a1b.goal_night == 6, "the goal night survives a save")
+	var old_save: Dictionary = a1.to_dict()
+	old_save.erase("goal_night")
+	old_save["paid_off_night"] = 3
+	var a1c = RunState.new()
+	check(a1c.from_dict(old_save) and a1c.goal_night == 3 and a1c.goal_reached(), "an old save's paid-off marker reads as a reached goal")
 	# New Enforcer twists.
 	var r = new_run()
 	r.felt.boss_rule = "no_inside"
@@ -491,8 +498,8 @@ func test_act2() -> void:
 	# Profile: Act II opens after an Act I win.
 	var p = Profile.new()
 	check(not p.act2_unlocked(), "Act II locked at first")
-	p.record_run(4, 50.0, true, 1, Content.MARKER_ACT1)
-	check(p.act2_unlocked() and p.total_paid == Content.MARKER_ACT1, "winning Act I opens Act II")
+	p.record_run(4, 50.0, true, 1, int(Content.GOAL_ACT1))
+	check(p.act2_unlocked() and p.total_paid == int(Content.GOAL_ACT1), "winning Act I opens Act II")
 	p.record_run(8, 10.0, true, 2)
 	check(p.act2_runs == 1 and p.act2_wins == 1, "Act II runs counted")
 
@@ -571,25 +578,24 @@ func test_run_save() -> void:
 
 func test_run_marker() -> void:
 	var run = new_run()
-	check(run.marker_total() == Content.MARKER_ACT1 and run.marker_paid() == 0, "a fresh run owes the whole marker")
+	check(run.goal_total() == Content.GOAL_ACT1 and run.goal_progress() == 0.0, "a fresh run aims for 1,000,000 Take")
 	run.place_bet("S17", 1)
 	run.spin(17)
-	var p1: int = run.marker_paid()
-	check(p1 > 0 and p1 < run.marker_total() / 10, "the first table pays a small share")
+	var p1: float = run.goal_progress()
+	check(p1 > 0.0 and p1 < run.goal_total() / 1000.0, "the first table banks a little")
 	run.leave_shop()
-	run.table.take = run.table.target
 	run.place_bet("S17", 1)
 	run.spin(17)
-	check(run.marker_paid() > p1, "each table pays more")
+	check(run.goal_progress() > p1, "every table's Take counts towards the goal")
 	var w = new_run()
-	w.night = 3
-	w.table_idx = 2
-	w._start_table()
-	check(w.marker_paid() < w.marker_total() and w.marker_paid() > w.marker_total() / 2, "the last table is a big share")
+	w.total_take = w.goal_total() * 2.0
 	w.table.take = w.table.target
 	w.place_bet("S17", 1)
 	w.spin(17)
-	check(w.paid_off() and w.marker_paid() == w.marker_total() and w.marker_left() == 0, "a win pays the marker in full")
+	check(w.goal_reached() and w.goal_left() == 0.0, "past the goal: won")
+	var g = RunState.new()
+	g.start_run(7, "european", Profile.default_unlocks(), 1, 4)
+	check(g.goal_total() == Content.GOAL_ACT1 * (1.0 + Content.GOAL_GRADE_STEP * 4), "grades raise the goal")
 
 
 func test_feats() -> void:
@@ -730,7 +736,7 @@ func test_grades() -> void:
 	g8._start_table()
 	check(g8.table.spins_left == Content.SPINS - 1, "Fast Tables: a spin fewer at the High Roller")
 	check(g8.table.target > g0.table.target, "Heavy Payments and Vance's Own raise the payment")
-	check(g8.marker_total() == int(round(Content.MARKER_ACT1 * (1.0 + Content.MARKER_GRADE_STEP * 8))), "a bigger marker")
+	check(g8.goal_total() == Content.GOAL_ACT1 * (1.0 + Content.GOAL_GRADE_STEP * 8), "a bigger goal")
 	var item := {"type": "chip", "id": "perm", "price": 4, "currency": "cash", "vendor": "cashier"}
 	check(g8.price_of(item) == 5 and g0.price_of(item) == 4, "Tight Cage: +$1")
 	var p = Profile.new()
@@ -1969,12 +1975,12 @@ func test_rent_control_target() -> void:
 
 func test_full_run_victory() -> void:
 	var run = new_run("mini", 3)
-	run.felt.add_chip("perm", "S7", 400)   # a monster chip on the hot number keeps up with any payment
-	run.felt.add_chip("perm", "SP7_10", 800)   # ...and a spare for when an Enforcer freezes one
+	run.felt.add_chip("perm", "S7", 400000)   # a monster chip on the hot number keeps up with any payment
+	run.felt.add_chip("perm", "SP7_10", 800000)   # ...and a spare for when an Enforcer freezes one
 	var ended := []
 	run.run_ended.connect(func(w): ended.append(w))
 	var guard := 0
-	while not run.paid_off() and run.phase != RunState.Phase.GAME_OVER and guard < 500:
+	while not run.goal_reached() and run.phase != RunState.Phase.GAME_OVER and guard < 1500:
 		guard += 1
 		if run.phase == RunState.Phase.SHOP:
 			run.leave_shop()
@@ -1988,8 +1994,8 @@ func test_full_run_victory() -> void:
 		if run.felt.boss_rule == "frozen" and run.felt.bet_chips().is_empty():
 			run.place_bet("S7", mini(run.table.stack, 20))
 		run.spin(7)
-	check(run.paid_off(), "a hot number on every spin pays off the run (phase %d, night %d table %d, %s, %s)" % [run.phase, run.night, run.table_idx, run.felt.boss_rule, run.message])
-	check(run.nights_cleared == Content.NIGHTS and ended.is_empty(), "4 nights, then the run plays on")
+	check(run.goal_reached(), "a hot number on every spin reaches the goal (phase %d, night %d table %d, %s, %s)" % [run.phase, run.night, run.table_idx, run.felt.boss_rule, run.message])
+	check(run.total_take >= run.goal_total() and ended.is_empty(), "the run is won at the goal, then plays on")
 
 
 func test_seeded_reproducible() -> void:
