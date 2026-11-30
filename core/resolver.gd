@@ -309,6 +309,23 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			_bonus(res, c, st, "steady")
 		var covered: bool = pocket in B.bet(c.bet).numbers
 		match c.kind:
+			"block_captain":
+				if covered and own > 0:
+					var bc_n := _touching(w, own)
+					if bc_n > 0:
+						var bcb: float = Content.CAPTAIN_BONUS * bc_n * c.value * crack
+						take += bcb
+						_bonus(res, c, bcb, "block captain")
+			"landlord":
+				if covered and own > 0:
+					var nb_l: Array = B.neighbours(own)
+					var raised := 0
+					for lo in w.perm_chips():
+						if lo.id != c.id and Board.is_straight(lo.bet) and Board.straight_number(lo.bet) in nb_l:
+							_value(res, lo, c.copies)
+							raised += 1
+					if raised > 0:
+						res.log.chips.append("Landlord on %s: %d chips touching it gain a level" % [c.bet, raised])
 			"tall_stack":   # Skyline: every spin, +1 per chip of yours in its column
 				var col_nums: Array = range(1, B.numbers + 1).filter(func(n): return own > 0 and Board.grid_row(n) == Board.grid_row(own))
 				var ts: float = Content.TALL_STACK_STEP * _area_count(w, col_nums, c) * c.value * crack
@@ -664,6 +681,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.rules.append("Insurance: the %d-chip loss doesn't count" % biggest_loss)
 		_event(res, "refund", "", biggest_loss, "insurance")
 	lost = _ball_after(res, w, take, lost)
+	take = minf(take, 1e300)   # past this the numbers are infinite in all but name
 	res.gross = take
 	res.lost = lost
 	res.take = maxf(0.0, take - lost)
@@ -702,6 +720,15 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 				if near > 0:
 					m = 1.0 + Content.BLOCK_STEP * near * sc.value
 					why = "Block Party"
+			"packed_house":
+				if pocket > 0:
+					var crowd: int = _touching(w, pocket)
+					for oc in w.perm_chips():
+						if oc.bet == Board.straight_key(pocket) and oc.id != w.frozen_id:
+							crowd += oc.copies
+					if crowd > 0:
+						m = pow(Content.PACKED_STEP, mini(crowd * sc.value, LEVEL_CAP))
+						why = "Packed House (%d)" % crowd
 			"true_colours":
 				var seen := {}
 				var count := 0
@@ -734,9 +761,10 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 	var eng: String = ball.get("eng", "")
 	# Flat bonuses.
 	if eng == "seven" and pocket in Content.SEVENS:
-		take += Content.SEVEN_BONUS
-		res.log.rules.append("Lucky Seven: %s, +%s" % [B.label(pocket), _fmt(Content.SEVEN_BONUS)])
-		_event(res, "bonus", Board.straight_key(pocket), Content.SEVEN_BONUS, "lucky seven", "ball")
+		var sb: float = Content.SEVEN_BONUS * w.flat_scale
+		take += sb
+		res.log.rules.append("Lucky Seven: %s, +%s" % [B.label(pocket), _fmt(sb)])
+		_event(res, "bonus", Board.straight_key(pocket), sb, "lucky seven", "ball")
 	if eng == "rabbit":
 		for c in felt.chips:
 			if c.is_bet() and Board.is_straight(c.bet):
@@ -774,10 +802,11 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 			res.log.rules.append("Gilded Ball: %s on %s gains a level" % [best.kind, B.label(pocket)])
 	var chalk: int = int(ball.get("chalk_at", -99))
 	if chalk != -99 and B.wheel_distance(chalk, pocket) <= Content.CHALK_RANGE:
-		take += Content.CHALK_BONUS
+		var cb: float = Content.CHALK_BONUS * w.flat_scale
+		take += cb
 		res.chalk_hit = true
-		res.log.rules.append("Chalk Mark: near the chalk on %s, +%s" % [B.label(chalk), _fmt(Content.CHALK_BONUS)])
-		_event(res, "bonus", "", Content.CHALK_BONUS, "chalk mark", "ball")
+		res.log.rules.append("Chalk Mark: near the chalk on %s, +%s" % [B.label(chalk), _fmt(cb)])
+		_event(res, "bonus", "", cb, "chalk mark", "ball")
 	if take <= 0.0:
 		return take
 	# Multipliers.
@@ -1290,6 +1319,8 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 		steps.append({"label": "Split Decision", "icon": "split_decision", "d": v, "tag": "+1x"})
 		res.log.rules.append("Split Decision: %s +1x" % c.bet)
 	var amount: float = c.value * payout
+	if not c.is_bet():
+		amount = _crowd(w, c, b, steps, amount)
 	if b.type in Board.LINE_TYPES and up == "cornerstone":
 		amount = _times(steps, amount, 2.0, "Cornerstone", "cornerstone")
 		res.log.upgrades.append("Cornerstone %s: x2" % B.label(pocket))
@@ -1335,6 +1366,50 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 	return amount
 
 
+## A permanent chip's build-up bonuses: its level compounds; on a number, every other chip of
+## yours there (a stack) and every chip on the numbers touching it (the neighbourhood) lift it,
+## and a Tower on the number lifts the whole stack. Each is its own line in the count.
+static func _crowd(w, c, b: Dictionary, steps: Array, amount: float) -> float:
+	var straight: bool = b.type == "straight"
+	if not straight:
+		return amount
+	if c.value > Content.COMPOUND_FROM:
+		amount = _times(steps, amount, pow(Content.LEVEL_COMPOUND, mini(c.value - Content.COMPOUND_FROM, LEVEL_CAP)), "Level %d compounds" % c.value, c.kind)
+	var n := Board.straight_number(c.bet)
+	var here := 0
+	var towers := []
+	for o in w.perm_chips():
+		if o.bet != c.bet or o.id == w.frozen_id:
+			continue
+		if o.id != c.id:
+			here += o.copies
+		if o.kind == "tower":
+			towers.append(o)
+	if here >= Content.STACK_FROM:
+		amount = _times(steps, amount, pow(Content.STACK_STEP, here), "Stacked (%d more here)" % here, "")
+	for t in towers:
+		var tm: float = 1.0 + Content.TOWER_STEP * (here + c.copies) * t.value
+		amount = _times(steps, amount, tm, "Tower", "tower")
+	if n > 0:
+		var near := _touching(w, n)
+		if near >= Content.NEIGHBOUR_FROM:
+			amount = _times(steps, amount, pow(Content.NEIGHBOUR_STEP, near), "Neighbourhood (%d)" % near, "")
+	return amount
+
+
+## How many of your permanent chips sit on the numbers touching `n` on the felt (not on n).
+static func _touching(w, n: int) -> int:
+	var nb: Array = w.board.neighbours(n)
+	var k := 0
+	for o in w.perm_chips():
+		if o.id != w.frozen_id and Board.is_straight(o.bet) and Board.straight_number(o.bet) in nb:
+			k += o.copies
+	return k
+
+
+const LEVEL_CAP := 400   ## levels past this stop compounding (keeps every number finite)
+
+
 ## One multiplying modifier on a chip's score, recorded as its own line for the count.
 static func _times(steps: Array, amount: float, m: float, label: String, icon: String) -> float:
 	steps.append({"label": label, "icon": icon, "d": amount * (m - 1.0), "tag": "x" + _fmt(m)})
@@ -1359,12 +1434,17 @@ static func _region_mult(w, B, pocket: int) -> float:
 	return m
 
 
-## A multiplier chip's factor: `first` at level 1, and every level after multiplies by `per`
-## (a level 4 Kingmaker is x1.5^4 = x5.06). Levels compound, so a levelled multiplier snowballs.
+## A multiplier chip's factor: `first` at level 1, `step` more at levels 2 and 3, then every
+## level after multiplies it by (first + step) / first: a Kingmaker (x1.5, +0.5) is x2.5 at
+## level 3, x3.33 at 4, x18.7 at 10. Levels compound, so a levelled multiplier snowballs.
 ## vc = [value, copies].
-## A multiplier chip's factor: `first` at level 1, then `step` more for every level after (linear).
 static func _level_mult(first: float, step: float, vc: Array) -> float:
-	return first + step * maxi(0, int(vc[0]) - 1)
+	var lv: int = maxi(0, int(vc[0]) - 1)
+	var lin: int = mini(lv, Content.COMPOUND_FROM - 1)
+	var m: float = first + step * lin
+	if lv > lin:   # past level 3 every level multiplies again
+		m *= pow((first + step) / first, mini(lv - lin, LEVEL_CAP))
+	return m
 
 
 static func _collector_bonus(w, chip) -> int:

@@ -536,11 +536,14 @@ func test_dealer_and_endless() -> void:
 	run.place_bet("S17", 1)
 	run.spin(17)
 	check(run.cash > cash0, "cleared")
-	run.vouchers.append("house_credit")
 	run._restock()
+	var before := {}
+	for it in run.shop.stock:
+		before[it] = run.price_of(it)
+	run.vouchers.append("house_credit")
 	for it in run.shop.stock:
 		if it.currency == "cash":
-			check(run.price_of(it) == maxi(1, it.price - 1), "House Credit takes $1 off")
+			check(run.price_of(it) == maxi(1, before[it] - 1), "House Credit takes $1 off")
 	# Endless
 	var e = RunState.new()
 	e.start_run(3, "european", Profile.default_unlocks(), 3)
@@ -1702,7 +1705,7 @@ func test_run_arc() -> void:
 	near(Resolver.resolve_spin(ts, 20).take, 2.0, "Skyline: +1 per chip in its column, every spin")
 	var hr = felt("european", [["perm", "S5", 4], ["perm", "S6", 3]])
 	hr.house_rules = ["high_rise"]
-	near(Resolver.resolve_spin(hr, 5).take, 4 * 35.0 * 2.0, "High Rise: level 4 scores x2")
+	near(Resolver.resolve_spin(hr, 5).take, 4 * 35.0 * Content.LEVEL_COMPOUND * 2.0, "High Rise: level 4 scores x2 (on top of its compounding level)")
 	near(Resolver.resolve_spin(hr, 6).take, 3 * 35.0, "...level 3 doesn't")
 	# Late: extra balls, Encore, Wind-Up, Second Wind.
 	var en = felt("european", [["perm", "S5", 1]])
@@ -2820,7 +2823,14 @@ func test_chip_descriptions() -> void:
 	d.amplifier = T.call([["amplifier", "DOZ1", 1], ["even_stevens", "RED", 1]], 1) == 2.0 + 1.0 + 2.0 and T.call([["even_stevens", "RED", 1]], 1) == 2.0
 	d.compound = is_equal_approx(T.call([["compound", "S17", 1], ["perm", "S5", 1]], 5), 35.0 * 1.1) and is_equal_approx(T.call([["compound", "S17", 3], ["perm", "S5", 1]], 5), 35.0 * 1.3)
 	d.landslide = G.call([["landslide", "S17", 2]], 17, "landslide") == 2 and G.call([["landslide", "S17", 64]], 17, "landslide") == 0 and G.call([["landslide", "S17", 2]], 5, "landslide") == 0
-	d.jackpot_bell = G.call([["jackpot_bell", "S17", 1]], 5, "jackpot_bell") == 1 and is_equal_approx(T.call([["jackpot_bell", "S17", 4]], 17), 140.0 * 2.0) and G.call([["jackpot_bell", "S17", 4]], 17, "jackpot_bell") == -3
+	d.jackpot_bell = G.call([["jackpot_bell", "S17", 1]], 5, "jackpot_bell") == 1 and is_equal_approx(T.call([["jackpot_bell", "S17", 4]], 17), 140.0 * Content.LEVEL_COMPOUND * 2.0) and G.call([["jackpot_bell", "S17", 4]], 17, "jackpot_bell") == -3
+	# The crowd chips: a Tower lifts its pile, a Block Captain and a Packed House count the chips
+	# touching the number, a Landlord levels them.
+	d.tower = is_equal_approx(T.call([["tower", "S17", 1], ["perm", "S17", 1]], 17), (35.0 + 35.0) * (1.0 + Content.TOWER_STEP * 2))
+	var around := [["perm", "S14", 1], ["perm", "S20", 1], ["perm", "S16", 1], ["perm", "S18", 1]]
+	d.block_captain = is_equal_approx(T.call([["block_captain", "S17", 1]] + around, 17), 35.0 * pow(Content.NEIGHBOUR_STEP, 4) + Content.CAPTAIN_BONUS * 4)
+	d.landlord = G.call([["landlord", "S17", 1], ["perm", "S20", 1]], 17, "perm") == 1
+	d.packed_house = is_equal_approx(T.call([["packed_house", "S2", 1], ["perm", "S17", 1], ["perm", "S20", 1]], 17), 35.0 * pow(Content.PACKED_STEP, 2))
 	var wc = felt(E, [["war_chest", "S17", 2], ["perm", "S5", 1]])
 	wc.purse = 30
 	d.war_chest = is_equal_approx(Resolver.resolve_spin(wc, 5).take, 35.0 * 3.0) and T.call([["war_chest", "S17", 1], ["perm", "S5", 1]], 5) == 35.0
@@ -3224,8 +3234,8 @@ func test_level_depth() -> void:
 	var three: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 3]]), 5).take
 	var ten: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 10]]), 5).take
 	near(one, 35.0, "a level 1 chip pays plain odds")
-	near(three, 105.0, "levels are linear: level 3 pays 3x")
-	near(ten, 350.0, "...and level 10 pays 10x")
+	near(three, 105.0, "up to level 3, levels are linear: level 3 pays 3x")
+	near(ten, 350.0 * pow(Content.LEVEL_COMPOUND, 7), "...past it they compound: level 10 pays 10x, then x1.1 per level past 3")
 
 func test_scaling_economy() -> void:
 	var r = new_run()

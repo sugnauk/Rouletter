@@ -11,11 +11,29 @@ const NIGHTS := 4
 const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
-## Take target of each night's first table (nights 5-8 are Act II only).
-## Every table asks TABLE_GROWTH times the one before, from FIRST_TARGET on night 1's Floor:
-## about x3 a night, all run long. A build has to keep multiplying to keep up.
+## Take target of each night's first table. The climb steepens: a few chips on night 1, the
+## thousands by night 7, a million-Take goal around night 8, the millions by night 12 and then a
+## wall: x1000 a night, quadrillions by night 15 and on forever. Only a build that compounds
+## (levels that multiply, stacked squares, enchanted balls that grow) keeps up for long.
 const FIRST_TARGET := 8.0
-const TABLE_GROWTH := 1.45
+const NIGHT_TARGETS := [8.0, 25.0, 70.0, 200.0, 700.0, 2500.0, 10000.0, 60000.0,
+	200000.0, 600000.0, 2.0e6, 8.0e6, 5.0e9, 5.0e12, 5.0e15]
+## Building up pays off: levels compound, a crowded square lifts every chip on it, and a
+## crowded neighbourhood lifts the chips in it. These are what carry a build up the wall.
+## Each kicks in once you've committed: levels compound past level 3, a stack counts from three
+## chips on a number, a neighbourhood from four chips touching it.
+const LEVEL_COMPOUND := 1.1          ## a permanent number chip pays x1.1 more per level past 3 (on top of the level itself)
+## (Only chips on single numbers compound: straight bets are the backbone of a big build.)
+const COMPOUND_FROM := 3             ## levels past this compound (chip payouts and multiplier chips)
+const STACK_STEP := 1.15             ## with 3+ chips of yours on a number: x1.15 to each per other chip there
+const STACK_FROM := 2                ## (other chips needed on the number)
+const NEIGHBOUR_STEP := 1.06         ## with 4+ chips of yours on the numbers right next to it (above, below, left, right): x1.06 per chip
+const NEIGHBOUR_FROM := 4
+const TOWER_STEP := 0.5              ## Tower: chips on its number x(1 + 0.5 per chip there), per level
+const CAPTAIN_BONUS := 3.0           ## Block Captain: +3 Take per chip of yours touching its number, per level
+const PACKED_STEP := 1.1             ## Packed House: Take x1.1 per chip of yours touching the ball's number
+const WALL_GROWTH := 1000.0   ## each night past the table above asks this much more
+const TABLE_GROWTH := 1.45    ## (the old flat curve's step: kept for tools)
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
 const ARC_LEN := 7                      ## Carousel: pockets in the hot arc...
@@ -577,6 +595,18 @@ const CHIPS := {
 		"more": "Multiplies with every other cluster chip over the same number.",
 		"price": 6, "tier": 0, "sixline_only": true,
 		"note": "Six numbers, six chambers."},
+	"tower": {"name": "Tower", "desc": "Your chips on its number score x1.5 more per chip there.", "per": "level",
+		"more": "Counts every chip of yours on its number, itself included. Each level adds the bonus again.",
+		"price": 9, "tier": 1, "note": "Pile them high. The house hates a skyline."},
+	"block_captain": {"name": "Block Captain", "desc": "Its number wins: +3 Take per chip of yours touching it.", "per": "level",
+		"more": "Touching: the numbers right next to it on the felt (above, below, left, right). Each level adds the bonus again.",
+		"price": 6, "tier": 0, "note": "Knows every neighbour by name, and what they owe."},
+	"landlord": {"name": "Landlord", "desc": "Its number wins: every chip touching it gains a level.",
+		"more": "Touching: the numbers right next to it on the felt (above, below, left, right). Levels compound, so the block grows fast.",
+		"price": 11, "tier": 2, "note": "Collects rent in levels, not dollars."},
+	"packed_house": {"name": "Packed House", "desc": "Ball lands: Take x1.1 per chip of yours touching its number.", "per": "level",
+		"more": "Counts the number itself and the ones right next to it on the felt. Compounds: 12 chips is x3.1. Each level counts every chip again.",
+		"price": 14, "tier": 2, "note": "Standing room only, and every seat is yours."},
 	"kingmaker": {"name": "Kingmaker", "desc": "Ball lands on it: the whole spin's Take x1.5, +0.5/level.", "more": "Level 4 is x3.",
 		"price": 7, "tier": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
@@ -595,7 +625,7 @@ const RARITY := {
 	"street_sign": "legendary", "corner_post": "legendary", "six_shooter": "rare", "black_tie": "rare", "red_streak": "rare", "high_stakes": "rare",
 	"thirteen": "rare", "cornerstone": "rare", "hot": "rare", "gold_trim": "rare", "jackpot_bell": "legendary", "war_chest": "rare",
 	"fractal": "legendary", "green_thumb": "rare", "diamond": "rare", "magnetized": "rare", "twin_square": "rare", "spoke": "rare",
-	"repeat_box": "rare", "lucky_colour": "rare", "mirror": "rare", "kingmaker": "legendary", "snowball": "rare", "crown": "legendary",
+	"repeat_box": "rare", "lucky_colour": "rare", "mirror": "rare", "kingmaker": "legendary", "snowball": "rare", "tower": "rare", "block_captain": "common", "landlord": "rare", "packed_house": "legendary", "crown": "legendary",
 	"sentinel": "rare", "sweet_spot": "rare", "silk": "rare", "last_call": "rare", "insurance": "rare", "high_society": "rare",
 	"link": "rare", "double_felt": "legendary", "pinned": "rare", "rent_control": "rare", "dealer_signature": "rare", "satin_gloves": "rare",
 	"hot_hand": "legendary", "momentum": "legendary", "sevens": "rare", "porch_light": "rare", "clover": "rare",
@@ -675,6 +705,8 @@ const HIGH_RISE_LEVEL := 4
 
 ## Build families, for "works with your ..." hints in the Cage.
 const TAGS := {
+	"tower": ["numbers", "multiplier", "stack"], "block_captain": ["numbers", "neighbours"], "landlord": ["numbers", "neighbours", "grow"],
+	"packed_house": ["numbers", "neighbours", "multiplier"],
 	"perm": ["numbers"], "magnet": ["numbers"], "mirror": ["numbers"], "kingmaker": ["numbers", "multiplier"],
 	"hinge": ["multiplier", "numbers", "cluster"], "street_sign": ["multiplier", "numbers", "cluster"], "corner_post": ["multiplier", "numbers", "cluster"], "six_shooter": ["multiplier", "numbers", "cluster"],
 	"compound": ["multiplier", "grow"], "landslide": ["numbers", "grow"], "jackpot_bell": ["multiplier", "grow"],
@@ -837,6 +869,7 @@ const ALMANAC := [
 	["SCORING CHIPS", "CHIPS", ["perm", "magnet", "mirror", "porch_light", "black_cat", "red_herring", "street_light", "wheel_spoke", "hedge", "croupier", "collector", "ledger"]],
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
+	["CROWD CHIPS", "CHIPS", ["tower", "block_captain", "landlord", "packed_house"]],
 	["CLUSTER CHIPS", "CHIPS", ["hinge", "street_sign", "corner_post", "six_shooter"]],
 	["SCALING CHIPS", "CHIPS", ["compound", "landslide", "jackpot_bell", "war_chest", "fractal"]],
 	["CHAIN CHIPS", "CHIPS", ["conductor", "relay", "fuse", "spotlight", "crescendo", "block_party", "true_colours", "amplifier"]],
@@ -894,6 +927,8 @@ static func arrival_level(kind: String) -> int:
 ## One hand-picked nudge per chip: chips that play off it. Cards name only ones the player has
 ## already seen, and never say why; working out the synergy is the player's job.
 const PAIRS := {
+	"tower": ["landlord", "kingmaker"], "block_captain": ["landlord", "packed_house"], "landlord": ["tower", "packed_house"],
+	"packed_house": ["block_captain", "tower"],
 	"perm": ["kingmaker", "keystone"], "magnet": ["keystone", "spotlight"], "compounding": ["tall_stack", "ivory_tower"],
 	"croupier": ["tip_jar", "hedge"], "wildcard_zero": ["sentinel", "green_thumb"], "mint": ["golden_goose", "piggy_bank"],
 	"respin": ["wind_up", "night_owl"], "ledger": ["fuse", "block_party"], "collector": ["box_office", "pillar"],
@@ -1239,10 +1274,20 @@ const SHORT_SPINS := 4
 
 
 static func targets_for(night: int) -> Array:
+	var first: float = night_first(night)
+	var next: float = night_first(night + 1)
+	var step: float = pow(next / first, 1.0 / 3.0)   # the night's three tables climb evenly towards the next night
 	var out := []
 	for i in range(3):
-		out.append(big_round(FIRST_TARGET * pow(TABLE_GROWTH, night * 3 + i)))
+		out.append(big_round(first * pow(step, i)))
 	return out
+
+
+## The first table's payment on night `night` (0-based).
+static func night_first(night: int) -> float:
+	if night < NIGHT_TARGETS.size():
+		return NIGHT_TARGETS[maxi(0, night)]
+	return minf(NIGHT_TARGETS[-1] * pow(WALL_GROWTH, night - NIGHT_TARGETS.size() + 1), 1e300)
 
 
 ## Round a Take-sized number to a whole one while it's small enough to matter; past 1e15 the

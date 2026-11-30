@@ -451,6 +451,9 @@ func _start_table() -> void:
 			felt.frozen_id = best.id
 	felt.red_streak = 0
 	felt.hit_streak = 0
+	# Flat bonuses grow with the night, but only as the square root of the payments: they help,
+	# they don't keep pace on their own.
+	felt.flat_scale = sqrt(Content.night_first(night) / Content.FIRST_TARGET)
 	felt.last_pocket = -99
 	felt.second_wind_used = false
 	felt.ovation_used = false

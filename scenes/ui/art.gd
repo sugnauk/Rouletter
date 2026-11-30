@@ -139,6 +139,10 @@ const SPRITE_COLOURS := {"k": "#1a1410", "w": "#f4ead5", "g": "#b8862b", "y": "#
 ## placed item reads at a glance (a smaller echo of its 12x12 icon). Colours: SPRITE_COLOURS.
 const MINI := {
 	"perm": ["..y..", "..y..", "yyyyy", "..y..", "..y.."],
+	"tower": [".v.v.", ".vvv.", ".vwv.", ".vvv.", "vvvvv"],
+	"block_captain": ["o.o.o", ".ooo.", "ooyoo", ".ooo.", "o.o.o"],
+	"landlord": ["..G..", ".GGG.", "GGGGG", ".GyG.", ".GyG."],
+	"packed_house": ["p.p.p", "ppppp", "pwpwp", "ppppp", "p.p.p"],
 	"magnet": ["w...w", "r...r", "r...r", "rrrrr", ".rrr."],
 	"compounding": ["..G..", ".GGG.", "G.G.G", "..G..", "..G.."],
 	"croupier": ["..b..", "..b..", "..b..", "ddddd", "d.d.d"],
