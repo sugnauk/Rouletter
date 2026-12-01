@@ -3,6 +3,8 @@
 const Content := preload("res://core/content.gd")
 const P := preload("res://scenes/ui/palette.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
+const Art := preload("res://scenes/ui/art.gd")
+const RunState := preload("res://core/run_state.gd")
 ## Scripted UI smoke test with screenshots. Runs inside the real game (autoloads included):
 ##   godot --path . -- smoke=<out_dir> profile=user://smoke_profile.json
 ## Walks title -> intro dialogue -> wheel select -> table -> spin -> shop -> upgrade ->
@@ -22,6 +24,7 @@ var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: Rosa's coach and the call-bet lesson
+var items := false      ## `-- items`: Mythic chips, upgrade swaps and levels, the rule swap, every icon
 var turn := false       ## `-- turn`: the orientation lock turning the game in a window held the other way
 var perf := false       ## `-- perf`: frame times on a crowded late-game table
 var _frames: Array = []
@@ -65,6 +68,9 @@ func _process(delta: float) -> void:
 		return
 	if turn:
 		_run_plan(_turn_plan())
+		return
+	if items:
+		_run_plan(_items_plan())
 		return
 	if perf:
 		if _storm:
@@ -1289,6 +1295,110 @@ func _phoneux_plan() -> Array:
 
 
 ## Each decisive-throw moment, caught mid-spin: a bet that the forced pocket pays off.
+## The item pass (0.2.7): a Cage with a Mythic arriving, a Mythic's card, a felt upgrade being
+## laid over another (gold: replace) and on its twin (green: level up), the swap-a-rule picker,
+## Mythics on the felt with Lightning Rod's struck numbers, and a sheet of every item's icon.
+func _items_plan() -> Array:
+	var shop_with := func(stock: Array):
+		var r = main.run
+		r.phase = RunState.Phase.SHOP
+		r.shop = {"stock": stock, "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["cashier", "pit_boss"],
+			"reserved": -1, "free_rerolls": 0, "offer": [], "bonus": []}
+		for it in r.shop.stock:
+			it.sold = false
+			it.currency = it.get("currency", "cash")
+			it.vendor = it.get("vendor", "cashier")
+		main.show_screen("shop")
+	return [
+		[0.6, func():
+			main.profile.seen_beats.append("tutorial_done")
+			main.start_run("european")],
+		[1.6, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.night = 4
+			r.cash = 60
+			r.felt.add_chip("kingmaker", "S17", 3)
+			r.felt.add_chip("perm", "S20", 2)
+			r.felt.bet_upgrades["DOZ1"] = "fat_box"
+			r.felt.bet_upgrades["COL2"] = "gold_trim"
+			r.felt.house_rules = ["momentum", "black_tie", "rainy_day", "bankroll", "sevens"]
+			shop_with.call([{"type": "chip", "id": "lightning_rod", "price": 18}, {"type": "chip", "id": "kingmaker", "price": 10},
+				{"type": "upgrade", "id": "fat_box", "price": 4}, {"type": "rule", "id": "crowd_pleaser", "price": 13, "vendor": "pit_boss", "currency": "stack"}])],
+		[2.3, func(): shot("i1_cage_mythic")],
+		[2.4, func():
+			var toks := _tokens(main.screens.shop.counter)
+			toks[0].hover_target.call("")],
+		[2.7, func(): shot("i2_mythic_card")],
+		[2.8, func():
+			main.hide_card()
+			var r = main.run
+			r.stack_size = 99
+			print("ITEMS buy upgrade: ", "OK" if r.buy(2) else "FAIL")
+			main.screens.shop.refresh()],
+		[3.2, func(): shot("i3_upgrade_targets")],
+		[3.3, func():
+			var r = main.run
+			print("ITEMS level: ", "OK" if r.upgrade_action("fat_box", "DOZ1") == "level" and r.apply_upgrade("DOZ1") and r.felt.bet_level("DOZ1") == 2 else "FAIL")
+			print("ITEMS buy rule (full): ", "OK" if r.buy(3) and r.shop.get("pending_rule", "") == "crowd_pleaser" else "FAIL")
+			main.screens.shop.refresh()],
+		[3.8, func(): shot("i4_rule_swap")],
+		[3.9, func():
+			var r = main.run
+			print("ITEMS swap: ", "OK" if r.swap_rule("rainy_day") and "crowd_pleaser" in r.felt.house_rules else "FAIL")
+			main.screens.shop.refresh()
+			r.phase = RunState.Phase.TABLE
+			r.felt.add_chip("lightning_rod", "S30", 4)
+			r.felt.add_chip("hall_of_mirrors", "S8", 4)
+			r.felt.add_chip("open_house", "S14", 4)
+			r.felt.add_chip("gravity_well", "S5", 4)
+			r.felt.add_chip("philosophers_stone", "S23", 4)
+			r.felt.add_chip("doppelganger", "S11", 4)
+			r._strike()
+			main.show_screen("table")
+			main.screens.table.refresh()],
+		[4.6, func():
+			_close_dialogue()
+			main.screens.table.felt_view.shine_t = main.screens.table.felt_view.SHINE_SWEEP * 0.45
+			shot("i5_mythics_on_felt")],
+		[4.8, func(): _icon_sheet()],
+		[5.4, func():
+			shot("i6_icon_sheet")
+			get_tree().quit()],
+	]
+
+
+var _icons_cv: Control
+
+
+## Every chip, upgrade, rule, ball, enchantment and perk icon on one sheet (card size, with the
+## felt-size face beside each chip), for checking the art in one look.
+func _icon_sheet() -> void:
+	_icons_cv = Control.new()
+	_icons_cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_icons_cv.size = main.frame.size
+	var ids := []
+	for k in Content.CHIPS: ids.append(k)
+	for k in Content.UPGRADES: ids.append(k)
+	for k in Content.HOUSE_RULES: ids.append(k)
+	for k in Content.VOUCHERS: ids.append("perk:" + k)
+	for k in Content.BALLS: ids.append("ball:" + k)
+	for k in Content.ENCHANTS: ids.append("eng:" + k)
+	_icons_cv.draw.connect(func():
+		_icons_cv.draw_rect(Rect2(Vector2.ZERO, _icons_cv.size), Color("#1a1210"))
+		var cols := 26
+		for i in range(ids.size()):
+			var id: String = ids[i]
+			var at := Vector2(12 + (i % cols) * 24, 12 + (i / cols) * 24)
+			var icon: String = Content.VOUCHERS[id.substr(5)].icon if id.begins_with("perk:") else id
+			Art.icon(_icons_cv, icon, at, 1)
+			if Content.CHIPS.has(id):
+				Art.chip(_icons_cv, at + Vector2(7, 7), 5.0, P.chip_color(id), id))
+	main.frame.add_child(_icons_cv)
+	_icons_cv.queue_redraw()
+
+
 func _moments_plan() -> Array:
 	var plan := [[0.6, func():
 		main.profile.seen_beats.append("tutorial_done")

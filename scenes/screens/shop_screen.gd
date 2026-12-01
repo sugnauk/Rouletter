@@ -696,7 +696,7 @@ func _refresh_choice(run) -> void:
 					main.fx.burst(CHOICE.get_center(), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
 					main.fx.pop_text(CHOICE.get_center() - Vector2(0, 30), ("SWAPPED! +$%d" if pr != "" else "SOLD! +$%d") % back, P.GOLD)
 					selling_rules = false
-					refresh(), InfoCard.for_id(r), 46.0, r)
+					refresh(), InfoCard.for_id(r), 62.0, r)
 		if pr == "":
 			_choice_option(row, "", "", "Keep them", "Sell nothing.", func():
 				selling_rules = false

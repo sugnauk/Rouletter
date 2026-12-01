@@ -2123,6 +2123,13 @@ func test_item_ladder() -> void:
 		for e in Content.ENCHANTS:
 			var p: int = Content.BALLS[bk].price + int(Content.ENCHANTS[e].price)
 			check(p > Content.BALLS[bk].price and p > dearest_common, "an enchanted %s (%s) costs more than plain and than any common chip" % [bk, e])
+	# Every item has a picture (no blank fallback circle), perks included.
+	var Art := preload("res://scenes/ui/art.gd")
+	for src in [Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES]:
+		for k in src:
+			check(Art.has_picture(k), "%s has a picture" % k)
+	for k in Content.VOUCHERS:
+		check(Art.has_picture(Content.VOUCHERS[k].icon), "perk %s has a picture" % k)
 	# Trophies have a value now, but still never sell in the Cage.
 	for k in Content.HOUSE_RULES:
 		if Content.HOUSE_RULES[k].get("trophy", false):
