@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
 	]:
@@ -411,7 +411,7 @@ func test_loan_shark_and_fence() -> void:
 
 func test_inside_content() -> void:
 	var f = felt("european", [["bridge", "CO1", 1]])
-	near(Resolver.resolve_spin(f, 5).take, 8.0 + 8.0, "Bridge: corner pays 8 plus 2 per covered number")
+	near(Resolver.resolve_spin(f, 5).take, 8.0 + 12.0, "Bridge: corner pays 8 plus 3 per covered number")
 	var k = felt("european", [["kingmaker", "S7", 1], ["perm", "RED", 2]])
 	near(Resolver.resolve_spin(k, 7).take, (35.0 + 2.0) * 1.5, "Kingmaker multiplies the whole spin")
 	var sd = felt("european", [["perm", "SP1_4", 1]])
@@ -830,9 +830,9 @@ func test_big_content_batch() -> void:
 	near(j3.take, 3.0 * 35.0, "...pays at its full level")
 	check(j3.felt_after.chips[0].value == 1, "...then empties")
 	var hg = felt("european", [["hedge", "RED", 1]])
-	near(Resolver.resolve_spin(hg, 2).take, 4.0, "Hedge: +4 when red misses")
+	near(Resolver.resolve_spin(hg, 2).take, 6.0, "Hedge: +6 when red misses")
 	var hg2 = felt("european", [["hedge", "RED", 3]])
-	near(Resolver.resolve_spin(hg2, 2).take, 12.0, "Hedge: +4 per level on a miss")
+	near(Resolver.resolve_spin(hg2, 2).take, 18.0, "Hedge: +6 per level on a miss")
 	var hg3 = felt("european", [["hedge", "RED", 3]])
 	near(Resolver.resolve_spin(hg3, 1).take, 0.0, "Hedge: pays nothing when its box hits")
 	var ws = felt("european", [["wheel_spoke", "S32", 1]])
@@ -848,7 +848,7 @@ func test_big_content_batch() -> void:
 	var gt = felt("european", [["green_thumb", "S0", 1]])
 	check(Resolver.resolve_spin(gt, 0).felt_after.chips[0].value == 2, "Green Thumb grows on a zero")
 	var sp = felt("european", [["signpost", "CO1", 1]])
-	check(Resolver.resolve_spin(sp, 1).cash == 2, "Signpost: +$2 when its corner hits")
+	check(Resolver.resolve_spin(sp, 1).cash == 3, "Signpost: +$3 when its corner hits")
 	var dm = felt("european", [["perm", "S8", 1]])
 	dm.square_upgrades[8] = "diamond"
 	check(Resolver.resolve_spin(dm, 8).felt_after.chips[0].value == 2, "Diamond Square levels its chips")
@@ -2083,6 +2083,52 @@ func test_sfx_synth() -> void:
 		check(Wheels.get_def(w).has("felt") and Wheels.get_def(w).has("rail"), "%s has its own felt" % w)
 
 
+## One rarity ladder, unique names, and prices that make sense across every kind of item.
+func test_item_ladder() -> void:
+	var ladder := ["common", "rare", "legendary", "mythic"]
+	var names := {}
+	var sources := [["chip", Content.CHIPS], ["upgrade", Content.UPGRADES], ["rule", Content.HOUSE_RULES], ["ball", Content.BALLS],
+		["enchant", Content.ENCHANTS], ["perk", Content.VOUCHERS]]
+	for src in sources:
+		for k in src[1]:
+			var n: String = src[1][k].name
+			check(not names.has(n), "%s %s's name '%s' is unique (also %s)" % [src[0], k, n, names.get(n, "")])
+			names[n] = "%s %s" % [src[0], k]
+			check(not n.to_lower().contains("voucher"), "%s doesn't say voucher" % n)
+	# Ranks and bands: [lo, hi] per rank, for each kind.
+	var bands := {"chip": {"common": [3, 5], "rare": [6, 9], "legendary": [10, 13], "mythic": [16, 20]},
+		"upgrade": {"common": [3, 5], "rare": [6, 9], "legendary": [10, 12]},
+		"rule": {"common": [5, 6], "rare": [6, 9], "legendary": [10, 13]},
+		"ball": {"common": [0, 5], "rare": [6, 9], "legendary": [11, 13]},
+		"enchant": {"common": [3, 4], "rare": [5, 7], "legendary": [8, 11]},
+		"perk": {"rare": [10, 12], "legendary": [13, 16]}}
+	for src in sources:
+		for k in src[1]:
+			var d: Dictionary = src[1][k]
+			var r: String = d.get("rarity", Content.rarity_of(k)) if src[0] in ["ball", "enchant", "perk"] else Content.rarity_of(k)
+			check(r in ladder, "%s %s has a rank on the ladder (%s)" % [src[0], k, r])
+			var b: Array = bands[src[0]].get(r, [0, 0])
+			var pr: int = int(d.get("price", -1))
+			check(pr >= b[0] and pr <= b[1], "%s %s ($%d) sits in its %s band $%d-%d" % [src[0], k, pr, r, b[0], b[1]])
+	# The plain Number Chip is the cheapest chip; an enchanted ball beats any common chip.
+	for k in Content.CHIPS:
+		check(Content.CHIPS[k].price >= Content.CHIPS.perm.price, "%s costs at least the Number Chip" % k)
+	var dearest_common := 0
+	for k in Content.CHIPS:
+		if Content.rarity_of(k) == "common":
+			dearest_common = maxi(dearest_common, Content.CHIPS[k].price)
+	for bk in Content.BALLS:
+		if bk == "ivory":
+			continue
+		for e in Content.ENCHANTS:
+			var p: int = Content.BALLS[bk].price + int(Content.ENCHANTS[e].price)
+			check(p > Content.BALLS[bk].price and p > dearest_common, "an enchanted %s (%s) costs more than plain and than any common chip" % [bk, e])
+	# Trophies have a value now, but still never sell in the Cage.
+	for k in Content.HOUSE_RULES:
+		if Content.HOUSE_RULES[k].get("trophy", false):
+			check(Content.HOUSE_RULES[k].price > 0, "trophy %s has a value" % k)
+
+
 func test_story_beats() -> void:
 	# No story: the personality is in quips. Every Enforcer has a short intro and defeat line, every
 	# Cage vendor a few one-liners, and every one of them a portrait.
@@ -2543,7 +2589,7 @@ func test_ballmaker() -> void:
 				else:
 					ench_late += 1
 					seen[Content.ENCHANTS[it.eng].rarity] += 1
-				check(it.price == Content.BALLS[it.id].price + Content.ENCHANT_PRICE[Content.ENCHANTS[it.eng].rarity], "an enchanted ball costs more")
+				check(it.price == Content.BALLS[it.id].price + int(Content.ENCHANTS[it.eng].price), "an enchanted ball costs more")
 	check(ench_early > 0 and ench_late > ench_early, "balls arrive enchanted now and then, more often later (%d early, %d late)" % [ench_early, ench_late])
 	check(seen.legendary > 0 and seen.rare > 0, "late nights bring rare and legendary enchants (%s)" % [seen])
 	var eb := {"type": "ball", "id": "gold", "eng": "infinity", "price": 9, "vendor": "ballmaker", "currency": "cash", "sold": false, "icon": "ball:gold:infinity"}
@@ -2787,7 +2833,7 @@ func test_chip_descriptions() -> void:
 	d.respin = R.call([["respin", "S17", 1]], 17).respins == 1
 	d.ledger = G.call([["ledger", "S17", 1], ["perm", "S14", 1]], 17, "perm") == 1
 	d.collector = T.call([["collector", "S1", 1], ["perm", "S4", 2], ["perm", "S2", 1]], 1) == 35.0 + 3.0
-	d.bridge = T.call([["bridge", "SP1_2", 1]], 1) == 17.0 + 4.0
+	d.bridge = T.call([["bridge", "SP1_2", 1]], 1) == 17.0 + 6.0
 	d.mirror = T.call([["mirror", "S1", 1]], 36) == 35.0
 	d.porch_light = is_equal_approx(T.call([["porch_light", "S17", 1]], _wheel(B, 17, 1)), 17.5)
 	d.black_cat = T.call([["black_cat", "S17", 1]], 2) == 1.0 and T.call([["black_cat", "S17", 1], ["perm", "S4", 1]], 2) == 2.0 and T.call([["black_cat", "S17", 1]], 1) == 0.0
@@ -2798,13 +2844,13 @@ func test_chip_descriptions() -> void:
 	var jf = felt(E, [["jar", "S17", 3]])
 	var jr := Resolver.resolve_spin(jf, 17)
 	d.jar = G.call([["jar", "S17", 1]], 18, "jar") == 1 and jr.take == 105.0 and _grew(jr, jf, "jar") == -2
-	d.hedge = T.call([["hedge", "RED", 1]], 2) == 4.0 and T.call([["hedge", "RED", 1]], 1) == 0.0
+	d.hedge = T.call([["hedge", "RED", 1]], 2) == 6.0 and T.call([["hedge", "RED", 1]], 1) == 0.0
 	d.wheel_spoke = T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 2)) == 4.0 and T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 3)) == 0.0
 	d.echo = G.call([["echo", "S17", 1], ["perm", "S5", 1]], 17, "perm") == 1 and G.call([["echo", "S17", 1], ["perm", "S6", 1]], 17, "perm") == 0
 	d.ace = T.call([["ace", "S2", 1]], 2) == 70.0
 	d.tip_jar = C.call([["tip_jar", "S17", 1], ["bet", "S5", 3]], 6) == 3 and C.call([["tip_jar", "S17", 1], ["bet", "S5", 9]], 6) == 5
 	d.green_thumb = G.call([["green_thumb", "S0", 1]], 0, "green_thumb") == 1
-	d.signpost = C.call([["signpost", "SP1_2", 1]], 1) == 2
+	d.signpost = C.call([["signpost", "SP1_2", 1]], 1) == 3
 	d.sentinel = T.call([["sentinel", "S0", 1]], 0) == 35.0 + 18.0
 	d.crown = is_equal_approx(T.call([["crown", "COL1", 1]], 1), 2.0 * 1.25)
 	d.even_stevens = T.call([["even_stevens", "RED", 1]], 1) == 1.0 + 1.0 and T.call([["even_stevens", "RED", 1], ["perm", "S3", 1]], 1) == 1.0 + 2.0

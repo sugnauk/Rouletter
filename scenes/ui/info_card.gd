@@ -362,7 +362,7 @@ static func for_stock(run, i: int) -> Dictionary:
 		"voucher":
 			icon = Content.VOUCHERS[item.id].icon
 			detail = str(Content.VOUCHERS[item.id].get("more", ""))
-			sub = "VOUCHER (WHOLE RUN)"
+			sub = "PERK (WHOLE RUN)"
 		"loan":
 			icon = "loan"
 			sub = "LOAN"
@@ -378,7 +378,7 @@ static func for_stock(run, i: int) -> Dictionary:
 		"engraving":
 			icon = item.icon
 			sub = "ENGRAVING"
-			detail = "Goes on a ball in your bag (one engraving per ball)."
+			detail = "Goes on a ball in your bag (one enchantment per ball)."
 	var hints: Array = run.item_hints(item) if item.type not in ["ball", "engraving"] else []
 	if item.type in ["chip", "rule", "upgrade"] and not item.get("sold", false):
 		hints += Preview.cage_hints(run, item).lines   # what it adds to your build, per spin
@@ -439,7 +439,7 @@ static func for_rule(id: String, built_in: bool = false) -> Dictionary:
 
 static func for_voucher(id: String) -> Dictionary:
 	var v: Dictionary = Content.VOUCHERS[id]
-	return {"icon": v.icon, "title": v.name, "sub": "VOUCHER (WHOLE RUN)", "body": v.desc, "col": P.VIOLET, "detail": str(v.get("more", ""))}
+	return {"icon": v.icon, "title": v.name, "sub": "PERK (WHOLE RUN)", "body": v.desc, "col": P.VIOLET, "detail": str(v.get("more", ""))}
 
 
 ## An enchanted ball shows the rarer of its ball and its enchant.

@@ -606,8 +606,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			if sc.kind == "compound":   # any win: x1.1 per level (it grows a level each table cleared)
 				var cm: float = 1.0 + Content.COMPOUND_STEP * (sc.value + fractal)
 				take *= cm
-				res.log.chips.append("Compound Interest x%s" % _fmt(cm))
-				_mult(res, cm, "Compound Interest")
+				res.log.chips.append("Nest Egg x%s" % _fmt(cm))
+				_mult(res, cm, "Nest Egg")
 			elif sc.kind == "war_chest" and w.purse > 0:   # any win: x(1 + cash/30) per level
 				var wm: float = 1.0 + float(w.purse) / Content.WAR_CHEST_PER * sc.value
 				take *= wm
@@ -765,7 +765,7 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 	if eng == "seven" and pocket in Content.SEVENS:
 		var sb: float = Content.SEVEN_BONUS * w.flat_scale
 		take += sb
-		res.log.rules.append("Lucky Seven: %s, +%s" % [B.label(pocket), _fmt(sb)])
+		res.log.rules.append("Sevens Charm: %s, +%s" % [B.label(pocket), _fmt(sb)])
 		_event(res, "bonus", Board.straight_key(pocket), sb, "lucky seven", "ball")
 	if eng == "rabbit":
 		for c in felt.chips:
@@ -849,7 +849,7 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 			var cw: int = int(ball.get("wins", 0))
 			if cw > 0:
 				em = 1.0 + Content.ENCH_COMPOUND_STEP * cw
-				ewhy = "Compound (%d wins)" % cw
+				ewhy = "Veteran (%d wins)" % cw
 		"infinity":
 			var iw: int = int(ball.get("wins", 0))
 			if iw > 0:
@@ -860,7 +860,7 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 			ewhy = "Fever" + (" x%d" % (w.hit_streak + 1) if w.hit_streak > 0 else "")
 		"echo":
 			em = Content.ECHO_MULT
-			ewhy = "Echo"
+			ewhy = "Reverb"
 		"crowd":
 			var near := 0
 			if pocket > 0:
@@ -1396,7 +1396,7 @@ static func _crowd(w, c, b: Dictionary, steps: Array, amount: float) -> float:
 		amount = _times(steps, amount, pow(Content.STACK_STEP, here), "Stacked (%d more here)" % here, "")
 	for t in towers:
 		var tm: float = 1.0 + Content.TOWER_STEP * (here + c.copies) * t.value
-		amount = _times(steps, amount, tm, "Tower", "tower")
+		amount = _times(steps, amount, tm, "Tall Stack", "tower")
 	if n > 0:
 		var near := _touching(w, n)
 		if near >= Content.NEIGHBOUR_FROM:

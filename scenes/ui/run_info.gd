@@ -163,7 +163,7 @@ static func rules_rows(run) -> Array:
 		out.append({"icon": r, "title": d.name, "sub": tag, "body": d.desc + (" (Level %d: counts %d times.)" % [lv, lv] if lv > 1 else ""), "col": P.GOLD})
 	for v in run.vouchers:
 		var vd: Dictionary = Content.VOUCHERS[v]
-		out.append({"icon": vd.icon, "title": vd.name, "sub": "VOUCHER (WHOLE RUN)", "body": vd.desc, "col": P.VIOLET})
+		out.append({"icon": vd.icon, "title": vd.name, "sub": "PERK (WHOLE RUN)", "body": vd.desc, "col": P.VIOLET})
 	if run.felt.boss_rule != "" and not run.table.is_empty() and run.table.get("enforcer", "") != "":
 		var e: Dictionary = Content.ENFORCERS[run.table.enforcer]
 		out.append({"icon": "", "title": e.name, "sub": "ENFORCER AT THIS TABLE", "body": e.desc, "col": P.DANGER})

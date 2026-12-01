@@ -460,6 +460,8 @@ func _start_table() -> void:
 	felt.second_wind_used = false
 	felt.ovation_used = false
 	_wheel_twists()
+	if table_idx == 1 and "high_roller_pass" in vouchers:
+		target = Content.big_ceil(target * Content.HIGH_ROLLER_PASS)
 	var route: Dictionary = Content.ROUTES.get(shop.get("route", ""), {}) if not boss else {}
 	if not route.is_empty():
 		target = Content.big_ceil(target * route.target)
@@ -1091,10 +1093,11 @@ func _clear_table() -> void:
 	# Cleared with balls to spare: the balls-left cash becomes one option of a bonus pick.
 	var pick: bool = table.spins_left >= Content.EARLY_CLEAR_SPINS
 	var base_pay: int = Content.CLEAR_CASH[table_idx] + night * Content.CLEAR_CASH_STEP   # pay keeps pace with prices
-	var reward: int = base_pay + (0 if pick else table.spins_left * Content.CASH_PER_SPIN_LEFT) + comps
+	var per_left: int = Content.CASH_PER_SPIN_LEFT * (2 if "night_cap" in vouchers else 1)
+	var reward: int = base_pay + (0 if pick else table.spins_left * per_left) + comps
 	log_cash("Base pay", base_pay)
 	if not pick:
-		log_cash("Balls left", table.spins_left * Content.CASH_PER_SPIN_LEFT)
+		log_cash("Balls left", table.spins_left * per_left)
 	log_cash("Interest", comps)   # +$1 per $5 held, up to $5: a reason to save
 	if "comp_card" in vouchers:
 		reward += Content.COMP_CARD_CASH

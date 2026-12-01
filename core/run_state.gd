@@ -9,7 +9,7 @@
 func _open_shop(info: Dictionary = {}) -> void:
 	phase = Phase.SHOP
 	shop = {"stock": [], "reroll": Content.REROLL_BASE, "pending_upgrade": "", "pending_ball": {}, "vendors": _pick_vendors(),
-		"reserved": -1, "free_rerolls": 0, "offer": [], "bonus": []}
+		"reserved": -1, "free_rerolls": 1 if "loyalty_card" in vouchers else 0, "offer": [], "bonus": []}
 	_restock()
 	# Roll the next table's twist and side job now, so the Cage can show them.
 	shop.next_condition = _roll_condition() if not table_is_boss(table_idx) else ""
@@ -27,7 +27,7 @@ func _open_shop(info: Dictionary = {}) -> void:
 	if info.get("bonus_pick", false):
 		var fav: String = rng.pick(Content.FAVOURS.keys())
 		shop.bonus = [
-			{"type": "cash", "amount": info.spins_left * Content.CASH_PER_SPIN_LEFT},
+			{"type": "cash", "amount": info.spins_left * Content.CASH_PER_SPIN_LEFT * (2 if "night_cap" in vouchers else 1)},
 			{"type": "favour", "id": fav},
 			{"type": "reroll", "amount": 1},
 		]
@@ -404,7 +404,7 @@ func _vendor_stock(v: String) -> Array:
 	var cur: String = Content.VENDORS[v].currency
 	match v:
 		"cashier":
-			for i in range(Content.CASHIER_CHIPS):
+			for i in range(Content.CASHIER_CHIPS + (1 if "back_room" in vouchers else 0)):
 				var k: String = _shop_chip()
 				out.append({"type": "chip", "id": k, "price": Content.CHIPS[k].price})
 			var ups := []
@@ -468,7 +468,7 @@ func _vendor_stock(v: String) -> Array:
 					var e: String = brng.pick_weighted(ek, ew)
 					bitem.eng = e
 					bitem.icon = "ball:%s:%s" % [bk, e]
-					bitem.price += Content.ENCHANT_PRICE[Content.ENCHANTS[e].rarity]
+					bitem.price += int(Content.ENCHANTS[e].price)
 					if e == "number":
 						bitem.num = brng.range_i(1, felt.board.numbers)
 				out.append(bitem)
@@ -491,8 +491,6 @@ func price_of(item: Dictionary) -> int:
 	if item.get("currency", "cash") == "take":
 		return int(minf(ceil(item.price * Content.targets_for(night)[0] / float(Content.targets_for(0)[0])), 4.0e18))
 	var p: int = item.price + price_markup(item)
-	if item.get("type", "") == "chip" and item.get("currency", "cash") == "cash":
-		p += int(Content.RARITY_PRICE.get(Content.rarity_of(item.id), 0))   # they arrive levelled, so they cost more
 	if item.get("currency", "cash") == "cash" and graded(2):
 		p += 1
 	if item.get("currency", "cash") == "cash" and "house_credit" in vouchers:
@@ -600,7 +598,7 @@ func item_name(item: Dictionary) -> String:
 		"favour":
 			return Content.FAVOURS[item.id].name
 		"voucher":
-			return Content.VOUCHERS[item.id].name + " voucher"
+			return Content.VOUCHERS[item.id].name + " perk"
 		"upgrade":
 			return Content.UPGRADES[item.id].name
 		"ball":

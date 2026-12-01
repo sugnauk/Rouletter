@@ -918,7 +918,7 @@ func _build_windows(run) -> void:
 			tok.wobble = not tok.dim and run.buy_block(i) == ""
 			tok.disabled = item.sold
 			var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
-				"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)", "ball": "BALL", "engraving": "ENGRAVING"}[item.type]
+				"favour": "FAVOUR (next table)", "voucher": "PERK (whole run)", "ball": "BALL", "engraving": "ENCHANTMENT"}[item.type]
 			var vname: String = Content.VENDORS[v].name
 			tok.hover_target = func(_s):
 				_describe_stock(i)
@@ -983,7 +983,7 @@ func _describe_stock(i: int) -> void:
 	var item: Dictionary = run.shop.stock[i]
 	var v: String = item.vendor
 	var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
-		"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)", "ball": "BALL", "engraving": "ENGRAVING"}[item.type]
+		"favour": "FAVOUR (next table)", "voucher": "PERK (whole run)", "ball": "BALL", "engraving": "ENCHANTMENT"}[item.type]
 	var vname: String = Content.VENDORS[v].name
 	var body: String = run.item_desc(item)
 	if v != "cashier" and v != "pit_boss" and item.type != "loan":
