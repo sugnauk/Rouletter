@@ -368,7 +368,7 @@ func _step_parts(delta: float) -> void:
 
 ## Fill the two MultiMesh buffers in one go each (Transform2D as 8 floats, then the colour).
 func _upload() -> void:
-	var n := _pp.size()
+	var n := mini(_pp.size(), MAX_PARTS)   # a few spawn paths skip the budget: never write past the batch
 	var mm: MultiMesh = _parts_mm.multimesh
 	mm.visible_instance_count = n
 	if n > 0:

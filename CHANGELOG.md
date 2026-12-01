@@ -3,6 +3,18 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.6
+- **The glimmer is the star now.** The band of light on the cloth is a faint haze that fades in and out. What you see is the rare and legendary chips lighting up one after another along the diagonal as it passes:
+  - a streak of light crossing each chip's face;
+  - a four-point star that grows with the light and leaves a short afterglow behind the band;
+  - a bright rim on the lit side.
+  - Rare chips glint silver-white; legendary chips glint gold, bigger, with a warm halo and a second twinkle.
+- **Big wins flare the felt.** A paying spin that reaches NICE ONE! or BIG WIN (or the last ball) sends a sweep straight away, with glints bigger and brighter than usual.
+- **Legendary chips breathe.** Between sweeps they keep a slow gold ring and the odd twinkle.
+- **No lag from any of it.** The shine is drawn on its own light layer, so the felt is no longer redrawn while it sweeps. On a crowded 70-chip felt, frames while sweeping now match frames with the shine off; before, the sweep added about 5 ms a frame. The old legendary halo, which redrew the whole felt ten times a second, is gone too.
+- Fixed a rare crash in the particle batch when more than 1,500 particles were alive at once.
+- (Testing tool) The `perf` smoke run measures the felt mid-sweep and with the shine off, and runs with vsync off so frame times show the real work.
+
 ## 0.2.5
 - **The felt catches the light.** Every few seconds a soft band of light sweeps across the felt from the top left to the bottom right. Rare and legendary chips glint as it passes over them: a little four-point sparkle and a bright rim. Legendary chips glint gold, bigger, with a second twinkle. Options > Room motion OFF holds it still.
 

@@ -69,6 +69,9 @@ func _process(delta: float) -> void:
 	if perf:
 		if _storm:
 			_storm_tick(delta)
+		if _force_sweep:
+			var fv = main.screens.table.felt_view
+			fv.shine_t = fposmod(fv.shine_t, fv.SHINE_SWEEP * 0.98)
 		if _measure:
 			_frames.append(delta)
 			_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
@@ -978,6 +981,7 @@ func _perf_plan() -> Array:
 		_proc = []
 	return [
 		[0.6, func():
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # frame times show the work, not the refresh rate
 			main.profile.seen_beats.append("tutorial_done")
 			main.start_run("european")],
 		[1.6, func():
@@ -1005,25 +1009,36 @@ func _perf_plan() -> Array:
 			_measure = true],
 		[6.0, func():
 			report.call("idle")
+			_force_sweep = true],   # the felt's shine, held mid-sweep for the whole phase
+		[9.0, func():
+			report.call("sweeping")
+			_force_sweep = false
+			main.screens.table.felt_view.shine = false],
+		[12.0, func():
+			report.call("shine off")
+			main.screens.table.felt_view.shine = true
 			main.screens.table.felt_view.hover_key = "S17"
 			main.screens.table._on_hover("S17")],
-		[9.0, func(): report.call("hover number")],
-		[9.1, func():
+		[15.0, func(): report.call("hover number")],
+		[15.1, func():
 			for n in range(6):
 				main.run.place_bet("S%d" % (n * 5 + 2), 1)
 				main.screens.table.refresh()],
-		[12.0, func():
+		[18.0, func():
 			report.call("after 6 bets")
 			shot("perf_table")
 			main.fx.quality = 1.0   # measure the full budget
 			_storm = true],
-		[16.0, func():
+		[22.0, func():
 			shot("perf_storm")
 			print("PERF storm particles alive: %d (quality %.2f)" % [main.fx.part_count(), main.fx.quality])
 			report.call("particle storm")
 			_storm = false
 			get_tree().quit()],
 	]
+
+
+var _force_sweep := false
 
 
 ## A jackpot that never stops: coin rain, bursts and flying chips every quarter second (perf).
