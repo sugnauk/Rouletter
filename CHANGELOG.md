@@ -3,6 +3,34 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.7
+- **Mythic chips.** A new rank above legendary, with prismatic frames, a deeper chime, rainbow glints on the felt and a burst when one turns up in the Cage. Mythic chips turn up from night 3, at most one a visit, and arrive at level 4:
+  - **Lightning Rod:** 3 numbers are struck before every spin (they crackle on the felt). Land on one: Take x5.
+  - **Gravity Well:** a ball that stops within 2 pockets of it on the wheel pays its number as a hit.
+  - **Philosopher's Stone:** every spin, your lowest-level chip gains a level.
+  - **Hall of Mirrors:** Kingmaker, Ace of Spades and Column Crown count their bonus twice.
+  - **Doppelganger:** copies the effect of your highest-level other chip.
+  - **Open House:** when it hits, every bet touching its number wins too.
+- **Swap and stack felt upgrades and House Rules.**
+  - Lay a felt upgrade on a square that has another: it replaces it, and the old one comes back as cash. Lay it on the same upgrade (lit green): it levels up, with bigger bonuses each level.
+  - Every House Rule now levels when you buy it again.
+  - With your rule slots full, a new rule can still be bought: pick one of yours to swap out (refunded).
+  - In SELL mode, tap HOUSE RULES to sell one.
+- **One rarity ladder, and prices that make sense.**
+  - Every item is common, rare, legendary or mythic (balls lost "uncommon"). Several items moved rank (see `docs/rarity_ranking.md`).
+  - Prices follow one scale across chips, upgrades, rules, balls and enchantments. The plain Number Chip is the cheapest chip, and any enchanted ball costs more than any common chip.
+  - Enchantments have their own prices. Enforcer trophies show a value.
+  - The hidden rarity surcharge is gone: the price on the card is what you pay.
+- **Clearer names, no clashes.**
+  - Chips: Permanent is the **Number Chip**; Tower is **Tall Stack**; Nickel is **Nickel & Dime**; Doorbell is **Next Door**; Night Owl is **The Regular**; Spare Key is **Zero Stash**; Fuse is **Cheerleader**; the Compound Interest chip is **Nest Egg** (the House Rule keeps its name).
+  - Enchantments: Echo is **Reverb**, Compound is **Veteran**, Lucky Seven is **Sevens Charm**.
+  - Mythic "The House" ships as **Open House**.
+- **Vouchers are now Perks**, with four new ones from the Dealer: **Loyalty Card** (+1 free reroll every Cage), **High Roller Pass** (High Roller tables ask 10% less), **Night Cap** (balls left at a clear pay double cash) and **Back Room** (the Cashier sells 1 more chip).
+- **New and redrawn art.** 13 chips that showed a blank circle now have pictures (Nest Egg, Landslide, Jackpot Bell, War Chest, Fractal, Hinge, Street Sign, Corner Post, Six Shooter, Tall Stack, Block Captain, Landlord, Packed House). Renamed chips are redrawn to match. The Perks get their own cards, the Mythics their own art, and Veteran a star medal.
+- **Weaker chips buffed:** Hedge +6 (was +4), Bridge +3 a number (was +2), Signpost +$3 a level (was +$2), Streak Rider up to level 10 (was 8).
+- The Cage says ENCHANTMENT, not ENGRAVING.
+- (Testing tools) An `items` smoke run checks the Mythics, the upgrade swap and level, the rule swap, and renders every item's icon on one sheet. The sim's bots swap and level sensibly. Fixed a sim crash on runs that go past the Act's last night.
+
 ## 0.2.6
 - **The glimmer is the star now.** The band of light on the cloth is a faint haze that fades in and out. What you see is the rare and legendary chips lighting up one after another along the diagonal as it passes:
   - a streak of light crossing each chip's face;
