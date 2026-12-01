@@ -54,6 +54,8 @@ const CHIP_COLORS := {
 	"conductor": Color("#3a0ca3"), "relay": Color("#00b4d8"), "fuse": Color("#6d597a"),
 	"spotlight": Color("#ffe066"), "crescendo": Color("#9d4edd"), "block_party": Color("#ff7b00"),
 	"true_colours": Color("#d00000"), "amplifier": Color("#7b2cbf"),
+	"deep_pockets": Color("#8d6e63"), "chip_leader": Color("#e07a5f"), "whale": Color("#3d5a80"), "full_felt": Color("#40916c"),
+	"gallery": Color("#bc6c25"), "shopaholic": Color("#f28482"),
 	"lightning_rod": Color("#ffe14d"), "gravity_well": Color("#3d2b8c"), "philosophers_stone": Color("#d81159"),
 	"hall_of_mirrors": Color("#bde0fe"), "doppelganger": Color("#6c757d"), "open_house": Color("#ffb4a2"),
 }

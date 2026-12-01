@@ -810,12 +810,13 @@ func _build_bet(run) -> void:
 	var spec = BUILDS[_bot].bets
 	if spec is Array:
 		keys = spec.filter(func(k): return run.can_bet_on(k))
-	elif _theme_chips(run) < 3:
-		# Number builds play safe until their theme has a few chips: the box that holds the
-		# most of their numbers (a dozen or column), like a player getting started.
+	elif run.night < 3 or _theme_chips(run) < 3 or (run.table.target - run.table.take) <= run.table.stack * 1.2:
+		# Number builds (straights, areas, zero, a wheel slice) bet their tokens on the
+		# even-money boxes for the first nights, and whenever the table is on pace; what they buy
+		# still goes on their numbers. The box that shares the most of their numbers.
 		var best := ""
 		var most := -1
-		for k in ["DOZ1", "DOZ2", "DOZ3", "COL1", "COL2", "COL3", "RED", "BLACK"]:
+		for k in ["RED", "BLACK", "ODD", "EVEN", "LOW", "HIGH"]:
 			if run.can_bet_on(k):
 				var cnt: int = run.felt.board.bet(k).numbers.filter(func(n): return n in _theme_numbers(run)).size()
 				if cnt > most:

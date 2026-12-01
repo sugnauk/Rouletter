@@ -274,6 +274,20 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					sl *= c.copies
 					take += sl
 					_bonus(res, c, sl, "spotlight")
+			"deep_pockets":
+				var dp: float = float(w.purse / 3) * c.value
+				if dp > 0.0:
+					take += dp
+					_bonus(res, c, dp, "deep pockets")
+			"chip_leader":
+				var cl: float = float(w.hoard) * c.value
+				if cl > 0.0:
+					take += cl
+					_bonus(res, c, cl, "chip leader")
+			"full_felt":
+				var ff: float = 2.0 * w.perm_chips().size() * c.value
+				take += ff
+				_bonus(res, c, ff, "full felt")
 			"keystone":
 				var kb: float = Content.KEYSTONE_BONUS * c.copies * (0.5 if c.flaw == "cracked" else 1.0)
 				take += kb
@@ -428,6 +442,10 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			var cap: int = int(trig.get("cap", 99)) * c.copies
 			if trig.has("grow") and c.value < cap:
 				_value(res, c, mini(int(trig.grow) * c.copies, cap - c.value))
+		if c.kind == "shopaholic" and w.bought > 0:   # every spin: +1 per item bought this run, per level
+			var sh: float = float(w.bought) * c.value * crack
+			take += sh
+			_bonus(res, c, sh, "shopaholic")
 		if c.kind == "black_cat" and B.is_black(pocket):
 			var bc: float = Content.BLACK_CAT_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0) * _area_count(w, B.pockets.filter(func(n): return n > 0 and B.is_black(n)), c)
 			take += bc
@@ -659,6 +677,16 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				take *= cm
 				res.log.chips.append("Nest Egg x%s" % _fmt(cm))
 				_mult(res, cm, "Nest Egg")
+			elif sc.kind == "whale" and w.hoard > 0:   # any win: +2% per betting chip, per level
+				var whm: float = 1.0 + 0.02 * w.hoard * sc.value
+				take *= whm
+				res.log.chips.append("Whale (%d chips) x%s" % [w.hoard, _fmt(whm)])
+				_mult(res, whm, "Whale")
+			elif sc.kind == "gallery":   # any win: +5% per chip on the felt, per level
+				var gm: float = 1.0 + 0.05 * w.perm_chips().size() * sc.value
+				take *= gm
+				res.log.chips.append("Gallery (%d chips) x%s" % [w.perm_chips().size(), _fmt(gm)])
+				_mult(res, gm, "Gallery")
 			elif sc.kind == "war_chest" and w.purse > 0:   # any win: x(1 + cash/30) per level
 				var wm: float = 1.0 + float(w.purse) / Content.WAR_CHEST_PER * sc.value
 				take *= wm
@@ -1441,13 +1469,12 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 	return amount
 
 
-## A permanent chip's build-up bonuses: its level compounds; on a number, every other chip of
-## yours there (a stack) and every chip on the numbers touching it (the neighbourhood) lift it,
-## and a Tower on the number lifts the whole stack. Each is its own line in the count.
+## A permanent chip's build-up bonuses: its level compounds and every other chip of yours on
+## the same spot (a stack) lifts it, wherever it sits (a number, a line or an outside box); on a
+## number the chips touching it (the neighbourhood) lift it too, and a Tall Stack lifts the whole
+## stack. Each is its own line in the count.
 static func _crowd(w, c, b: Dictionary, steps: Array, amount: float) -> float:
 	var straight: bool = b.type == "straight"
-	if not straight:
-		return amount
 	if c.value > Content.COMPOUND_FROM:
 		amount = _times(steps, amount, pow(Content.LEVEL_COMPOUND, mini(c.value - Content.COMPOUND_FROM, LEVEL_CAP)), "Level %d compounds" % c.value, c.kind)
 	var n := Board.straight_number(c.bet)
@@ -1465,7 +1492,7 @@ static func _crowd(w, c, b: Dictionary, steps: Array, amount: float) -> float:
 	for t in towers:
 		var tm: float = 1.0 + Content.TOWER_STEP * (here + c.copies) * t.value
 		amount = _times(steps, amount, tm, "Tall Stack", "tower")
-	if n > 0:
+	if straight and n > 0:
 		var near := _touching(w, n)
 		if near >= Content.NEIGHBOUR_FROM:
 			amount = _times(steps, amount, pow(Content.NEIGHBOUR_STEP, near), "Neighbourhood (%d)" % near, "")

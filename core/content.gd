@@ -17,7 +17,7 @@ const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights
 ## for a while. The towering numbers (quadrillions by night 14, e-notation by 17 or 18) are what
 ## a perfect build's spins reach, not what the tables ask.
 const FIRST_TARGET := 8.0
-const NIGHT_TARGETS := [8.0, 25.0, 90.0, 400.0, 1200.0, 3500.0, 10000.0, 28000.0, 75000.0, 200000.0]
+const NIGHT_TARGETS := [8.0, 39.7, 74.8, 201.0, 301.5, 803.9, 3678.8, 28000.0, 75000.0, 200000.0]
 ## Building up pays off: levels compound, a crowded square lifts every chip on it, and a
 ## crowded neighbourhood lifts the chips in it. These are what carry a build up the wall.
 ## Each kicks in once you've committed: levels compound past level 3, a stack counts from three
@@ -42,7 +42,9 @@ const ARC_MULT := 2.0                   ## ...and what a ball inside it does to 
 const CROOKED_FAT := 4                  ## Crooked Wheel: fat pockets per table...
 const CROOKED_WIDTH := 3                ## ...and how much wider they are
 const UPSTAIRS_SPINS := 7               ## Act II tables (the floor above) and endless: room to hunt numbers
-const START_STACK := 25                 ## betting chips handed out at each table
+const START_STACK := 15                 ## betting chips handed out at each table, at the start of a run...
+const STACK_PER_TABLE := 2              ## ...+2 for every table cleared...
+const MAX_STACK := 50                   ## ...up to this many (Cage upgrades stop here too)
 const START_CASH := 4
 const CLEAR_CASH := [3, 4, 6]            ## base cash for clearing each table type
 const CLEAR_CASH_STEP := 1               ## ...plus this much per night after the first, so pay keeps pace with prices
@@ -144,7 +146,7 @@ const VENDOR_QUIPS := {
 }
 const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one merchant, in rotation
 const PIT_BOSS_STEP := 2                  ## +chips per House Rule already owned
-const MIN_STACK := 10                     ## the Pit Boss never leaves you fewer betting chips than this
+const MIN_STACK := 6                      ## the Pit Boss never leaves you fewer betting chips than this
 
 # --- The Ball Bag ----------------------------------------------------------------------------
 ## You own a bag of balls (run.balls). Each table the bag is shuffled and thrown in order, one
@@ -631,6 +633,25 @@ const CHIPS := {
 	"kingmaker": {"name": "Kingmaker", "desc": "Ball lands on it: the whole spin's Take x1.5, +0.5/level.", "more": "Level 4 is x3.",
 		"price": 10, "tier": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
+	# --- Chips that scale with what you hold: cash, betting chips, felt chips, purchases ---
+	"deep_pockets": {"name": "Deep Pockets", "desc": "Ball lands on it: +1 Take per $3 you hold, per level.", "per": "level",
+		"more": "Counts your cash as the ball is thrown.", "price": 5, "tier": 0,
+		"note": "Money talks, louder the more of it you carry."},
+	"chip_leader": {"name": "Chip Leader", "desc": "Ball lands on it: +1 Take per betting chip, per level.", "per": "level",
+		"more": "Counts your stack: the betting chips you get at each table.", "price": 5, "tier": 0,
+		"note": "The tallest stack at the table sets the tone."},
+	"whale": {"name": "Whale", "desc": "Any win: Take +2% per betting chip you have, per level.", "per": "level",
+		"more": "A 30-chip stack at level 1 is x1.6.", "price": 8, "tier": 1,
+		"note": "Casinos roll out the carpet for whales."},
+	"full_felt": {"name": "Full Felt", "desc": "Ball lands on it: +2 Take per chip on your felt, per level.", "per": "level",
+		"more": "Counts every permanent chip you have on the felt (stacked twins count once each).", "price": 5, "tier": 1,
+		"note": "Every chip on the cloth chips in."},
+	"gallery": {"name": "Gallery", "desc": "Any win: Take +5% per chip on your felt, per level.", "per": "level",
+		"more": "Twenty chips on the felt at level 1 is x2.", "price": 11, "tier": 2,
+		"note": "A collector's wall, every piece on show."},
+	"shopaholic": {"name": "Shopaholic", "desc": "Every spin: +1 Take per item you've bought, per level.", "per": "level", "pays_odds": false,
+		"more": "Counts everything you've bought in the Cage this run: chips, upgrades, rules, balls, perks.", "price": 7, "tier": 1,
+		"note": "Keeps every receipt."},
 	# --- Mythic: one at a time in the Cage, from night 3. They arrive at level 4. ---
 	"lightning_rod": {"name": "Lightning Rod", "desc": "3 numbers struck each spin: land on one, Take x(level+1).", "more": "The struck numbers flash on the felt before the throw. Level 4 is x5.",
 		"price": 18, "tier": 2, "pays_odds": false,
@@ -657,6 +678,7 @@ const SPECIAL_ON_STRAIGHT := ["magnet", "compounding", "croupier", "wildcard_zer
 
 ## Rarity: how often something shows up in the Cage (common unless listed) and the frame it gets.
 const RARITY := {
+	"whale": "rare", "shopaholic": "rare", "gallery": "legendary",
 	"lightning_rod": "mythic", "gravity_well": "mythic", "philosophers_stone": "mythic", "hall_of_mirrors": "mythic", "doppelganger": "mythic",
 	"open_house": "mythic",
 	"accountants_book": "legendary", "ace": "legendary", "block_party": "legendary", "conductor": "legendary", "corner_post": "legendary",
@@ -748,6 +770,8 @@ const HIGH_RISE_LEVEL := 4
 
 ## Build families, for "works with your ..." hints in the Cage.
 const TAGS := {
+	"deep_pockets": ["cash"], "chip_leader": ["numbers"], "whale": ["multiplier"], "full_felt": ["numbers"], "gallery": ["multiplier"],
+	"shopaholic": ["grow"],
 	"lightning_rod": ["numbers", "multiplier"], "gravity_well": ["numbers", "wheel"], "philosophers_stone": ["grow"],
 	"hall_of_mirrors": ["multiplier"], "doppelganger": ["grow"], "open_house": ["numbers", "inside"],
 	"tower": ["numbers", "multiplier", "stack"], "block_captain": ["numbers", "neighbours"], "landlord": ["numbers", "neighbours", "grow"],
@@ -914,6 +938,7 @@ const ALMANAC := [
 	["SCORING CHIPS", "CHIPS", ["perm", "magnet", "mirror", "porch_light", "black_cat", "red_herring", "street_light", "wheel_spoke", "hedge", "croupier", "collector", "ledger"]],
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
+	["HOARD CHIPS", "CHIPS", ["deep_pockets", "chip_leader", "whale", "full_felt", "gallery", "shopaholic"]],
 	["MYTHIC CHIPS", "CHIPS", ["lightning_rod", "gravity_well", "philosophers_stone", "hall_of_mirrors", "doppelganger", "open_house"]],
 	["CROWD CHIPS", "CHIPS", ["tower", "block_captain", "landlord", "packed_house"]],
 	["CLUSTER CHIPS", "CHIPS", ["hinge", "street_sign", "corner_post", "six_shooter"]],
@@ -974,6 +999,8 @@ static func arrival_level(kind: String) -> int:
 const PAIRS := {
 	"tower": ["landlord", "kingmaker"], "block_captain": ["landlord", "packed_house"], "landlord": ["tower", "packed_house"],
 	"packed_house": ["block_captain", "tower"],
+	"deep_pockets": ["war_chest", "piggy_bank"], "chip_leader": ["whale", "deep_pockets"], "whale": ["chip_leader", "war_chest"],
+	"full_felt": ["gallery", "block_party"], "gallery": ["full_felt", "crescendo"], "shopaholic": ["mint", "tip_jar"],
 	"lightning_rod": ["kingmaker", "tower"], "gravity_well": ["packed_house", "porch_light"], "philosophers_stone": ["landslide", "ivory_tower"],
 	"hall_of_mirrors": ["kingmaker", "conductor"], "doppelganger": ["compounding", "snowball"], "open_house": ["block_captain", "street_light"],
 	"perm": ["kingmaker", "keystone"], "magnet": ["keystone", "spotlight"], "compounding": ["tall_stack", "ivory_tower"],

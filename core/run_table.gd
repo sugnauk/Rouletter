@@ -57,6 +57,7 @@ var acts: int = 1               ## 1: the Floor (4 nights). 2: on upstairs to th
 var overflow: float = 0.0            ## spare Take (scored past each payment): the Dealer's currency
 var favours: Array = []          ## Dealer favours waiting for the next table
 var vouchers: Array = []         ## run-wide perks from the Dealer
+var items_bought := 0            ## everything bought in the Cage this run (Shopaholic)
 var best_spin: float = 0.0       ## run summary: the biggest single spin
 var beaten: Array = []           ## run summary: Enforcers beaten this run
 var new_player := false
@@ -219,7 +220,7 @@ const SAVE_VERSION := 4   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
-	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1,
+	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": ""}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "stack_size", "stack_buys",
 	"stack_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
@@ -930,6 +931,8 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	felt.final_spin = table.spins_left <= 1
 	felt.spin_no = table.spins_used + 1
 	felt.purse = cash
+	felt.hoard = stack_size
+	felt.bought = items_bought
 	felt.extra_ball = table.spins_used >= table.get("base_spins", 99)
 	var keys := {}
 	for c in felt.chips:
@@ -1092,6 +1095,7 @@ func _after_throw(ball: Dictionary, res: Dictionary) -> void:
 
 
 func _clear_table() -> void:
+	stack_size = mini(Content.MAX_STACK, stack_size + Content.STACK_PER_TABLE)   # a bigger stack for every table cleared
 	var t: float = table.take
 	var comps := mini(cash / Content.COMPS_PER, Content.COMPS_MAX)
 	# Cleared with balls to spare: the balls-left cash becomes one option of a bonus pick.

@@ -49,6 +49,12 @@ static func denom_color(v: int) -> Color:
 ## Pixel sprites for items that used to be lettered tiles: 12 rows of 12 characters.
 ## Colours: see SPRITE_COLOURS ('.' is transparent).
 const SPRITES := {
+	"deep_pockets": ["............", "..bbbbbbbb..", ".bbbbbbbbbb.", ".bbgggggbbb.", ".bbg...gbbb.", ".bbgyyygbbb.", ".bbgyyygbbb.", ".bbgggggbbb.", ".bbbbbbbbbb.", ".bbbbbbbbbb.", "..bbbbbbbb..", "............"],
+	"chip_leader": ["............", "....yyyy....", "...yrrrry...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...dddddd...", "............"],
+	"whale": ["............", "..........B.", "........BB.B", "..BBBBBBBBB.", ".BBBBBBBBBB.", "BBwkBBBBBBBB", "BBBBBBBBBBB.", "BwwwwwwwwBB.", ".BwwwwwwwB..", "..BBBBBBB...", "............", "............"],
+	"full_felt": ["GGGGGGGGGGGG", "GryGryGryGrG", "GGGGGGGGGGGG", "GyrGyrGyrGyG", "GGGGGGGGGGGG", "GryGryGryGrG", "GGGGGGGGGGGG", "GyrGyrGyrGyG", "GGGGGGGGGGGG", "GryGryGryGrG", "GGGGGGGGGGGG", "bbbbbbbbbbbb"],
+	"gallery": ["gggggggggggg", "gwwwwgwwwwwg", "gwrrwgwBBBwg", "gwrrwgwBBBwg", "gwwwwgwwwwwg", "gggggggggggg", "gwwwwwgwwwwg", "gwGGGwgwyywg", "gwGGGwgwyywg", "gwwwwwgwwwwg", "gggggggggggg", "............"],
+	"shopaholic": ["............", "...b....b...", "...b....b...", "..bbbbbbbb..", "..bppppppb..", "..bpwwwwpb..", "..bppppppb..", "..bpwwwwpb..", "..bppppppb..", "..bbbbbbbb..", "..y......y..", "............"],
 	"compound": ["............", "....wwww....", "...wwwwww...", "..wwwwwwww..", "..wwwwwwpw..", "..wwwwwwww..", "...wwwwww...", "b.bwwwwwwb.b", "bbbbbbbbbbbb", ".bobobobobb.", "..bbbbbbbb..", "............"],
 	"landslide": ["dd..........", "ddd.........", ".ddd...d....", "..dddd.dd...", "...ddddd....", "....bbbbb.d.", ".....bbbbbdd", "......bbbbb.", ".d.....bbbbb", "dd......bbbb", ".........bbb", "bbbbbbbbbbbb"],
 	"jackpot_bell": [".....yy.....", "....yyyy....", "...yyyyyy...", "...ywyyyy...", "..yywyyyyy..", "..yyyyyyyy..", "..yyyyyyyy..", ".yyyyyyyyyy.", "gggggggggggg", ".....rr.....", ".....rr.....", "............"],
@@ -149,6 +155,12 @@ const SPRITE_COLOURS := {"k": "#1a1410", "w": "#f4ead5", "g": "#b8862b", "y": "#
 ## 5x5 felt-size pictures: the face of every chip and the badge of every felt upgrade, so each
 ## placed item reads at a glance (a smaller echo of its 12x12 icon). Colours: SPRITE_COLOURS.
 const MINI := {
+	"deep_pockets": ["bbbbb", "bgggb", "bgygb", "bgggb", "bbbbb"],
+	"chip_leader": [".yyy.", ".rrr.", ".www.", ".rrr.", ".ddd."],
+	"whale": ["...B.", "BBBB.", "BwBBB", "Bwwww", ".BBB."],
+	"full_felt": ["GGGGG", "GrGyG", "GGGGG", "GyGrG", "GGGGG"],
+	"gallery": ["ggggg", "grgBg", "ggggg", "gGgyg", "ggggg"],
+	"shopaholic": [".b.b.", "bbbbb", "bpwpb", "bpppb", "y...y"],
 	"lightning_rod": ["..yy.", ".yy..", "yyyy.", "..yy.", ".y..."],
 	"gravity_well": [".vvv.", "vBBBv", "vBkBv", "vBBBv", ".vvv."],
 	"philosophers_stone": [".rrr.", "rwrrr", "rrrrr", ".rrr.", "ggggg"],

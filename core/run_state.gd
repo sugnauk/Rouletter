@@ -706,6 +706,7 @@ func buy(i: int) -> bool:
 		_:
 			cash -= price_of(item)
 	item.sold = true
+	items_bought += 1
 	note("Cage: bought %s for %s" % [item_name(item), price_text(item)])
 	match item.type:
 		"chip":
@@ -906,11 +907,11 @@ func stack_price() -> int:
 
 
 func buy_stack() -> bool:
-	if phase != Phase.SHOP or cash < stack_price():
+	if phase != Phase.SHOP or cash < stack_price() or stack_size >= Content.MAX_STACK:
 		return false
 	cash -= stack_price()
 	stack_buys += 1
-	stack_size += Content.STACK_UPGRADE
+	stack_size = mini(Content.MAX_STACK, stack_size + Content.STACK_UPGRADE)
 	changed.emit()
 	return true
 
