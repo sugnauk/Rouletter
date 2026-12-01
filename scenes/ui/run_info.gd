@@ -220,7 +220,7 @@ static func bag_rows(run) -> Array:
 		var spec: Dictionary = Balls.spec(b.get("kind", "ivory"))
 		var sub: String = str(spec.get("rarity", "common")).to_upper() + "  BALL"
 		if b.get("eng", "") != "":
-			sub += "  -  ENCHANTED"
+			sub += "  -  %s ENCHANT" % Art.ELEMENT_NAME.get(Art.ELEMENT.get(b.eng, ""), "")
 		out.append({"ball": b, "title": Balls.ball_name(b), "sub": sub, "body": Balls.ball_desc(b),
 			"col": P.GOLD if b.get("eng", "") != "" else P.CREAM})
 	return out
@@ -362,6 +362,12 @@ func _row(r: Dictionary) -> void:
 		elif str(r.get("icon", "")) != "":
 			Art.icon(pic, r.icon, pic.size / 2.0, 1))
 	row.add_child(pic)
+	if r.has("ball") and r.ball.get("eng", "") != "":   # an enchanted ball keeps its element moving
+		var tick := Timer.new()
+		tick.wait_time = 1.0 / 20.0
+		tick.autostart = true
+		tick.timeout.connect(pic.queue_redraw)
+		pic.add_child(tick)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL

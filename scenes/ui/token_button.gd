@@ -194,5 +194,5 @@ func _process(delta: float) -> void:
 			_hold = -1.0
 			if long_pressed.is_valid():
 				long_pressed.call()
-	if (rarity in ["rare", "legendary", "mythic"] or wobble) and is_visible_in_tree():
+	if (rarity in ["rare", "legendary", "mythic"] or wobble or Art.is_live_icon(icon_id)) and is_visible_in_tree():
 		queue_redraw()

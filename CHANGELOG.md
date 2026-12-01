@@ -3,6 +3,18 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.0
+- **Elemental enchantments.** Every ball enchantment now belongs to one of eight elements, and an enchanted ball wears its element as a live pixel animation:
+  - **Fire** (On Fire, Fever, Red Lacquer): flickering flames and rising embers.
+  - **Frost** (Chalk Mark, Weighted, Horseshoe): orbiting ice shards, falling snow, a frosted rim.
+  - **Storm** (Engraved Number, Straight Shooter, Jackpot Charm, Split Seam): crackling lightning bolts and flashes.
+  - **Shadow** (Black Lacquer, Hex): dark wisps spiralling in, rising smoke, a blinking violet glint.
+  - **Gold** (Midas, Golden Touch, Gilded Ball, Royal, House Crest): turning golden rays and glitter.
+  - **Nature** (Rabbit's Foot, Kissed for Luck, Lucky Zero, Sevens Charm): leaves and a petal circling the ball.
+  - **Water** (Oiled, Reverb): bubbles rising and a rippling ring.
+  - **Arcane** (Infinity, Veteran, Crowd Favourite): a turning rune ring and stars on a tilted orbit.
+- The animation plays everywhere the ball shows: on the wheel as it spins (with a trail and sparks in the element's colour), in the table's ball row, on the Cage counter, on item cards and in the MENU bag list (which now names the element, e.g. "FROST ENCHANT").
+
 ## 0.2.9
 - **Every item has a detailed picture.** 61 items that were still simple shapes now have full pixel-art sprites in the chip style (outlined and shaded): the remaining chips, every felt upgrade and the House Rules. Patron, Wind-Up and High Rise were redrawn too (Patron was nearly invisible).
 - **New enchantment: On Fire** (rare, $7). Take x2, +0.5 for every hit this ball scores at the table; a miss puts it out until the next table. The ball burns with animated flames wherever it's drawn: in the bag, in the Cage and on the wheel.

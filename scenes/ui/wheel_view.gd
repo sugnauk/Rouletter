@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 		trail.pop_back()
 	_speed = (ball_angle - _prev_angle) / maxf(0.001, delta)
 	_prev_angle = ball_angle
-	if idle_spin or animating or flick > 0.0 or land > 0.0 or not trail.is_empty() or wobble > 0.0 or tilt != 0.0 or spot > 0.0:
+	if idle_spin or animating or flick > 0.0 or land > 0.0 or not trail.is_empty() or wobble > 0.0 or tilt != 0.0 or spot > 0.0 or ball_eng != "":
 		queue_redraw()
 
 
@@ -331,6 +331,13 @@ func _draw_trail() -> void:
 	var custom: String = str(P.trail.get("col", "")) if ball_kind == "ivory" else ""   # a Pawn Shop trail
 	if custom != "":
 		col = Color(custom, 0.8) if custom != "rainbow" else col
+	var el: String = Art.ELEMENT.get(ball_eng, "")
+	if el != "":   # an enchanted ball streaks in its element's colour, shedding sparks of it
+		col = Color(Art.ELEMENT_COL[el], 0.85)
+		for i in range(2, trail.size(), 2):
+			var kk: float = 1.0 - float(i) / trail.size()
+			var jit := Vector2(sin(i * 7.3 + Time.get_ticks_msec() * 0.02), cos(i * 5.1 + Time.get_ticks_msec() * 0.017)) * 2.5
+			draw_rect(Rect2((trail[i] + jit).round(), Vector2(1, 1)), Color(Art.ELEMENT_COL[el].lightened(0.4), kk))
 	for i in range(1, trail.size()):
 		var k: float = 1.0 - float(i) / trail.size()
 		var tp: Vector2 = trail[i]

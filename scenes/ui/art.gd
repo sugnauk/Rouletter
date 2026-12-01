@@ -337,6 +337,11 @@ const DRAWN := [
 ]
 
 
+## An icon that animates (an enchanted ball): whatever shows it keeps redrawing.
+static func is_live_icon(id: String) -> bool:
+	return id.begins_with("eng:") or (id.begins_with("ball:") and id.count(":") >= 2)
+
+
 static func has_picture(id: String) -> bool:
 	return SPRITES.has(id) or id in DRAWN
 
@@ -403,40 +408,173 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 				ci.draw_circle(c, 5 * s, P.CREAM, true, -1.0, false)
 
 
-## Flickering flames licking up around a ball (the On Fire enchantment): tongues of red, orange
-## and yellow that rise and fall at their own pace, with a spark now and then.
-static func _flames(ci: CanvasItem, c: Vector2, r: float, t: float) -> void:
-	r = maxf(r, 4.5)   # a small ball (on the wheel) still gets flames you can see
-	var n := 7
-	for layer in range(3):
-		var col: Color = [Color("#c0392b"), Color("#ff8a3d"), Color("#ffd75a")][layer]
-		var shrink: float = 1.0 - 0.28 * layer
-		for i in range(n):
-			var a: float = PI + PI * (i + 0.5) / n   # across the top half
-			var ph: float = t * (9.0 + i * 1.3) + i * 2.1 + layer
-			var h: float = r * (0.9 + 0.55 * (0.5 + 0.5 * sin(ph)) + (0.35 if i == n / 2 else 0.0)) * shrink
-			var base: Vector2 = c + Vector2(cos(a), sin(a)) * r * 0.75 * shrink
-			var sway: float = sin(ph * 0.7) * r * 0.25
-			var tip: Vector2 = base + Vector2(sway, -h)
-			var w: float = r * 0.42 * shrink
-			ci.draw_colored_polygon(PackedVector2Array([base + Vector2(-w, 0), tip, base + Vector2(w, 0)]), Color(col, 0.9))
-	ci.draw_circle(c, r * 1.15, Color("#ff8a3d", 0.35), true, -1.0, false)
-	var sp: float = fmod(t * 1.7, 1.0)   # a spark drifting up
-	ci.draw_rect(Rect2(c + Vector2(sin(t * 5.0) * r * 0.6, -r * (1.6 + 2.0 * sp)), Vector2(1, 1)), Color("#ffd75a", 1.0 - sp))
+## Every enchantment belongs to an element, and its ball wears that element, animated: on the
+## wheel as it spins, in the bag, on the Cage counter and on its card.
+const ELEMENT := {
+	"on_fire": "fire", "fever": "fire", "red_lacquer": "fire",
+	"chalk": "frost", "weighted": "frost", "horseshoe": "frost",
+	"number": "storm", "straight_shooter": "storm", "jackpot_charm": "storm", "seam": "storm",
+	"black_lacquer": "shadow", "hex": "shadow",
+	"midas": "gold", "golden_touch": "gold", "gilded_ball": "gold", "royal": "gold", "crest": "gold",
+	"rabbit": "nature", "kiss": "nature", "lucky_zero": "nature", "seven": "nature",
+	"oiled": "water", "echo": "water",
+	"infinity": "arcane", "compound": "arcane", "crowd": "arcane",
+}
+const ELEMENT_COL := {"fire": Color("#ff8a3d"), "frost": Color("#9ee7ff"), "storm": Color("#ffe66b"), "shadow": Color("#9b5de5"),
+	"gold": Color("#f2c14e"), "nature": Color("#6fd36f"), "water": Color("#4fb3ff"), "arcane": Color("#d07aff")}
+const ELEMENT_NAME := {"fire": "FIRE", "frost": "FROST", "storm": "STORM", "shadow": "SHADOW", "gold": "GOLD",
+	"nature": "NATURE", "water": "WATER", "arcane": "ARCANE"}
+
+
+## A pixel (u x u), snapped to the grid so the effects stay crisp.
+static func _px(ci: CanvasItem, p: Vector2, u: float, col: Color, w: float = 1.0, h: float = 1.0) -> void:
+	ci.draw_rect(Rect2((p / u).floor() * u, Vector2(w, h) * u), col)
+
+
+## A cheap repeatable "random" in 0..1 from two numbers.
+static func _hash(a: float, b: float) -> float:
+	return fposmod(sin(a * 12.9898 + b * 78.233) * 43758.5453, 1.0)
+
+
+## One element's animation around a ball: `front` false draws what sits behind the ball, true
+## what crosses in front of it. Pixel sizes grow with the ball, so a small wheel ball still reads.
+static func _element(ci: CanvasItem, c: Vector2, r: float, el: String, t: float, front: bool) -> void:
+	var u: float = maxf(1.0, round(r / 6.0))
+	var R: float = maxf(r, 3.5)
+	match el:
+		"fire":
+			if not front:
+				ci.draw_circle(c, R * 1.25, Color("#ff5a1f", 0.22 + 0.08 * sin(t * 7.0)), true, -1.0, false)
+				var n := 7
+				for layer in range(3):
+					var col: Color = [Color("#c0392b"), Color("#ff8a3d"), Color("#ffd75a")][layer]
+					var shrink: float = 1.0 - 0.28 * layer
+					for i in range(n):
+						var a: float = PI + PI * (i + 0.5) / n
+						var ph: float = t * (9.0 + i * 1.3) + i * 2.1 + layer
+						var h: float = R * (0.9 + 0.55 * (0.5 + 0.5 * sin(ph)) + (0.35 if i == n / 2 else 0.0)) * shrink
+						var bp: Vector2 = c + Vector2(cos(a), sin(a)) * R * 0.75 * shrink
+						var tip: Vector2 = bp + Vector2(sin(ph * 0.7) * R * 0.25, -h)
+						var w: float = R * 0.42 * shrink
+						ci.draw_colored_polygon(PackedVector2Array([bp + Vector2(-w, 0), tip, bp + Vector2(w, 0)]), Color(col, 0.92))
+			else:
+				for i in range(4):   # embers drifting up
+					var f: float = fposmod(t * (0.9 + 0.2 * i) + i * 0.27, 1.0)
+					var x: float = sin(t * 3.0 + i * 1.9) * R * 0.7
+					_px(ci, c + Vector2(x, -R * (0.6 + 2.0 * f)), u, Color("#ffd75a" if i % 2 == 0 else "#ff8a3d", 1.0 - f))
+		"frost":
+			if not front:
+				ci.draw_circle(c, R * 1.35, Color("#9ee7ff", 0.16 + 0.06 * sin(t * 2.0)), true, -1.0, false)
+				for i in range(6):   # ice shards orbiting slowly
+					var a: float = TAU * i / 6.0 + t * 0.6
+					var p: Vector2 = c + Vector2(cos(a), sin(a)) * R * 1.45
+					var col := Color("#e8fbff") if i % 2 == 0 else Color("#7fd4f5")
+					_px(ci, p - Vector2(0, u), u, col, 1, 3)
+					_px(ci, p - Vector2(u, 0), u, col, 3, 1)
+			else:
+				ci.draw_arc(c, r - 0.5, PI * 1.05, PI * 1.6, 8, Color("#e8fbff", 0.9), 1.0, false)   # a frosted rim
+				for i in range(5):   # snow falling past
+					var f: float = fposmod(t * 0.45 + i * 0.21, 1.0)
+					var x: float = (_hash(i, 3.0) - 0.5) * R * 2.6 + sin(t * 2.0 + i) * u
+					_px(ci, c + Vector2(x, -R * 1.6 + f * R * 3.2), u, Color("#ffffff", 0.9 * sin(f * PI)))
+				var tw: float = 0.5 + 0.5 * sin(t * 6.0)   # a twinkle
+				_px(ci, c + Vector2(R * 0.3, -R * 0.2), u, Color("#ffffff", tw))
+		"storm":
+			if not front:
+				var pulse: float = 0.5 + 0.5 * sin(t * 11.0)
+				ci.draw_circle(c, R * 1.3, Color("#5b7cff", 0.16 + 0.12 * pulse), true, -1.0, false)
+			else:
+				var k: float = floor(t * 9.0)   # a new bolt every few frames
+				for b in range(2):
+					if _hash(k, b) < 0.45:
+						continue
+					var a: float = _hash(k, b + 7.0) * TAU
+					var p: Vector2 = c + Vector2(cos(a), sin(a)) * R * 0.9
+					var d: Vector2 = Vector2(cos(a), sin(a))
+					var col := Color("#fff7b0") if b == 0 else Color("#9fd8ff")
+					for seg in range(4):   # a zigzag running outward
+						var side := Vector2(-d.y, d.x) * (u if seg % 2 == 0 else -u)
+						var q: Vector2 = p + d * u * 2.0 + side
+						ci.draw_line(p, q, col, u, false)
+						p = q
+				if _hash(k, 9.0) > 0.8:   # now and then the whole ball flashes
+					ci.draw_circle(c, r, Color(1, 1, 0.8, 0.35), true, -1.0, false)
+		"shadow":
+			if not front:
+				ci.draw_circle(c, R * 1.4, Color("#1a0626", 0.45), true, -1.0, false)
+				for i in range(8):   # wisps spiralling in
+					var f: float = fposmod(t * 0.5 + i / 8.0, 1.0)
+					var a: float = TAU * i / 8.0 + f * 2.5
+					var d: float = R * (2.0 - 1.1 * f)
+					_px(ci, c + Vector2(cos(a), sin(a)) * d, u, Color("#9b5de5", 0.9 * sin(f * PI)), 2, 1)
+			else:
+				for i in range(3):   # dark smoke rising off the top
+					var f: float = fposmod(t * 0.6 + i * 0.33, 1.0)
+					_px(ci, c + Vector2(sin(t * 2.0 + i * 2.0) * R * 0.5, -R * (0.8 + 1.4 * f)), u, Color("#3b1650", 0.85 * (1.0 - f)), 2, 2)
+				var eye: float = 1.0 if fmod(t, 3.0) < 2.85 else 0.0   # a violet glint that blinks
+				_px(ci, c + Vector2(R * 0.15, 0), u, Color("#e0a0ff", eye))
+		"gold":
+			if not front:
+				for i in range(8):   # slowly turning rays
+					var a: float = TAU * i / 8.0 + t * 0.5
+					var tip: Vector2 = c + Vector2(cos(a), sin(a)) * R * (1.9 + 0.2 * sin(t * 3.0 + i))
+					var sd: Vector2 = Vector2(-sin(a), cos(a)) * R * 0.28
+					ci.draw_colored_polygon(PackedVector2Array([c + sd, tip, c - sd]), Color("#f2c14e", 0.35))
+				ci.draw_circle(c, R * 1.2, Color("#ffd75a", 0.25), true, -1.0, false)
+			else:
+				for i in range(3):   # glitter
+					var k: float = floor(t * 3.0 + i * 0.37)
+					var a: float = _hash(k, i) * TAU
+					var p: Vector2 = c + Vector2(cos(a), sin(a)) * R * (0.9 + 0.7 * _hash(k, i + 5.0))
+					var tw: float = sin(fposmod(t * 3.0 + i * 0.37, 1.0) * PI)
+					_px(ci, p, u, Color("#fff2b0", tw))
+					_px(ci, p + Vector2(-u, 0), u, Color("#f2c14e", tw * 0.7), 3, 1)
+					_px(ci, p + Vector2(0, -u), u, Color("#f2c14e", tw * 0.7), 1, 3)
+		"nature":
+			if not front:
+				ci.draw_circle(c, R * 1.3, Color("#6fd36f", 0.15 + 0.05 * sin(t * 2.0)), true, -1.0, false)
+			for i in range(4):   # leaves and a petal circling, passing in front and behind
+				var a: float = TAU * i / 4.0 + t * 1.3
+				var p: Vector2 = c + Vector2(cos(a) * R * 1.5, sin(a) * R * 0.6 - R * 0.2)
+				if (sin(a) > 0.0) != front:
+					continue
+				var col := Color("#ff9ec4") if i == 0 else (Color("#6fd36f") if i % 2 == 1 else Color("#3fae5a"))
+				_px(ci, p, u, col, 2, 1)
+				_px(ci, p + Vector2(u, -u), u, col.darkened(0.2))
+		"water":
+			if not front:
+				var w: float = 0.5 + 0.5 * sin(t * 4.0)
+				ci.draw_arc(c, R * (1.3 + 0.15 * w), 0, TAU, 20, Color("#4fb3ff", 0.5), u, false)
+				ci.draw_circle(c, R * 1.2, Color("#1f6fb3", 0.22), true, -1.0, false)
+			else:
+				for i in range(4):   # bubbles rising and wobbling
+					var f: float = fposmod(t * 0.7 + i * 0.25, 1.0)
+					var p: Vector2 = c + Vector2(sin(t * 4.0 + i * 1.7) * R * 0.4 + (i - 1.5) * R * 0.4, R * 0.6 - f * R * 2.4)
+					var br: float = u * (1.0 + (i % 2))
+					ci.draw_arc(p, br, 0, TAU, 8, Color("#bfe8ff", 0.9 * (1.0 - f)), 1.0, false)
+		"arcane":
+			if not front:
+				ci.draw_circle(c, R * 1.3, Color("#7a2fd0", 0.2 + 0.08 * sin(t * 3.0)), true, -1.0, false)
+				for i in range(10):   # a rune ring turning
+					var a: float = TAU * i / 10.0 - t * 0.8
+					_px(ci, c + Vector2(cos(a), sin(a)) * R * 1.6, u, Color("#d07aff", 0.75), 1 + i % 2, 1)
+			for i in range(3):   # stars on a tilted orbit, in front on the near side
+				var a: float = TAU * i / 3.0 + t * 2.0
+				if (sin(a) > 0.0) != front:
+					continue
+				var p: Vector2 = c + Vector2(cos(a) * R * 1.55, sin(a) * R * 0.55)
+				_px(ci, p, u, Color("#ffffff"))
+				_px(ci, p + Vector2(-u, 0), u, Color("#f0c8ff", 0.8), 3, 1)
+				_px(ci, p + Vector2(0, -u), u, Color("#f0c8ff", 0.8), 1, 3)
 
 
 ## A ball from the bag, in its own look, radius `r` at `c`. `eng` marks its engraving.
 ## `t` animates the shimmer (seconds). Plain Ivory is cream with a soft shine.
 static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String = "", t: float = 0.0) -> void:
-	if eng != "":   # enchanted: a halo in the enchant's rarity colour, breathing
-		var er: String = preload("res://core/content.gd").ENCHANTS.get(eng, {}).get("rarity", "common")
-		var hc: Color = {"common": P.VIOLET, "rare": P.CYAN, "legendary": P.GOLD}.get(er, P.VIOLET)
-		var tt: float = Time.get_ticks_msec() / 1000.0 if t == 0.0 else t
-		var br: float = 0.5 + 0.5 * sin(tt * 3.0 + c.x * 0.1)
-		ci.draw_circle(c, r + 2.5 + br, Color(hc, 0.18 + 0.12 * br), true, -1.0, false)
-		ci.draw_circle(c, r + 1.2, Color(hc, 0.35), true, -1.0, false)
-	if eng == "on_fire":
-		_flames(ci, c, r, Time.get_ticks_msec() / 1000.0 if t == 0.0 else t)
+	var el: String = ELEMENT.get(eng, "")
+	var tt: float = (Time.get_ticks_msec() / 1000.0 if t == 0.0 else t) + c.x * 0.013   # balls side by side don't move in step
+	if el != "":   # enchanted: its element, alive behind the ball
+		_element(ci, c, r, el, tt, false)
 	var base := Color("#f4ead5")
 	var rim := Color("#9a8f80")
 	match kind:
@@ -549,8 +687,10 @@ static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String
 				ci.draw_rect(Rect2(c + Vector2(-r + 1, -1), Vector2(r * 2 - 2, 2)), Color("#3a7ad8"))
 		# The shine, top left.
 		ci.draw_circle(c - Vector2(r * 0.35, r * 0.35), maxf(0.8, r * 0.28), Color(1, 1, 1, 0.75 if kind != "ghost" else 0.4), true, -1.0, false)
-	if eng != "":   # an engraving: a little gold band, and on big balls its own mark
-		ci.draw_arc(c, r + 0.5, PI * 0.15, PI * 0.85, 8, P.GOLD, 1.0)
+	if el != "":   # ...and in front of it
+		_element(ci, c, r, el, tt, true)
+	if eng != "":   # an engraving: a little band in its element's colour, and on big balls its own mark
+		ci.draw_arc(c, r + 0.5, PI * 0.15, PI * 0.85, 8, ELEMENT_COL.get(el, P.GOLD), 1.0)
 		if r >= 7.0:
 			_eng_mark(ci, c, r, eng)
 		else:

@@ -3622,6 +3622,9 @@ func test_enchants() -> void:
 	var jc2 = ball_run("ivory", "jackpot_charm")
 	jc2.place_bet("S5", 1)
 	check(jc2.spin(5).take == 350.0, "Jackpot Charm: x10 when your straight bet hits")
+	var Art := preload("res://scenes/ui/art.gd")
+	for k in Content.ENCHANTS:
+		check(Art.ELEMENT.has(k) and Art.ELEMENT_COL.has(Art.ELEMENT[k]), "enchant %s has an animated element" % k)
 	# On Fire: x2, +0.5 per hit at this table; a miss puts it out.
 	var of = ball_run("ivory", "on_fire")
 	of.place_bet("RED", 2)

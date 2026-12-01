@@ -192,7 +192,7 @@ static func rarity_of_data(d: Dictionary) -> String:
 
 
 func _process(_delta: float) -> void:
-	if visible and rarity_of_data(data) in ["legendary", "mythic"]:
+	if visible and (rarity_of_data(data) in ["legendary", "mythic"] or Art.is_live_icon(str(data.get("icon", "")))):
 		queue_redraw()
 
 
