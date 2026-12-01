@@ -743,6 +743,9 @@ func _process(delta: float) -> void:
 		[81.8, func():
 			_close_dialogue()
 			shot("56_chip_gallery")
+			main.screens.table.felt_view.shine_t = main.screens.table.felt_view.SHINE_SWEEP * 0.42],   # mid-sweep
+		[81.86, func():
+			shot("56b_felt_shine")
 			main.screens.table._on_hover("S5")],
 		[82, func(): shot("57_stacked_square")],
 		[82.3, func(): get_tree().quit()],

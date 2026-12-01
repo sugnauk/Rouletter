@@ -58,6 +58,14 @@ var ring_keys: Dictionary = {}
 var pinned: Dictionary = {}      ## pinned bet keys (a small pin on their chips)   ## bet keys that could clear the table on a hit (gold ring on their chips)
 var marks := false               ## colour-blind aid: a diamond on every red square
 var fit := Vector2.ZERO          ## the box the felt grows to fill (screen axes); ZERO = base size
+## The shine: every SHINE_EVERY seconds a soft band of light sweeps across the cloth from the top
+## left to the bottom right, and rare and legendary chips glint as it passes over them.
+const SHINE_EVERY := 7.0
+const SHINE_SWEEP := 1.5
+const SHINE_W := 30.0
+var shine := true                ## off: no sweep (main turns it off with Room motion OFF)
+var shine_t := randf() * SHINE_EVERY
+var _shine_s := -INF             ## where the band's centre line is this frame (x + y, felt pixels); -INF when idle
 
 
 const ZONE := 8.0               ## width of the clickable strip on a felt line (mouse)
@@ -361,6 +369,18 @@ func _process(delta: float) -> void:
 			_slow_tick = not _slow_tick
 			if _slow_tick:
 				queue_redraw()
+	shine_t += delta
+	if shine_t >= SHINE_EVERY:
+		shine_t -= SHINE_EVERY
+	var sweeping: bool = shine and shine_t < SHINE_SWEEP and is_visible_in_tree()
+	if sweeping:
+		var k: float = shine_t / SHINE_SWEEP
+		k = k * k * (3.0 - 2.0 * k)   # eases in and out, like light catching the cloth
+		_shine_s = lerpf(-SHINE_W, size.x + size.y + SHINE_W, k)
+		queue_redraw()
+	elif _shine_s != -INF:
+		_shine_s = -INF
+		queue_redraw()
 	if press_key != "":
 		press_t += delta
 		if press_t >= HOLD_TIME:
@@ -539,6 +559,7 @@ func _draw_felt() -> void:
 		var tx: float = floor(r.get_center().x - tw / 2.0)
 		if not Board.is_straight(k) and _is_strip(r) and not _chips_at(k).is_empty():
 			tx = r.position.x + 3.0  # make room for the chips on the right of a strip
+		_shine_cell(k, r)
 		draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
 		_draw_chips(k, r, font)
 		if twins.has(k):
@@ -719,6 +740,12 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 		if e.kind != "bet" and Content.rarity_of(e.kind) == "legendary":
 			var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
 			draw_arc(p, rad + 1.5, 0, TAU, 16, Color(P.GOLD, 0.35 + 0.45 * g), 1.0, false)
+		if _shine_s != -INF and e.kind != "bet" and e.kind != "more":
+			var rar := Content.rarity_of(e.kind)
+			if rar == "rare" or rar == "legendary":
+				var near_k: float = clampf(1.0 - absf(p.x + p.y - _shine_s) / (SHINE_W * 0.9), 0.0, 1.0)
+				if near_k > 0.0:
+					_glint(p, rad, near_k, rar == "legendary")
 	# Second pass, so no chip covers another's number.
 	for i in range(n):
 		var e: Dictionary = entries[i]
@@ -734,6 +761,50 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			var dark: bool = Color(e.col).get_luminance() > 0.45
 			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x
 			draw_string(font, p + Vector2(-floor(tw / 2.0), 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.BLACK if dark else P.CREAM)
+
+
+## The sweeping shine on one square: three soft diagonal layers (wide and faint to narrow and
+## bright), drawn as 2px rows clipped to the square (and kept out of its rounded corners).
+func _shine_cell(k: String, r: Rect2) -> void:
+	if _shine_s == -INF:
+		return
+	var lo: float = r.position.x + r.position.y
+	var hi: float = r.end.x + r.end.y
+	if _shine_s + SHINE_W < lo or _shine_s - SHINE_W > hi:
+		return
+	var rc: Vector4 = round_corners.get(k, Vector4.ZERO)   # tl, tr, br, bl
+	for layer in [[SHINE_W, 0.06], [SHINE_W * 0.45, 0.08], [4.0, 0.12]]:
+		var half: float = layer[0] / 2.0
+		var col := Color(1.0, 0.94, 0.78, layer[1])
+		var y: float = r.position.y
+		while y < r.end.y:
+			var left: float = r.position.x
+			var right: float = r.end.x
+			if y < r.position.y + rc.x: left += rc.x
+			if y < r.position.y + rc.y: right -= rc.y
+			if y + 2.0 > r.end.y - rc.z: right -= rc.z
+			if y + 2.0 > r.end.y - rc.w: left += rc.w
+			var x0: float = maxf(left, _shine_s - half - y)
+			var x1: float = minf(right, _shine_s + half - y)
+			if x1 > x0:
+				draw_rect(Rect2(x0, y, x1 - x0, minf(2.0, r.end.y - y)), col)
+			y += 2.0
+		
+
+## A rare or legendary chip catching the shine: a four-point sparkle on its upper left and a bright
+## rim, strongest as the band's centre crosses it (`k` 0..1). Legendary chips glint gold and bigger.
+func _glint(p: Vector2, rad: float, k: float, legendary: bool) -> void:
+	var col: Color = Color(1, 1, 1).lerp(P.GOLD, 0.35 if not legendary else 0.6)
+	draw_arc(p, rad + 0.5, 0, TAU, 18, Color(col, 0.55 * k), 1.0, false)
+	var c: Vector2 = (p + Vector2(-rad * 0.35, -rad * 0.45)).floor()
+	var arm: float = round((2.0 + (5.0 if legendary else 3.5) * k))
+	draw_rect(Rect2(c.x - arm, c.y, arm * 2.0 + 1.0, 1), Color(1, 1, 1, 0.9 * k))
+	draw_rect(Rect2(c.x, c.y - arm, 1, arm * 2.0 + 1.0), Color(1, 1, 1, 0.9 * k))
+	draw_rect(Rect2(c.x - 1, c.y - 1, 3, 3), Color(col, k))
+	if legendary and k > 0.5:   # a second, smaller twinkle on the far side
+		var c2: Vector2 = (p + Vector2(rad * 0.45, rad * 0.2)).floor()
+		draw_rect(Rect2(c2.x - 2, c2.y, 5, 1), Color(1, 1, 1, (k - 0.5) * 1.6))
+		draw_rect(Rect2(c2.x, c2.y - 2, 1, 5), Color(1, 1, 1, (k - 0.5) * 1.6))
 
 
 func _coin(p: Vector2, rad: float, col: Color, frozen: bool) -> void:

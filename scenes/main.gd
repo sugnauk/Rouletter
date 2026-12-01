@@ -985,6 +985,9 @@ func _apply_motion() -> void:
 		backdrop.level = lvl
 	if home_scene != null:
 		home_scene.level = 0.0 if m == 2 else (0.5 if m == 1 else 1.0)
+	for sn in ["table", "shop"]:   # the felt's sweeping shine holds still with the room
+		if screens.has(sn) and screens[sn].get("felt_view") != null:
+			screens[sn].felt_view.shine = m != 2
 
 
 ## Put the equipped table styles (Pawn Shop) on every felt and wheel.

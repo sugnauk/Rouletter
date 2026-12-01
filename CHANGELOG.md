@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.5
+- **The felt catches the light.** Every few seconds a soft band of light sweeps across the felt from the top left to the bottom right. Rare and legendary chips glint as it passes over them: a little four-point sparkle and a bright rim. Legendary chips glint gold, bigger, with a second twinkle. Options > Room motion OFF holds it still.
+
 ## 0.2.4
 - **A cosier look everywhere, not just the home screen.** The UI moves from green to the warm tones of the home screen. The felt and the wheel's zero stay green; everything around them is warm.
   - Panels and cards (Options, the pause menu, Rosa's dialogue, run info, the night cards, the Pawn Shop goals, the side-job strip) are now dark mahogany leather with brass trim.
