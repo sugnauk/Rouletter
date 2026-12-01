@@ -270,6 +270,8 @@ const ENCHANTS := {
 		"desc": "Every multiplier on its throw counts x1.5 more."},
 	"infinity": {"name": "Infinity", "rarity": "legendary", "price": 10,
 		"desc": "Take x1.15 for every win it's scored this run. Forever."},
+	"on_fire": {"name": "On Fire", "rarity": "rare", "price": 7,
+		"desc": "Take x2, +0.5 per hit at this table. A miss puts it out."},
 	"jackpot_charm": {"name": "Jackpot Charm", "rarity": "legendary", "price": 10,
 		"desc": "Take x3; x10 if your straight-up bet hits."},
 }
@@ -278,6 +280,8 @@ const ENCHANT_CHANCE := 0.25          ## a Ballmaker ball's chance to arrive enc
 const ENCHANT_CHANCE_STEP := 0.03     ## ...rising this much a night...
 const ENCHANT_CHANCE_MAX := 0.45      ## ...up to this
 const GOLDEN_TOUCH := 3.0
+const FIRE_MULT := 2.0      ## On Fire: a lit ball's Take x2...
+const FIRE_STEP := 0.5      ## ...+0.5 for each throw it has scored at this table
 const LUCKY_ZERO_TAKE := 20.0
 const LUCKY_ZERO_CASH := 5
 const MIDAS_CASH := 2

@@ -962,6 +962,11 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 		"echo":
 			em = Content.ECHO_MULT
 			ewhy = "Reverb"
+		"on_fire":
+			if not ball.get("doused", false):
+				var heat: int = int(ball.get("heat", 0))
+				em = Content.FIRE_MULT + Content.FIRE_STEP * heat
+				ewhy = "On Fire" + (" (%d hot)" % heat if heat > 0 else "")
 		"crowd":
 			var near := 0
 			if pocket > 0:

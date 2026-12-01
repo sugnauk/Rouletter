@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.9
+- **Every item has a detailed picture.** 61 items that were still simple shapes now have full pixel-art sprites in the chip style (outlined and shaded): the remaining chips, every felt upgrade and the House Rules. Patron, Wind-Up and High Rise were redrawn too (Patron was nearly invisible).
+- **New enchantment: On Fire** (rare, $7). Take x2, +0.5 for every hit this ball scores at the table; a miss puts it out until the next table. The ball burns with animated flames wherever it's drawn: in the bag, in the Cage and on the wheel.
+
 ## 0.2.8
 - **Balance pass from simulation.** The aim: a good player wins about 1 run in 4, and every night has some risk.
   - **Payments retuned night by night.** Nights 2–5 ask for a bit more (no more free early nights); night 7 asks for less, so the jump upstairs isn't a wall. A smart test bot now wins about 28% of runs, up from 7% in 0.2.7.

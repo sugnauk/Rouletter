@@ -49,6 +49,67 @@ static func denom_color(v: int) -> Color:
 ## Pixel sprites for items that used to be lettered tiles: 12 rows of 12 characters.
 ## Colours: see SPRITE_COLOURS ('.' is transparent).
 const SPRITES := {
+	"perm": ["...kkkkkk...", ".kkwyyyywkk.", ".kyyyyyyyyk.", "kwyyOOOOyywk", "kyyOOYYOOyyk", "kyyOYYYYOyyk", "kyyOYYYYOyyk", "kyyOOYYOOyyk", "kwyyOOOOyywk", ".kgyyyyyygk.", ".kkwggggwkk.", "...kkkkkk..."],
+	"magnet": [".c........c.", ".kkkk..kkkk.", ".kwwk..kwwk.", ".kwwk..kwwk.", ".krrk..krrk.", ".krrk..krrk.", ".krrk..krrk.", ".krrkkkkrrk.", ".krrrrrrrrk.", ".kRrrrrrrRk.", "..kRRRRRRk..", "...kkkkkk..."],
+	"compounding": [".....kk.....", "....kGGk....", "...kGGGGk...", "..kGGGGGGk..", ".kkkGGGGkkk.", "...kGffGk...", "...kGffGk...", "..kkkkkkkk..", ".kyyyyyyyyk.", ".kggggggggk.", ".kyyyyyyyyk.", ".kkkkkkkkkk."],
+	"croupier": ["..........kk", ".........kbk", "........kbk.", ".......kbk..", "......kbk...", ".....kbk....", ".kkkkbbkkkk.", ".kDDDDDDDDk.", ".kkkkkkkkkk.", "............", ".rrr.www.yyy", ".RRR.ddd.ggg"],
+	"wildcard_zero": ["y..kkkkkk..y", ".kkGGGGGGkk.", ".kGGkkkkGGk.", "kGGkwwwwkGGk", "kGkwwkkwwkGk", "kGkwk..kwkGk", "kGkwk..kwkGk", "kGkwwkkwwkGk", "kGGkwwwwkGGk", ".kGGkkkkGGk.", ".kkGGGGGGkk.", "y..kkkkkk..y"],
+	"mint": ["...kkkkkk...", ".kkyyyyyykk.", ".kyyyyOyyyk.", "kyyyyOOOyygk", "kyyyOyOyyygk", "kyyyyOOOyygk", "kyyyyyOyOygk", "kyyyyOOOyygk", "kyyyyyOyyygk", ".kgyyyyyygk.", ".kkggggggkk.", "...kkkkkk..."],
+	"respin": ["...kkkkk.k..", "..kcccccvkck", ".kcCkkkkccck", "kcCk...kccck", "kcCk....kkk.", "kcCk........", "kcCk.....kk.", "kcCk....kcCk", ".kcCk..kcCk.", ".kccCkkCcck.", "..kkccccck..", "....kkkkk..."],
+	"ledger": [".kkkkkkkkk..", ".kObbbbbbbk.", ".kObwwwwwwk.", ".kObwDDDDwk.", ".kObwwwwwwk.", ".kObwDDDwwk.", ".kObwwwwwwk.", ".kObwDDDDwk.", ".kObwwwwwwk.", ".kObwwwyywk.", ".kObbbbbbbk.", ".kkkkkkkkkk."],
+	"collector": ["............", "..kkkkkkkk..", ".kyyyyyyyyk.", ".kggggggggk.", "..kkkkkkkk..", ".kwwwwwwwwk.", ".kddddddddk.", "..kkkkkkkk..", ".krrrrrrrrk.", ".kRRRRRRRRk.", "..kkkkkkkk..", ".....y.y.y.."],
+	"bridge": ["............", "............", "....kkkk....", "..kkyyyykk..", ".kyyggggyyk.", "kygk....kgyk", "kwwk....kwwk", "kwwk....kwwk", "kwwk....kwwk", "kwwk.cc.kwwk", "kddkcccckddk", "kkkkkkkkkkkk"],
+	"mirror": ["...kkkkkk...", "..kggggggk..", ".kglllllcgk.", ".kglWlllcgk.", ".kgllWllcgk.", ".kglllWlcgk.", ".kgllllWcgk.", ".kglllllcgk.", "..kggggggk..", "....kggk....", "...kggggk...", "..kkkkkkkk.."],
+	"porch_light": [".....kk.....", "....kOOk....", "...kOOOOk...", "..kkkkkkkk..", "..kYYyyYYk..", ".YkYyyyyYkY.", "..kYyyyyYk..", "..kYYyyYYk..", "..kkkkkkkk..", "...kOOOOk...", "....kbbk....", "....kbbk...."],
+	"black_cat": [".k.......k..", "kkk.....kkk.", "knnk...knnk.", "knnnkkknnnk.", "knynnnnnynk.", "knynnnnnynk.", "knnnnpnnnnk.", ".knnnnnnnk..", "..knnnnnk..k", ".knnnnnnnkkn", ".knnnnnnnnnk", "..kkkkkkkkk."],
+	"penny": ["...kkkkkk...", ".kkooooookk.", ".koooOoooook", "kooooOOooobk", "koooOooOoobk", "koooOooooobk", "koooOooOoobk", "kooooOOooobk", "koooooOooobk", ".kbooooooobk", ".kkbbbbbbkk.", "...kkkkkk..."],
+	"snowball": ["............", "....kkkk....", "..kkWWWWkk..", ".kWWWWWWllk.", ".kWWWWWlllk.", "kWWWWWWlllck", "kWWWWWlllcck", "kWWWllllccck", ".klllllccck.", ".kcllccccck.", "..kkccccck..", "....kkkk...."],
+	"street_light": ["....kkkkk...", "...kDDDDDk..", "..kkkkkkkkk.", "...kYYYYk...", "..YYyyyyYY..", ".YY.kDk..YY.", "....kDk.....", "....kDk.....", "....kDk.....", "....kDk.....", "...kDDDk....", "..kkkkkkk..."],
+	"red_herring": ["............", "............", "...kkkkkk..k", "..krrrrrrkkr", ".krwkrrrrrrk", ".krkkrrrrrrk", ".krrrrrrRkrk", "..krRrRrrkkr", "...kkkkkk..k", "............", "............", "............"],
+	"jar": ["..kkkkkkkk..", "..kOOOOOOk..", "...kkkkkk...", "..kcccccck..", ".kcWcccccck.", ".kcWcyyycck.", ".kcWyyyyyck.", ".kcyyYyyyck.", ".kcyyyyyyck.", ".kcygyygyck.", ".kCCCCCCCCk.", "..kkkkkkkk.."],
+	"hedge": ["..kkk.kkk...", ".kGGGkGGGk..", "kGGfGGGfGGk.", "kGfGGfGGfGkk", "kGGGfGGGGfGk", "kGfGGGfGfGGk", "kfGGfGGGGGfk", ".kGfGGGfGfk.", ".kkkkkkkkkk.", ".kbbObbObbk.", ".kOOOOOOOOk.", ".kkkkkkkkkk."],
+	"wheel_spoke": ["...kkkkkk...", "..kwrkknwk..", ".kn.kwwk.rk.", "krk..kk..knk", "kwkk.kk.kkwk", "kkwwkyykwwkk", "kkwwkyykwwkk", "kwkk.kk.kkwk", "knk..kk..krk", ".kr.kwwk.nk.", "..kwnkkrwk..", "...kkkkkk..."],
+	"echo": ["............", "..kkk..kkk..", ".kc..k..c.k.", "kc..kc...c.k", "kc.kc.ck.c.k", "kc.kcyyc.c.k", "kc.kcyyc.c.k", "kc.kc.ck.c.k", "kc..kc...c.k", ".kc..k..c.k.", "..kkk..kkk..", "............"],
+	"ace": ["kkkkkkkkkk..", "kWnWWWWWWk..", "kWWWWWWWWk..", "kWWWWnWWWk..", "kWWWnnnWWk..", "kWWnnnnnWk..", "kWnnnnnnnk..", "kWnnnnnnnk..", "kWWWWnWWWk..", "kWWWnnnWWk..", "kWWWWWWnWk..", "kkkkkkkkkk.."],
+	"tip_jar": ["....kkkk....", "...kwwwwk...", "..kkkkkkkk..", "..kOOOOOOk..", ".kcccccccck.", ".kcWcccccck.", ".kcWccyycck.", ".kcWcyyyyck.", ".kcyyyYyyck.", ".kcygyyygck.", ".kCCCCCCCCk.", "..kkkkkkkk.."],
+	"green_thumb": ["......kk....", ".....kGGk...", "..kk.kGfGk..", ".kGGkkGGfk..", ".kGfGGkGk...", "..kGGfkk....", "...kkkbk....", "..kkkkbkkk..", ".kooooooook.", "..kooooook..", "..kobbbbok..", "...kkkkkk..."],
+	"signpost": [".....kk.....", ".kkkkkkkkk..", ".kyyyyyyyyk.", ".kyOOOOyyyyk", ".kyyyyyyyyk.", ".kkkkkkkkk..", ".....kbk....", "..kkkkkkkkk.", ".kggggggggk.", "kggOOOOgggk.", ".kggggggggk.", "..kkkbkkkk.."],
+	"sentinel": ["....kkkk....", "...kllllk...", "..klDlDllk..", "..kllllllk..", "..kkkkkkkk..", ".kGGGGGGGGk.", "kGGkkGGkkGGk", "kGkwwkkwwkGk", "kGkwkGGkwkGk", "kGGkwwwwkGGk", ".kGGkkkkGGk.", "..kkkkkkkk.."],
+	"crown": ["............", "k....k....k.", "kk..kyk..kk.", "kyk.kyk.kyk.", "kyykyyykyyk.", "kyyyyyyyyyk.", "kyyryyBYyyk.", "kyyyyyyyyyk.", "kggggggggk..", "kwkwkwkwkwk.", "kwkwkwkwkwk.", "kkkkkkkkkkk."],
+	"kingmaker": ["............", ".y...y...y..", "kyk.kyk.kyk.", "kyykyyykyyk.", "kyyyyyyyyyk.", "kyyYyyyYyyk.", "kyrYyBYyryk.", "kyyyyyyyyyk.", "kgggggggggk.", "kyYyYyYyYyk.", "kgggggggggk.", "kkkkkkkkkkk."],
+	"gilded": ["kkkkkkkkkkkk", "kyyyyyyyyyyk", "kyGGGGGGGGyk", "kyGGkkkkGGyk", "kyGGkYYkGGyk", "kyGGGkYkGGyk", "kyGGGkYkGGyk", "kyGGGkYkGGyk", "kyGGkYYYkGyk", "kyGGGGGGGGyk", "kgggggggggk.", "kkkkkkkkkkk."],
+	"hot": [".....k......", "....kok.....", "...koork..k.", "..korrok.kok", "..korrrokork", ".korryrrorrk", ".korryyrrrok", "korryYYyrrok", "koryYWWYyrok", "korryYYyyrok", ".korryyyrok.", "..kkkkkkkk.."],
+	"link": ["............", "............", ".kkkk..kkkk.", "kccCCk.kccCk", "kck.kkkkk.ck", "kck.kcckk.ck", "kck.kcck.kck", "kck.kkkk.kck", "kcCCk..kCCck", ".kkkk..kkkk.", "............", "............"],
+	"double_felt": ["kkkkkkk.....", "kGGGGGk.....", "kGfffGk.....", "kGfffGkkkkkk", "kGfffGkGGGGk", "kGGGGGkGfffk", "kkkkkkkGfffk", ".....kGfffGk", ".....kGGyGGk", ".....kGGGGGk", ".....kkkkkkk", "............"],
+	"pinned": ["....kkkk....", "...kvvvvk...", "..kvWvvvVk..", "..kvvvvvVk..", "..kVvvvVVk..", "...kVVVVk...", "....kkkk....", ".....kk.....", ".....kd.....", ".....kd.....", "......d.....", "......d....."],
+	"diamond": ["............", "...kkkkkk...", "..kWlcclck..", ".kWllcclcck.", "kkkkkkkkkkkk", ".kcWlcclcck.", "..kcWlclck..", "...kclcck...", "....kcck....", ".....kk.....", "............", "............"],
+	"magnetized": ["kkkkkkkkkkkk", "kGGGGGGGGGGk", "kGkkkGGkkkGk", "kGkwkGGkwkGk", "kGkrkGGkrkGk", "kGkrkkkkrkGk", "kGkrrrrrrkGk", "kGGkkkkkkGGk", "kGcGGGGGGcGk", "kGGcGGGGcGGk", "kGGGGGGGGGGk", "kkkkkkkkkkkk"],
+	"twin_square": ["kkkkk..kkkkk", "kGGGk..kGGGk", "kGyGk..kGyGk", "kGGGk..kGGGk", "kkkkk..kkkkk", "..c......c..", "...c....c...", "....c..c....", ".....cc.....", "....c..c....", "...c....c...", "..c......c.."],
+	"spoke": ["kkkkkkkkkkkk", "kGGGGGGGGGGk", "kGGkkkkkkGGk", "kGkwwkkwwkGk", "kGkwkyykwkGk", "kGkkyyyykkGk", "kGkkyyyykkGk", "kGkwkyykwkGk", "kGkwwkkwwkGk", "kGGkkkkkkGGk", "kGGGGGGGGGGk", "kkkkkkkkkkkk"],
+	"gold_trim": ["kkkkkkkkkkkk", "kyYyyyyyyYyk", "kyGGGGGGGGyk", "kyGfffffGGyk", "kyGfGGGfGGyk", "kyGfGGGfGGyk", "kyGfffffGGyk", "kyGGGGGGGGyk", "kyYyyyyyyYyk", "kgggggggggk.", "kkkkkkkkkkk.", "............"],
+	"fat_box": ["............", "kkkkkkkkkkkk", "kGGGGGGGGGGk", "kGGkkkkkkGGk", "kGkyyyyyykGk", "kGkggggggkGk", "kGkyyyyyykGk", "kGkggggggkGk", "kGkyyyyyykGk", "kGGkkkkkkGGk", "kGGGGGGGGGGk", "kkkkkkkkkkkk"],
+	"repeat_box": ["kkkkkkkkkkkk", "kGGGGGGGGGGk", "kGkkkkkkGGGk", "kGkwwwwwkGGk", "kGkwkkkwwkGk", "kGkwk.kkwkGk", "kGkwk..kwkGk", "kGkwwkkwwkGk", "kGkkwwwwkkGk", "kGGkkkkkkGGk", "kGGGGGGGGGGk", "kkkkkkkkkkkk"],
+	"lucky_colour": ["kkkkkkkkkkkk", "krrrrrknnnnk", "krRrrrknnnnk", "krrrrrknnnnk", "krrrrrknnnnk", "kkkkkkkkkkkk", "....kyyk....", "...kyGGyk...", "..kyGyGGyk..", "..kyGGGGyk..", "...kyGGyk...", "....kkkk...."],
+	"lamp": ["......Y.....", "....Y.Y.Y...", ".....YYY....", "......y.....", ".....kyk....", "....kgyyk...", ".kkkgyyyykk.", "kyyyyyyyyyyk", "kgyyyyyyyyk.", ".kggggggggk.", "...kkggkk...", "..kkkkkkkk.."],
+	"silk": ["kkkkkkkkkkkk", "kpppppppppPk", "kpWpppppppPk", "kppWpppppPPk", "kpppWpppPPPk", "kppppppPPPPk", "kpppppPPPPPk", "kppppPPPPPPk", "kpppPPPPPPPk", "kPPPPPPPPPPk", "kyyyyyyyyyyk", "kkkkkkkkkkkk"],
+	"sweet_spot": ["...kkkkkk...", "..krrrrrrk..", ".krrwwwwrrk.", "krrwrrrrwrrk", "krwrrwwrrwrk", "krwrwyywrwrk", "krwrwyywrwrk", "krwrrwwrrwrk", "krrwrrrrwrrk", ".krrwwwwrrk.", "..krrrrrrk..", "...kkkkkk..."],
+	"cornerstone": ["yyk......kyy", "yykkkkkkkkyy", "kkGGGGGGGGkk", ".kGGGGGGGGk.", ".kGGkkkkGGk.", ".kGGkwwkGGk.", ".kGGkwwkGGk.", ".kGGkkkkGGk.", ".kGGGGGGGGk.", "kkGGGGGGGGkk", "yykkkkkkkkyy", "yyk......kyy"],
+	"la_partage": ["...kkkkk.kk.", ".kkwwwwk.kn.", ".kwwwwwk.knk", "kwwwwwwk.knk", "kwwwwGGk.knk", "kwwwGwGk.knk", "kwwwGwGk.knk", "kwwwwGGk.knk", "kwwwwwwk.knk", ".kwwwwwk.knk", ".kkwwwwk.kn.", "...kkkkk.kk."],
+	"red_streak": ["............", ".........kk.", "........krk.", "......kkrrk.", ".....krrrRk.", "....kkrrRk..", "...krrrRk...", "..kkrrRk....", ".krrrRk.....", "krrRRk......", "kRRkk.......", "kkk........."],
+	"rent_control": [".....kk.....", "....kbbk....", "...kbbbbk...", "..kbbbbbbk..", ".kbbbbbbbbk.", "kkkkkkkkkkkk", ".kwwwwwwwwk.", ".kwkkwwkkwk.", ".kwkkwwkkwk.", ".kwwwOOwwwk.", ".kwwwOOwwwk.", ".kkkkkkkkkk."],
+	"thirteen": ["...kkkkkk...", ".kknnnnnnkk.", ".knnnnnnnnk.", "knnynnyyynnk", "knyynnnnynnk", "knnynnyyynnk", "knnynnnnynnk", "knnynnnnynnk", "knyyynyyynnk", ".knnnnnnnnk.", ".kknnnnnnkk.", "...kkkkkk..."],
+	"en_prison": ["kkkkkkkkkkkk", "kDkDkDkDkDkk", "kDkDkDkDkDkk", "kDkDkrrkkDkk", "kDkDkrrkkDkk", "kDkDkwwkkDkk", "kDkDkwwkkDkk", "kDkDkDkDkDkk", "kDkDkDkDkDkk", "kDkDkDkDkDkk", "kkkkkkkkkkkk", "............"],
+	"hot_hand": ["..k.k.k.....", ".kskskskk...", ".kskskskk...", ".ksksksksk..", ".kssssssksk.", ".kssssssssk.", ".kssssssssk.", "..kssssssk..", "..kssssssk..", "...kkkkkk...", "..korrrrok..", "..kkkkkkkk.."],
+	"dealer_signature": ["kkkkkkkkkk..", "kwwwwwwwwk..", "kwwwwwwwwk..", "kwBwwwwwwk..", "kwBBwBwBwk..", "kwBwBBwBBk..", "kwwwwwwBwk..", "kwDDDDDDwk..", "kwwwwwwwwk..", "kkkkkkkkkk.k", "..........kg", ".........kgk"],
+	"split_decision": ["kkkkkkkkkkkk", "krrrrkknnnnk", "krRrrkknnnnk", "krrrrkknnnnk", "krrrkyykknnk", "krrrkyyyknnk", "krrrkyyyknnk", "krrrkyykknnk", "krrrrkknnnnk", "krrrrkknnnnk", "kkkkkkkkkkkk", "............"],
+	"sevens": ["............", "kkkkkkkkkk..", "kyyyyyyyyk..", "kyYYYYYyyk..", "kkkkkkyyk...", ".....kyyk...", "....kyyk....", "....kyyk....", "...kyyk.....", "...kyyk.....", "...kggk.....", "...kkkk....."],
+	"satin_gloves": ["..k.k.k.....", ".kwkwkwk....", ".kwkwkwk.k..", ".kwkwkwkkwk.", ".kwwwwwwkwk.", ".kwwwwwwwwk.", ".kwwwwwwwk..", ".kwwwwwwwk..", "..kwwwwwk...", "..kpppppk...", "..kPPPPPk...", "..kkkkkkk..."],
+	"last_call": ["............", "kkkkkkkkkkk.", "kccccccccck.", ".kccccccck..", "..kcrccck...", "...kccck....", "....kck.....", ".....k......", ".....k......", ".....k......", "...kkkkk....", "..kkkkkkk..."],
+	"comped": ["...........y", "..........y.", ".kkkkkkkkky.", ".kWccccccck.", ".kcWcccccck.", "..kcccccck..", "..kcccoock..", "...kccook...", "....kcck....", "....kcck....", "...kcccck...", "..kkkkkkkk.."],
+	"insurance": [".....kk.....", "...kkBBkk...", "..kBBBBBBk..", ".kBBlBBBBBk.", "kBBlBBBBBBBk", "kkkkkkkkkkkk", ".....kk.....", ".....kk.....", ".....kk.....", ".....kk..k..", ".....kk.kk..", "......kkk..."],
+	"high_society": ["....kkkk....", "...knnnnk...", "...knnnnk...", "...knnnnk...", "...knnnnk...", "..kkrrrrkk..", "kkkkkkkkkkkk", ".kkkkkkkkkk.", "............", "..kyk..kyk..", ".kyYyk.kyYk.", "..kyk..kyk.."],
+	"black_tie": ["............", "kk........kk", "knkk....kknk", "knnnk..knnnk", "knnnnkknnnnk", "knnnnkknnnnk", "knnnk..knnnk", "knkk....kknk", "kk........kk", "............", "............", "............"],
+	"momentum": ["............", "kk...kk...kk", "kck..kck..kc", "kcck.kcck.kc", ".kcck.kcck.k", "..kcck.kcck.", "..kcck.kcck.", ".kcck.kcck.k", "kcck.kcck.kc", "kck..kck..kc", "kk...kk...kk", "............"],
 	"deep_pockets": ["............", "..bbbbbbbb..", ".bbbbbbbbbb.", ".bbgggggbbb.", ".bbg...gbbb.", ".bbgyyygbbb.", ".bbgyyygbbb.", ".bbgggggbbb.", ".bbbbbbbbbb.", ".bbbbbbbbbb.", "..bbbbbbbb..", "............"],
 	"chip_leader": ["............", "....yyyy....", "...yrrrry...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...dddddd...", "............"],
 	"whale": ["............", "..........B.", "........BB.B", "..BBBBBBBBB.", ".BBBBBBBBBB.", "BBwkBBBBBBBB", "BBBBBBBBBBB.", "BwwwwwwwwBB.", ".BwwwwwwwB..", "..BBBBBBB...", "............", "............"],
@@ -92,8 +153,8 @@ const SPRITES := {
 	"house_odds": ["............", "GGGGGGGGGGGG", "GwwGGyyGGwwG", "GwwGGyyGGwwG", "GGGGGGGGGGGG", "GrrGGkkGGrrG", "GrrGGkkGGrrG", "GGGGGGGGGGGG", "....yyyy....", "...y....y...", "...y.yy.y...", "....yyyy...."],
 	"odds_maker": ["............", "..yyyyyyyy..", ".yykkkkkkyy.", ".yk.rrrr.ky.", ".yk.r..r.ky.", ".yk.rrrr.ky.", ".yk.r..r.ky.", ".yk.r..r.ky.", ".yykkkkkkyy.", "..yyyyyyyy..", "....G..G....", "...GGGGGG..."],
 	"keystone": ["....yyyy....", "...yggggy...", "..yggggggy..", "..ywwwwwwy..", "..yggggggy..", "..ywwwwwwy..", "..yggggggy..", "..ywwwwwwy..", "..yggggggy..", "..yyyyyyyy..", "............", "............"],
-	"wind_up": ["............", "....kkkk....", "...k.yy.k...", "..k.y..y.k..", "..k.y.yy.k..", "..k..yy..k..", "...k....k...", "....kkkk....", ".....kk.....", "....kkkk....", "...kk..kk...", "............"],
-	"high_rise": [".....y......", ".....k......", "....kkk.....", "....kwk.....", "...kkkkk....", "...kwkwk....", "...kkkkk....", "..kkwkwkk...", "..kkkkkkk...", "..kwkwkwk...", "..kkkkkkk...", "dddddddddddd"],
+	"wind_up": ["..kkk..kkk..", ".kdlldkdlldk", ".kldDdkdDdlk", ".kdlldkdlldk", "..kkkdddkkk.", ".....kdk....", ".....kdk....", "....kdddk...", ".....kdk....", "....kdddk...", ".....kyk....", "......k....."],
+	"high_rise": [".....kk.....", "....kyyk....", "....kddk....", "...kdddDk...", "...kdydDk...", "...kdddDk...", "..kddydyDk..", "..kdddddDk..", "..kdydydDk..", "..kdddddDk..", "..kdyddyDk..", "kkkkkkkkkkkk"],
 	"encore": ["............", "..y......y..", "...y....y...", "....yyyy....", "...yGGGGy...", "..yGwwwwGy..", "..yGwwwwGy..", "...yGGGGy...", "....yyyy....", "...y....y...", "..y......y..", "............"],
 	"second_wind": ["............", "..cccc......", ".c....c.....", "......c.....", "..ccccc.....", "...........c", "..cccccccccc", "...........c", "..cccccc....", ".c......c...", "..cccccc....", "............"],
 	"even_stevens": ["....kkkk....", "..kkrrkkkk..", ".krrrrkkkkk.", ".krrrrkkkkk.", "krrrrrkkkkkk", "krrrrrkwkkkk", "krrrrwkkkkkk", "krrrrrkkkkkk", ".krrrrkkkkk.", ".krrrrkkkkk.", "..kkrrkkkk..", "....kkkk...."],
@@ -140,7 +201,7 @@ const SPRITES := {
 	"double_down": ["..rrrrrrrr..", ".rrwrrrrwrr.", ".rrrwwwwrrr.", "..rrrrrrrr..", "..wwwwwwww..", "..rrrrrrrr..", ".rrwrrrrwrr.", ".rrrwwwwrrr.", "..rrrrrrrr..", "..wwwwwwww..", "............", "............"],
 	"corner_office": ["GGGGG.GGGGG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GGGGGyGGGGG.", ".....yy.....", "GGGGGyGGGGG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GGGGG.GGGGG.", "............"],
 	"big_spender": ["....bbbb....", ".....bb.....", "....bbbb....", "...bbbbbb...", "..bbbyybbb..", ".bbbyybbbbb.", ".bbbbyybbbb.", ".bbbbbyybbb.", ".bbbbyybbbb.", "..bbbbbbbb..", "...bbbbbb...", "............"],
-	"patron": ["............", "...kkkkkk...", "...kkkkkk...", "...kkkkkk...", "...kkkkkk...", "...rrrrrr...", "...kkkkkk...", "kkkkkkkkkkkk", ".kkkkkkkkkk.", "............", "............", "............"],
+	"patron": ["..kkkkkkkk..", "..knnnnnnk..", "..knNnnnnk..", "..knNnnnnk..", "..knnnnnnk..", "..kyyyyyyk..", "kkkkkkkkkkkk", "knnnnnnnnnnk", "kkkkkkkkkkkk", "....kcck....", "...kcCkck...", "....kkk....."],
 	"late_bloomer": ["....pppp....", "...pppppp...", "..ppyyyypp..", "..ppyyyypp..", "...pppppp...", "....pppp....", ".....GG.....", "..GG.GG.....", "...GGGG.....", ".....GG.....", ".....GG.....", "....bbbb...."],
 	"veterans": ["..rr....rr..", "...rr..rr...", "....rrrr....", ".....rr.....", "....gggg....", "...gyyyyg...", "..gyyyyyyg..", "..gyywwyyg..", "..gyyyyyyg..", "...gyyyyg...", "....gggg....", "............"],
 	"outside_connection": ["............", "..gggg......", ".g....g.....", ".g..gggggg..", ".g..g.g...g.", "..gggg.g..g.", ".......g..g.", ".......gggg.", "............", "............", "............", "............"],
@@ -150,7 +211,9 @@ const SPRITES := {
 }
 const SPRITE_COLOURS := {"k": "#1a1410", "w": "#f4ead5", "g": "#b8862b", "y": "#f2c14e", "r": "#c0392b",
 	"G": "#3fae5a", "c": "#5fd3d3", "v": "#b07ad9", "b": "#7a4e2a", "d": "#8a8a8a", "p": "#f4a3c0",
-	"o": "#e9894a", "B": "#3f6fd1"}
+	"o": "#e9894a", "B": "#3f6fd1",
+	"W": "#ffffff", "Y": "#fff2b0", "R": "#7d2418", "f": "#1f6b36", "C": "#2f8f9a", "V": "#6b3f99",
+	"O": "#4e3018", "D": "#4a4a4a", "l": "#c9d6e3", "P": "#c0507a", "N": "#24366e", "s": "#e0b088", "n": "#2a2238"}
 
 ## 5x5 felt-size pictures: the face of every chip and the badge of every felt upgrade, so each
 ## placed item reads at a glance (a smaller echo of its 12x12 icon). Colours: SPRITE_COLOURS.
@@ -270,13 +333,7 @@ const MINI := {
 ## A small pixel icon (12x12 at scale 1). `tiny` = draw a 6x6 glyph for inside chips.
 ## Items icon() draws by hand (the rest come from SPRITES). Every item needs one or the other.
 const DRAWN := [
-	"ace", "bet", "black_cat", "black_tie", "bridge", "call_bets", "cash", "collector", "comped", "compounding", "cornerstone", "croupier",
-	"crown", "dealer_signature", "diamond", "double_felt", "echo", "en_prison", "fat_box", "gilded", "gold_trim", "green_thumb", "hedge",
-	"high_society", "hot", "hot_hand", "insurance", "jar", "kingmaker", "la_partage", "lamp", "last_call", "ledger", "link", "loan",
-	"lucky_colour", "magnet", "magnetized", "mint", "mirror", "momentum", "penny", "perm", "pinned", "porch_light", "red_herring",
-	"red_streak", "rent_control", "repeat_box", "reroll", "respin", "satin_gloves", "sentinel", "sevens", "signpost", "silk", "snowball",
-	"spin", "split_decision", "spoke", "stack", "street_light", "sweet_spot", "thirteen", "tip_jar", "twin_square", "wheel_spoke",
-	"wildcard_zero"
+	"bet", "call_bets", "cash", "loan", "reroll", "spin", "stack"
 ]
 
 
@@ -297,324 +354,25 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 		_tiny(ci, id, c)
 		return
 	var o := c - Vector2(6, 6) * s
+	if SPRITES.has(id):
+		var rows: Array = SPRITES[id]
+		for y in range(12):
+			var row: String = rows[y]
+			for x in range(12):
+				if row[x] != ".":
+					ci.draw_rect(Rect2(o + Vector2(x, y) * s, Vector2(s, s)), Color(SPRITE_COLOURS[row[x]]))
+		return
 	var R := func(x: int, y: int, w: int, h: int, col: Color):
 		ci.draw_rect(Rect2(o + Vector2(x, y) * s, Vector2(w, h) * s), col)
 	match id:
-		"perm":
-			chip(ci, c, 5.5 * s, P.GOLD)
-			R.call(5, 4, 2, 4, P.WOOD_DARK)
-			R.call(4, 5, 4, 2, P.WOOD_DARK)
 		"bet":
 			chip(ci, c, 5.5 * s, P.CREAM)
-		"magnet":
-			R.call(2, 2, 3, 7, P.RED)
-			R.call(7, 2, 3, 7, P.RED)
-			R.call(2, 8, 8, 3, P.RED)
-			R.call(2, 2, 3, 2, P.CREAM)
-			R.call(7, 2, 3, 2, P.CREAM)
-		"compounding":
-			R.call(5, 3, 2, 8, P.GOOD)
-			R.call(3, 5, 6, 2, P.GOOD)
-			R.call(4, 4, 4, 1, P.GOOD)
-			R.call(5, 2, 2, 1, P.GOOD)
-			R.call(2, 10, 8, 1, P.GOOD.darkened(0.3))
-		"croupier":
-			R.call(6, 1, 1, 8, P.WOOD)
-			R.call(2, 8, 9, 2, P.LINE)
-			for x in [2, 4, 6, 8, 10]:
-				R.call(x, 10, 1, 2, P.LINE)
-		"wildcard_zero":
-			ci.draw_circle(c, 5 * s, Color("#2ec4b6"), false, 2.0 * s, false)
-			R.call(5, 0, 2, 2, P.GOLD)
-			R.call(5, 10, 2, 2, P.GOLD)
-		"mint":
-			ci.draw_circle(c, 5.5 * s, P.GOLD, true, -1.0, false)
-			ci.draw_circle(c, 4.0 * s, P.GOLD.darkened(0.25), false, 1.0, false)
-			R.call(5, 3, 2, 6, P.WOOD_DARK)
-			R.call(4, 4, 4, 1, P.WOOD_DARK)
-			R.call(4, 7, 4, 1, P.WOOD_DARK)
-		"respin":
-			ci.draw_arc(c, 4.5 * s, 0.6, TAU - 0.3, 14, P.CYAN, 2.0 * s, false)
-			R.call(8, 1, 3, 3, P.CYAN)
-		"ledger":
-			R.call(2, 1, 8, 10, Color("#8a5a2b"))
-			R.call(3, 2, 6, 8, P.CREAM)
-			for y in [3, 5, 7]:
-				R.call(4, y, 4, 1, P.DIM)
-		"collector":
-			for i in range(3):
-				R.call(2, 8 - i * 3, 8, 2, [P.RED, P.CREAM, P.GOLD][i])
-				R.call(2, 10 - i * 3, 8, 1, Color(0, 0, 0, 0.4))
-		"gilded":
-			R.call(1, 5, 10, 5, P.GOLD)
-			R.call(3, 3, 6, 2, P.GOLD.lightened(0.3))
-			R.call(2, 6, 2, 1, P.CREAM)
-		"hot":
-			R.call(4, 2, 4, 9, P.DANGER)
-			R.call(2, 5, 8, 6, P.DANGER)
-			R.call(4, 6, 4, 5, P.GOLD)
-			R.call(5, 8, 2, 3, P.CREAM)
-		"link":
-			ci.draw_arc(c - Vector2(2.5, 0) * s, 3 * s, 0, TAU, 12, P.CYAN, 1.5 * s, false)
-			ci.draw_arc(c + Vector2(2.5, 0) * s, 3 * s, 0, TAU, 12, P.CYAN, 1.5 * s, false)
-		"double_felt":
-			R.call(1, 4, 6, 6, P.FELT.lightened(0.3))
-			R.call(5, 2, 6, 6, P.GOOD)
-		"pinned":
-			ci.draw_circle(c - Vector2(0, 2) * s, 3.5 * s, P.VIOLET, true, -1.0, false)
-			R.call(5, 6, 2, 6, P.LINE)
-		"la_partage":
-			ci.draw_circle(c, 5 * s, P.CREAM, true, -1.0, false)
-			R.call(6, 1, 5, 10, P.PANEL)
-			R.call(6, 1, 1, 10, P.GOLD)
-		"red_streak":
-			for i in range(3):
-				R.call(1 + i * 4, 8 - i * 3, 3, 3 + i * 3, P.RED.lightened(0.1 * i))
-		"rent_control":
-			R.call(2, 5, 8, 6, P.WOOD)
-			R.call(3, 3, 6, 2, P.WOOD.lightened(0.2))
-			R.call(5, 1, 2, 2, P.WOOD.lightened(0.2))
-			R.call(5, 7, 2, 4, P.BLACK)
-		"thirteen":
-			ci.draw_circle(c, 5.5 * s, P.BLACK, true, -1.0, false)
-			R.call(3, 4, 1, 4, P.GOLD)
-			R.call(5, 4, 3, 1, P.GOLD)
-			R.call(7, 5, 1, 1, P.GOLD)
-			R.call(6, 6, 2, 1, P.GOLD)
-			R.call(7, 7, 1, 1, P.GOLD)
-			R.call(5, 8, 3, 1, P.GOLD)
-		"en_prison":
-			R.call(1, 1, 10, 10, P.PANEL_HI)
-			for x in [2, 5, 8]:
-				R.call(x, 1, 2, 10, P.DIM)
-		"hot_hand":
-			R.call(3, 4, 6, 7, Color("#d9a47a"))
-			for x in [3, 5, 7]:
-				R.call(x, 1, 2, 4, Color("#d9a47a"))
-			R.call(9, 5, 2, 3, Color("#d9a47a"))
-			R.call(2, 10, 8, 1, P.DANGER)
-		"bridge":
-			# Two squares joined across a line.
-			R.call(1, 4, 4, 4, P.CREAM)
-			R.call(7, 4, 4, 4, P.CREAM)
-			R.call(4, 5, 4, 2, P.GOLD)
-		"kingmaker":
-			# A crown.
-			R.call(2, 6, 8, 4, P.GOLD)
-			R.call(2, 3, 2, 3, P.GOLD)
-			R.call(5, 2, 2, 4, P.GOLD)
-			R.call(8, 3, 2, 3, P.GOLD)
-			R.call(5, 7, 2, 2, P.RED)
-		"cornerstone":
-			# A square with its four corners lit.
-			R.call(2, 2, 8, 8, P.FELT.lightened(0.2))
-			for p in [[1, 1], [9, 1], [1, 9], [9, 9]]:
-				R.call(p[0], p[1], 2, 2, P.GOLD)
-		"split_decision":
-			# A square split down the middle.
-			R.call(1, 3, 4, 6, P.RED)
-			R.call(7, 3, 4, 6, P.BLACK.lightened(0.3))
-			R.call(5, 2, 2, 8, P.GOLD)
-		"momentum":
-			# Three chevrons speeding up.
-			for i in range(3):
-				R.call(1 + i * 4, 3, 2, 2, P.CYAN.darkened(0.3 - i * 0.15))
-				R.call(2 + i * 4, 5, 2, 2, P.CYAN.darkened(0.3 - i * 0.15))
-				R.call(1 + i * 4, 7, 2, 2, P.CYAN.darkened(0.3 - i * 0.15))
-		"street_light":
-			R.call(5, 2, 2, 9, P.DIM)
-			R.call(3, 1, 6, 2, P.DIM)
-			R.call(3, 3, 2, 2, P.GOLD)
-			R.call(1, 5, 4, 1, Color(P.GOLD, 0.5))
-			R.call(3, 10, 6, 1, P.DIM)
-		"red_herring":
-			R.call(2, 4, 7, 4, P.RED)
-			R.call(9, 3, 2, 6, P.RED.darkened(0.2))
-			R.call(3, 5, 1, 1, P.CREAM)
-		"jar":
-			R.call(3, 2, 6, 1, P.WOOD)
-			R.call(2, 3, 8, 8, Color("#6fa8c8"))
-			R.call(3, 7, 6, 3, P.GOLD)
-			R.call(3, 4, 1, 5, Color(1, 1, 1, 0.5))
-		"hedge":
-			for x in [1, 4, 7]:
-				R.call(x, 3, 4, 7, P.GOOD.darkened(0.3))
-			R.call(1, 9, 10, 2, P.WOOD)
-		"wheel_spoke":
-			ci.draw_arc(c, 4.5 * s, 0, TAU, 16, P.CREAM, 1.0 * s, false)
-			R.call(5, 1, 2, 10, P.CREAM)
-			R.call(1, 5, 10, 2, P.CREAM)
-			R.call(5, 5, 2, 2, P.GOLD)
-		"echo":
-			for i in range(3):
-				ci.draw_arc(c, (1.5 + i * 1.8) * s, 0, TAU, 14, Color(P.CYAN, 1.0 - i * 0.3), 1.0 * s, false)
-		"ace":
-			R.call(2, 1, 8, 10, P.CREAM)
-			R.call(5, 3, 2, 2, P.BLACK)
-			R.call(4, 5, 4, 2, P.BLACK)
-			R.call(5, 7, 2, 2, P.BLACK)
-			R.call(3, 2, 1, 1, P.BLACK)
-		"tip_jar":
-			R.call(3, 4, 6, 7, Color("#6fa8c8"))
-			R.call(3, 3, 6, 1, P.WOOD)
-			R.call(4, 7, 2, 2, P.GOLD)
-			R.call(6, 8, 2, 2, P.GOLD.darkened(0.2))
-			R.call(4, 1, 4, 2, P.GOOD)
-		"green_thumb":
-			R.call(5, 5, 2, 6, P.GOOD.darkened(0.3))
-			R.call(2, 3, 4, 3, P.GOOD)
-			R.call(6, 2, 4, 3, P.GOOD)
-		"signpost":
-			R.call(5, 3, 2, 8, P.WOOD)
-			R.call(1, 2, 8, 2, P.GOLD.darkened(0.2))
-			R.call(4, 5, 7, 2, P.GOLD.darkened(0.4))
-		"diamond":
-			R.call(5, 1, 2, 2, Color("#9ad7ff"))
-			R.call(3, 3, 6, 2, Color("#9ad7ff"))
-			R.call(2, 5, 8, 2, Color("#6cb6e8"))
-			R.call(4, 7, 4, 2, Color("#4a90c8"))
-			R.call(5, 9, 2, 2, Color("#4a90c8"))
-		"magnetized":
-			R.call(1, 1, 10, 10, P.FELT.lightened(0.2))
-			R.call(3, 3, 2, 5, P.RED)
-			R.call(7, 3, 2, 5, P.RED)
-			R.call(3, 7, 6, 2, P.RED)
-		"twin_square":
-			R.call(1, 3, 4, 6, P.RED)
-			R.call(7, 3, 4, 6, P.RED)
-			R.call(5, 5, 2, 2, P.GOLD)
-		"spoke":
-			R.call(1, 1, 10, 10, P.FELT.lightened(0.2))
-			ci.draw_arc(c, 3.5 * s, 0, TAU, 12, P.GOLD, 1.0 * s, false)
-			R.call(5, 2, 2, 8, P.GOLD.darkened(0.3))
-		"gold_trim":
-			R.call(1, 3, 10, 6, P.FELT)
-			ci.draw_rect(Rect2(o + Vector2(1, 3) * s, Vector2(10, 6) * s), P.GOLD, false, 1.0 * s)
-		"fat_box":
-			R.call(1, 2, 10, 8, P.FELT)
-			R.call(3, 4, 6, 4, P.GOLD)
-		"repeat_box":
-			R.call(1, 3, 10, 6, P.FELT)
-			R.call(3, 5, 2, 2, P.CREAM)
-			R.call(7, 5, 2, 2, P.CREAM)
-		"lucky_colour":
-			R.call(1, 3, 5, 6, P.RED)
-			R.call(6, 3, 5, 6, P.BLACK.lightened(0.3))
-			R.call(5, 1, 2, 2, P.GOLD)
-		"black_cat":
-			# A sitting black cat with gold eyes.
-			R.call(3, 4, 6, 7, Color("#141418"))
-			R.call(3, 2, 2, 2, Color("#141418"))
-			R.call(7, 2, 2, 2, Color("#141418"))
-			R.call(4, 5, 1, 1, P.GOLD)
-			R.call(7, 5, 1, 1, P.GOLD)
-			R.call(9, 8, 2, 1, Color("#141418"))
-			R.call(10, 6, 1, 2, Color("#141418"))
-		"penny":
-			ci.draw_circle(c, 4.5 * s, Color("#b87333"), true, -1.0, false)
-			ci.draw_circle(c, 3.0 * s, Color("#d08a4a"), true, -1.0, false)
-			R.call(5, 4, 2, 4, Color("#7a4a20"))
-		"snowball":
-			ci.draw_circle(c + Vector2(0, 1) * s, 4.5 * s, P.CREAM, true, -1.0, false)
-			R.call(4, 4, 2, 1, Color.WHITE)
-			R.call(3, 9, 6, 1, P.CYAN.darkened(0.3))
-		"sentinel":
-			# A shield with a zero on it.
-			R.call(3, 2, 6, 6, P.GREEN)
-			R.call(4, 8, 4, 2, P.GREEN)
-			R.call(5, 10, 2, 1, P.GREEN)
-			R.call(5, 4, 2, 3, P.CREAM)
-			R.call(5, 5, 2, 1, P.GREEN)
-		"crown":
-			R.call(1, 7, 10, 3, P.GOLD)
-			R.call(1, 4, 2, 3, P.GOLD)
-			R.call(5, 3, 2, 4, P.GOLD)
-			R.call(9, 4, 2, 3, P.GOLD)
-			R.call(2, 9, 8, 1, P.CYAN)
-		"lamp":
-			R.call(4, 1, 4, 1, P.WOOD)
-			R.call(3, 2, 6, 4, P.GOLD.lightened(0.2))
-			R.call(5, 6, 2, 4, P.WOOD)
-			R.call(3, 10, 6, 1, P.WOOD)
-			R.call(1, 7, 1, 1, P.GOLD)
-			R.call(10, 7, 1, 1, P.GOLD)
-		"silk":
-			for i in range(4):
-				R.call(1 + i * 3, 2 + (i % 2), 2, 8, Color("#c08ad8").lightened(0.1 * i))
-		"sweet_spot":
-			ci.draw_circle(c, 5 * s, P.RED.lightened(0.2), false, 1.0 * s, false)
-			ci.draw_circle(c, 3 * s, P.GOLD, false, 1.0 * s, false)
-			R.call(5, 5, 2, 2, P.CREAM)
-		"last_call":
-			# A clock nearly at midnight.
-			ci.draw_circle(c, 5 * s, P.CREAM, true, -1.0, false)
-			ci.draw_circle(c, 4 * s, P.PANEL, true, -1.0, false)
-			R.call(5, 2, 2, 4, P.CREAM)
-			R.call(6, 5, 3, 1, P.RED)
-		"comped":
-			# A cocktail glass.
-			R.call(1, 2, 10, 1, P.CREAM)
-			R.call(2, 3, 8, 1, P.CYAN.darkened(0.2))
-			R.call(3, 4, 6, 1, P.CYAN.darkened(0.2))
-			R.call(4, 5, 4, 1, P.CYAN.darkened(0.2))
-			R.call(5, 6, 2, 4, P.CREAM)
-			R.call(3, 10, 6, 1, P.CREAM)
-			R.call(8, 1, 2, 2, P.RED)
-		"insurance":
-			# An umbrella.
-			R.call(2, 3, 8, 2, P.GOOD)
-			R.call(1, 5, 10, 1, P.GOOD)
-			R.call(5, 5, 1, 5, P.CREAM)
-			R.call(4, 9, 1, 1, P.CREAM)
-		"high_society":
-			# A top hat.
-			R.call(3, 2, 6, 6, Color("#141418"))
-			R.call(3, 6, 6, 1, P.RED)
-			R.call(1, 8, 10, 2, Color("#141418"))
-		"black_tie":
-			# A bow tie.
-			R.call(1, 4, 4, 4, Color("#141418"))
-			R.call(7, 4, 4, 4, Color("#141418"))
-			R.call(5, 5, 2, 2, Color("#2a2a33"))
-			R.call(2, 5, 1, 1, P.CREAM.darkened(0.4))
-		"mirror":
-			# A hand mirror: two halves of one number.
-			R.call(2, 2, 8, 8, P.CYAN.darkened(0.2))
-			R.call(3, 3, 3, 6, P.CREAM)
-			R.call(6, 3, 3, 6, P.CYAN.lightened(0.4))
-			R.call(5, 10, 2, 2, P.WOOD)
-		"porch_light":
-			# A lamp casting light to both sides.
-			R.call(5, 1, 2, 2, P.WOOD)
-			R.call(4, 3, 4, 4, P.GOLD)
-			R.call(5, 7, 2, 4, P.WOOD)
-			R.call(1, 4, 2, 1, P.GOLD.darkened(0.2))
-			R.call(9, 4, 2, 1, P.GOLD.darkened(0.2))
-			R.call(1, 6, 2, 1, P.GOLD.darkened(0.4))
-			R.call(9, 6, 2, 1, P.GOLD.darkened(0.4))
-		"sevens":
-			# A gold 7.
-			R.call(2, 2, 8, 2, P.GOLD)
-			R.call(7, 4, 2, 2, P.GOLD)
-			R.call(6, 6, 2, 2, P.GOLD)
-			R.call(5, 8, 2, 3, P.GOLD)
-		"satin_gloves":
-			# A white glove.
-			R.call(3, 5, 6, 6, P.CREAM)
-			for i in range(4):
-				R.call(3 + i * 2 - (1 if i == 0 else 0), 1 + (i % 2), 1 + (1 if i == 0 else 0), 4, P.CREAM)
-			R.call(3, 9, 6, 1, P.DIM)
 		"loan":
 			# A banknote with an IOU stripe.
 			R.call(1, 3, 10, 6, P.GOOD.darkened(0.3))
 			R.call(2, 4, 8, 4, P.GOOD.darkened(0.1))
 			R.call(4, 5, 4, 2, P.WOOD_DARK)
 			R.call(1, 9, 10, 1, P.CYAN)
-		"dealer_signature":
-			R.call(2, 9, 9, 1, P.CREAM)
-			for i in range(5):
-				R.call(2 + i * 2, 6 - (i % 2) * 2, 2, 2, P.CREAM)
-			R.call(9, 1, 2, 6, P.GOLD)
 		"call_bets":
 			ci.draw_arc(c, 5 * s, -PI, 0, 10, P.GOLD, 2.0 * s, false)
 			R.call(5, 5, 2, 6, P.GOLD)
@@ -645,6 +403,28 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 				ci.draw_circle(c, 5 * s, P.CREAM, true, -1.0, false)
 
 
+## Flickering flames licking up around a ball (the On Fire enchantment): tongues of red, orange
+## and yellow that rise and fall at their own pace, with a spark now and then.
+static func _flames(ci: CanvasItem, c: Vector2, r: float, t: float) -> void:
+	r = maxf(r, 4.5)   # a small ball (on the wheel) still gets flames you can see
+	var n := 7
+	for layer in range(3):
+		var col: Color = [Color("#c0392b"), Color("#ff8a3d"), Color("#ffd75a")][layer]
+		var shrink: float = 1.0 - 0.28 * layer
+		for i in range(n):
+			var a: float = PI + PI * (i + 0.5) / n   # across the top half
+			var ph: float = t * (9.0 + i * 1.3) + i * 2.1 + layer
+			var h: float = r * (0.9 + 0.55 * (0.5 + 0.5 * sin(ph)) + (0.35 if i == n / 2 else 0.0)) * shrink
+			var base: Vector2 = c + Vector2(cos(a), sin(a)) * r * 0.75 * shrink
+			var sway: float = sin(ph * 0.7) * r * 0.25
+			var tip: Vector2 = base + Vector2(sway, -h)
+			var w: float = r * 0.42 * shrink
+			ci.draw_colored_polygon(PackedVector2Array([base + Vector2(-w, 0), tip, base + Vector2(w, 0)]), Color(col, 0.9))
+	ci.draw_circle(c, r * 1.15, Color("#ff8a3d", 0.35), true, -1.0, false)
+	var sp: float = fmod(t * 1.7, 1.0)   # a spark drifting up
+	ci.draw_rect(Rect2(c + Vector2(sin(t * 5.0) * r * 0.6, -r * (1.6 + 2.0 * sp)), Vector2(1, 1)), Color("#ffd75a", 1.0 - sp))
+
+
 ## A ball from the bag, in its own look, radius `r` at `c`. `eng` marks its engraving.
 ## `t` animates the shimmer (seconds). Plain Ivory is cream with a soft shine.
 static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String = "", t: float = 0.0) -> void:
@@ -655,6 +435,8 @@ static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String
 		var br: float = 0.5 + 0.5 * sin(tt * 3.0 + c.x * 0.1)
 		ci.draw_circle(c, r + 2.5 + br, Color(hc, 0.18 + 0.12 * br), true, -1.0, false)
 		ci.draw_circle(c, r + 1.2, Color(hc, 0.35), true, -1.0, false)
+	if eng == "on_fire":
+		_flames(ci, c, r, Time.get_ticks_msec() / 1000.0 if t == 0.0 else t)
 	var base := Color("#f4ead5")
 	var rim := Color("#9a8f80")
 	match kind:
@@ -846,6 +628,10 @@ static func _eng_mark(ci: CanvasItem, c: Vector2, r: float, eng: String) -> void
 		"fever":
 			R.call(-1, -3, 2, 5, Color("#ff5d3d"))
 			R.call(-2, 0, 4, 2, Color("#ffb347"))
+		"on_fire":   # a little flame
+			R.call(-1, -3, 2, 1, Color("#ffd75a"))
+			R.call(-2, -2, 3, 2, Color("#ff8a3d"))
+			R.call(-2, 0, 4, 2, Color("#c0392b"))
 		"echo":
 			ci.draw_arc(c, 1.5 * u, 0, TAU, 8, P.CYAN, 1.0)
 			ci.draw_arc(c, 3.0 * u, -0.8, 0.8, 6, P.CYAN, 1.0)

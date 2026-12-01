@@ -3622,6 +3622,24 @@ func test_enchants() -> void:
 	var jc2 = ball_run("ivory", "jackpot_charm")
 	jc2.place_bet("S5", 1)
 	check(jc2.spin(5).take == 350.0, "Jackpot Charm: x10 when your straight bet hits")
+	# On Fire: x2, +0.5 per hit at this table; a miss puts it out.
+	var of = ball_run("ivory", "on_fire")
+	of.place_bet("RED", 2)
+	check(of.spin(1).take == 4.0, "On Fire: x2 while lit")
+	check(int(of.table.once.get("fire0", 0)) == 1, "On Fire: a hit heats it up")
+	var of2 = ball_run("ivory", "on_fire")
+	of2.table.once["fire0"] = 2
+	of2._ready_ball()
+	of2.place_bet("RED", 2)
+	check(of2.spin(1).take == 6.0, "On Fire: x3 after two hits")
+	var of3 = ball_run("ivory", "on_fire")
+	of3.place_bet("RED", 2)
+	of3.spin(2)
+	check(of3.table.once.get("fire0_out", false), "On Fire: a miss puts it out")
+	of3.table.once["fire0_out"] = true
+	of3._ready_ball()
+	of3.place_bet("RED", 2)
+	check(of3.spin(1).take == 2.0, "On Fire: once out, no bonus for the rest of the table")
 	# Compound and Infinity grow with every win this ball scores.
 	var cp = ball_run("ivory", "compound")
 	cp.balls[0].wins = 5

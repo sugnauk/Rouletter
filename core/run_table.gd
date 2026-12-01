@@ -882,6 +882,7 @@ func _ready_ball() -> void:
 		return
 	var b := next_ball()
 	b.chalk_at = int(table.get("chalk", -99))
+	_fire_state(b)
 	felt.ball = b if not Balls.is_plain(b) or b.chalk_at != -99 else {}
 
 
@@ -940,6 +941,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 			keys[c.bet] = true
 	var ball := next_ball()
 	ball.chalk_at = int(table.get("chalk", -99))
+	_fire_state(ball)
 	felt.ball = ball
 	var boss_rule: String = felt.boss_rule
 	var thief: bool = (ball.kind == "thief" or ball.get("eng", "") == "hex") and boss_rule != ""
@@ -1058,6 +1060,15 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	return res
 
 
+## On Fire's state at this table: how many throws it has scored, and whether a miss put it out.
+func _fire_state(b: Dictionary) -> void:
+	if b.get("eng", "") != "on_fire":
+		return
+	var fk := "fire%d" % int(b.get("slot", -1))
+	b.heat = int(table.get("once", {}).get(fk, 0))
+	b.doused = table.get("once", {}).get(fk + "_out", false)
+
+
 ## The bag remembers: Glass cracks and shatters, Piggy saves up, Chalk marks the wheel, the
 ## Horseshoe earns a ball.
 func _after_throw(ball: Dictionary, res: Dictionary) -> void:
@@ -1068,6 +1079,14 @@ func _after_throw(ball: Dictionary, res: Dictionary) -> void:
 	if ball.get("eng", "") == "chalk":
 		table.chalk = res.pocket
 		res.log.rules.append("Chalk Mark: the croupier chalks %s" % felt.board.label(res.pocket))
+	if ball.get("eng", "") == "on_fire":   # On Fire: heats up with each hit, a miss puts it out
+		var fk := "fire%d" % slot
+		if not table.once.get(fk + "_out", false):
+			if scored:
+				table.once[fk] = int(table.once.get(fk, 0)) + 1
+			else:
+				table.once[fk + "_out"] = true
+				res.log.rules.append("On Fire: the ball goes out")
 	if ball.get("eng", "") == "horseshoe" and not scored and not table.once.get("horse%d" % slot, false):
 		table.once["horse%d" % slot] = true
 		res.respins += 1
