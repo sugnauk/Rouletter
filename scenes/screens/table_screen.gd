@@ -1369,9 +1369,13 @@ func _on_spin() -> void:
 	if not fast() and (decisive or _near_bet(pocket)):
 		finish = Moments.FINISHES[randi() % Moments.FINISHES.size()]   # how the ball settles: never the same twice in a row feels canned
 	wheel_view.spin_to(pocket, dur, pocket2, finish)
-	if decisive and main.big_fx() and main.profile.settings.shake:
-		_moment_at(force_moment if force_moment != "" else Moments.pick(run.table.boss, last_moment), maxf(0.1, dur - 0.8))
-		force_moment = ""
+	# Staging by what this one spin is worth: the whole target or more leans in with a heartbeat;
+	# half of it slows the wheel; less plays straight (even when it happens to clear the table).
+	var staging: String = "moment" if force_moment != "" else Moments.staging(run.spin_ratio(pocket))
+	if staging != "" and main.big_fx() and main.profile.settings.shake:
+		var kind: String = force_moment if force_moment != "" else ("slow" if staging == "slow" else Moments.pick(run.table.boss, last_moment))
+		_moment_at(kind, maxf(0.1, dur - 0.8))
+	force_moment = ""
 	await wheel_view.spin_done
 	_lean_out()
 	Sfx.play("ball_drop")
@@ -1468,20 +1472,26 @@ func _near_bet(pocket: int) -> bool:
 ##   cutin      the felt lights up beside the wheel: every square that would pay the table pulses
 ##   freeze     a split-second full stop just before the drop, a flash and a chime
 ##   wobble     the wheel sways as it slows, under a drumroll
+##   slow       (a spin worth half the target) time slows and the wheel leans in a touch, nothing more
 func _moment_at(kind: String, after: float) -> void:
 	await get_tree().create_timer(after).timeout
 	if not spinning or not wheel_view.animating:
 		return
 	moment = kind
-	last_moment = kind
+	if kind != "slow":
+		last_moment = kind
 	lean_active = true
 	wheel_view.z_index = 6
 	Engine.time_scale = 0.55 * main.base_time_scale()
-	Sfx.duck(0.12, 2.5)
-	Sfx.set_tension(1.0)
+	Sfx.duck(0.12 if kind != "slow" else 0.4, 2.5)
+	if kind != "slow":   # the tension layer carries a heartbeat: only for a spin worth the whole target
+		Sfx.set_tension(1.0)
 	main.buzz("tick")
 	var tw := create_tween().set_parallel(true)
 	match kind:
+		"slow":
+			# Worth half the target: time slows and the wheel leans in a touch. No heartbeat, no dimming.
+			tw.tween_property(wheel_view, "zoom", 1.05, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		"lean":
 			tw.tween_property(wheel_view, "zoom", 1.15, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 			tw.tween_property(lean_dim, "color:a", 0.55, 0.4)

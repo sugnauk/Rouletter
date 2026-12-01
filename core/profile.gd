@@ -33,7 +33,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "tutorial": true}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "tutorial": true, "orientation": 0}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -313,7 +313,7 @@ func from_dict(d_in: Dictionary) -> void:
 				settings[k] = bool(saved[k])
 			elif DEFAULT_SETTINGS[k] is String:
 				settings[k] = str(saved[k])
-			elif k == "text_size":
+			elif k == "text_size" or k == "orientation":
 				settings[k] = clampi(int(saved[k]), 0, 2)
 			elif DEFAULT_SETTINGS[k] is int:
 				settings[k] = clampi(int(saved[k]), 0, SPEEDS.size() - 1)

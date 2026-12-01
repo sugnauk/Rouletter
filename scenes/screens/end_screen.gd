@@ -352,7 +352,7 @@ func replay_best() -> void:
 	var parts: Array = b.parts
 	shown_parts = 0
 	build_canvas.queue_redraw()
-	var at: Vector2 = main.fx.local(build_canvas.global_position + Vector2(114, 80))
+	var at: Vector2 = main.fx.local(build_canvas.get_global_transform() * (Vector2(114, 80)))
 	for i in range(mini(parts.size(), 6)):
 		await get_tree().create_timer(0.35).timeout
 		if not is_visible_in_tree():

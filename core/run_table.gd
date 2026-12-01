@@ -763,6 +763,14 @@ func would_clear(pocket: int) -> bool:
 	return Resolver.resolve_spin(felt, pocket).take >= table.target - table.take
 
 
+## What a throw landing in `pocket` is worth on its own against the whole target (1.0 = the full
+## payment in one spin). Stages the throw: half slows the wheel, the whole target leans in.
+func spin_ratio(pocket: int) -> float:
+	if phase != Phase.TABLE or table.is_empty():
+		return 0.0
+	return Resolver.resolve_spin(felt, pocket).take / maxf(1.0, float(table.target))
+
+
 ## A random source for this table's balls, apart from the wheel's own (so the bag never changes
 ## where the wheel's balls land). `salt` picks a stream: 0 for the deal, then one per throw.
 func _ball_rng(salt: int):

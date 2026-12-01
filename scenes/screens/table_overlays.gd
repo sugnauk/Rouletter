@@ -111,7 +111,7 @@ func refresh_offer(run) -> void:
 				t.selected_item = run.inventory.size() - 1
 				t.felt_view.preview = {}
 				Sfx.play("buy")
-				t.main.fx.burst(t.main.fx.local(tok.global_position + tok.size / 2.0), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
+				t.main.fx.burst(t.main.fx.local(tok.get_global_transform() * (tok.size / 2.0)), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
 				t.refresh()
 				t._status("%s: click the felt to place it." % spec.name))
 		col.add_child(tok)

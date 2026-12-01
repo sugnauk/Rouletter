@@ -3,6 +3,25 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.1.26
+- **A landscape loading screen.** Laptops and phones held sideways no longer get a tall phone-shaped card while the game downloads. They get a wide card: ROULETTER in neon on the left, a big pixel roulette wheel on the right with the ball in a pocket, and the felt running along the bottom. The progress bar sits on the felt. Upright phones keep the tall card.
+- **Options > Orientation (phones):**
+  - AUTO turns with your phone, as before.
+  - LANDSCAPE or PORTRAIT keeps that layout however you hold the phone: the whole game turns a quarter so it stays upright in your hand.
+  - Android browsers in full screen or installed apps also hold the screen still; iPhones rely on the in-game turn.
+- **A tidier Options screen.**
+  - Settings are grouped into cards: Display, Gameplay, Effects and Sound.
+  - Every choice is on show side by side, with the current one lit in gold, instead of tapping to cycle.
+  - Volumes have a level bar.
+  - Landscape has two columns with the explanation along the bottom; portrait has one scrolling column.
+  - At Large text each setting's choices sit under its name.
+- **Spin titles climb.** A paying spin's title now grows with what it's worth against the table's payment: NOT BAD, NICE, GREAT!, BIG WIN!, HUGE WIN!, MASSIVE!, JACKPOT!, MONSTER SPIN!! and LEGENDARY!!!. Each step is bigger, brighter and louder than the last.
+- **Big moments are saved for big spins.**
+  - The heartbeat lean-in (the dim room, the spotlight and the rest) now plays only for a spin that alone covers the whole payment.
+  - A spin worth half the payment gets the slow motion only.
+  - Smaller spins play straight, even when they finish the table.
+- (Testing tool) A `turn` smoke run locks the orientation against the window, screenshots the turned game and clicks through it. The moments run adds the new slow moment.
+
 ## 0.1.25
 - **No more story scenes.** The intro, the between-run scenes and the night interludes are gone: like Balatro, the game's personality now lives in quick lines, not text boxes you have to click through.
   - **Quips:** a character's portrait slides into the corner with a speech bubble for a few seconds and slides out. Play never stops for it (tap it to dismiss).

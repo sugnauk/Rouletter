@@ -658,7 +658,7 @@ func _refresh_choice(run) -> void:
 				if run.apply_ball(slot):
 					Sfx.play("buy")
 					if is_ball:
-						main.fx.roll(CHOICE.get_center(), main.fx.local(shop_rules.global_position + Vector2(20, 6)), pb.id, 0.6)
+						main.fx.roll(CHOICE.get_center(), main.fx.local(shop_rules.get_global_transform() * (Vector2(20, 6))), pb.id, 0.6)
 					main.buzz("place")
 					main.fx.burst(CHOICE.get_center(), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
 					main.fx.pop_text(CHOICE.get_center() - Vector2(0, 30), ("IN THE BAG!" if is_ball else "ENGRAVED!"), P.GOLD)
@@ -939,7 +939,7 @@ func _greet_arrivals(arrivals: Array) -> void:
 			var tok: Control = a[0]
 			if not tok.is_visible_in_tree():
 				continue
-			var at: Vector2 = main.fx.local(tok.global_position + tok.size / 2.0)
+			var at: Vector2 = main.fx.local(tok.get_global_transform() * (tok.size / 2.0))
 			if a[1] == "legendary":
 				main.fx.burst(at, 34, [P.GOLD, Color("#fff1b0"), P.CREAM], 140.0)
 			else:
@@ -1027,7 +1027,7 @@ func _token_pos(i: int) -> Vector2:
 		for tok in row.get_children():
 			if tok is Button:
 				if n == i:
-					return main.fx.local(tok.global_position + tok.size / 2.0)
+					return main.fx.local(tok.get_global_transform() * (tok.size / 2.0))
 				n += 1
 	return CAGE.get_center()
 
@@ -1102,9 +1102,9 @@ func _buy(i: int) -> void:
 		main.fx.burst(tp, 22, [P.GOLD, P.CREAM, P.chip_color(item.id)], 130.0)
 		main.fx.pop_text(tp - Vector2(0, 20), "SOLD!", P.GOLD)
 		# The item jumps to where it's going: the rack, the House Rules, or the bag.
-		var dest: Vector2 = main.fx.local(shop_rules.global_position + Vector2(20, 6))
+		var dest: Vector2 = main.fx.local(shop_rules.get_global_transform() * (Vector2(20, 6)))
 		if item.type == "chip" or item.type == "upgrade":
-			dest = main.fx.local(felt_view.global_position + felt_view.size / 2.0)
+			dest = main.fx.local(felt_view.get_global_transform() * (felt_view.size / 2.0))
 		if item.type == "ball":
 			main.fx.roll(tp, dest, item.id, 0.7)
 		else:

@@ -1479,6 +1479,23 @@ func test_speed() -> void:
 	s.from_dict({"settings": {"speed": 9}})
 	check(s.settings.speed == Profile.SPEEDS.size() - 1, "speed is clamped")
 	check(Profile.SPEEDS[1].time == 1.0 and not Profile.SPEEDS[1].short and Profile.SPEEDS[2].short, "Fast is today's speed, Fastest shortens spins")
+	# Screen orientation: AUTO by default, clamped, and kept across a save.
+	check(p.settings.orientation == 0, "orientation defaults to AUTO")
+	var o = Profile.new()
+	o.from_dict({"settings": {"orientation": 7}})
+	check(o.settings.orientation == 2, "orientation is clamped to PORTRAIT")
+	o.settings.orientation = 1
+	var o2 = Profile.new()
+	o2.from_dict(o.to_dict())
+	check(o2.settings.orientation == 1, "orientation survives a save")
+	# The spin titles climb: NOT BAD first, each step at least as loud as the last.
+	var Moments := preload("res://scenes/ui/moments.gd")
+	check(Moments.spin_title(0.05).is_empty() and Moments.spin_title(0.08).text == "NOT BAD", "small spins: nothing, then NOT BAD")
+	for i in range(1, Moments.TITLES.size()):
+		var a: Array = Moments.TITLES[i - 1]
+		var b: Array = Moments.TITLES[i]
+		check(b[0] > a[0] and b[2] >= a[2] and b[4] >= a[4] and b[5] >= a[5] and b[6] >= a[6], "%s outdoes %s" % [b[1], a[1]])
+	check(Moments.spin_title(1.0).text == "JACKPOT!" and Moments.spin_title(0.99).text == "MASSIVE!" and Moments.spin_title(9.0).text == "LEGENDARY!!!", "title boundaries")
 
 
 func test_goal_groups() -> void:
@@ -2562,6 +2579,16 @@ func test_juice_core() -> void:
 	check(d.would_clear(17) and not d.would_clear(18), "a straight on 17 would clear a 30 payment, 18 wouldn't")
 	d.table.take = 40.0
 	check(not d.would_clear(17), "a table already paid has no decisive throw")
+	# Staging by the spin's own worth: the whole target leans in, half slows, less plays straight.
+	var Moments := preload("res://scenes/ui/moments.gd")
+	d.table.take = 0.0
+	var r17: float = d.spin_ratio(17)
+	check(r17 >= 1.0 and d.spin_ratio(18) == 0.0, "spin_ratio matches would_clear on a fresh table")
+	d.table.target = int(ceil(Resolver.resolve_spin(d.felt, 17).take * 1.6))
+	check(Moments.staging(d.spin_ratio(17)) == "slow", "a spin worth over half the target only slows")
+	d.table.take = float(d.table.target) - 1.0
+	check(d.would_clear(17) and Moments.staging(d.spin_ratio(17)) == "slow", "finishing the table alone doesn't earn the heartbeat")
+	check(Moments.staging(0.3) == "" and Moments.staging(0.5) == "slow" and Moments.staging(1.0) == "moment", "staging thresholds")
 
 
 func test_square_card() -> void:

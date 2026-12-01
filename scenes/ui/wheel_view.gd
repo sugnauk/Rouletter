@@ -117,7 +117,7 @@ func pocket_global(pocket: int) -> Vector2:
 	var r: float = floor(min(size.x, size.y) / 2.0) - 2.0
 	var i: int = board.order.find(pocket) if board != null else -1
 	if i < 0:
-		return global_position + c
+		return get_global_transform() * c
 	var a := pocket_angle(i)
 	return get_global_transform() * (c + Vector2(cos(a), sin(a)) * r * 0.75)
 

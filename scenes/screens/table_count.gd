@@ -200,7 +200,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	# The magic rake sweeps the losing chips off towards the wheel.
 	if not raked.is_empty():
 		t.last_rake = raked.size()
-		fx.rake(raked, fx.local(t.wheel_view.global_position + t.wheel_view.size / 2.0))
+		fx.rake(raked, fx.local(t.wheel_view.get_global_transform() * (t.wheel_view.size / 2.0)))
 		Sfx.play("clear_all")
 	# Permanent chips that grew: a ring of sparks where they sit.
 	for ef in res.get("effects", []):
@@ -239,23 +239,23 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			fx.coin_rain(50)
 			Sfx.play("sting")
 			main.buzz("jackpot")
-		elif ratio >= 1.0:
-			# One spin paid the whole table: the full jackpot treatment.
-			fx.banner("JACKPOT!", P.GOLD, 1.6, 100, 24)
-			fx.flash(0.7)
-			main.shake(6.0, 0.5)
-			fx.coin_rain(60)
-			fx.burst(meter_at, 60, [P.GOLD, P.CREAM, P.GOOD, P.CYAN], 170.0)
-			Sfx.play("jackpot")
-		elif ratio >= 0.4:
-			fx.banner("BIG WIN", P.GOLD, 1.2, 100, 16)
-			fx.flash(0.3)
-			main.shake(4.0, 0.35)
-			fx.burst(meter_at, 40, [P.GOLD, P.CREAM, P.GOOD], 140.0)
-			Sfx.play("big_win")
-			main.buzz("big")
-		elif ratio >= 0.15:
-			fx.banner("NICE", P.GOOD, 0.8, 100, 8)
+		else:
+			# The spin's title climbs with what it's worth: NOT BAD, NICE, GREAT! ... LEGENDARY!!!
+			var st: Dictionary = Moments.spin_title(ratio)
+			if not st.is_empty():
+				var tier: int = st.tier
+				fx.banner(st.text, st.color, st.hold, 100, st.size)
+				if st.shake > 0.0:
+					main.shake(st.shake, 0.2 + 0.05 * tier)
+				if tier >= 2:   # GREAT! and up: a burst off the meter, bigger every step
+					fx.burst(meter_at, 16 + 10 * tier, [P.GOLD, P.CREAM, P.GOOD, P.CYAN].slice(0, 2 + mini(2, int(tier / 3.0))), 110.0 + 10.0 * tier)
+				if tier >= 3:
+					fx.flash(minf(0.9, 0.15 * (tier - 1)))
+					main.buzz("jackpot" if ratio >= 1.0 else "big")
+				if st.coins > 0:
+					fx.coin_rain(st.coins)
+				if st.sound != "":
+					Sfx.play(st.sound)
 		if personal_best and res.take >= 20.0 and not final_ball and ratio < 1.0:
 			fx.banner("PERSONAL BEST +%d" % int(res.take), P.CYAN, 1.4, 150, 8)
 			Sfx.play("sting")
