@@ -1489,6 +1489,22 @@ func test_speed() -> void:
 	s.from_dict({"settings": {"speed": 9}})
 	check(s.settings.speed == Profile.SPEEDS.size() - 1, "speed is clamped")
 	check(Profile.SPEEDS[1].time == 1.0 and not Profile.SPEEDS[1].short and Profile.SPEEDS[2].short, "Fast is today's speed, Fastest shortens spins")
+	# Screen orientation: AUTO by default, clamped, and kept across a save.
+	check(p.settings.orientation == 0, "orientation defaults to AUTO")
+	var o = Profile.new()
+	o.from_dict({"settings": {"orientation": 7}})
+	check(o.settings.orientation == 2, "orientation is clamped to PORTRAIT")
+	o.settings.orientation = 1
+	var o2 = Profile.new()
+	o2.from_dict(o.to_dict())
+	check(o2.settings.orientation == 1, "orientation survives a save")
+	# The win titles climb from NOT BAD! (no more HAHA!), each one at least as loud as the last.
+	var Moments := preload("res://scenes/ui/moments.gd")
+	check(Moments.TITLES[0][1] == "NOT BAD!" and Moments.TITLES[1][1] == "NICE ONE!", "the titles start at NOT BAD!")
+	for i in range(Moments.TITLES.size()):
+		check(not str(Moments.TITLES[i][1]).contains("HAHA"), "no HAHA title")
+		if i > 0:
+			check(Moments.TITLES[i][2] > Moments.TITLES[i - 1][2] and Moments.TITLES[i][5] >= Moments.TITLES[i - 1][5], "%s outdoes %s" % [Moments.TITLES[i][1], Moments.TITLES[i - 1][1]])
 
 
 func test_goal_groups() -> void:
@@ -2606,6 +2622,16 @@ func test_juice_core() -> void:
 	check(d.would_clear(17) and not d.would_clear(18), "a straight on 17 would clear a 30 payment, 18 wouldn't")
 	d.table.take = 40.0
 	check(not d.would_clear(17), "a table already paid has no decisive throw")
+	# Staging by the spin's own worth: the whole target leans in, half slows, less plays straight.
+	var Moments := preload("res://scenes/ui/moments.gd")
+	d.table.take = 0.0
+	var r17: float = d.spin_ratio(17)
+	check(r17 >= 1.0 and d.spin_ratio(18) == 0.0, "spin_ratio matches would_clear on a fresh table")
+	d.table.target = int(ceil(Resolver.resolve_spin(d.felt, 17).take * 1.6))
+	check(Moments.staging(d.spin_ratio(17)) == "slow", "a spin worth over half the target only slows")
+	d.table.take = float(d.table.target) - 1.0
+	check(d.would_clear(17) and Moments.staging(d.spin_ratio(17)) == "slow", "finishing the table alone doesn't earn the heartbeat")
+	check(Moments.staging(0.3) == "" and Moments.staging(0.5) == "slow" and Moments.staging(1.0) == "moment", "staging thresholds")
 
 
 func test_square_card() -> void:

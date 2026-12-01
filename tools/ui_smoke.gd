@@ -22,6 +22,7 @@ var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: Rosa's coach and the call-bet lesson
+var turn := false       ## `-- turn`: the orientation lock turning the game in a window held the other way
 var perf := false       ## `-- perf`: frame times on a crowded late-game table
 var _frames: Array = []
 var _measure := false
@@ -61,6 +62,9 @@ func _process(delta: float) -> void:
 		return
 	if coach:
 		_run_plan(_coach_plan())
+		return
+	if turn:
+		_run_plan(_turn_plan())
 		return
 	if perf:
 		if _storm:
@@ -920,6 +924,41 @@ func _coach_plan() -> Array:
 	]
 
 
+## Options > Orientation locked to the other shape than the window: the game turns a quarter and
+## still takes clicks (a real click through the turned frame picks SMALL text).
+func _turn_plan() -> Array:
+	return [
+		[0.6, func(): main.show_screen("options")],
+		[1.0, func():
+			main.screens.options.show_touch = true
+			main.set_option("orientation", 2 if not P.portrait else 1)],
+		[1.6, func():
+			print("SMOKE CHECK turned: ", "PASS" if main.turned != 0 else "FAIL", "  rotor ", main.rotor.rotation, " ", main.rotor.size)
+			shot("t1_options_turned")],
+		[1.8, func():
+			var b: Control = main.screens.options.rows.text_size.segs[0]
+			var at: Vector2 = b.get_global_transform() * (b.size / 2.0)
+			for down in [true, false]:
+				var e := InputEventMouseButton.new()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = down
+				e.position = at
+				e.global_position = at
+				get_viewport().push_input(e, true)],
+		[2.2, func():
+			var ok: bool = int(main.profile.settings.text_size) == 0
+			print("SMOKE CHECK turned click: ", "PASS" if ok else "FAIL (text_size %s)" % main.profile.settings.text_size)
+			shot("t2_clicked")
+			main.set_option("text_size", 1)
+			main.show_screen("title")],
+		[3.0, func(): shot("t3_title_turned")],
+		[3.4, func():
+			main.set_option("orientation", 0)
+			main.screens.options.show_touch = false
+			get_tree().quit()],
+	]
+
+
 func _perf_plan() -> Array:
 	var report := func(label: String):
 		_frames.sort()
@@ -1237,7 +1276,7 @@ func _moments_plan() -> Array:
 		main.profile.seen_beats.append("tutorial_done")
 		main.profile.best_grade = 2
 		main.start_run("european")]]
-	var kinds := ["lean", "spotlight", "cutin", "freeze", "wobble", "spotlight_red"]
+	var kinds := ["lean", "spotlight", "cutin", "freeze", "wobble", "spotlight_red", "slow"]
 	for i in range(kinds.size()):
 		var k: String = kinds[i]
 		var t0: float = 1.6 + i * 4.0
@@ -1468,7 +1507,9 @@ func _portrait_plan() -> Array:
 			main.screens.casebook.tab = "collection"
 			main.show_screen("casebook")],
 		[14.4, func(): shot("p11_casebook")],
-		[14.5, func(): main.open_options()],
+		[14.5, func():
+			main.screens.options.show_touch = true
+			main.open_options()],
 		[14.8, func(): shot("p12_options")],
 		[14.9, func(): main.show_screen("credits")],
 		[15.2, func(): shot("p13_credits")],

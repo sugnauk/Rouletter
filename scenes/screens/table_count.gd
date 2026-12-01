@@ -242,7 +242,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	felt_view.queue_redraw()
 	if not raked.is_empty():
 		t.last_rake = raked.size()
-		fx.rake(raked, fx.local(t.wheel_view.global_position + t.wheel_view.size / 2.0))
+		fx.rake(raked, fx.local(t.wheel_view.get_global_transform() * (t.wheel_view.size / 2.0)))
 		Sfx.play("clear_all")
 	# Permanent chips that grew: a ring of sparks where they sit, and a line each in the count.
 	for ef in res.get("effects", []):

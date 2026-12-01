@@ -57,6 +57,7 @@ jobs:
           ./godot --headless --path . --export-release "Web" build/web/index.html
           test -f build/web/index.html
           cp fonts/Silkscreen-Regular.ttf build/web/  # used by the themed loading page
+          cp assets/splash_wide.png build/web/        # the landscape loading card (wide screens)
 
       - uses: actions/upload-pages-artifact@v3
         with:

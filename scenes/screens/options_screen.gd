@@ -1,55 +1,83 @@
 extends Control
-## Options: display and comfort settings, saved in the profile.
+## Options: display and comfort settings, saved in the profile. Grouped into cards (Display,
+## Gameplay, Effects, Sound); every choice is on show (a segmented row: the lit one is set).
+## Landscape: two columns of cards with the explanation along the bottom. Portrait: one
+## scrolling column, the explanation under it.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Profile := preload("res://core/profile.gd")
 
-const ITEMS := [
-	["crt", "CRT filter", "Scanlines and a soft vignette over the whole screen (F2 toggles it anywhere)."],
-	["cb_marks", "Colour-blind aid", "A small cross on every red square of the felt, so red and black don't rely on colour alone."],
-	["cards", "Loading cards", "The themed cards between screens. Off switches screens instantly."],
-	["shake", "Screen shake", "Shake on big wins and busts."],
-	["big_fx", "Big moments", "FULL: a throw that could pay the table leans in (the wheel grows, the room dims, a heartbeat), chips rain and rakes sweep, streaks warm the room. REDUCED keeps the count and the sounds, without the lean, the dimming or the slow motion."],
-	["speed", "Game speed", "Normal takes its time. Fast is brisk. Fastest also cuts the wheel spin and the count short. The >> button at the table (or F) switches it."],
-	["vibrate", "Vibration", "A little buzz on hits, big wins and placing chips, on phones: Android vibrates; iPhones (iOS 18+) give a light haptic tick instead."],
-	["particles", "Particles", "How many coins, sparks and chips fly on a win. AUTO is MEDIUM on phones and the web, HIGH elsewhere. Drop it to LOW if a big spin stutters."],
-	["motion", "Background motion", "The casino around you: drifting lights, people passing. On keeps it lively on the home screen and calm behind play; Calm keeps it calm everywhere; Off holds it still."],
-	["tutorial", "Tutorial", "Rosa points out each part of the game the first time you meet it. Turning it back ON replays every lesson from the start."],
-	["zoom_felt", "Tap-to-zoom felt", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens."],
+## [key, name, explanation, choices] - choices: labels for an int setting, ["ON","OFF"] for a
+## toggle (bool), "vol" for a volume, "fit" for Screen fit. "touch" rows only show on touch screens.
+const SECTIONS := [
+	["DISPLAY", [
+		["text_size", "Text size", "How big the reading text is: Options, the Casebook, item cards and hints. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read.", ["SMALL", "MEDIUM", "LARGE"]],
+		["orientation", "Orientation", "AUTO turns with your phone. LANDSCAPE or PORTRAIT keeps that layout however you hold it: the game turns to stay upright in your hand.", ["AUTO", "LANDSCAPE", "PORTRAIT"], "touch"],
+		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit"],
+		["crt", "CRT filter", "Scanlines and a soft vignette over the whole screen (F2 toggles it anywhere).", ["ON", "OFF"]],
+		["cb_marks", "Colour-blind aid", "A small cross on every red square of the felt, so red and black don't rely on colour alone.", ["ON", "OFF"]],
+	]],
+	["GAMEPLAY", [
+		["speed", "Game speed", "NORMAL takes its time. FAST is brisk. FASTEST also cuts the wheel spin and the count short. The >> button at the table (or F) switches it.", ["NORMAL", "FAST", "FASTEST"]],
+		["tutorial", "Tutorial", "Rosa points out each part of the game the first time you meet it. Turning it back ON replays every lesson from the start.", ["ON", "OFF"]],
+		["zoom_felt", "Tap-to-zoom", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens.", ["ON", "OFF"]],
+	]],
+	["EFFECTS", [
+		["big_fx", "Big moments", "FULL: a spin worth half the table's payment slows the wheel; one worth the whole payment leans in (the wheel grows, the room dims, a heartbeat), and chips rain. REDUCED keeps the count and the sounds, without the lean, the dimming or the slow motion.", ["FULL", "REDUCED"]],
+		["shake", "Screen shake", "Shake on big wins and busts.", ["ON", "OFF"]],
+		["particles", "Particles", "How many coins, sparks and chips fly on a win. AUTO is MEDIUM on phones and the web, HIGH elsewhere. Drop it to LOW if a big spin stutters.", ["AUTO", "LOW", "MED", "HIGH"]],
+		["motion", "Room motion", "The casino around you: drifting lights, people passing. ON keeps it lively on the home screen and calm behind play; CALM keeps it calm everywhere; OFF holds it still.", ["ON", "CALM", "OFF"]],
+		["cards", "Loading cards", "The themed cards between screens. OFF switches screens instantly.", ["ON", "OFF"]],
+		["vibrate", "Vibration", "A little buzz on hits, big wins and placing chips: Android vibrates; iPhones (iOS 18+) give a light haptic tick instead.", ["ON", "OFF"], "touch"],
+	]],
+	["SOUND", [
+		["music", "Music", "The lounge band (and its darker cousin at Enforcer tables).", "vol"],
+		["sfx", "Sound", "Chips, the wheel, coins and fanfares.", "vol"],
+	]],
 ]
-
-const TEXT_ITEM := ["text_size", "Text size", "How big the reading text is: the story, Options, the Casebook, item cards and hints. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read."]
+const KEYS_TEXT := "F11 full screen. At the table: 1/2/3 chip size, Z undo, C clear, Space spin."
 
 var main
-var buttons: Dictionary = {}
-var rows: Array = []          ## each row's buttons, resized by relayout
-var scroll: ScrollContainer
-var list: VBoxContainer
+var show_touch := false   ## the touch-only rows (orientation, vibration); the smoke run can force them
+var cards: Array = []     ## the section cards (PanelContainers), in order
+var rows: Dictionary = {} ## key -> {box, name, segs: [Button], minus, plus, bar, val, def}
+var col_a: ScrollContainer
+var col_b: ScrollContainer
+var list_a: VBoxContainer
+var list_b: VBoxContainer
 var detail: Label
-var reset_btn: Button
-var reset_confirm := false
-var fit_lbl: Button
 var panel: Panel
 var keys_lbl: Label
+var reset_btn: Button
+var reset_confirm := false
 var back_btn
 var credits_btn
+var _tall := false
 
 
 func setup() -> void:
+	show_touch = DisplayServer.is_touchscreen_available()
 	P.place(P.label(self, "OPTIONS", P.FONT_BIG, P.GOLD), Vector2(16, 8))
-	scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	list = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 0)
-	scroll.add_child(list)
-	for it in [TEXT_ITEM] + ITEMS:
-		var b := P.button(list, "", _toggle.bind(it[0]), Vector2(260, 22))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.clip_text = true
-		b.mouse_entered.connect(func(): _explain(it[2]))
-		buttons[it[0]] = [b, it[1]]
-		rows.append({"main": b})
+	col_a = _column()
+	list_a = col_a.get_child(0)
+	col_b = _column()
+	list_b = col_b.get_child(0)
+	for sec in SECTIONS:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", P.cosy(Color(P.PANEL, 0.92), Color("#8a6a3a"), 5))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		card.add_child(v)
+		var head := P.label(v, sec[0], P.FONT_SMALL, P.GOLD)
+		head.add_theme_font_override("font", P.title_font())
+		for d in sec[1]:
+			_row(v, d)
+		if sec[0] == "GAMEPLAY":
+			keys_lbl = P.label(v, KEYS_TEXT, P.FONT_SMALL, P.DIM)
+			keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cards.append(card)
 	panel = Panel.new()
+	panel.add_theme_stylebox_override("panel", P.cosy(Color(P.PANEL, 0.92), Color("#8a6a3a"), 3))
 	add_child(panel)
 	var dscroll := ScrollContainer.new()
 	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -57,75 +85,133 @@ func setup() -> void:
 	panel.add_child(dscroll)
 	detail = P.label(dscroll, "Tap or hover an option to see what it does.", P.FONT_SMALL, P.CREAM)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for v in [["music", "Music volume", "The lounge band (and its darker cousin at Enforcer tables)."], ["sfx", "Sound volume", "Chips, the wheel, coins and fanfares."]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 4)
-		list.add_child(row)
-		var minus := P.button(row, "-", _nudge.bind(v[0], -0.1), Vector2(24, 22))
-		var lbl := P.button(row, "", func(): _explain(v[2]), Vector2(204, 22))
-		lbl.mouse_entered.connect(func(): _explain(v[2]))
-		minus.mouse_entered.connect(func(): _explain(v[2]))
-		var plus := P.button(row, "+", _nudge.bind(v[0], 0.1), Vector2(24, 22))
-		buttons[v[0]] = [lbl, v[1]]
-		rows.append({"minus": minus, "main": lbl, "plus": plus})
-	# Screen fit: for phone browsers that hide part of the page under their bars.
-	var fit_tip := "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen."
-	var frow := HBoxContainer.new()
-	frow.add_theme_constant_override("separation", 4)
-	list.add_child(frow)
-	var fminus := P.button(frow, "-", _nudge_fit.bind(-1), Vector2(24, 22))
-	fit_lbl = P.button(frow, "", func(): _explain(fit_tip), Vector2(204, 22))
-	var fplus := P.button(frow, "+", _nudge_fit.bind(1), Vector2(24, 22))
-	for c in [fminus, fit_lbl]:
-		c.mouse_entered.connect(func(): _explain(fit_tip))
-	rows.append({"minus": fminus, "main": fit_lbl, "plus": fplus})
-	keys_lbl = P.label(self, "F11: fullscreen    Keys at the table: 1/2/3 chip size, Z undo, C clear, Space spin", P.FONT_SMALL, P.DIM)
-	keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	back_btn = P.button(self, "Back", func(): main.close_options(), Vector2(80, 22))
 	credits_btn = P.button(self, "Credits", func(): main.show_screen("credits"), Vector2(80, 22))
 	reset_btn = P.button(self, "Reset progress", _reset, Vector2(140, 22))
 	relayout(P.portrait)
 
 
+func _column() -> ScrollContainer:
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(sc)
+	var l := VBoxContainer.new()
+	l.add_theme_constant_override("separation", 6)
+	sc.add_child(l)
+	return sc
+
+
+## One setting: its name on the left (tap it to read what it does), its choices on the right.
+func _row(parent: Control, d: Array) -> void:
+	var box := BoxContainer.new()   # a row; Large text stands it on end (relayout)
+	box.add_theme_constant_override("separation", 4)
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.mouse_entered.connect(func(): _explain(d[2]))
+	parent.add_child(box)
+	var name_lbl := P.label(box, d[1], P.FONT, P.CREAM)
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+	name_lbl.gui_input.connect(func(e):
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+			_explain(d[2]))
+	var ctl := HBoxContainer.new()
+	ctl.add_theme_constant_override("separation", 2)
+	ctl.alignment = BoxContainer.ALIGNMENT_END
+	box.add_child(ctl)
+	var r := {"box": box, "name": name_lbl, "ctl": ctl, "segs": [], "def": d}
+	var kind = d[3]
+	if kind is Array:
+		for i in range(kind.size()):
+			var b := P.button(ctl, kind[i], _choose.bind(d[0], i), Vector2(0, 20), P.FONT_SMALL)
+			b.mouse_entered.connect(func(): _explain(d[2]))
+			r.segs.append(b)
+	else:
+		r.minus = P.button(ctl, "-", (_nudge_fit.bind(-1) if kind == "fit" else _nudge.bind(d[0], -0.1)), Vector2(22, 20), P.FONT_SMALL)
+		if kind == "vol":
+			var bar := ProgressBar.new()
+			bar.show_percentage = false
+			bar.max_value = 1.0
+			bar.step = 0.0
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ctl.add_child(bar)
+			r.bar = bar
+		else:
+			var val := P.label(ctl, "", P.FONT_SMALL, P.GOLD)
+			val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			r.val = val
+		r.plus = P.button(ctl, "+", (_nudge_fit.bind(1) if kind == "fit" else _nudge.bind(d[0], 0.1)), Vector2(22, 20), P.FONT_SMALL)
+		for c in [r.minus, r.plus]:
+			c.mouse_entered.connect(func(): _explain(d[2]))
+	rows[d[0]] = r
+
+
 func _explain(t: String) -> void:
 	detail.text = t
 
 
-## Landscape: the list on the left, the explanation on the right. Portrait: the explanation
-## under the list, the buttons at the bottom. Large text (Options > Text size) makes the rows
-## taller and the words 16px; the list scrolls when it runs out of room.
+## Landscape: Display and Gameplay on the left, Effects and Sound on the right, the explanation
+## along the bottom. Portrait: all four cards in one scrolling column. Large text puts each
+## setting's choices under its name.
 func relayout(tall: bool) -> void:
-	var rh: float = lerpf(22.0, 30.0, P.text_k())
-	var lw: float = 328.0 if tall else 268.0
-	P.place(scroll, Vector2(16, 40), Vector2(lw, 330.0 if tall else 270.0))
-	var bw: float = lw - 12.0
-	var sb: float = lerpf(24.0, 30.0, P.text_k())
-	for r in rows:
-		for k in r:
-			P.read_style(r[k])
-			r[k].clip_text = k == "main"   # long labels stay inside the list
+	_tall = tall
+	var large: bool = P.text_level >= 2
+	var rh: float = [16.0, 17.0, 26.0][clampi(P.text_level, 0, 2)]
+	var seg_font: int = 16 if large else P.FONT_SMALL
+	for k in rows:
+		var r: Dictionary = rows[k]
+		P.read_style(r.name)
+		r.box.vertical = large
+		r.name.custom_minimum_size.y = rh if not large else 0.0
+		for b in r.segs:
+			b.add_theme_font_size_override("font_size", seg_font)
+			b.custom_minimum_size = Vector2(0, rh)
 		if r.has("minus"):
-			r.minus.custom_minimum_size = Vector2(sb, rh)
-			r.plus.custom_minimum_size = Vector2(sb, rh)
-			r.main.custom_minimum_size = Vector2(bw - 2.0 * (sb + 4.0), rh)
-		else:
-			r.main.custom_minimum_size = Vector2(bw, rh)
+			for b in [r.minus, r.plus]:
+				b.add_theme_font_size_override("font_size", seg_font)
+				b.custom_minimum_size = Vector2(rh + 2.0, rh)
+			if r.has("bar"):
+				r.bar.custom_minimum_size = Vector2(96.0 if large else 72.0, 8.0)
+			else:
+				r.val.add_theme_font_size_override("font_size", seg_font)
+				r.val.custom_minimum_size = Vector2(110.0 if large else 72.0, rh)
+	keys_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
 	P.read_style(detail)
+	# Put the cards in their columns.
+	for c in cards:
+		if c.get_parent() != null:
+			c.get_parent().remove_child(c)
 	if tall:
-		P.place(keys_lbl, Vector2(16, 376), Vector2(328, 30))
-		P.place(panel, Vector2(16, 410), Vector2(328, 186))
+		for c in cards:
+			list_a.add_child(c)
+		col_b.visible = false
+		P.place(col_a, Vector2(16, 36), Vector2(328, 470))
+		list_a.custom_minimum_size = Vector2(318, 0)
+		P.place(panel, Vector2(16, 512), Vector2(328, 86))
 		P.place(back_btn, Vector2(16, 606))
 		P.place(credits_btn, Vector2(104, 606))
 		P.place(reset_btn, Vector2(204, 606))
 	else:
-		P.place(panel, Vector2(292, 40), Vector2(332, 252))
-		P.place(keys_lbl, Vector2(292, 298), Vector2(332, 24))
-		P.place(back_btn, Vector2(16, 326))
-		P.place(credits_btn, Vector2(104, 326))
-		P.place(reset_btn, Vector2(484, 326))
+		list_a.add_child(cards[0])
+		list_a.add_child(cards[1])
+		list_b.add_child(cards[2])
+		list_b.add_child(cards[3])
+		col_b.visible = true
+		var ch: float = 250.0
+		P.place(col_a, Vector2(16, 32), Vector2(300, ch))
+		P.place(col_b, Vector2(324, 32), Vector2(300, ch))
+		for l in [list_a, list_b]:
+			l.custom_minimum_size = Vector2(290, 0)
+		var dy: float = 32.0 + ch + 4.0
+		P.place(panel, Vector2(16, dy), Vector2(608, 322.0 - dy))
+		P.place(back_btn, Vector2(16, 328))
+		P.place(credits_btn, Vector2(104, 328))
+		P.place(reset_btn, Vector2(484, 328))
 	var ds: ScrollContainer = panel.get_node("dscroll")
-	P.place(ds, Vector2(8, 8), panel.size - Vector2(16, 16))
-	detail.custom_minimum_size = Vector2(panel.size.x - 28, 0)
+	P.place(ds, Vector2(6, 4), panel.custom_minimum_size - Vector2(12, 8))
+	detail.custom_minimum_size = Vector2(panel.custom_minimum_size.x - 24, 0)
 	if main != null and visible:
 		refresh()
 
@@ -134,26 +220,67 @@ func refresh() -> void:
 	reset_confirm = false
 	reset_btn.text = "Reset progress"
 	reset_btn.visible = main.options_return == "" or main.options_return == "title"
-	for k in buttons:
-		var val = main.profile.settings.get(k, false)
-		if k == "particles":
-			buttons[k][0].text = "%s:  %s" % [buttons[k][1], ["AUTO", "LOW", "MEDIUM", "HIGH"][clampi(int(val) + 1, 0, 3)]]
-		elif k == "motion":
-			buttons[k][0].text = "%s:  %s" % [buttons[k][1], ["ON", "CALM", "OFF"][clampi(int(val), 0, 2)]]
-		elif k == "speed":
-			var sp: Dictionary = preload("res://core/profile.gd").SPEEDS[main.speed()]
-			buttons[k][0].text = "%s:  %s  %s" % [buttons[k][1], sp.name.to_upper(), sp.label]
-		elif k == "text_size":
-			buttons[k][0].text = "%s:  %s" % [buttons[k][1], ["SMALL", "MEDIUM", "LARGE"][clampi(int(val), 0, 2)]]
-		elif k == "big_fx":
-			buttons[k][0].text = "%s:  %s" % [buttons[k][1], "FULL" if val else "REDUCED"]
-		elif val is bool:
-			buttons[k][0].text = "%s:  %s" % [buttons[k][1], "ON" if val else "OFF"]
+	var s: Dictionary = main.profile.settings
+	for k in rows:
+		var r: Dictionary = rows[k]
+		r.box.visible = r.def.size() < 5 or show_touch
+		var kind = r.def[3]
+		if kind is Array:
+			var on := _current(k, s)
+			for i in range(r.segs.size()):
+				_seg_style(r.segs[i], i == on)
+		elif kind == "vol":
+			r.bar.value = float(s.get(k, 0.5))
 		else:
-			var bars := int(round(val * 10.0))
-			buttons[k][0].text = "%s  %s" % [buttons[k][1], "|".repeat(bars) + ".".repeat(10 - bars)]
-	var fit: float = float(main.profile.settings.get("fit", 1.0))
-	fit_lbl.text = "Screen fit:  %s" % ("FULL" if fit >= 0.999 else "%d%%  (top)" % int(round(fit * 100.0)))
+			var fit: float = float(s.get("fit", 1.0))
+			r.val.text = "FULL" if fit >= 0.999 else "%d%%  TOP" % int(round(fit * 100.0))
+
+
+## Which choice is lit for a setting: the index into its labels (ON is 0, OFF is 1 for toggles).
+func _current(k: String, s: Dictionary) -> int:
+	if k == "speed":
+		return main.speed()
+	if k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH: shown from AUTO
+		return clampi(int(s.get(k, -1)) + 1, 0, 3)
+	var v = s.get(k, Profile.DEFAULT_SETTINGS.get(k, 0))
+	if v is bool:
+		return 0 if v else 1
+	return clampi(int(v), 0, 2)
+
+
+## The lit choice: a gold-rimmed face with gold letters; the others sit back.
+func _seg_style(b: Button, on: bool) -> void:
+	if on:
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, P.box(Color("#3a2414"), P.GOLD, 1, 4))
+		b.add_theme_color_override("font_color", P.GOLD)
+		b.add_theme_color_override("font_hover_color", P.GOLD)
+	else:
+		for st in ["normal", "hover", "pressed"]:
+			b.remove_theme_stylebox_override(st)
+		b.add_theme_color_override("font_color", P.DIM)
+		b.remove_theme_color_override("font_hover_color")
+	b.set("accent", P.GOLD if on else P.DIM)
+
+
+func _choose(key: String, i: int) -> void:
+	for sec in SECTIONS:   # a tap shows what it does (touch screens can't hover)
+		for d in sec[1]:
+			if d[0] == key:
+				_explain(d[2])
+	Sfx.play("click")
+	var cur = main.profile.settings.get(key, Profile.DEFAULT_SETTINGS.get(key, 0))
+	if key == "speed":
+		while main.speed() != i:
+			main.cycle_speed()
+		refresh()
+		return
+	if key == "particles":
+		main.set_option(key, i - 1)
+	elif cur is bool:
+		main.set_option(key, i == 0)
+	else:
+		main.set_option(key, i)
 
 
 ## Wipe Markers, unlocks, Feats, story and stats (options are kept). Two clicks.
@@ -161,7 +288,7 @@ func _reset() -> void:
 	if not reset_confirm:
 		reset_confirm = true
 		reset_btn.text = "Really? Click again"
-		detail.text = "This wipes your Markers, unlocks, Feats, story pages and stats, and any saved run. Your options are kept."
+		detail.text = "This wipes your Markers, unlocks, Feats and stats, and any saved run. Your options are kept."
 		Sfx.play("lose")
 		return
 	main.reset_progress()
@@ -176,30 +303,6 @@ func _nudge(key: String, d: float) -> void:
 
 
 func _nudge_fit(d: int) -> void:
-	var Profile := preload("res://core/profile.gd")
 	var cur: float = float(main.profile.settings.get("fit", 1.0))
 	main.set_option("fit", clampf(snappedf(cur + d * Profile.FIT_STEP, Profile.FIT_STEP), Profile.FIT_MIN, 1.0))
 	Sfx.play("click")
-
-
-func _toggle(key: String) -> void:
-	for it in [TEXT_ITEM] + ITEMS:   # a tap shows what it does (touch screens can't hover)
-		if it[0] == key:
-			_explain(it[2])
-	if key == "speed":
-		main.cycle_speed()
-		return
-	if key == "particles":   # AUTO -> LOW -> MEDIUM -> HIGH -> AUTO
-		Sfx.play("click")
-		main.set_option("particles", (int(main.profile.settings.get("particles", -1)) + 2) % 4 - 1)
-		return
-	if key == "motion":
-		Sfx.play("click")
-		main.set_option("motion", (int(main.profile.settings.get("motion", 0)) + 1) % 3)
-		return
-	if key == "text_size":   # SMALL -> MEDIUM -> LARGE -> SMALL
-		Sfx.play("click")
-		main.set_option("text_size", (int(main.profile.settings.get("text_size", 1)) + 1) % 3)
-		return
-	Sfx.play("click")
-	main.set_option(key, not main.profile.settings.get(key, false))

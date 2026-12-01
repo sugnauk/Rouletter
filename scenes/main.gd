@@ -39,6 +39,9 @@ var run
 var profile
 var frame: Control  ## the fixed 640x360 play area, centred in whatever window we get
 var home_scene      ## the live table behind the home screen, filling the whole window
+var rotor: Control      ## holds the room and the play area; turned a quarter when the orientation lock asks
+var top_rotor: Control  ## the same for the loading cards
+var turned := 0         ## quarter turns applied (0, 1 or -1)
 var backdrop        ## the out-of-focus room behind every screen (scenes/ui/backdrop.gd)
 var stage: Control
 var screens: Dictionary = {}
@@ -79,15 +82,18 @@ func _ready() -> void:
 	P.text_level = int(profile.settings.get("text_size", 1))
 	apply_styles()
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
+	rotor = Control.new()
+	rotor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(rotor)
 	backdrop = Backdrop.new()
-	add_child(backdrop)
+	rotor.add_child(backdrop)
 	home_scene = TableScene.new()
 	home_scene.visible = false
-	add_child(home_scene)
+	rotor.add_child(home_scene)
 	frame = Control.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.size = Vector2(640, 360)
-	add_child(frame)
+	rotor.add_child(frame)
 	resized.connect(_recenter)
 	_recenter()
 	stage = Control.new()
@@ -140,15 +146,20 @@ func _ready() -> void:
 	get_tree().create_timer(4.0).timeout.connect(func(): Sfx.preload_track("enforcer"))
 	var tl := CanvasLayer.new()
 	tl.layer = 9
+	top_rotor = Control.new()
+	top_rotor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl.add_child(top_rotor)
 	transition = Transition.new()
-	tl.add_child(transition)
+	top_rotor.add_child(transition)
 	# A soft fade between screens (a quick dip, not a hard cut).
 	veil = ColorRect.new()
 	veil.color = Color(0.03, 0.015, 0.01, 0.0)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tl.add_child(veil)
+	top_rotor.add_child(veil)
 	add_child(tl)
+	_recenter()
+	lock_screen()
 	run.changed.connect(_on_run_changed)
 	run.table_cleared.connect(_on_table_cleared)
 	run.run_ended.connect(_on_run_ended)
@@ -170,24 +181,85 @@ var _view_poll := 0.0
 ## Fit the 640x360 play area into the visible part of the window. It's centred, as before,
 ## unless the screen is cut off (or the player asked for Screen fit), when it shrinks to fit and
 ## sits at the top of what's visible, so nothing ends up under a toolbar or off the bottom.
+## Options > Screen orientation can lock a phone to one layout: held the other way, everything
+## (the room, the play area and the loading cards) turns a quarter so it stays upright in the hand.
 func _recenter() -> void:
+	if rotor == null:
+		return
 	var fit: float = clampf(float(profile.settings.get("fit", 1.0)), Profile.FIT_MIN, 1.0) if profile != null else 1.0
 	var vis_pos := Vector2(0, size.y * visible_frac.top)
 	var vis_size := Vector2(size.x * visible_frac.width, size.y * visible_frac.height)
-	_set_portrait(vis_size.y > vis_size.x * 1.05 and _screen_has_portrait())
+	var device_tall: bool = vis_size.y > vis_size.x * 1.05
+	var lock := orientation_lock()
+	var tall: bool = (device_tall if lock == 0 else lock == 2) and _screen_has_portrait()
+	turned = 0
+	if lock != 0 and tall != device_tall:
+		turned = _turn_dir(device_tall)
+	_set_turn()
+	if turned != 0:   # the play area lives in the turned room: its size, all of it on show
+		vis_pos = Vector2.ZERO
+		vis_size = rotor.size
+	_set_portrait(tall)
 	var dim := Vector2(P.W, P.H)
 	# Landscape never scales up (the window always gives at least 640x360); portrait fills the width.
 	var s: float = minf(vis_size.x / dim.x, vis_size.y / dim.y) * fit
-	if not P.portrait:
+	if not P.portrait and turned == 0:
 		s = minf(1.0, s)
-	var clipped: bool = visible_frac.height < 0.999 or visible_frac.top > 0.001
+	var clipped: bool = turned == 0 and (visible_frac.height < 0.999 or visible_frac.top > 0.001)
 	frame.scale = Vector2(s, s)
 	var used := dim * s
 	var x: float = vis_pos.x + (vis_size.x - used.x) / 2.0
 	var y: float = vis_pos.y + ((vis_size.y - used.y) / 2.0 if not (clipped or fit < 0.999) else 0.0)
 	frame.position = Vector2(x, y).floor()
 	if home_scene != null:
-		home_scene.fill(size, Rect2(frame.position, dim * s), s, P.portrait)
+		home_scene.fill(rotor.size, Rect2(frame.position, dim * s), s, P.portrait)
+
+
+## The screen orientation setting: 0 follows the device, 1 keeps landscape, 2 keeps portrait.
+func orientation_lock() -> int:
+	return clampi(int(profile.settings.get("orientation", 0)), 0, 2) if profile != null else 0
+
+
+## Which way to turn the game (+1 a quarter clockwise, -1 anticlockwise) so it's upright for
+## someone holding the phone the way the lock asks. The browser says which way the screen turned.
+func _turn_dir(device_tall: bool) -> int:
+	var angle := 0
+	if OS.has_feature("web"):
+		var a = JavaScriptBridge.eval("(screen.orientation && screen.orientation.angle) || window.orientation || 0", true)
+		if a is float or a is int:
+			angle = posmod(int(a), 360)
+	if device_tall:   # upright phone, landscape game: the phone will be turned anticlockwise
+		return -1 if angle == 180 else 1
+	return 1 if angle == 270 else -1   # phone on its side, portrait game
+
+
+## Turn the room (and the loading-card layer) by `turned` quarters inside the window.
+func _set_turn() -> void:
+	var real := size
+	var v: Vector2 = real if turned == 0 else Vector2(real.y, real.x)
+	var at := Vector2.ZERO
+	if turned == 1:
+		at = Vector2(real.x, 0)
+	elif turned == -1:
+		at = Vector2(0, real.y)
+	for r in [rotor, top_rotor]:
+		if r == null:
+			continue
+		r.size = v
+		r.rotation = turned * PI / 2.0
+		r.position = at
+
+
+## Ask the browser to hold the screen still too (Android in full screen or installed; iPhones
+## refuse, and the in-game turn does the job there).
+func lock_screen() -> void:
+	if not OS.has_feature("web"):
+		return
+	var mode: String = ["", "landscape", "portrait"][orientation_lock()]
+	if mode == "":
+		JavaScriptBridge.eval("try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}", true)
+	else:
+		JavaScriptBridge.eval("try{var p=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('%s');p&&p.catch&&p.catch(function(){})}catch(e){}" % mode, true)
 
 
 ## Does the screen on show have a portrait layout yet? (Screens without one keep landscape.)
@@ -223,7 +295,7 @@ var _tipped_upright := false   ## the "turn it upright" tip shows once a session
 
 ## A phone held sideways gets the cramped landscape layout: suggest turning it upright, once.
 func _upright_tip() -> void:
-	if _tipped_upright or P.portrait or fx == null or not DisplayServer.is_touchscreen_available():
+	if _tipped_upright or P.portrait or orientation_lock() != 0 or fx == null or not DisplayServer.is_touchscreen_available():
 		return
 	_tipped_upright = true
 	fx.toast("TIP", "Turn your phone upright: the table fits better.")
@@ -648,7 +720,7 @@ func coach_rect(name: String) -> Rect2:
 	if sc.has_method("coach_target"):
 		var n = sc.coach_target(name)
 		if n is Control and n.is_visible_in_tree():
-			return n.get_global_rect()
+			return n.get_global_transform() * Rect2(Vector2.ZERO, n.size)
 	return Rect2()
 
 
@@ -860,7 +932,7 @@ func abandon_run() -> void:
 ## Change one option, apply it straight away and save it.
 ## The info card beside a control (rack tokens, rules) or a spot on a felt view.
 func card_near(ctrl: Control, d: Dictionary) -> void:
-	card.show_at(fx.local(ctrl.global_position + Vector2(ctrl.size.x, 0)), d)
+	card.show_at(fx.local(ctrl.get_global_transform() * (Vector2(ctrl.size.x, 0))), d)
 
 
 func card_at_felt(felt_view, key: String, d: Dictionary) -> void:
@@ -946,6 +1018,8 @@ func set_option(key: String, value) -> void:
 			if screens[k].has_method("relayout"):
 				screens[k].relayout(P.portrait)
 		dialogue.relayout()
+	if key == "orientation":
+		lock_screen()
 	_apply_motion()
 	crt.visible = profile.settings.crt
 	_recenter()

@@ -199,7 +199,7 @@ func _draw_bar() -> void:
 	var c := bar_view
 	var prof = main.profile
 	var r := Rect2(Vector2.ZERO, bar_view.size)
-	c.draw_rect(r, Color("#0e1a12"))
+	c.draw_rect(r, Color("#1a110d"))
 	c.draw_rect(r, P.LINE.darkened(0.4), false, 1.0)
 	Art.icon(c, "cash", Vector2(12, 11), 1)
 	Art.text(c, P.font(), Vector2(24, 15), "MARKERS  %d" % prof.markers, 8, P.GOLD)
@@ -214,7 +214,7 @@ func _draw_bar() -> void:
 			var need: int = nu.cost - prof.markers
 			line = "Next: %s. Earn %d more: %s" % [nu.name, need, _feat_list(_feats_for(need))]
 	var bar := Rect2(110, 8, 90, 6)
-	c.draw_rect(bar, Color("#05100a"))
+	c.draw_rect(bar, Color("#0c0705"))
 	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), P.GOLD.lerp(P.GOOD, k))
 	c.draw_rect(bar, P.LINE.darkened(0.5), false, 1.0)
 	var room: int = 50 if portrait else 72
@@ -497,7 +497,7 @@ func _style_art(ci: CanvasItem, r: Rect2, kind: String, id: String) -> void:
 		"finish":
 			_mini_wheel(ci, r.get_center(), r.size.x / 2.0 - 3.0, e)
 		"chip_skin":
-			ci.draw_rect(r.grow(-2), Color("#0f2e20"))
+			ci.draw_rect(r.grow(-2), Color("#1a120e"))
 			var cols: Array = e.get("cols", [P.CREAM.to_html(), P.RED.to_html(), "#1c7ed6", "#2f9e44"])
 			var rad: float = r.size.x * 0.17
 			for k in range(4):
@@ -527,7 +527,7 @@ func _style_art(ci: CanvasItem, r: Rect2, kind: String, id: String) -> void:
 
 
 func _decor_tile(ci: CanvasItem, r: Rect2, id: String) -> void:
-	ci.draw_rect(r.grow(-2), Color("#0f2e20"))
+	ci.draw_rect(r.grow(-2), Color("#1a120e"))
 	ci.draw_rect(Rect2(r.position + Vector2(2, r.size.y * 0.72), Vector2(r.size.x - 4, r.size.y * 0.28 - 2)), Color("#5a3a1e"))   # a bit of rail
 	if id == "":
 		return

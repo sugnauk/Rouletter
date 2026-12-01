@@ -3,6 +3,32 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.4
+- **A cosier look everywhere, not just the home screen.** The UI moves from green to the warm tones of the home screen. The felt and the wheel's zero stay green; everything around them is warm.
+  - Panels and cards (Options, the pause menu, Rosa's dialogue, run info, the night cards, the Pawn Shop goals, the side-job strip) are now dark mahogany leather with brass trim.
+  - The table's tray bays and the Cage counter are lined with oxblood baize.
+  - Quiet text is a warm taupe instead of a grey-green, on the loading page too.
+
+## 0.2.3
+- **A landscape loading screen.** Laptops and phones held sideways no longer get a tall phone-shaped card while the game downloads. They get a wide card: ROULETTER in neon on the left, a big pixel roulette wheel on the right with the ball in a pocket, and the felt running along the bottom. The progress bar sits on the felt. Upright phones keep the tall card.
+- **Options > Orientation (phones):**
+  - AUTO turns with your phone, as before.
+  - LANDSCAPE or PORTRAIT keeps that layout however you hold the phone: the whole game turns a quarter so it stays upright in your hand.
+  - Android browsers in full screen or installed apps also hold the screen still; iPhones rely on the in-game turn.
+- **A tidier Options screen.**
+  - Settings are grouped into cards: Display, Gameplay, Effects and Sound.
+  - Every choice is on show side by side, with the current one lit in gold, instead of tapping to cycle.
+  - Volumes have a level bar.
+  - Landscape has two columns with the explanation along the bottom; portrait has one scrolling column.
+  - At Large text each setting's choices sit under its name.
+  - Particles is in the Effects card (AUTO, LOW, MED, HIGH).
+- **Win titles start at NOT BAD!, not HAHA!.** The ladder now climbs NOT BAD!, NICE ONE!, ON FIRE!, JACKPOT! ... LEGENDARY!!! (titles you had already reached are kept).
+- **Big moments are saved for big spins.**
+  - The heartbeat lean-in (the dim room, the spotlight and the rest) now plays only for a spin that alone covers the whole payment.
+  - A spin worth half the payment gets the slow motion only.
+  - Smaller spins play straight, even when they finish the table.
+- (Testing tool) A `turn` smoke run locks the orientation against the window, screenshots the turned game and clicks through it. The moments run adds the new slow moment.
+
 ## 0.2.2
 - **Table decor in the Pawn Shop.** Ten little things to set on the home screen's table for Markers: a Potted Fern, a Cactus, a Rubber Duck, a Cocktail, Lucky Dice, a Lucky Cat, a Teddy Bear, a Panda Plush, a Goldfish Bowl and a Gold Trophy (2-5 Markers). Up to three at once, on the rail around the wheel; click one to put it out or take it back. Some move: the cat waves, the goldfish does laps, the duck bobs, the fern sways.
 - **No more smoke.** The rising wisps (the wiggly column of circles over the table) are gone, on the home screen and behind every other screen.

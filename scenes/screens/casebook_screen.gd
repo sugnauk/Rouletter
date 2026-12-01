@@ -4,7 +4,7 @@ extends Control
 ##               bars for seen / bought / unlocked. Locked items point at the Pawn Shop.
 ##   STORY       every story scene you've seen, by chapter, ready to replay.
 ##   HOW TO PLAY short guide pages; Rosa can talk you through each one again.
-##   TITLES      every win title a spin can earn, HAHA! to LEGENDARY!!!, and the ones you've reached.
+##   TITLES      every win title a spin can earn, NOT BAD! to LEGENDARY!!!, and the ones you've reached.
 ##   RUNS        your recent runs and this week's weekly-challenge results.
 ## (Feats live in the Pawn Shop, next to the unlocks they pay for.)
 

@@ -211,7 +211,7 @@ func _draw_board() -> void:
 	Art.text(c, P.font(), Vector2(24, 12), board_text[0], 8, P.GOLD)
 	Art.text(c, P.font(), Vector2(PLAQUE.x - 6 - P.font().get_string_size("PAWN SHOP >", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 12), "PAWN SHOP >", 8, P.GOLD if hot else P.DIM)
 	var bar := Rect2(24, 18, PLAQUE.x - 32, 4)
-	c.draw_rect(bar, Color("#05100a"))
+	c.draw_rect(bar, Color("#0c0705"))
 	c.draw_rect(Rect2(bar.position, Vector2(floor(bar.size.x * float(board_text[2])), bar.size.y)), P.GOLD.lerp(P.GOOD, float(board_text[2])))
 	if hot:
 		Art.text(c, P.font(), Vector2(4, PLAQUE.y + 10), board_text[1], 8, P.CREAM)
