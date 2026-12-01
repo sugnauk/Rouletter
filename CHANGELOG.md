@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.2
+- **Table decor in the Pawn Shop.** Ten little things to set on the home screen's table for Markers: a Potted Fern, a Cactus, a Rubber Duck, a Cocktail, Lucky Dice, a Lucky Cat, a Teddy Bear, a Panda Plush, a Goldfish Bowl and a Gold Trophy (2-5 Markers). Up to three at once, on the rail around the wheel; click one to put it out or take it back. Some move: the cat waves, the goldfish does laps, the duck bobs, the fern sways.
+- **No more smoke.** The rising wisps (the wiggly column of circles over the table) are gone, on the home screen and behind every other screen.
+- **A livelier home screen:** a few more chips tumble down, and the floating lights drift and bob a little more.
+- Fixed: Options > Particles on AUTO reset to LOW whenever the game was reloaded.
+
 ## 0.2.1
 - **AUTO spin, from night 8.** An AUTO toggle joins the SPIN button once the nights get long. On, it throws again after every count with the bets that went back down, until you tap it off, your bets are gone or the table ends.
 - **The version shows in more places:** the pause menu and the end screen now carry it next to the seed (the title screen and credits already did), so a screenshot or a bug report says which build it came from.

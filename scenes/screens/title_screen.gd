@@ -142,8 +142,8 @@ func _process(delta: float) -> void:
 		_flicker = randf_range(0.08, 0.3)
 	# Chips tumble down over the table every few seconds, clear of the menu.
 	_next_chip -= delta
-	if _next_chip <= 0.0 and falling.size() < 8:
-		_next_chip = randf_range(1.2, 3.0)
+	if _next_chip <= 0.0 and falling.size() < 11:
+		_next_chip = randf_range(0.9, 2.2)
 		var kind: String = CHIP_KINDS[randi() % CHIP_KINDS.size()]
 		var cols := [P.RED, P.GOLD, P.CREAM, Color("#3f6fd1"), P.GOOD]
 		falling.append({"pos": Vector2(randf_range(40, 320) if portrait else randf_range(320, 620), -12.0),

@@ -1021,8 +1021,24 @@ const LAMPS := {
 	"tiffany": {"name": "Tiffany Lamp", "shade": "#2a7a8a", "light": "#bff0ff", "unlock": 2, "desc": "Turquoise leaded glass, a cool glow."},
 	"neon_lamp": {"name": "Neon Lamp", "shade": "#3a1a5a", "light": "#ff6bd8", "unlock": 3, "desc": "A bar-sign pink hum."},
 }
+## Table decor: little things to set on the home screen's table. Unlike the other styles you
+## can have several out at once (DECOR_MAX), each on its own spot on the rail.
+const DECOR := {
+	"fern": {"name": "Potted Fern", "unlock": 2, "desc": "A little green in the corner. It sways when nobody's looking."},
+	"cactus": {"name": "Cactus", "unlock": 2, "desc": "Prickly, patient, and in a lucky red pot."},
+	"duck": {"name": "Rubber Duck", "unlock": 2, "desc": "Bobs along the rail. Nobody knows whose it is."},
+	"cocktail": {"name": "Cocktail", "unlock": 2, "desc": "On the house. A cherry and a little umbrella."},
+	"dice": {"name": "Lucky Dice", "unlock": 2, "desc": "A pair of red dice, always showing seven."},
+	"lucky_cat": {"name": "Lucky Cat", "unlock": 3, "desc": "Waves you in. Good fortune, in gold and white."},
+	"teddy": {"name": "Teddy Bear", "unlock": 3, "desc": "A brown bear with a bow, keeping your seat warm."},
+	"panda": {"name": "Panda Plush", "unlock": 4, "desc": "A round, soft panda. It's seen a lot of spins."},
+	"fishbowl": {"name": "Goldfish Bowl", "unlock": 4, "desc": "One goldfish, doing laps. Its name is Marker."},
+	"trophy": {"name": "Gold Trophy", "unlock": 5, "desc": "For the high roller. Polished every night."},
+}
+const DECOR_MAX := 3   ## decorations out on the table at once
+
 ## Every kind of style the Pawn Shop sells: [settings key, row title, table].
-const STYLE_KINDS := [["cloth", "TABLE CLOTH"], ["finish", "WHEEL FINISH"], ["chip_skin", "BETTING CHIPS"], ["trail", "BALL TRAIL"], ["lamp", "TABLE LAMP"]]
+const STYLE_KINDS := [["cloth", "TABLE CLOTH"], ["finish", "WHEEL FINISH"], ["chip_skin", "BETTING CHIPS"], ["trail", "BALL TRAIL"], ["lamp", "TABLE LAMP"], ["decor", "TABLE DECOR"]]
 
 
 static func style_table(kind: String) -> Dictionary:
@@ -1037,6 +1053,8 @@ static func style_table(kind: String) -> Dictionary:
 			return TRAILS
 		"lamp":
 			return LAMPS
+		"decor":
+			return DECOR
 	return {}
 
 

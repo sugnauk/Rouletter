@@ -83,6 +83,7 @@ static var finish: Dictionary = {}
 static var chip_skin: Dictionary = {}   ## Content.CHIP_SKINS entry: betting chips' colours
 static var trail: Dictionary = {}       ## Content.TRAILS entry: the plain ball's trail
 static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's lamp
+static var decor: Array = []            ## Content.DECOR ids out on the home table (up to DECOR_MAX)
 
 
 ## MEDIUM is the title font (Press Start 2P) at 8px: pixel-exact, with capitals about 7px tall,
