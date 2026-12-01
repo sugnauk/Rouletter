@@ -1,7 +1,7 @@
 extends Control
 ## The Gilded Ace after midnight, out of focus: the same room as the home screen's live table,
 ## seen past the screen you're using. A deep night gradient (ink blue up top, burgundy low down),
-## the room's life (scenes/ui/ambience.gd: drifting lights, people passing, smoke, far-table
+## the room's life (scenes/ui/ambience.gd: drifting lights, people passing, far-table
 ## flashes), two lamp glows that breathe, motes that catch their light, and a vignette. It fills
 ## the whole window. Purely decorative; `level` (set by main) keeps it calm behind play.
 

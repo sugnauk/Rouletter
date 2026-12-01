@@ -34,7 +34,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "tutorial": true, "particles": -1}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -45,7 +45,7 @@ const SPEEDS := [
 ## Screen fit: shrink the play area (and pin it to the top) when a phone browser hides part of it.
 const FIT_MIN := 0.7
 const FIT_STEP := 0.05
-var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
+var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 var save_path: String = DEFAULT_PATH
 
 
@@ -76,7 +76,7 @@ static func content_ids() -> Array:
 static func catalogue() -> Array:
 	var out := []
 	var cats := {"wheel": Wheels.WHEELS, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS,
-		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS}
+		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS, "decor": Content.DECOR}
 	for cat in cats:
 		var table: Dictionary = cats[cat]
 		for id in table:
@@ -92,7 +92,7 @@ static func catalogue() -> Array:
 static func tree() -> Array:
 	var by := {}
 	for e in catalogue():
-		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp"]:
+		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp", "decor"]:
 			continue   # styles aren't a chain: any can be bought (STYLES tab)
 		var cat: String = "wheel" if e.category == "wheel" else "extra"
 		by[cat] = by.get(cat, []) + [e.id]
@@ -147,8 +147,28 @@ func next_unlock() -> Dictionary:
 func equip_style(kind: String, id: String) -> bool:
 	if id != "" and (not is_unlocked(id) or not Content.style_table(kind).has(id)):
 		return false
+	if kind == "decor":   # decor toggles; several can be out at once ("" clears them all)
+		var on: Array = decor()
+		if id == "":
+			on = []
+		elif id in on:
+			on.erase(id)
+		else:
+			on.append(id)
+			while on.size() > Content.DECOR_MAX:
+				on.pop_front()   # the oldest goes back in the box
+		settings.decor = on
+		return true
 	settings[kind] = id
 	return true
+
+
+## The decorations out on the home table, oldest first.
+func decor() -> Array:
+	var d = settings.get("decor", [])
+	if not (d is Array):
+		return []
+	return d.filter(func(x): return Content.DECOR.has(str(x)))
 
 
 ## Daily results ("D..." ids) and Weekly results ("W...") each keep their own list and best.
@@ -315,7 +335,7 @@ func from_dict(d_in: Dictionary) -> void:
 	best_grade = int(d.get("best_grade", -1))
 	act2_runs = int(d.get("act2_runs", 0))
 	act2_wins = int(d.get("act2_wins", 0))
-	settings = DEFAULT_SETTINGS.duplicate()
+	settings = DEFAULT_SETTINGS.duplicate(true)
 	var saved: Dictionary = d.get("settings", {})
 	for k in saved:
 		if settings.has(k):
@@ -325,6 +345,10 @@ func from_dict(d_in: Dictionary) -> void:
 				settings[k] = str(saved[k])
 			elif k == "text_size":
 				settings[k] = clampi(int(saved[k]), 0, 2)
+			elif k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH
+				settings[k] = clampi(int(saved[k]), -1, 2)
+			elif k == "decor":   # several decorations out at once (an older string is dropped)
+				settings[k] = (saved[k] as Array).map(func(x): return str(x)) if saved[k] is Array else []
 			elif DEFAULT_SETTINGS[k] is int:
 				settings[k] = clampi(int(saved[k]), 0, SPEEDS.size() - 1)
 			else:

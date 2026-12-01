@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3011,7 +3011,7 @@ func test_free_pool() -> void:
 	var p = Profile.new()
 	for id in ["far_side", "fibonacci", "momentum", "triplets", "sweet_spot", "bomb"]:
 		check(p.is_unlocked(id), "%s is open from the first run" % id)
-	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp"]), "the Pawn Shop sells wheels, extras and styles")
+	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp", "decor"]), "the Pawn Shop sells wheels, extras and styles")
 	# Every chip, upgrade, rule and ball can turn up in a fresh profile's runs.
 	var seen := {}
 	for sd in range(60):
@@ -3524,3 +3524,35 @@ func test_night_plan() -> void:
 	run.leave_shop()
 	check(run.table.target == promised, "the Cage's promise is what the table asks (%s vs %s)" % [promised, run.table.target])
 	check(run.night_plan()[1].state == "now", "then it's being played")
+
+
+func test_table_decor() -> void:
+	var Art := preload("res://scenes/ui/art.gd")
+	check(Content.DECOR.size() >= 10, "ten table decorations to buy")
+	for id in Content.DECOR:
+		var e: Dictionary = Content.DECOR[id]
+		check(e.name != "" and int(e.unlock) > 0 and Art.DECOR_ART.has(id), "%s has a name, a Marker price and its art" % id)
+		check(Art.DECOR_ART[id].size() == 12 and Art.DECOR_ART[id].all(func(r): return r.length() == 12), "%s is a 12x12 sprite" % id)
+	var p = Profile.new()
+	p.markers = 20
+	check(not p.equip_style("decor", "panda"), "you can't put out what you don't own")
+	check(p.buy_unlock("panda") and p.markers == 20 - Content.DECOR.panda.unlock, "buying the panda spends its Markers")
+	p.markers = 99
+	for id in ["fern", "duck", "trophy"]:
+		p.buy_unlock(id)
+	p.equip_style("decor", "panda")
+	check(p.decor() == ["panda"], "a decoration goes on the table")
+	p.equip_style("decor", "panda")
+	check(p.decor().is_empty(), "click it again and it comes off")
+	for id in ["panda", "fern", "duck", "trophy"]:
+		p.equip_style("decor", id)
+	check(p.decor() == ["fern", "duck", "trophy"], "three at most: the oldest goes back in the box")
+	p.equip_style("decor", "")
+	check(p.decor().is_empty(), "NONE clears the table")
+	p.equip_style("decor", "duck")
+	var q = Profile.new()
+	q.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(q.decor() == ["duck"], "the table decor is saved")
+	var old = Profile.new()
+	old.from_dict({"settings": {"decor": "panda", "particles": -1}})
+	check(old.decor().is_empty() and int(old.settings.particles) == -1, "an old decor string loads empty; AUTO particles survive a reload")

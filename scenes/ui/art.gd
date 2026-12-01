@@ -945,3 +945,65 @@ static func neon(ci: CanvasItem, centre: Vector2, s: String, size: int, col: Col
 			ci.draw_string(font, p + d, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(col, 0.18 * alpha * on))
 	ci.draw_string(font, p + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.6 * alpha))
 	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(lit, alpha))
+
+
+# --- Table decor (Pawn Shop > TABLE DECOR, shown on the home screen's table) -------------------
+
+const DECOR_COLS := {"k": "#141016", "w": "#f4efe6", "g": "#4caf50", "G": "#2e7d32", "r": "#d0343a", "R": "#8a1f24",
+	"y": "#f2c14e", "Y": "#fff1a8", "b": "#9a6236", "B": "#5a3a1e", "o": "#ff8c2a", "c": "#bfe6ff", "C": "#5fa8d8",
+	"p": "#ff8fb3", "t": "#c8643c", "T": "#8e4228"}
+const DECOR_ART := {
+	"fern": ["....g..g....", "..g.gg.g.g..", ".g.gGgGg.g..", "..gGggGgg...", ".g.gGggG.g..", "...ggGgg....",
+		"....gGg.....", "..tttttttt..", "..TttttttT..", "...tttttt...", "...TttttT...", "....tttt...."],
+	"cactus": [".....GG.....", "....GgGG....", "..G.GgGG....", "..GGGgGG.G..", "...GGgGGGG..", ".....gGG....",
+		".....gGG....", "...rrrrrr...", "...RrrrrR...", "....rrrr....", "....RrrR....", "............"],
+	"duck": ["............", "............", "......yyy...", ".....yyyky..", ".....yyyyyoo", ".....yyyy...",
+		".yy.yyyyyy..", ".yyyyyyyyyy.", "..yyyyyyyyy.", "...yyyyyyy..", "....YYYYY...", "............"],
+	"cocktail": [".........r..", "..cccccccc..", "..cpppppcc..", "...cpppcc...", "....cppc....", ".....cc.....",
+		".....cc.....", ".....cc.....", ".....cc.....", "....cccc....", "...cccccc...", "............"],
+	"dice": ["............", "............", ".rrrrr......", ".rwrrr......", ".rrrrr.rrrrr", ".rrrwr.rwrwr",
+		".rrrrr.rrrrr", ".RRRRR.rwrwr", ".......rrrrr", ".......RRRRR", "............", "............"],
+	"lucky_cat": [".w.....w....", ".ww...ww..w.", ".wwwwwww..w.", ".wkwwwkw.ww.", ".wwwpwww.w..", ".wwwwwww.w..",
+		"..rryrr..w..", "..wwwwwwww..", "..wwyyyww...", "..wwyyyww...", "..wwwwwww...", "..BBBBBBB..."],
+	"lucky_cat_down": [".w.....w....", ".ww...ww....", ".wwwwwww....", ".wkwwwkw....", ".wwwpwww....", ".wwwwwww.ww.",
+		"..rryrr.ww..", "..wwwwwwww..", "..wwyyyww...", "..wwyyyww...", "..wwwwwww...", "..BBBBBBB..."],
+	"teddy": [".bb.....bb..", ".bBbbbbbBb..", "..bbbbbbb...", "..bkbbbkb...", "..bbbBbbb...", "..bbBBBbb...",
+		"...rrrrr....", "..bbbbbbbb..", ".bbbBBBbbbb.", ".bbbBBBbbbb.", "..bbbbbbbb..", "..bb....bb.."],
+	"panda": [".kk.....kk..", ".kkwwwwwkk..", "..wwwwwww...", ".wkkwwwkkw..", ".wkwwwwwkw..", ".wwwwkwwww..",
+		"..wwwwwww...", ".kkwwwwwkk..", "kkkwwwwwkkk.", "kkkwwwwwkkk.", ".kkwwwwwkk..", "..kk...kk..."],
+	"fishbowl": ["............", "...cccccc...", "..c......c..", ".c.CCCCCC.c.", ".cCCCCCCCCc.", ".cCCCCCCCCc.",
+		".cCCCCCCCCc.", ".cCCCCCCCCc.", ".cCCCCCgCCc.", "..cCCCgGCc..", "...cccccc...", "............"],
+	"trophy": [".YYYYYYYY...", "yyyyyyyyyyy.", "y.yyyyyyy.y.", "y.yyYyyyy.y.", ".yyyyyyyyy..", "...yyyyy....",
+		"....yyy.....", ".....y......", "....yyy.....", "...BBBBB....", "...ByyyB....", "...BBBBB...."],
+}
+
+
+## A table decoration as a 12x12 pixel sprite centred on `c`, each pixel `s` across. `t` animates
+## it: the lucky cat waves, the goldfish does laps, the duck bobs, the fern sways.
+static func decor(ci: CanvasItem, id: String, c: Vector2, s: float, t: float = 0.0) -> void:
+	var key := id
+	if id == "lucky_cat" and fmod(t, 0.8) > 0.4:
+		key = "lucky_cat_down"
+	if not DECOR_ART.has(key):
+		return
+	var rows: Array = DECOR_ART[key]
+	var o: Vector2 = (c - Vector2(6, 6) * s).round()
+	if id == "duck":
+		o.y += round(sin(t * 2.2) * s)
+	var px := maxf(1.0, round(s))
+	for y in range(12):
+		var row: String = rows[y]
+		var dx := 0.0
+		if id == "fern" and y < 7:   # the fronds sway, the pot stays put
+			dx = round(sin(t * 1.6 + y * 0.4) * (7 - y) * 0.12) * s
+		for x in range(12):
+			var ch: String = row[x]
+			if ch != ".":
+				ci.draw_rect(Rect2(o + Vector2(x * s + dx, y * s), Vector2(px, px)), Color(DECOR_COLS[ch]))
+	if id == "fishbowl":   # the goldfish swims to and fro inside the bowl
+		var fx: float = 5.0 + sin(t * 0.9) * 2.5
+		var right: bool = cos(t * 0.9) > 0.0
+		var fy: float = 5.0 + round(sin(t * 2.0) * 0.5)
+		for p in ([[0, 0], [1, 0], [0, 1], [1, 1], [-1 if right else 2, 0], [-1 if right else 2, 1]]):
+			var col: Color = Color("#ff8c2a") if p[0] in [0, 1] else Color("#ffb347")
+			ci.draw_rect(Rect2(o + Vector2((fx + p[0]) * s, (fy + p[1]) * s), Vector2(px, px)), col)

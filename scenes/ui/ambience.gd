@@ -1,24 +1,20 @@
 extends RefCounted
 ## The casino around you, out of focus and quietly alive. Shared by the backdrop behind every
 ## screen (scenes/ui/backdrop.gd) and the home screen's live table (scenes/ui/table_scene.gd):
-##   - bokeh: the lights of other tables and the bar, drifting slowly and breathing
+##   - bokeh: the lights of other tables and the bar, drifting and floating gently, breathing
 ##   - people passing: a soft dark silhouette walks by now and then, hiding lights as it goes
-##   - smoke: thin wisps curling up from below
 ##   - far-table flashes: somewhere across the room a table's lights flare (someone won)
 ##   - glints: a brief four-point sparkle off brass
 ## `level` scales everything: 1 full (home), 0.5 calm (behind the table and Cage), 0 frozen.
 ## Fixed pools, no allocations per frame.
 
 const MAX_PASSERS := 2
-const MAX_WISPS := 6
 
 var t := 0.0
 var bokeh: Array = []      ## {x, y, r, c, ph, vx, flash}
 var passers: Array = []    ## {on, x, dir, speed, h, hat, tray}
-var wisps: Array = []      ## {on, x, age, life, sway}
 var glint := {"on": false, "x": 0.0, "y": 0.0, "age": 0.0}
 var _next_passer := 4.0
-var _next_wisp := 1.0
 var _next_flash := 3.0
 var _next_glint := 2.0
 var rng := RandomNumberGenerator.new()
@@ -29,11 +25,10 @@ func _init(seed_v: int = 7, count: int = 34, top: float = 0.04, bottom: float = 
 	var cols := [Color("#ffb347"), Color("#ff6b8b"), Color("#ffd98a"), Color("#ffb347"), Color("#7fb8ff")]
 	for i in range(count):
 		bokeh.append({"x": rng.randf(), "y": rng.randf_range(top, bottom), "r": rng.randf_range(4.0, 16.0),
-			"c": cols[rng.randi() % cols.size()], "ph": rng.randf() * TAU, "vx": rng.randf_range(-0.006, 0.006), "flash": 0.0})
+			"c": cols[rng.randi() % cols.size()], "ph": rng.randf() * TAU, "vx": rng.randf_range(-0.012, 0.012), "flash": 0.0,
+			"wp": rng.randf() * TAU, "wf": rng.randf_range(0.25, 0.45)})
 	for i in range(MAX_PASSERS):
 		passers.append({"on": false, "x": 0.0, "dir": 1.0, "speed": 0.04, "h": 0.3, "hat": false, "tray": false})
-	for i in range(MAX_WISPS):
-		wisps.append({"on": false, "x": 0.0, "age": 0.0, "life": 6.0, "sway": 1.0})
 
 
 ## Move everything on by `delta` seconds at `level` (0 = frozen).
@@ -64,23 +59,6 @@ func update(delta: float, level: float) -> void:
 			p.x += p.dir * p.speed * d
 			if p.x < -0.2 or p.x > 1.2:
 				p.on = false
-	# Smoke rising from below.
-	_next_wisp -= d
-	if _next_wisp <= 0.0:
-		_next_wisp = rng.randf_range(1.5, 3.5) / maxf(0.35, level)
-		for w in wisps:
-			if not w.on:
-				w.on = true
-				w.x = rng.randf_range(0.05, 0.95)
-				w.age = 0.0
-				w.life = rng.randf_range(5.0, 8.0)
-				w.sway = rng.randf_range(0.6, 1.4) * (1.0 if rng.randf() < 0.5 else -1.0)
-				break
-	for w in wisps:
-		if w.on:
-			w.age += d
-			if w.age > w.life:
-				w.on = false
 	# A far table's lights flare: someone over there just won.
 	_next_flash -= d
 	if _next_flash <= 0.0:
@@ -110,7 +88,8 @@ func draw_back(ci: CanvasItem, size: Vector2, level: float, s: float = 1.0) -> v
 	for b in bokeh:
 		var breathe := 1.0 + 0.12 * sin(t * 0.9 + b.ph)
 		var a: float = (0.07 + 0.04 * sin(t * 1.1 + b.ph) + 0.25 * b.flash) * a_mul
-		var c := Vector2(b.x * size.x, b.y * size.y)
+		# Each light wanders on its own slow loop: a float up and down, a sway side to side.
+		var c := Vector2((b.x + 0.008 * sin(t * b.wf * 0.7 + b.wp)) * size.x, (b.y + 0.014 * sin(t * b.wf + b.wp)) * size.y)
 		var r: float = b.r * s * breathe * (1.0 + 0.4 * b.flash)
 		ci.draw_circle(c, r, Color(b.c, a * 0.6), true, -1.0, false)
 		ci.draw_circle(c, r * 0.72, Color(b.c, a), true, -1.0, false)
@@ -123,18 +102,6 @@ func draw_back(ci: CanvasItem, size: Vector2, level: float, s: float = 1.0) -> v
 
 func draw_front(ci: CanvasItem, size: Vector2, level: float, s: float = 1.0) -> void:
 	var a_mul: float = 0.5 + 0.5 * clampf(level, 0.0, 1.0)
-	for w in wisps:
-		if not w.on:
-			continue
-		var k: float = w.age / w.life
-		for i in range(7):
-			var kk := clampf(k - i * 0.035, 0.0, 1.0)
-			if kk <= 0.0:
-				continue
-			var y: float = size.y * (1.02 - kk * 0.75)
-			var x: float = w.x * size.x + sin(kk * 7.0 + t * 0.6) * 14.0 * s * w.sway * kk
-			var fade: float = sin(kk * PI) * (1.0 - i / 7.0)
-			ci.draw_circle(Vector2(x, y), (2.0 + kk * 6.0) * s, Color(0.85, 0.82, 0.78, 0.045 * fade * a_mul), true, -1.0, false)
 	if glint.on:
 		var g: float = sin(glint.age / 0.6 * PI)
 		var c := Vector2(glint.x * size.x, glint.y * size.y).round()

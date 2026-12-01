@@ -922,6 +922,7 @@ func apply_styles() -> void:
 	P.chip_skin = Content.CHIP_SKINS.get(str(profile.settings.get("chip_skin", "")), {})
 	P.trail = Content.TRAILS.get(str(profile.settings.get("trail", "")), {})
 	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})
+	P.decor = profile.decor()
 
 
 ## The particle budget (Options > Particles): AUTO is MEDIUM on phones and the web.

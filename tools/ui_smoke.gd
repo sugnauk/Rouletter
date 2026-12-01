@@ -1149,6 +1149,24 @@ func _features_plan() -> Array:
 			var thrown: int = int(main.run.table.spins_used) - _auto_from
 			print("AUTO SPIN: ", "OK (%d spins)" % thrown if thrown >= 2 else "FAIL (%d)" % thrown)
 			t._toggle_auto()
+			# Table decor: buy three and set them on the home table.
+			var pr = main.profile
+			pr.markers += 20
+			for id in ["fern", "lucky_cat", "panda"]:
+				pr.buy_unlock(id)
+				pr.equip_style("decor", id)
+			main.apply_styles()
+			main.quit_to_title()],
+		[39.5, func():
+			print("DECOR: ", "OK" if main.profile.decor() == ["fern", "lucky_cat", "panda"] else "FAIL %s" % [main.profile.decor()])
+			shot("f19_home_decor")
+			main.screens.pawn.tab = "styles"
+			main.show_screen("pawn")],
+		[40.4, func():
+			main.screens.pawn._style_hover("decor", "fishbowl")
+			main.screens.pawn.queue_redraw()],
+		[40.9, func():
+			shot("f20_pawn_decor")
 			get_tree().quit()],
 	]
 
