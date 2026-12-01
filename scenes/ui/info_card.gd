@@ -148,7 +148,7 @@ func _draw() -> void:
 	var tx := PAD
 	var it: float = lerpf(22.0, 40.0, kz)
 	if icon != "":
-		Art.rbox(self, Rect2(PAD, PAD, it, it), Color("#0f2e20"), Color(col, 0.5), 3)
+		Art.rbox(self, Rect2(PAD, PAD, it, it), Color("#1a120e"), Color(col, 0.5), 3)
 		Art.icon(self, icon, Vector2(PAD + it / 2.0, PAD + it / 2.0), _d.icon)
 		tx = PAD + it + 6
 	var font := P.read_font()

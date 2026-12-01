@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.4
+- **A cosier look everywhere, not just the home screen.** The UI moves from green to the warm tones of the home screen. The felt and the wheel's zero stay green; everything around them is warm.
+  - Panels and cards (Options, the pause menu, Rosa's dialogue, run info, the night cards, the Pawn Shop goals, the side-job strip) are now dark mahogany leather with brass trim.
+  - The table's tray bays and the Cage counter are lined with oxblood baize.
+  - Quiet text is a warm taupe instead of a grey-green, on the loading page too.
+
 ## 0.2.3
 - **A landscape loading screen.** Laptops and phones held sideways no longer get a tall phone-shaped card while the game downloads. They get a wide card: ROULETTER in neon on the left, a big pixel roulette wheel on the right with the ball in a pocket, and the felt running along the bottom. The progress bar sits on the felt. Upright phones keep the tall card.
 - **Options > Orientation (phones):**

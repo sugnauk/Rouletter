@@ -273,7 +273,7 @@ func setup() -> void:
 	P.place(boss_lbl, Vector2(146, 5), Vector2(300, 10))
 	# Ordinary tables: the condition and side job, in the same spot.
 	job_panel = Panel.new()
-	job_panel.add_theme_stylebox_override("panel", P.box(Color("#10201a"), P.LINE, 1))
+	job_panel.add_theme_stylebox_override("panel", P.box(P.PANEL, P.LINE, 1))
 	P.place(job_panel, Vector2(186, 27), Vector2(450, 20))
 	add_child(job_panel)
 	job_lbl = P.label(job_panel, "", P.FONT_SMALL, P.CREAM)
@@ -1185,13 +1185,13 @@ func _draw_tray(c: Control) -> void:
 	Art.rbox(c, r, Color("#120f16"), Color(0, 0, 0, 0.9), 4)
 	c.draw_rect(Rect2(4, 0, r.size.x - 8, 2), Color("#a07c42"))
 	c.draw_rect(Rect2(4, 2, r.size.x - 8, 1), Color(0, 0, 0, 0.6))
-	# Bays: sunk felt pockets in the wood.
+	# Bays: sunk oxblood baize pockets in the wood (the felt itself stays green).
 	var bays: Array = [Rect2(4, 6, 116, r.size.y - 10), Rect2(122, 6, 120, r.size.y - 10), Rect2(246, 6, 110, r.size.y - 10)] if portrait \
 		else [Rect2(4, 6, 118, r.size.y - 10), Rect2(126, 6, 162, r.size.y - 10), Rect2(292, 6, 154, r.size.y - 10)]
 	for i in range(bays.size()):
 		var b: Rect2 = bays[i]
 		var lit: bool = i == 1 and main.run != null and not main.run.inventory.is_empty()
-		Art.rbox(c, b, P.FELT.darkened(0.45), Color(0, 0, 0, 0), 3)
+		Art.rbox(c, b, Color("#2a1614"), Color(0, 0, 0, 0), 3)
 		c.draw_rect(Rect2(b.position + Vector2(3, 0), Vector2(b.size.x - 6, 1)), Color(0, 0, 0, 0.6))
 		var edge: Color = Color("#6a5232")
 		if lit:   # chips waiting in the rack: the bay glows until they're placed

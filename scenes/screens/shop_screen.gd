@@ -419,9 +419,9 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 		c.draw_circle(Vector2(w.get_center().x, w.position.y + 4), 46.0 - i * 11.0, Color(1, 0.85, 0.5, 0.02 + i * 0.008), true, -1.0, false)
 	Art.text(c, P.title_font(), Vector2(w.get_center().x, w.position.y + 14), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
 	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25), {"cash": "CASH", "stack": "PAY IN CHIPS", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
-	# The counter: a clean felt inset the stock sits on.
+	# The counter: an oxblood baize inset the stock sits on (warm, like the rest of the room).
 	var counter_r := Rect2(w.position.x + 5, w.position.y + 31, w.size.x - 10, w.size.y - 36)
-	Art.rbox(c, counter_r, Color("#0f3a28"), Color(accent, 0.3), 4)
+	Art.rbox(c, counter_r, Color("#33191a"), Color(accent, 0.3), 4)
 	c.draw_rect(Rect2(counter_r.position.x + 4, counter_r.position.y + 1, counter_r.size.x - 8, 1), Color(1, 1, 1, 0.06))
 
 
