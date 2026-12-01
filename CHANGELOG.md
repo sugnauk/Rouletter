@@ -3,6 +3,17 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.2.8
+- **Balance pass from simulation.** The aim: a good player wins about 1 run in 4, and every night has some risk.
+  - **Payments retuned night by night.** Nights 2–5 ask for a bit more (no more free early nights); night 7 asks for less, so the jump upstairs isn't a wall. A smart test bot now wins about 28% of runs, up from 7% in 0.2.7.
+  - **Smaller betting stack that grows.** Runs start with 18 betting chips and gain 2 at each table cleared, up to 50.
+  - **Chips on columns, dozens, colours and other boxes now build up** with level and stacking, like number chips, so spread-out builds can scale.
+  - **New chips that scale with what you hold:** Deep Pockets, Chip Leader, Whale, Full Felt, Gallery and Shopaholic.
+- **Wheels evened out.** Each wheel's payments were adjusted so none is much harsher than the European wheel: the Zero Wheel, French, Carousel and No Zero ask for less; Mini and Crooked for more.
+- **Narrow builds pay more when they land.**
+  - **Sentinel** (now rare, $6): a 0 with it pays +18 Take, then the whole spin x2 (+1 per level).
+  - **Wheel Spoke** pays +8 (was +4). **Far Side** pays +20 (was +10).
+
 ## 0.2.7
 - **Mythic chips.** A new rank above legendary, with prismatic frames, a deeper chime, rainbow glints on the felt and a burst when one turns up in the Cage. Mythic chips turn up from night 3, at most one a visit, and arrive at level 4:
   - **Lightning Rod:** 3 numbers are struck before every spin (they crackle on the felt). Land on one: Take x5.

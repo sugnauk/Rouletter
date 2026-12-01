@@ -194,6 +194,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 
 	# Chip effects.
 	var kings := []
+	var guards := []   # Sentinel: the spin x on a zero
 	var crowns := []
 	var aces := []
 	var bells := []
@@ -456,6 +457,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			take += sb
 			res.log.chips.append("Sentinel: +%s on the zero" % _fmt(sb))
 			_event(res, "bonus", c.bet, sb, "sentinel", c.kind)
+			guards.append([c.value, c.copies])
 	_bonus_mods = []
 	if w.square_upgrades.get(pocket, "") == "spoke":
 		var idx: int = B.order.find(pocket)
@@ -662,6 +664,12 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			take *= km
 			res.log.chips.append("Kingmaker x%.1f" % km)
 			_mult(res, km, "Kingmaker")
+	for gv in guards:
+		if take > 0.0:
+			var gm: float = _mirror(_level_mult(Content.SENTINEL_MULT, Content.SENTINEL_STEP, gv), mirrors)
+			take *= gm
+			res.log.chips.append("Sentinel x%.1f" % gm)
+			_mult(res, gm, "Sentinel")
 	for bv in bells:
 		if take > 0.0:
 			var bm: float = 1.0 + Content.BELL_STEP * bv[0]

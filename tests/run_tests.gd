@@ -762,7 +762,7 @@ func test_content_batch() -> void:
 	var sn = felt("european", [["snowball", "S9", 1]])
 	check(Resolver.resolve_spin(sn, 9).felt_after.chips[0].value == 2, "Snowball grows a level on a hit")
 	var se = felt("european", [["sentinel", "S0", 1]])
-	near(Resolver.resolve_spin(se, 0).take, 35.0 + 18.0, "Sentinel: its zero pays plus 18")
+	near(Resolver.resolve_spin(se, 0).take, (35.0 + 18.0) * 2.0, "Sentinel: its zero pays plus 18, then x2")
 	var cr = felt("european", [["crown", "COL1", 1], ["perm", "S1", 1]])
 	near(Resolver.resolve_spin(cr, 1).take, (2.0 + 35.0) * 1.25, "Column Crown x1.25 on its column")
 	near(Resolver.resolve_spin(cr, 2).take, 0.0, "...and nothing off it")
@@ -838,7 +838,7 @@ func test_big_content_batch() -> void:
 	var hg3 = felt("european", [["hedge", "RED", 3]])
 	near(Resolver.resolve_spin(hg3, 1).take, 0.0, "Hedge: pays nothing when its box hits")
 	var ws = felt("european", [["wheel_spoke", "S32", 1]])
-	near(Resolver.resolve_spin(ws, 19).take, 4.0, "Wheel Spoke: two pockets away")
+	near(Resolver.resolve_spin(ws, 19).take, 8.0, "Wheel Spoke: two pockets away")
 	near(Resolver.resolve_spin(ws, 4).take, 0.0, "...three is too far")
 	var ec = felt("european", [["echo", "S5", 1], ["perm", "S8", 1], ["magnet", "S30", 2]])
 	var er := Resolver.resolve_spin(ec, 5)
@@ -899,7 +899,7 @@ const TRIGGER_CASES := [
 	["prime_time", "S1", 7, 1.0, 0, 9], ["square_deal", "S2", 16, 2.0, 0, 15],
 	["teen_idol", "S1", 14, 2.0, 0, 20], ["fibonacci", "S4", 13, 1.0, 0, 14],
 	["nickel", "S1", 25, 2.0, 0, 26], ["seventh_heaven", "S1", 27, 6.0, 0, 28],
-	["last_digit", "S3", 23, 2.0, 0, 24], ["far_side", "S0", 5, 10.0, 0, 2],
+	["last_digit", "S3", 23, 2.0, 0, 24], ["far_side", "S0", 5, 20.0, 0, 2],
 	["golden_goose", "S9", 9, 35.0, 5, -99], ["heart_of_gold", "S9", 9, 45.0, 0, -99],
 	["spare_key", "S1", 0, 0.0, 4, 2],
 ]
@@ -2218,7 +2218,7 @@ func test_hoard_chips() -> void:
 	near(Resolver.resolve_spin(sh, 5).take, 14.0, "Shopaholic: 7 buys at level 2 is +14 every spin")
 	# The betting stack.
 	var run = new_run()
-	check(run.stack_size == Content.START_STACK and Content.START_STACK == 15, "a run starts with 15 betting chips")
+	check(run.stack_size == Content.START_STACK and Content.START_STACK == 18, "a run starts with 18 betting chips")
 	var s0: int = run.stack_size
 	run.table.take = run.table.target
 	run._clear_table()
@@ -2966,13 +2966,13 @@ func test_chip_descriptions() -> void:
 	var jr := Resolver.resolve_spin(jf, 17)
 	d.jar = G.call([["jar", "S17", 1]], 18, "jar") == 1 and jr.take == 105.0 and _grew(jr, jf, "jar") == -2
 	d.hedge = T.call([["hedge", "RED", 1]], 2) == 6.0 and T.call([["hedge", "RED", 1]], 1) == 0.0
-	d.wheel_spoke = T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 2)) == 4.0 and T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 3)) == 0.0
+	d.wheel_spoke = T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 2)) == 8.0 and T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 3)) == 0.0
 	d.echo = G.call([["echo", "S17", 1], ["perm", "S5", 1]], 17, "perm") == 1 and G.call([["echo", "S17", 1], ["perm", "S6", 1]], 17, "perm") == 0
 	d.ace = T.call([["ace", "S2", 1]], 2) == 70.0
 	d.tip_jar = C.call([["tip_jar", "S17", 1], ["bet", "S5", 3]], 6) == 3 and C.call([["tip_jar", "S17", 1], ["bet", "S5", 9]], 6) == 5
 	d.green_thumb = G.call([["green_thumb", "S0", 1]], 0, "green_thumb") == 1
 	d.signpost = C.call([["signpost", "SP1_2", 1]], 1) == 3
-	d.sentinel = T.call([["sentinel", "S0", 1]], 0) == 35.0 + 18.0
+	d.sentinel = T.call([["sentinel", "S0", 1]], 0) == (35.0 + 18.0) * 2.0
 	d.crown = is_equal_approx(T.call([["crown", "COL1", 1]], 1), 2.0 * 1.25)
 	d.even_stevens = T.call([["even_stevens", "RED", 1]], 1) == 1.0 + 1.0 and T.call([["even_stevens", "RED", 1], ["perm", "S3", 1]], 1) == 1.0 + 2.0
 	d.box_office = T.call([["box_office", "DOZ1", 1]], 1) == 2.0 + 2.0 and T.call([["box_office", "DOZ1", 1], ["perm", "S5", 1]], 1) == 2.0 + 4.0
@@ -3000,7 +3000,7 @@ func test_chip_descriptions() -> void:
 	d.nickel = T.call([["nickel", "S5", 1]], 10) == 2.0
 	d.seventh_heaven = T.call([["seventh_heaven", "S7", 1]], 27) == 6.0
 	d.last_digit = T.call([["last_digit", "S17", 1]], 7) == 2.0 and T.call([["last_digit", "S17", 1]], 27) == 2.0 and T.call([["last_digit", "S17", 1]], 17) == 35.0
-	d.far_side = T.call([["far_side", "S17", 1]], _wheel(B, 17, B.order.size() / 2)) == 10.0
+	d.far_side = T.call([["far_side", "S17", 1]], _wheel(B, 17, B.order.size() / 2)) == 20.0
 	d.seedling = G.call([["seedling", "S17", 1]], 5, "seedling") == 1 and G.call([["seedling", "S17", 20]], 5, "seedling") == 0
 	d.golden_goose = C.call([["golden_goose", "S17", 1]], 17) == 5
 	d.heart_of_gold = T.call([["heart_of_gold", "S17", 1]], 17) == 35.0 + 10.0

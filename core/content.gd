@@ -17,7 +17,7 @@ const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights
 ## for a while. The towering numbers (quadrillions by night 14, e-notation by 17 or 18) are what
 ## a perfect build's spins reach, not what the tables ask.
 const FIRST_TARGET := 8.0
-const NIGHT_TARGETS := [8.0, 39.7, 74.8, 201.0, 301.5, 803.9, 3678.8, 28000.0, 75000.0, 200000.0]
+const NIGHT_TARGETS := [8.0, 42.0, 78.0, 260.0, 390.0, 810.0, 2860.0, 25000.0, 75000.0, 200000.0]
 ## Building up pays off: levels compound, a crowded square lifts every chip on it, and a
 ## crowded neighbourhood lifts the chips in it. These are what carry a build up the wall.
 ## Each kicks in once you've committed: levels compound past level 3, a stack counts from three
@@ -42,7 +42,7 @@ const ARC_MULT := 2.0                   ## ...and what a ball inside it does to 
 const CROOKED_FAT := 4                  ## Crooked Wheel: fat pockets per table...
 const CROOKED_WIDTH := 3                ## ...and how much wider they are
 const UPSTAIRS_SPINS := 7               ## Act II tables (the floor above) and endless: room to hunt numbers
-const START_STACK := 15                 ## betting chips handed out at each table, at the start of a run...
+const START_STACK := 18                 ## betting chips handed out at each table, at the start of a run...
 const STACK_PER_TABLE := 2              ## ...+2 for every table cleared...
 const MAX_STACK := 50                   ## ...up to this many (Cage upgrades stop here too)
 const START_CASH := 4
@@ -440,7 +440,7 @@ const CHIPS := {
 	"hedge": {"name": "Hedge", "desc": "Never wins itself. Each spin its bet loses: +6 Take.", "per": "level", "more": "Insurance, not a bet: it never pays its box's odds.",
 		"price": 4, "tier": 0, "even_only": true, "pays_odds": false,
 		"note": "Pays you a little for being wrong: a hedge, built into the felt."},
-	"wheel_spoke": {"name": "Wheel Spoke", "desc": "Ball stops 1 or 2 pockets from it on the wheel: +4 Take.", "per": "level",
+	"wheel_spoke": {"name": "Wheel Spoke", "desc": "Ball stops 1 or 2 pockets from it on the wheel: +8 Take.", "per": "level",
 		"price": 8, "tier": 2,
 		"note": "Plays the wheel's order, the way a 'neighbours' bet does."},
 	"echo": {"name": "Echo", "desc": "Ball lands on it: your chips in its column gain a level.", "per": "stack",
@@ -458,8 +458,8 @@ const CHIPS := {
 	"signpost": {"name": "Signpost", "desc": "Its bet wins: +$3 per level.", "per": "level",
 		"price": 4, "tier": 0, "line_only": true,
 		"note": "Marks a crossroads on the felt's lines, and charges a toll."},
-	"sentinel": {"name": "Sentinel", "desc": "Ball lands on 0: +18 Take per level.", "per": "level",
-		"price": 4, "tier": 0, "zero_only": true,
+	"sentinel": {"name": "Sentinel", "desc": "Ball lands on 0: +18 Take, then the spin x2 (+1/level).", "per": "level",
+		"price": 6, "tier": 0, "zero_only": true,
 		"note": "Guards the green pockets, where the house edge lives."},
 	"crown": {"name": "Column Crown", "desc": "Its column wins: the spin's Take x1.25, +0.25 per level.", "per": "level",
 		"price": 10, "tier": 2, "column_only": true,
@@ -546,8 +546,8 @@ const CHIPS := {
 	"last_digit": {"name": "Last Digit", "desc": "A number ending like it wins: +2 Take per chip on those.", "more": "On 17: 7 or 27 pays. Zero never counts.", "per": "level",
 		"price": 4, "tier": 0, "trigger": {"on": "digit", "take": 2.0, "per_chip": true},
 		"note": "Matches the last digit, a classic 'finals' bet."},
-	"far_side": {"name": "Far Side", "desc": "Ball stops opposite it on the wheel: +10 Take.", "per": "level",
-		"price": 3, "tier": 2, "trigger": {"on": "opposite", "take": 10.0},
+	"far_side": {"name": "Far Side", "desc": "Ball stops opposite it on the wheel: +20 Take.", "per": "level",
+		"price": 3, "tier": 2, "trigger": {"on": "opposite", "take": 20.0},
 		"note": "Bets on the pocket opposite on the wheel, the farthest one."},
 	"seedling": {"name": "Seedling", "desc": "Gains a level each spin it loses (up to 5).", "per": "stack",
 		"price": 7, "tier": 0, "trigger": {"on": "miss", "grow": 1, "cap": 5},
@@ -694,7 +694,7 @@ const RARITY := {
 	"magnetized": "rare", "mirror": "rare", "night_owl": "rare", "porch_light": "rare", "purist": "rare", "red_streak": "rare", "repeat_box": "rare",
 	"respin": "rare", "satin_gloves": "rare", "seedling": "rare", "six_shooter": "rare", "snowball": "rare", "spoke": "rare", "spotlight": "rare",
 	"tall_stack": "rare", "true_colours": "rare", "twin_square": "rare", "war_chest": "rare", "wheel_spoke": "rare", "wildcard_zero": "rare",
-	"wind_up": "rare", "zero_tolerance": "rare",
+	"wind_up": "rare", "zero_tolerance": "rare", "sentinel": "rare",
 }
 
 const RARITY_WEIGHT := {"common": 6, "rare": 3, "legendary": 1, "mythic": 0.3}
@@ -737,13 +737,15 @@ const REFINES := {
 const INSIDE_TRACK_CAP := 5
 const PENNY_CASH := 2
 const SENTINEL_BONUS := 18.0
+const SENTINEL_MULT := 2.0   # a zero with a Sentinel: the spin x2, +1 per level
+const SENTINEL_STEP := 1.0
 const CROWN_MULT := 1.25
 const CROWN_STEP := 0.25                ## Column Crown: +0.25 per level past the first
 const LAMP_CASH := 3
 const STREET_LIGHT_BONUS := 3.0
 const RED_HERRING_BONUS := 1.0   ## per chip of yours on red
 const HEDGE_BONUS := 6.0
-const SPOKE_CHIP_BONUS := 4.0
+const SPOKE_CHIP_BONUS := 8.0
 const TIP_JAR_CAP := 5
 const SIGNPOST_CASH := 3
 const EVEN_KEYS := ["RED", "BLACK", "ODD", "EVEN", "LOW", "HIGH"]
