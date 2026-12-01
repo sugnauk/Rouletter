@@ -133,16 +133,16 @@ func _draw() -> void:
 	var rar: String = rarity_of_data(data)
 	Art.rbox(self, r.grow(2), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 6)
 	Art.card(self, r, col, 1.0, 5, false)
-	if rar == "legendary":   # the frame shimmers while the card is open
+	if rar == "legendary" or rar == "mythic":   # the frame shimmers while the card is open
 		var tt := Time.get_ticks_msec() / 1000.0
-		Art.rbox(self, r.grow(1), Color(0, 0, 0, 0), P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(tt * 4.0)), 6, 1)
+		Art.rbox(self, r.grow(1), Color(0, 0, 0, 0), P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(tt * 4.0)) if rar == "legendary" else P.mythic(), 6, 1)
 		var per: float = 2.0 * (size.x + size.y)
 		var dd: float = fmod(tt * 120.0, per)
 		var sp := Vector2(dd, -1) if dd < size.x else (Vector2(size.x, dd - size.x) if dd < size.x + size.y else (Vector2(size.x - (dd - size.x - size.y), size.y) if dd < 2 * size.x + size.y else Vector2(-1, per - dd)))
 		draw_rect(Rect2(sp - Vector2(1.5, 1.5), Vector2(3, 3)), Color.WHITE)
 	# The header: a soft band in the card's colour behind the icon, name and facts.
 	var hb: float = _d.head + 2
-	Art.rbox(self, Rect2(3, 3, size.x - 6, hb), Color(col, 0.16 if rar in ["rare", "legendary"] else 0.08), Color(0, 0, 0, 0), 3)
+	Art.rbox(self, Rect2(3, 3, size.x - 6, hb), Color(col, 0.16 if rar in ["rare", "legendary", "mythic"] else 0.08), Color(0, 0, 0, 0), 3)
 	draw_rect(Rect2(PAD, hb + 4, size.x - PAD * 2, 1), Color(col, 0.35))
 	var icon: String = data.get("icon", "")
 	var tx := PAD
@@ -153,10 +153,10 @@ func _draw() -> void:
 		tx = PAD + it + 6
 	var font := P.read_font()
 	var bw := 0.0
-	if rar in ["rare", "legendary"]:   # a RARE / LEGENDARY badge at the header's right
+	if rar in ["rare", "legendary", "mythic"]:   # a RARE / LEGENDARY / MYTHIC badge at the header's right
 		var bt: String = rar.to_upper()
 		bw = font.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6
-		var bc: Color = P.CYAN if rar == "rare" else P.GOLD
+		var bc: Color = P.rarity_col(rar)
 		Art.rbox(self, Rect2(w - PAD - bw, PAD, bw, 10), bc, bc.lightened(0.4), 2)
 		draw_string(font, Vector2(w - PAD - bw + 3, PAD + 8), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#120a06"))
 		bw += 4
@@ -192,7 +192,7 @@ static func rarity_of_data(d: Dictionary) -> String:
 
 
 func _process(_delta: float) -> void:
-	if visible and rarity_of_data(data) == "legendary":
+	if visible and rarity_of_data(data) in ["legendary", "mythic"]:
 		queue_redraw()
 
 
@@ -448,7 +448,7 @@ static func _ball_rarity(item: Dictionary) -> String:
 	var e: String = item.get("eng", "")
 	if e != "":
 		var er: String = Content.ENCHANTS[e].rarity
-		if ["common", "rare", "legendary"].find(er) > ["common", "rare", "legendary"].find(r):
+		if ["common", "rare", "legendary", "mythic"].find(er) > ["common", "rare", "legendary", "mythic"].find(r):
 			r = er
 	return r
 
@@ -459,4 +459,6 @@ static func _rar_col(id: String) -> Color:
 			return P.CYAN
 		"legendary":
 			return P.GOLD
+		"mythic":
+			return P.mythic()
 	return P.LINE

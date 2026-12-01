@@ -10,6 +10,7 @@ var board
 var chips: Array = []
 var square_upgrades: Dictionary = {}   ## pocket id -> upgrade id
 var bet_upgrades: Dictionary = {}      ## outside bet key -> upgrade id
+var upgrade_levels: Dictionary = {}    ## "s<pocket>" / "b<bet key>" -> an upgrade's level, when above 1
 var house_rules: Array = []            ## relics bought in the shop
 var rule_levels: Dictionary = {}       ## House Rule id -> its level, when above 1 (Content.LEVELLING_RULES)
 var wheel_rules: Array = []            ## rules built into the wheel (French: la_partage)
@@ -18,6 +19,7 @@ var condition: String = ""             ## current table condition (Content.CONDI
 var frozen_id: int = -1                ## chip frozen by the "frozen" Enforcer
 var red_streak: int = 0
 var hit_streak: int = 0                ## scoring spins in a row (Momentum)
+var struck: Array = []                 ## Lightning Rod: the numbers struck for the next spin
 var final_spin := false                ## this spin is the table's last (Last Call)
 var spin_no := 0                       ## which spin of the table this is, 1-based (Double Down, Late Bloomer)
 var last_pocket: int = -99
@@ -43,6 +45,8 @@ func copy():
 		f.chips.append(c.copy())
 	f.square_upgrades = square_upgrades.duplicate()
 	f.bet_upgrades = bet_upgrades.duplicate()
+	f.upgrade_levels = upgrade_levels.duplicate()
+	f.struck = struck.duplicate()
 	f.house_rules = house_rules.duplicate()
 	f.rule_levels = rule_levels.duplicate()
 	f.wheel_rules = wheel_rules.duplicate()
@@ -72,7 +76,7 @@ func to_dict() -> Dictionary:
 	for c in chips:
 		cs.append({"id": c.id, "kind": c.kind, "bet": c.bet, "value": c.value, "flaw": c.flaw, "mod": c.mod, "copies": c.copies})
 	return {"wheel": board.wheel_id, "chips": cs, "square_upgrades": square_upgrades.duplicate(),
-		"bet_upgrades": bet_upgrades.duplicate(), "house_rules": house_rules.duplicate(), "rule_levels": rule_levels.duplicate(),
+		"bet_upgrades": bet_upgrades.duplicate(), "upgrade_levels": upgrade_levels.duplicate(), "struck": struck.duplicate(), "house_rules": house_rules.duplicate(), "rule_levels": rule_levels.duplicate(),
 		"wheel_rules": wheel_rules.duplicate(), "boss_rule": boss_rule, "condition": condition, "frozen_id": frozen_id,
 		"red_streak": red_streak, "hit_streak": hit_streak, "last_pocket": last_pocket, "next_id": next_id,
 		"weights": weights.duplicate(), "arc_start": arc_start, "second_wind_used": second_wind_used, "ovation_used": ovation_used, "flat_scale": flat_scale}
@@ -88,6 +92,8 @@ static func from_dict(d: Dictionary):
 		f.chips.append(chip)
 	f.square_upgrades = d.square_upgrades.duplicate()
 	f.bet_upgrades = d.bet_upgrades.duplicate()
+	f.upgrade_levels = d.get("upgrade_levels", {}).duplicate()
+	f.struck = d.get("struck", []).duplicate()
 	f.house_rules = d.house_rules.duplicate()
 	f.rule_levels = d.get("rule_levels", {}).duplicate()
 	f.wheel_rules = d.wheel_rules.duplicate()
@@ -159,6 +165,15 @@ func arc_pockets(offset: int = 0) -> Array:
 ## Is this Enforcer twist in force? (The Owner's table combines several.)
 func boss_is(rule: String) -> bool:
 	return boss_rule == rule or (boss_rule == "owner" and rule in Content.OWNER_RULES)
+
+
+## A felt upgrade's level on a square (pocket) or an outside box (bet key): 1 unless stacked.
+func sq_level(pocket: int) -> int:
+	return maxi(1, int(upgrade_levels.get("s%d" % pocket, 1)))
+
+
+func bet_level(key: String) -> int:
+	return maxi(1, int(upgrade_levels.get("b" + key, 1)))
 
 
 ## A rule's level: 0 if it isn't in force, 1 for a plain one, more once it's been levelled.

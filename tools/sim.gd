@@ -232,6 +232,9 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				break
 			if run.phase == RunState.Phase.TABLE:
 				var idx: int = run.night * 3 + run.table_idx
+				while idx >= reached.size():   # runs that go on past the Act's last night
+					reached.append(0)
+					cleared.append(0)
 				if run.table.spins_used == 0:
 					reached[idx] += 1
 					if run.table.boss:
@@ -561,14 +564,36 @@ func bot_shop(run) -> void:
 		# Like a player: box chips are the reliable start; past night 2 they can't keep up, so skip them.
 		if item.type == "chip" and run.night >= 2 and "box" in Content.tags_of(item.id):
 			continue
+		# Slots full: a new rule only comes in for the owned rule that fits the build least.
+		var worst := ""
+		if item.type == "rule" and run.can_swap_rule(item.id):
+			var ws := INF
+			for r in run.felt.house_rules:
+				var sc: float = synergy_score(run, r)
+				if sc < ws:
+					ws = sc
+					worst = r
+			if synergy_score(run, item.id) <= ws:
+				continue
 		if true:
 			run.buy(i)
+			if run.shop.get("pending_rule", "") != "":
+				run.swap_rule(worst if worst != "" else run.felt.house_rules[0])
 			if run.shop.pending_upgrade != "":
+				# Empty spots first (under a chip if it can), then levelling the same upgrade,
+				# replacing another only as a last resort.
 				var t: Array = run.upgrade_targets()
+				var up: String = run.shop.pending_upgrade
 				var pick: String = t[0]
-				for c in run.felt.perm_chips():
-					if c.bet in t:
-						pick = c.bet
+				var best := -1
+				for k in t:
+					var act: String = run.upgrade_action(up, k)
+					var sc: int = {"place": 2, "level": 3, "replace": 0}[act]
+					if run.felt.perm_chips().any(func(c): return c.bet == k):
+						sc += 2 if act != "replace" else 1
+					if sc > best:
+						best = sc
+						pick = k
 				run.apply_upgrade(pick)
 			if not run.pending_ball().is_empty():
 				run.apply_ball(bot_bag_slot(run))

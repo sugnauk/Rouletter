@@ -356,10 +356,15 @@ const GRADES := [
 ]
 ## House Rules that level up: buying one you already own raises its level instead of taking a
 ## slot. A multiplying rule multiplies again per level (x1.5 -> x2.25 -> x3.38); a payout rule
-## adds its bonus again per level. Safety, money and bridge rules don't level.
-const LEVELLING_RULES := ["split_decision", "corner_office", "sevens", "satin_gloves", "high_society", "black_tie", "thirteen",
-	"veterans", "red_streak", "hot_hand", "dealer_signature", "momentum", "last_call", "double_down", "late_bloomer",
-	"crowd_pleaser", "purist", "high_stakes", "high_rise", "encore", "house_odds", "sals_whistle", "oros_coin"]
+## adds its bonus again per level; safety, money and bridge rules grow their bonus.
+## Every House Rule levels when you buy it again (Call Bets, an unlock, doesn't).
+const LEVELLING_RULES := [
+	"la_partage", "red_streak", "rent_control", "thirteen", "en_prison", "hot_hand", "dealer_signature", "split_decision", "sevens",
+	"satin_gloves", "last_call", "comped", "insurance", "high_society", "black_tie", "zero_tolerance", "bankroll", "compound_interest",
+	"double_down", "corner_office", "big_spender", "patron", "late_bloomer", "veterans", "momentum", "outside_connection", "inside_track",
+	"colour_coded", "sals_whistle", "oros_coin", "accountants_book", "velvet_rope", "klines_watch", "crowd_pleaser", "purist", "high_rise",
+	"encore", "second_wind", "standing_ovation", "house_odds", "high_stakes", "rainy_day"
+]
 const RULE_LEVEL_PRICE_STEP := 3      ## each level a rule already has adds this to its price
 const AUTOSPIN_NIGHT := 7               ## AUTO spin unlocks from night 8 (0-based 7): the late nights have a lot of spins
 const GOAL_GRADE_STEP := 0.25            ## each grade adds 25% to the run's Take goal
@@ -626,11 +631,34 @@ const CHIPS := {
 	"kingmaker": {"name": "Kingmaker", "desc": "Ball lands on it: the whole spin's Take x1.5, +0.5/level.", "more": "Level 4 is x3.",
 		"price": 10, "tier": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
+	# --- Mythic: one at a time in the Cage, from night 3. They arrive at level 4. ---
+	"lightning_rod": {"name": "Lightning Rod", "desc": "3 numbers struck each spin: land on one, Take x(level+1).", "more": "The struck numbers flash on the felt before the throw. Level 4 is x5.",
+		"price": 18, "tier": 2, "pays_odds": false,
+		"note": "Lightning roulette's struck numbers, on a felt you built."},
+	"gravity_well": {"name": "Gravity Well", "desc": "Ball stops within 2 wheel pockets of it: it pays as a hit.", "more": "Your chips on its number score as if the ball had landed there.",
+		"price": 17, "tier": 2,
+		"note": "Bends the wheel itself, not the felt."},
+	"philosophers_stone": {"name": "Philosopher's Stone", "desc": "Every spin: your lowest-level chip gains a level.", "more": "From level 8, it lifts your two lowest.",
+		"price": 16, "tier": 2, "pays_odds": false,
+		"note": "Base metal into gold, one spin at a time."},
+	"hall_of_mirrors": {"name": "Hall of Mirrors", "desc": "Your multiplier chips count their bonus twice.", "more": "Kingmaker, Ace of Spades and Column Crown: x1.5 becomes x2. +25% per level past 4.",
+		"price": 20, "tier": 2, "pays_odds": false,
+		"note": "Every multiplier, reflected."},
+	"doppelganger": {"name": "Doppelganger", "desc": "Copies the effect of your highest-level other chip.", "more": "It keeps its own square and level; ties go to the chip placed first.",
+		"price": 18, "tier": 2,
+		"note": "Whatever your best chip does, twice."},
+	"open_house": {"name": "Open House", "desc": "Ball lands on it: every bet touching its number wins too.", "more": "Bets and chips on the squares next to it pay their odds.",
+		"price": 19, "tier": 2,
+		"note": "The house throws its doors open, just this once."},
 }
+const MYTHIC_FROM_NIGHT := 2          ## (0-based) Mythic chips can turn up in the Cage from night 3
+const LIGHTNING_STRIKES := 3
 const SPECIAL_ON_STRAIGHT := ["magnet", "compounding", "croupier", "wildcard_zero", "mint", "respin", "ledger", "collector", "kingmaker", "mirror", "porch_light"]
 
 ## Rarity: how often something shows up in the Cage (common unless listed) and the frame it gets.
 const RARITY := {
+	"lightning_rod": "mythic", "gravity_well": "mythic", "philosophers_stone": "mythic", "hall_of_mirrors": "mythic", "doppelganger": "mythic",
+	"open_house": "mythic",
 	"accountants_book": "legendary", "ace": "legendary", "block_party": "legendary", "conductor": "legendary", "corner_post": "legendary",
 	"crescendo": "legendary", "crowd_pleaser": "legendary", "crown": "legendary", "diamond": "legendary", "thirteen": "rare", "cornerstone": "rare", "gold_trim": "rare", "double_felt": "legendary",
 	"echo": "legendary", "fractal": "legendary", "hinge": "legendary", "hot_hand": "legendary", "house_odds": "legendary", "ivory_tower": "legendary",
@@ -647,7 +675,7 @@ const RARITY := {
 	"wind_up": "rare", "zero_tolerance": "rare",
 }
 
-const RARITY_WEIGHT := {"common": 6, "rare": 3, "legendary": 1}
+const RARITY_WEIGHT := {"common": 6, "rare": 3, "legendary": 1, "mythic": 0.3}
 ## Every chip, upgrade, rule and ball is in the pool from the first run; `tier` (0 = plainest)
 ## only leans the early nights toward the simpler ones. Night n (0-based) shows tiers up to n+1
 ## at full weight; each tier above that is a quarter as likely (never below a tenth).
@@ -720,6 +748,8 @@ const HIGH_RISE_LEVEL := 4
 
 ## Build families, for "works with your ..." hints in the Cage.
 const TAGS := {
+	"lightning_rod": ["numbers", "multiplier"], "gravity_well": ["numbers", "wheel"], "philosophers_stone": ["grow"],
+	"hall_of_mirrors": ["multiplier"], "doppelganger": ["grow"], "open_house": ["numbers", "inside"],
 	"tower": ["numbers", "multiplier", "stack"], "block_captain": ["numbers", "neighbours"], "landlord": ["numbers", "neighbours", "grow"],
 	"packed_house": ["numbers", "neighbours", "multiplier"],
 	"perm": ["numbers"], "magnet": ["numbers"], "mirror": ["numbers"], "kingmaker": ["numbers", "multiplier"],
@@ -884,6 +914,7 @@ const ALMANAC := [
 	["SCORING CHIPS", "CHIPS", ["perm", "magnet", "mirror", "porch_light", "black_cat", "red_herring", "street_light", "wheel_spoke", "hedge", "croupier", "collector", "ledger"]],
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
+	["MYTHIC CHIPS", "CHIPS", ["lightning_rod", "gravity_well", "philosophers_stone", "hall_of_mirrors", "doppelganger", "open_house"]],
 	["CROWD CHIPS", "CHIPS", ["tower", "block_captain", "landlord", "packed_house"]],
 	["CLUSTER CHIPS", "CHIPS", ["hinge", "street_sign", "corner_post", "six_shooter"]],
 	["SCALING CHIPS", "CHIPS", ["compound", "landslide", "jackpot_bell", "war_chest", "fractal"]],
@@ -931,7 +962,7 @@ static func rarity_of(id: String) -> String:
 
 
 ## Rarer chips arrive already levelled: what you get when you buy or are given one.
-const ARRIVAL_LEVEL := {"common": 1, "rare": 2, "legendary": 3}
+const ARRIVAL_LEVEL := {"common": 1, "rare": 2, "legendary": 3, "mythic": 4}
 
 
 static func arrival_level(kind: String) -> int:
@@ -943,6 +974,8 @@ static func arrival_level(kind: String) -> int:
 const PAIRS := {
 	"tower": ["landlord", "kingmaker"], "block_captain": ["landlord", "packed_house"], "landlord": ["tower", "packed_house"],
 	"packed_house": ["block_captain", "tower"],
+	"lightning_rod": ["kingmaker", "tower"], "gravity_well": ["packed_house", "porch_light"], "philosophers_stone": ["landslide", "ivory_tower"],
+	"hall_of_mirrors": ["kingmaker", "conductor"], "doppelganger": ["compounding", "snowball"], "open_house": ["block_captain", "street_light"],
 	"perm": ["kingmaker", "keystone"], "magnet": ["keystone", "spotlight"], "compounding": ["tall_stack", "ivory_tower"],
 	"croupier": ["tip_jar", "hedge"], "wildcard_zero": ["sentinel", "green_thumb"], "mint": ["golden_goose", "piggy_bank"],
 	"respin": ["wind_up", "night_owl"], "ledger": ["fuse", "block_party"], "collector": ["box_office", "pillar"],
@@ -1075,7 +1108,7 @@ const UPGRADES := {
 		"price": 4, "tier": 0, "note": "A 'neighbours' call bet made physical on the layout."},
 	"double_felt": {"name": "Double Felt", "desc": "Chips on this number score double.", "target": "number",
 		"price": 12, "tier": 0, "note": "Thick felt for a favourite number."},
-	"pinned": {"name": "Pinned Pocket", "desc": "Ball lands here: call bets score double.", "more": "Call bets cover a slice of the wheel: Voisins, Tiers and Orphelins.", "target": "number",
+	"pinned": {"name": "Pinned Pocket", "desc": "Ball lands here: call bets score double.", "more": "Call bets cover a slice of the wheel: Voisins, Tiers and Orphelins.", "target": "number", "levels": false,
 		"price": 5, "tier": 2, "note": "Ties the felt to the wheel: a pocket that anchors its sector."},
 	"diamond": {"name": "Diamond Square", "desc": "Ball lands here: your chips on it gain a level.", "target": "number",
 		"price": 10, "tier": 0, "note": "A square that polishes whatever sits on it."},
@@ -1095,7 +1128,7 @@ const UPGRADES := {
 		"price": 8, "tier": 0, "note": "One 'safe' box that pays like a column."},
 	"lamp": {"name": "Lucky Lamp", "desc": "Ball lands here: +$3.", "target": "number",
 		"price": 3, "tier": 0, "note": "A lamp over one square of the felt that pays the player."},
-	"silk": {"name": "Silk Box", "desc": "Losing bets on this box go back to your stack.", "target": "outside",
+	"silk": {"name": "Silk Box", "desc": "Losing bets on this box go back to your stack.", "target": "outside", "levels": false,
 		"price": 5, "tier": 0, "note": "A safety net woven into one outside box."},
 	"sweet_spot": {"name": "Sweet Spot", "desc": "Ball lands here: every bet covering it scores x1.5.", "target": "number",
 		"price": 11, "tier": 2, "note": "One square where every kind of bet pays better."},

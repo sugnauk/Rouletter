@@ -13,7 +13,7 @@ var price := ""
 var hover_text := ""
 var selected := false
 var dim := false
-var rarity := "common"       ## "rare" (cyan frame) / "legendary" (shimmering gold frame)
+var rarity := "common"       ## "rare" (cyan frame) / "legendary" (shimmering gold frame) / "mythic" (prismatic)
 var level := 0               ## > 1: a "LV n" tag on the token
 var hover_target: Callable
 var hover_exit: Callable      ## optional: called when the pointer leaves
@@ -51,20 +51,22 @@ func _draw() -> void:
 		bg = bg.lightened(0.1)
 	var border: Color = P.GOLD if selected else (P.LINE if hot else P.LINE.darkened(0.55))
 	var t := Time.get_ticks_msec() / 1000.0
-	if rarity == "legendary":   # a soft gold halo just outside the token, breathing
+	if rarity == "legendary" or rarity == "mythic":   # a soft halo just outside the token, breathing
 		var hp: float = 0.5 + 0.5 * sin(t * 2.5)
-		Art.rbox(self, r.grow(3), Color(P.GOLD, 0.10 + 0.10 * hp), Color(0, 0, 0, 0), 5)
-		Art.rbox(self, r.grow(1.5), Color(P.GOLD, 0.12 + 0.12 * hp), Color(0, 0, 0, 0), 4)
+		var hc: Color = P.GOLD if rarity == "legendary" else P.mythic()
+		Art.rbox(self, r.grow(3), Color(hc, 0.10 + 0.10 * hp), Color(0, 0, 0, 0), 5)
+		Art.rbox(self, r.grow(1.5), Color(hc, 0.12 + 0.12 * hp), Color(0, 0, 0, 0), 4)
 	Art.rbox(self, r, bg, border, 3)
 	draw_rect(Rect2(3, 1, size.x - 6, 1), bg.lightened(0.2))
 	if rarity == "rare":   # a faint cyan wash behind the icon
 		Art.rbox(self, r.grow(-2), Color(P.CYAN, 0.10), Color(0, 0, 0, 0), 2)
-	elif rarity == "legendary":   # slowly turning light rays behind the icon
+	elif rarity == "legendary" or rarity == "mythic":   # slowly turning light rays behind the icon
 		var rc := Vector2(size.x / 2.0, (size.y - (8 if price != "" else 0)) / 2.0)
 		var rl: float = minf(size.x, size.y) * 0.48
 		for k in range(6):
 			var a: float = t * 0.6 + k * TAU / 6.0
-			draw_colored_polygon(PackedVector2Array([rc, rc + Vector2(cos(a - 0.16), sin(a - 0.16)) * rl, rc + Vector2(cos(a + 0.16), sin(a + 0.16)) * rl]), Color(P.GOLD, 0.13))
+			var rcol: Color = P.GOLD if rarity == "legendary" else P.mythic(k / 6.0)
+			draw_colored_polygon(PackedVector2Array([rc, rc + Vector2(cos(a - 0.16), sin(a - 0.16)) * rl, rc + Vector2(cos(a + 0.16), sin(a + 0.16)) * rl]), Color(rcol, 0.16))
 	var c := Vector2(size.x / 2.0, (size.y - (8 if price != "" else 0)) / 2.0).round()
 	if hot and not disabled:
 		c.y -= 1
@@ -90,17 +92,17 @@ func _draw() -> void:
 		Art.text(self, P.font(), Vector2(3, 8 + (5 if rib != "" else 0)), "LV%d" % level, P.FONT_SMALL, P.GOOD)
 	if rarity == "rare":
 		_draw_rare(r, t)
-	elif rarity == "legendary":
+	elif rarity == "legendary" or rarity == "mythic":
 		_draw_legendary(r, t)
 	if rib != "":
-		_draw_ribbon(rib, P.CYAN if rarity == "rare" else P.GOLD)
+		_draw_ribbon(rib, P.rarity_col(rarity))
 	if disabled or dim:
 		Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 2)
 
 
 ## The word on a token's rarity ribbon ("" for plain ones).
 static func ribbon_text(r: String) -> String:
-	return {"rare": "RARE", "legendary": "LEGENDARY"}.get(r, "")
+	return {"rare": "RARE", "legendary": "LEGENDARY", "mythic": "MYTHIC"}.get(r, "")
 
 
 ## A tab across the top edge naming the rarity. It may overhang a narrow token a little.
@@ -134,7 +136,7 @@ func _draw_rare(r: Rect2, t: float) -> void:
 ## Legendary: a gold frame that glows, filigree corners, and a sparkle with a trail walking the
 ## frame while little stars twinkle round it.
 func _draw_legendary(r: Rect2, t: float) -> void:
-	var g: Color = P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(t * 4.0))
+	var g: Color = P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(t * 4.0)) if rarity != "mythic" else P.mythic()
 	Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0), g, 2, 2)
 	for corner in [[Vector2(1, 1), Vector2(1, 1)], [Vector2(size.x - 2, 1), Vector2(-1, 1)], [Vector2(1, size.y - 2), Vector2(1, -1)], [Vector2(size.x - 2, size.y - 2), Vector2(-1, -1)]]:
 		var o: Vector2 = corner[0]
@@ -192,5 +194,5 @@ func _process(delta: float) -> void:
 			_hold = -1.0
 			if long_pressed.is_valid():
 				long_pressed.call()
-	if (rarity == "legendary" or rarity == "rare" or wobble) and is_visible_in_tree():
+	if (rarity in ["rare", "legendary", "mythic"] or wobble) and is_visible_in_tree():
 		queue_redraw()

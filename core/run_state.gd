@@ -373,6 +373,7 @@ func _restock() -> void:
 		shop.vendors = _pick_vendors()
 	var vendors: Array = shop.vendors
 	var stock := []
+	_mythic_now = false
 	var r: int = shop.get("reserved", -1)
 	var kept = shop.stock[r] if r >= 0 and r < shop.get("stock", []).size() and not shop.stock[r].sold else null
 	shop.reserved = -1
@@ -391,12 +392,20 @@ func _restock() -> void:
 ## One chip for a shop slot: mostly special chips, now and then a plain Permanent (for levelling).
 func _shop_chip() -> String:
 	var pool := []
+	var mythic_ok: bool = night >= Content.MYTHIC_FROM_NIGHT and not shop.get("stock", []).any(func(it): return Content.rarity_of(it.get("id", "")) == "mythic") \
+			and not _mythic_now
 	for k in Content.CHIPS:
-		if k in unlocked and k != "perm":
+		if k in unlocked and k != "perm" and (mythic_ok or Content.rarity_of(k) != "mythic"):
 			pool.append(k)
 	if pool.is_empty() or rng.chance(Content.PERM_CHANCE):
 		return "perm"
-	return _pick_rare(pool)
+	var k: String = _pick_rare(pool)
+	if Content.rarity_of(k) == "mythic":
+		_mythic_now = true   # one Mythic a visit
+	return k
+
+
+var _mythic_now := false   ## a Mythic is already on this restock's counter
 
 
 func _vendor_stock(v: String) -> Array:
@@ -425,17 +434,16 @@ func _vendor_stock(v: String) -> Array:
 				var vo: String = rng.pick(vs)
 				out.append({"type": "voucher", "id": vo, "icon": Content.VOUCHERS[vo].icon, "price": Content.VOUCHERS[vo].price})
 		"pit_boss":
-			# New rules while you have a slot free; level-ups of the rules you own (that can level)
-			# whenever. Nothing you couldn't buy goes on the counter.
+			# New rules and level-ups of the ones you own. With the slots full, a new rule is
+			# bought by swapping one of yours out (refunded at its sell value).
 			var rules := []
-			var full: bool = felt.house_rules.size() >= relic_slots()
 			for k in Content.HOUSE_RULES:
 				if Content.HOUSE_RULES[k].get("trophy", false) or k in felt.wheel_rules:
 					continue
 				if k in felt.house_rules:
 					if k in Content.LEVELLING_RULES:
 						rules.append(k)
-				elif k in unlocked and not full:
+				elif k in unlocked:
 					rules.append(k)
 			for n in range(2):
 				if rules.is_empty():
@@ -641,6 +649,8 @@ func buy_block(i: int) -> String:
 		return "Place your felt upgrade first."
 	if not shop.get("pending_ball", {}).is_empty():
 		return "Put your new ball in the bag first."
+	if shop.get("pending_rule", "") != "":
+		return "Pick a House Rule to swap out first."
 	if not can_afford(item):
 		match item.get("currency", "cash"):
 			"take":
@@ -648,7 +658,7 @@ func buy_block(i: int) -> String:
 			"stack":
 				return "Your next stack can't spare the chips."
 		return "Not enough cash."
-	if item.type == "rule" and not can_gain_rule(item.id):
+	if item.type == "rule" and not can_gain_rule(item.id) and not can_swap_rule(item.id):
 		return "Your House Rule slots are full."
 	if item.type == "upgrade" and _targets_for(item.id).is_empty():
 		return "There's no room left on the felt for that."   # (buying it would leave nowhere to lay it)
@@ -680,12 +690,13 @@ func buy_onto(i: int, key: String) -> String:
 
 
 func buy(i: int) -> bool:
-	if phase != Phase.SHOP or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty() or i < 0 or i >= shop.stock.size():
+	if phase != Phase.SHOP or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty() or shop.get("pending_rule", "") != "" \
+			or i < 0 or i >= shop.stock.size():
 		return false
 	var item: Dictionary = shop.stock[i]
 	if item.sold or not can_afford(item):
 		return false
-	if item.type == "rule" and not can_gain_rule(item.id):
+	if item.type == "rule" and not can_gain_rule(item.id) and not can_swap_rule(item.id):
 		return false
 	match item.get("currency", "cash"):
 		"stack":
@@ -703,7 +714,10 @@ func buy(i: int) -> bool:
 				inv.flaw = item.flaw
 			inventory.append(inv)
 		"rule":
-			gain_rule(item.id)
+			if can_gain_rule(item.id):
+				gain_rule(item.id)
+			else:
+				shop.pending_rule = item.id   # slots full: pick one of yours to swap out (swap_rule)
 		"upgrade":
 			shop.pending_upgrade = item.id
 		"favour":
@@ -757,30 +771,70 @@ func upgrade_targets() -> Array:
 	return _targets_for(shop.get("pending_upgrade", ""))
 
 
-## Felt spots an upgrade could still go on (empty when the felt is full of that kind).
+## Felt spots an upgrade can go on: empty ones, ones holding a different upgrade (it's replaced,
+## refunded at its sell value) and ones holding the same upgrade (it levels up, if it can level).
 func _targets_for(up: String) -> Array:
 	if up == "":
 		return []
 	var out := []
+	var keys := []
 	if Content.UPGRADES[up].target == "outside":
 		for k in felt.board.bets:
-			if felt.board.bets[k].type in ["column", "dozen"] and not felt.bet_upgrades.has(k):
-				out.append(k)
+			if felt.board.bets[k].type in ["column", "dozen"]:
+				keys.append(k)
 	elif Content.UPGRADES[up].target == "even":
-		for k in Content.even_keys(felt.board):
-			if not felt.bet_upgrades.has(k):
-				out.append(k)
+		keys = Content.even_keys(felt.board)
 	else:
 		for p in felt.board.pockets:
-			if not felt.square_upgrades.has(p):
-				out.append(Board.straight_key(p))
+			keys.append(Board.straight_key(p))
+	for k in keys:
+		if upgrade_action(up, k) != "":
+			out.append(k)
 	return out
+
+
+## What laying upgrade `up` on `key` would do: "place" (empty), "level" (the same, levelling),
+## "replace" (a different one, refunded), or "" (the same one, which can't level).
+func upgrade_action(up: String, key: String) -> String:
+	var have: String = upgrade_on(key)
+	if have == "":
+		return "place"
+	if have == up:
+		return "level" if Content.UPGRADES[up].get("levels", true) else ""
+	return "replace"
+
+
+## The upgrade on a felt spot ("" = none), and its level.
+func upgrade_on(key: String) -> String:
+	if Board.is_straight(key):
+		return felt.square_upgrades.get(Board.straight_number(key), "")
+	return felt.bet_upgrades.get(key, "")
+
+
+func upgrade_level_on(key: String) -> int:
+	return felt.sq_level(Board.straight_number(key)) if Board.is_straight(key) else felt.bet_level(key)
+
+
+## What an upgrade sells back for (half its price, more for each level).
+static func upgrade_sell_value(up: String, level: int = 1) -> int:
+	return int(Content.UPGRADES[up].price * Content.SELL_SHARE * level)
 
 
 func apply_upgrade(target: String) -> bool:
 	if target not in upgrade_targets():
 		return false
 	var up: String = shop.pending_upgrade
+	var lkey: String = ("s%d" % Board.straight_number(target)) if Board.is_straight(target) else ("b" + target)
+	match upgrade_action(up, target):
+		"level":
+			felt.upgrade_levels[lkey] = upgrade_level_on(target) + 1
+			note("Felt: %s on %s levels up to %d" % [Content.UPGRADES[up].name, target, felt.upgrade_levels[lkey]])
+		"replace":
+			var old: String = upgrade_on(target)
+			var back: int = upgrade_sell_value(old, upgrade_level_on(target))
+			cash += back
+			felt.upgrade_levels.erase(lkey)
+			note("Felt: %s replaces %s on %s (+$%d back)" % [Content.UPGRADES[up].name, Content.UPGRADES[old].name, target, back])
 	if Content.UPGRADES[up].target in ["outside", "even"]:
 		felt.bet_upgrades[target] = up
 	else:
@@ -790,9 +844,52 @@ func apply_upgrade(target: String) -> bool:
 	return true
 
 
+# --- House Rules: swap and sell ---------------------------------------------------------------
+
+## Can a new rule come in by swapping one of yours out? (Slots full, it's new, you own one to give.)
+func can_swap_rule(id: String) -> bool:
+	return id not in felt.house_rules and felt.house_rules.size() >= relic_slots() and not felt.house_rules.is_empty()
+
+
+## What a House Rule sells back for: half its price, again for each level.
+func rule_sell_value(id: String) -> int:
+	return int(Content.HOUSE_RULES[id].price * Content.SELL_SHARE * felt.rule_level(id))
+
+
+func _drop_rule(id: String) -> int:
+	var back := rule_sell_value(id)
+	felt.house_rules.erase(id)
+	felt.rule_levels.erase(id)
+	cash += back
+	return back
+
+
+## The rule just bought with full slots: give up `old` for it (refunded at its sell value).
+func swap_rule(old: String) -> bool:
+	var nr: String = shop.get("pending_rule", "")
+	if phase != Phase.SHOP or nr == "" or old not in felt.house_rules:
+		return false
+	var back := _drop_rule(old)
+	felt.house_rules.append(nr)
+	shop.pending_rule = ""
+	note("House Rule: %s in, %s out (+$%d back)" % [Content.HOUSE_RULES[nr].name, Content.HOUSE_RULES[old].name, back])
+	changed.emit()
+	return true
+
+
+## Sell a House Rule you own (in the Cage): half its price, again per level.
+func sell_rule(id: String) -> bool:
+	if phase != Phase.SHOP or id not in felt.house_rules or shop.get("pending_rule", "") != "":
+		return false
+	var back := _drop_rule(id)
+	note("House Rule: sold %s for $%d" % [Content.HOUSE_RULES[id].name, back])
+	changed.emit()
+	return true
+
+
 func reroll() -> bool:
 	var free: bool = shop.get("free_rerolls", 0) > 0
-	if phase != Phase.SHOP or (cash < shop.reroll and not free) or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty():
+	if phase != Phase.SHOP or (cash < shop.reroll and not free) or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty() or shop.get("pending_rule", "") != "":
 		return false
 	if free:
 		shop.free_rerolls -= 1
@@ -883,7 +980,7 @@ func has_unplaced_chips() -> bool:
 
 
 func leave_shop() -> bool:
-	if phase != Phase.SHOP or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty():
+	if phase != Phase.SHOP or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty() or shop.get("pending_rule", "") != "":
 		return false
 	_start_table()
 	return true

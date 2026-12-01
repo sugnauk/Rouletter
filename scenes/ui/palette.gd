@@ -54,6 +54,8 @@ const CHIP_COLORS := {
 	"conductor": Color("#3a0ca3"), "relay": Color("#00b4d8"), "fuse": Color("#6d597a"),
 	"spotlight": Color("#ffe066"), "crescendo": Color("#9d4edd"), "block_party": Color("#ff7b00"),
 	"true_colours": Color("#d00000"), "amplifier": Color("#7b2cbf"),
+	"lightning_rod": Color("#ffe14d"), "gravity_well": Color("#3d2b8c"), "philosophers_stone": Color("#d81159"),
+	"hall_of_mirrors": Color("#bde0fe"), "doppelganger": Color("#6c757d"), "open_house": Color("#ffb4a2"),
 }
 
 ## Felt upgrades: the strip along a square's top edge, one colour each (the badge shows its picture).
@@ -251,6 +253,23 @@ static func place(c: Control, pos: Vector2, size: Vector2 = Vector2.ZERO) -> Con
 
 
 ## A pocket's colour from its name ("red", "black", "blue", "gold", "green"; see Board.colour_of).
+## Mythic: a prismatic colour that slowly shifts through the rainbow (`off` staggers it).
+static func mythic(off: float = 0.0) -> Color:
+	return Color.from_hsv(fposmod(Time.get_ticks_msec() / 6000.0 + off, 1.0), 0.55, 1.0)
+
+
+## A rarity's colour: cyan rare, gold legendary, prismatic mythic (cream for common).
+static func rarity_col(r: String) -> Color:
+	match r:
+		"rare":
+			return CYAN
+		"legendary":
+			return GOLD
+		"mythic":
+			return mythic()
+	return CREAM
+
+
 static func pocket(name: String) -> Color:
 	match name:
 		"red":

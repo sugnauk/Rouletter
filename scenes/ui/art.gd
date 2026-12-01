@@ -65,6 +65,12 @@ const GLYPHS := {
 ## Pixel sprites for items that used to be lettered tiles: 12 rows of 12 characters.
 ## Colours: see SPRITE_COLOURS ('.' is transparent).
 const SPRITES := {
+	"lightning_rod": [".......yy...", "......yy....", ".....yy.....", "....yyyyy...", ".......yy...", "......yy....", ".....yw.....", "....yy......", "...yy.......", "..yy........", "..y.........", "............"],
+	"gravity_well": ["....vvvv....", "..vv....vv..", ".v..BBBB..v.", ".v.B....B.v.", "v.B..kk..B.v", "v.B.kkkk.B.v", "v.B.kkkk.B.v", "v.B..kk..B.v", ".v.B....B.v.", ".v..BBBB..v.", "..vv....vv..", "....vvvv...."],
+	"philosophers_stone": ["............", "....rrrr....", "...rpwrrr...", "..rprrrrrr..", "..rrrrrrrr..", "..rrrrrrrr..", "...rrrrrr...", "....rrrr....", ".....rr.....", "..gggggggg..", "..gyyyyyyg..", "............"],
+	"hall_of_mirrors": ["gggg....gggg", "gccg....gccg", "gwcg....gcwg", "gcwg....gwcg", "gccg....gccg", "gccg.yy.gccg", "gccg....gccg", "gccg....gccg", "gccg....gccg", "gggg....gggg", ".g........g.", "gggg....gggg"],
+	"doppelganger": ["..ww....dd..", ".wwww..dddd.", ".wwww..dddd.", "..ww....dd..", ".wwww..dddd.", "wwwwwwdddddd", "wwwwwwdddddd", "wwwwwwdddddd", ".ww.ww.dd.dd", ".ww.ww.dd.dd", ".ww.ww.dd.dd", "............"],
+	"open_house": [".....rr.....", "....rrrr....", "...rrrrrr...", "..rrrrrrrr..", ".rrrrrrrrrr.", "..bbbbbbbb..", "..bwwbbyyb..", "..bwwbbyyb..", "..bbbbbyyb..", "..bbbbbyyb..", "..bbbbbyyb..", "yyyyyyyyyyyy"],
 	"ivory_tower": [".....ww.....", "....wwww....", "....wkkw....", "....wwww....", "...wwwwww...", "...wwkkww...", "...wwwwww...", "...wwkkww...", "..wwwwwwww..", "..wwwkkwww..", "..wwwwwwww..", "dddddddddddd"],
 	"standing_ovation": ["............", ".y...y...y..", "yyy.yyy.yyy.", ".y...y...y..", "............", "..pp.pp.pp..", ".pppppppppp.", ".pppppppppp.", "..pppppppp..", "..pp.pp.pp..", "..pp.pp.pp..", "............"],
 	"house_odds": ["............", "GGGGGGGGGGGG", "GwwGGyyGGwwG", "GwwGGyyGGwwG", "GGGGGGGGGGGG", "GrrGGkkGGrrG", "GrrGGkkGGrrG", "GGGGGGGGGGGG", "....yyyy....", "...y....y...", "...y.yy.y...", "....yyyy...."],
@@ -138,6 +144,12 @@ const SPRITE_COLOURS := {"k": "#1a1410", "w": "#f4ead5", "g": "#b8862b", "y": "#
 ## 5x5 felt-size pictures: the face of every chip and the badge of every felt upgrade, so each
 ## placed item reads at a glance (a smaller echo of its 12x12 icon). Colours: SPRITE_COLOURS.
 const MINI := {
+	"lightning_rod": ["..yy.", ".yy..", "yyyy.", "..yy.", ".y..."],
+	"gravity_well": [".vvv.", "vBBBv", "vBkBv", "vBBBv", ".vvv."],
+	"philosophers_stone": [".rrr.", "rwrrr", "rrrrr", ".rrr.", "ggggg"],
+	"hall_of_mirrors": ["gg.gg", "cw.wc", "cc.cc", "cc.cc", "gg.gg"],
+	"doppelganger": [".w.d.", "wwddd", "wwddd", "w.d.d", "....."],
+	"open_house": ["..r..", ".rrr.", "rrrrr", ".bby.", ".bby."],
 	"perm": ["..y..", "..y..", "yyyyy", "..y..", "..y.."],
 	"tower": [".v.v.", ".vvv.", ".vwv.", ".vvv.", "vvvvv"],
 	"block_captain": ["o.o.o", ".ooo.", "ooyoo", ".ooo.", "o.o.o"],

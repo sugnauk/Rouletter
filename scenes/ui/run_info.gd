@@ -204,7 +204,7 @@ static func felt_rows(run) -> Array:
 			if c.flaw != "":
 				tags.append(Content.FLAWS[c.flaw].name.to_upper())
 			out.append({"icon": c.kind, "title": spec.name, "sub": "  ".join(tags), "body": spec.desc,
-				"col": P.GOLD if Content.rarity_of(c.kind) == "legendary" else (P.CYAN if Content.rarity_of(c.kind) == "rare" else P.CREAM), "key": k})
+				"col": P.rarity_col(Content.rarity_of(c.kind)), "key": k})
 	return out
 
 

@@ -774,8 +774,8 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 		draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))
 		if e.kind != "bet":   # rare and legendary chips glimmer on the shine overlay
 			var rar := Content.rarity_of(e.kind)
-			if rar == "rare" or rar == "legendary":
-				_glint_spots.append({"p": p, "rad": rad * scale, "leg": rar == "legendary", "ph": float(hash(k + e.kind) % 1000) / 1000.0})
+			if rar in ["rare", "legendary", "mythic"]:
+				_glint_spots.append({"p": p, "rad": rad * scale, "leg": rar != "rare", "myth": rar == "mythic", "ph": float(hash(k + e.kind) % 1000) / 1000.0})
 	# Second pass, so no chip covers another's number.
 	for i in range(n):
 		var e: Dictionary = entries[i]
@@ -796,10 +796,21 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 ## The shine overlay: the faint band on the cloth, then each rare or legendary chip's glimmer
 ## (and, between sweeps, the legendary aura).
 func _draw_shine() -> void:
-	if not shine or run == null:
+	if run == null:
 		return
 	var ci: CanvasItem = shine_layer
 	var now: float = Time.get_ticks_msec() / 1000.0
+	# Lightning Rod: the struck numbers crackle with a yellow frame and a little bolt.
+	for sn in run.felt.struck:
+		var sk := Board.straight_key(sn)
+		if rects.has(sk):
+			var sr: Rect2 = rects[sk]
+			var fl: float = 0.55 + 0.45 * absf(sin(now * 7.0 + sn))
+			ci.draw_rect(sr.grow(-1.0), Color(1.0, 0.88, 0.3, 0.85 * fl), false, 2.0)
+			var bc: Vector2 = sr.position + Vector2(sr.size.x - 5.0, 4.0)
+			ci.draw_colored_polygon(PackedVector2Array([bc + Vector2(1, -3), bc + Vector2(-2, 1), bc + Vector2(0, 1), bc + Vector2(-1, 4), bc + Vector2(2, 0), bc + Vector2(0, 0)]), Color(1.0, 0.95, 0.5, fl))
+	if not shine:
+		return
 	if _shine_s != -INF and _shine_env > 0.01:
 		for k in rects:
 			_shine_cell(ci, k, rects[k])
@@ -856,8 +867,10 @@ func _glint(ci: CanvasItem, g: Dictionary, k: float, d: float) -> void:
 	var leg: bool = g.leg
 	var big: float = 1.0 + 0.6 * flare
 	var col: Color = Color(0.92, 0.95, 1.0) if not leg else P.GOLD.lerp(P.CREAM, 0.35)
+	if g.get("myth", false):
+		col = P.mythic(g.ph)
 	if leg:
-		ci.draw_circle(p, rad + 4.0 * big, Color(P.GOLD, 0.16 * k), true, -1.0, false)
+		ci.draw_circle(p, rad + 4.0 * big, Color(col if g.get("myth", false) else P.GOLD, 0.16 * k), true, -1.0, false)
 	# The streak: the band's centre line crossing the face (x + y = band), clipped to the chip.
 	var o: float = -d / 2.0   # the line is p + (o, o) + t(1, -1)
 	var dist: float = absf(o) * sqrt(2.0)
@@ -892,7 +905,7 @@ func _glint(ci: CanvasItem, g: Dictionary, k: float, d: float) -> void:
 ## and then a small star twinkles on it.
 func _aura(ci: CanvasItem, g: Dictionary, now: float) -> void:
 	var pulse: float = 0.5 + 0.5 * sin(now * TAU / 2.5 + g.ph * TAU)
-	ci.draw_arc(g.p, g.rad + 2.0, 0, TAU, 20, Color(P.GOLD, 0.12 + 0.28 * pulse), 2.0, false)
+	ci.draw_arc(g.p, g.rad + 2.0, 0, TAU, 20, Color(P.mythic(g.ph) if g.get("myth", false) else P.GOLD, 0.12 + 0.28 * pulse), 2.0, false)
 	var period: float = 3.0 + 3.0 * g.ph
 	var tw: float = fposmod(now + g.ph * 11.0, period)
 	if tw < 0.35:
