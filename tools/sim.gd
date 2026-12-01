@@ -933,6 +933,11 @@ func _build_shop(run) -> void:
 		if pass_i == 0 and not any and run.cash >= run.shop.get("reroll", 99) + 8 and run.reroll():
 			continue
 		break
-	if run.cash >= run.stack_price() + 4:
-		run.buy_stack()
+	_build_place(run)
+	# Like a committed player: the theme first, then spare cash on whatever helps the build most
+	# (the smart bot's eye), so early tables aren't lost for want of any chip at all.
+	var was := smart
+	smart = true
+	bot_shop(run)
+	smart = was
 	_build_place(run)
