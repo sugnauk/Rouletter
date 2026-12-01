@@ -32,6 +32,7 @@ func _ready() -> void:
 			driver.set("perf", "perf" in OS.get_cmdline_user_args())
 			driver.set("coach", "coach" in OS.get_cmdline_user_args())
 			driver.set("turn", "turn" in OS.get_cmdline_user_args())
+			driver.set("items", "items" in OS.get_cmdline_user_args())
 			add_child(driver)
 	profile.load_from()
 

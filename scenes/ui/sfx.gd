@@ -249,6 +249,14 @@ static func synth(cue: String) -> AudioStreamWAV:
 			for i in range(arp.size()):
 				_tone(s, i * 0.05, 0.5, arp[i], 0.14, "sine")
 			_noise(s, 0.25, 0.4, 0.06)
+		"mythic":
+			# Deeper than legendary: a low chord swelling under a glittering run up and back down.
+			_tone(s, 0.0, 1.3, 130.8, 0.14, "sine")
+			_tone(s, 0.0, 1.3, 196.0, 0.1, "sine")
+			var run := [1046.5, 1318.5, 1568.0, 2093.0, 2637.0, 3136.0, 4186.0, 3136.0, 2637.0]
+			for i in range(run.size()):
+				_tone(s, 0.08 + i * 0.06, 0.55, run[i], 0.12, "sine")
+			_noise(s, 0.4, 0.6, 0.07)
 		"feat":
 			# A bright two-bell chime.
 			_tone(s, 0.0, 0.5, 1568.0, 0.3, "sine")

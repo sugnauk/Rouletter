@@ -58,6 +58,24 @@ var ring_keys: Dictionary = {}
 var pinned: Dictionary = {}      ## pinned bet keys (a small pin on their chips)   ## bet keys that could clear the table on a hit (gold ring on their chips)
 var marks := false               ## colour-blind aid: a diamond on every red square
 var fit := Vector2.ZERO          ## the box the felt grows to fill (screen axes); ZERO = base size
+## The shine: every SHINE_EVERY seconds a faint band of light sweeps across the cloth from the top
+## left to the bottom right, and rare and legendary chips glimmer as it passes over them (the star
+## of the effect: you see the sweep mostly as the glints rippling along the diagonal). Between
+## sweeps legendary chips keep a slow gold aura and the odd twinkle. A big win (flare_sweep) sends
+## an extra sweep with brighter glints. All of it is drawn on a light overlay (shine_layer) above
+## the felt, so the busy felt itself is never redrawn for it.
+const SHINE_EVERY := 7.0
+const SHINE_SWEEP := 1.5
+const SHINE_W := 30.0
+const GLINT_TAIL := 150.0        ## how far behind the band a glint fades out (about 0.3 s of afterglow)
+var shine := true                ## off: no sweep, glints or aura (main turns it off with Room motion OFF)
+var shine_t := randf() * SHINE_EVERY
+var flare := 0.0                 ## 1 right after a big win, fading over its sweep: bigger, brighter glints
+var shine_layer: Control
+var _shine_s := -INF             ## where the band's centre line is this frame (x + y, felt pixels); -INF when idle
+var _shine_env := 0.0            ## the band's fade in and out over its sweep
+var _glint_spots: Array = []     ## shown rare and legendary chips: {p, rad, leg, ph}, refreshed on each felt redraw
+var _aura_tick := 0.0
 
 
 const ZONE := 8.0               ## width of the clickable strip on a felt line (mouse)
@@ -81,6 +99,21 @@ const CORNER_R := 5.0
 
 func _enter_tree() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the cloth weave tiles
+	if shine_layer == null:
+		shine_layer = Control.new()
+		shine_layer.name = "ShineLayer"
+		shine_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shine_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		shine_layer.draw.connect(_draw_shine)
+		add_child(shine_layer)
+
+
+## A big win: a sweep right now, with flaring glints (and the timer starts over from it).
+func flare_sweep() -> void:
+	if not shine:
+		return
+	shine_t = 0.0
+	flare = 1.0
 
 
 func layout() -> void:
@@ -356,11 +389,31 @@ func _process(delta: float) -> void:
 		_ambient_t = 0.05
 		if (ghost != "" and hover_key != "") or not legal.is_empty() or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
 			queue_redraw()
-		elif run != null and (not ring_keys.is_empty() or _has_legendary()):
+		elif run != null and not ring_keys.is_empty():
 			# Only a slow shimmer: every other tick, so a crowded felt isn't redrawn 20 times a second.
 			_slow_tick = not _slow_tick
 			if _slow_tick:
 				queue_redraw()
+	shine_t += delta
+	if shine_t >= SHINE_EVERY:
+		shine_t -= SHINE_EVERY
+	flare = maxf(0.0, flare - delta / (SHINE_SWEEP * 1.3))
+	var sweeping: bool = shine and shine_t < SHINE_SWEEP + GLINT_TAIL / 500.0 and is_visible_in_tree()
+	if sweeping:
+		var k: float = clampf(shine_t / SHINE_SWEEP, 0.0, 1.0)
+		_shine_env = sin(PI * k)
+		k = k * k * (3.0 - 2.0 * k)   # eases in and out, like light catching the cloth
+		# Past the far corner by the tail, so the last glints fade out behind it.
+		_shine_s = lerpf(-SHINE_W, size.x + size.y + SHINE_W, k) + maxf(0.0, shine_t - SHINE_SWEEP) * 500.0
+		shine_layer.queue_redraw()
+	elif _shine_s != -INF:
+		_shine_s = -INF
+		shine_layer.queue_redraw()
+	elif shine and is_visible_in_tree() and _glint_spots.any(func(g): return g.leg):
+		_aura_tick -= delta   # legendary aura: a slow pulse, about 15 redraws a second (the overlay only)
+		if _aura_tick <= 0.0:
+			_aura_tick = 0.066
+			shine_layer.queue_redraw()
 	if press_key != "":
 		press_t += delta
 		if press_t >= HOLD_TIME:
@@ -433,6 +486,9 @@ func _draw() -> void:
 	if run == null or rects.is_empty():
 		return
 	_build_index()
+	_glint_spots = []
+	if shine_layer != null:
+		shine_layer.queue_redraw()   # the chips may have moved
 	_drawing = true
 	_draw_felt()
 	_drawing = false
@@ -716,9 +772,10 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			draw_colored_polygon(PackedVector2Array([mp + Vector2(0, -2), mp + Vector2(2, 0), mp + Vector2(0, 2), mp + Vector2(-2, 0)]), mc)
 		# Shine, and a slow gold halo on legendary chips.
 		draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))
-		if e.kind != "bet" and Content.rarity_of(e.kind) == "legendary":
-			var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
-			draw_arc(p, rad + 1.5, 0, TAU, 16, Color(P.GOLD, 0.35 + 0.45 * g), 1.0, false)
+		if e.kind != "bet":   # rare and legendary chips glimmer on the shine overlay
+			var rar := Content.rarity_of(e.kind)
+			if rar in ["rare", "legendary", "mythic"]:
+				_glint_spots.append({"p": p, "rad": rad * scale, "leg": rar != "rare", "myth": rar == "mythic", "ph": float(hash(k + e.kind) % 1000) / 1000.0})
 	# Second pass, so no chip covers another's number.
 	for i in range(n):
 		var e: Dictionary = entries[i]
@@ -734,6 +791,133 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			var dark: bool = Color(e.col).get_luminance() > 0.45
 			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x
 			draw_string(font, p + Vector2(-floor(tw / 2.0), 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.BLACK if dark else P.CREAM)
+
+
+## The shine overlay: the faint band on the cloth, then each rare or legendary chip's glimmer
+## (and, between sweeps, the legendary aura).
+func _draw_shine() -> void:
+	if run == null:
+		return
+	var ci: CanvasItem = shine_layer
+	var now: float = Time.get_ticks_msec() / 1000.0
+	# Lightning Rod: the struck numbers crackle with a yellow frame and a little bolt.
+	for sn in run.felt.struck:
+		var sk := Board.straight_key(sn)
+		if rects.has(sk):
+			var sr: Rect2 = rects[sk]
+			var fl: float = 0.55 + 0.45 * absf(sin(now * 7.0 + sn))
+			ci.draw_rect(sr.grow(-1.0), Color(1.0, 0.88, 0.3, 0.85 * fl), false, 2.0)
+			var bc: Vector2 = sr.position + Vector2(sr.size.x - 5.0, 4.0)
+			ci.draw_colored_polygon(PackedVector2Array([bc + Vector2(1, -3), bc + Vector2(-2, 1), bc + Vector2(0, 1), bc + Vector2(-1, 4), bc + Vector2(2, 0), bc + Vector2(0, 0)]), Color(1.0, 0.95, 0.5, fl))
+	if not shine:
+		return
+	if _shine_s != -INF and _shine_env > 0.01:
+		for k in rects:
+			_shine_cell(ci, k, rects[k])
+	for g in _glint_spots:
+		var k := 0.0
+		if _shine_s != -INF:
+			var d: float = _shine_s - (g.p.x + g.p.y)   # > 0 once the band has passed
+			k = clampf(1.0 + d / (SHINE_W * 0.6), 0.0, 1.0) if d < 0.0 else clampf(1.0 - d / GLINT_TAIL, 0.0, 1.0)
+			k = k * k * (3.0 - 2.0 * k)
+		if g.leg:
+			_aura(ci, g, now)
+		if k > 0.01:
+			_glint(ci, g, k, d_of(g))
+
+
+## How far past the chip the band's centre is (felt pixels, along x + y).
+func d_of(g: Dictionary) -> float:
+	return _shine_s - (g.p.x + g.p.y)
+
+
+## The band on one square: a wide haze and a narrow core, faint, drawn as 2px diagonal-stepped rows
+## clipped to the square and kept out of its rounded corners.
+func _shine_cell(ci: CanvasItem, k: String, r: Rect2) -> void:
+	var lo: float = r.position.x + r.position.y
+	var hi: float = r.end.x + r.end.y
+	if _shine_s + SHINE_W < lo or _shine_s - SHINE_W > hi:
+		return
+	var rc: Vector4 = round_corners.get(k, Vector4.ZERO)   # tl, tr, br, bl
+	for layer in [[SHINE_W, 0.025], [SHINE_W * 0.3, 0.05]]:
+		var half: float = layer[0] / 2.0
+		var col := Color(1.0, 0.94, 0.78, layer[1] * _shine_env * (1.0 + 0.6 * flare))
+		var y: float = r.position.y
+		while y < r.end.y:
+			var left: float = r.position.x
+			var right: float = r.end.x
+			if y < r.position.y + rc.x: left += rc.x
+			if y < r.position.y + rc.y: right -= rc.y
+			if y + 2.0 > r.end.y - rc.z: right -= rc.z
+			if y + 2.0 > r.end.y - rc.w: left += rc.w
+			var x0: float = maxf(left, _shine_s - half - y)
+			var x1: float = minf(right, _shine_s + half - y)
+			if x1 > x0:
+				ci.draw_rect(Rect2(x0, y, x1 - x0, minf(2.0, r.end.y - y)), col)
+			y += 2.0
+
+
+## A chip catching the light (`k` 0..1, `d` how far the band's centre is past it):
+## a streak of light across its face where the band crosses, a bright rim on the lit side and a
+## four-point star that grows with the light. Rare: silver-white. Legendary: gold, bigger, with a
+## warm halo and a second twinkle. A big win's flare makes it all bigger and brighter.
+func _glint(ci: CanvasItem, g: Dictionary, k: float, d: float) -> void:
+	var p: Vector2 = g.p
+	var rad: float = g.rad
+	var leg: bool = g.leg
+	var big: float = 1.0 + 0.6 * flare
+	var col: Color = Color(0.92, 0.95, 1.0) if not leg else P.GOLD.lerp(P.CREAM, 0.35)
+	if g.get("myth", false):
+		col = P.mythic(g.ph)
+	if leg:
+		ci.draw_circle(p, rad + 4.0 * big, Color(col if g.get("myth", false) else P.GOLD, 0.16 * k), true, -1.0, false)
+	# The streak: the band's centre line crossing the face (x + y = band), clipped to the chip.
+	var o: float = -d / 2.0   # the line is p + (o, o) + t(1, -1)
+	var dist: float = absf(o) * sqrt(2.0)
+	if dist < rad - 1.0:
+		var half: float = sqrt(rad * rad - dist * dist) - 1.0
+		var c0: Vector2 = p + Vector2(o, o)
+		var dir := Vector2(0.7071, -0.7071)
+		ci.draw_line(c0 - dir * half, c0 + dir * half, Color(1, 1, 1, 0.45 * k), 2.0)
+		ci.draw_line(c0 - dir * half * 0.6, c0 + dir * half * 0.6, Color(1, 1, 1, 0.55 * k), 1.0)
+	# The rim on the side the light comes from (top left).
+	ci.draw_arc(p, rad + 0.5, PI * 0.9, PI * 1.6, 10, Color(col, 0.85 * k), 1.5 if not leg else 2.0, false)
+	# The star.
+	var c: Vector2 = (p + Vector2(-rad * 0.35, -rad * 0.45)).floor()
+	var arm: float = floor(k * (4.5 if not leg else 6.0) * big)
+	if arm >= 1.0:
+		ci.draw_rect(Rect2(c.x - arm, c.y, arm * 2.0 + 1.0, 1), Color(1, 1, 1, 0.95 * k))
+		ci.draw_rect(Rect2(c.x, c.y - arm, 1, arm * 2.0 + 1.0), Color(1, 1, 1, 0.95 * k))
+		var soft: float = floor(arm * 0.5)
+		ci.draw_rect(Rect2(c.x - soft, c.y - 1, soft * 2.0 + 1.0, 3), Color(col, 0.35 * k))
+		ci.draw_rect(Rect2(c.x - 1, c.y - soft, 3, soft * 2.0 + 1.0), Color(col, 0.35 * k))
+		for dd in [Vector2(-2, -2), Vector2(2, -2), Vector2(-2, 2), Vector2(2, 2)]:
+			ci.draw_rect(Rect2(c + dd, Vector2(1, 1)), Color(1, 1, 1, 0.5 * k))
+	ci.draw_rect(Rect2(c.x - 1, c.y - 1, 3, 3), Color(col, k))
+	if leg and k > 0.4:   # a second, smaller twinkle on the far side
+		var c2: Vector2 = (p + Vector2(rad * 0.45, rad * 0.2)).floor()
+		var a2: float = floor(3.0 * big * (k - 0.4) / 0.6) + 1.0
+		ci.draw_rect(Rect2(c2.x - a2, c2.y, a2 * 2.0 + 1.0, 1), Color(1, 1, 1, (k - 0.4) * 1.6))
+		ci.draw_rect(Rect2(c2.x, c2.y - a2, 1, a2 * 2.0 + 1.0), Color(1, 1, 1, (k - 0.4) * 1.6))
+
+
+## Between sweeps, a legendary chip breathes: a slow gold ring around it (its own phase), and now
+## and then a small star twinkles on it.
+func _aura(ci: CanvasItem, g: Dictionary, now: float) -> void:
+	var pulse: float = 0.5 + 0.5 * sin(now * TAU / 2.5 + g.ph * TAU)
+	ci.draw_arc(g.p, g.rad + 2.0, 0, TAU, 20, Color(P.mythic(g.ph) if g.get("myth", false) else P.GOLD, 0.12 + 0.28 * pulse), 2.0, false)
+	var period: float = 3.0 + 3.0 * g.ph
+	var tw: float = fposmod(now + g.ph * 11.0, period)
+	if tw < 0.35:
+		var a: float = sin(PI * tw / 0.35)
+		var c: Vector2 = (g.p + Vector2(rad_off(g), -g.rad * 0.5)).floor()
+		var arm: float = floor(1.0 + 2.0 * a)
+		ci.draw_rect(Rect2(c.x - arm, c.y, arm * 2.0 + 1.0, 1), Color(1, 1, 1, 0.9 * a))
+		ci.draw_rect(Rect2(c.x, c.y - arm, 1, arm * 2.0 + 1.0), Color(1, 1, 1, 0.9 * a))
+
+
+func rad_off(g: Dictionary) -> float:
+	return g.rad * (0.5 if g.ph > 0.5 else -0.3)
 
 
 func _coin(p: Vector2, rad: float, col: Color, frozen: bool) -> void:

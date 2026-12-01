@@ -22,6 +22,8 @@ var CHOICE := Rect2(8, 28, 470, 150)  ## the pick-one panel (bonus, refine, even
 var _jobs: Array = []    ## where the hovered square's chips pay, worked out a few pockets a frame
 var _jobs_key := ""
 var shop_rules: Label                ## your House Rules and perks, beside the counter
+var selling_rules := false           ## SELL mode + a tap on your rules: the pick-a-rule-to-sell panel
+var sell_rule_pick := ""
 
 var main
 var cage_view: Control
@@ -97,7 +99,11 @@ func setup() -> void:
 	shop_rules.mouse_filter = Control.MOUSE_FILTER_STOP   # tap it for the full list (rules, felt, bag)
 	shop_rules.gui_input.connect(func(e):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
-			main.open_info("rules"))
+			if mode == "sell" and not main.run.felt.house_rules.is_empty():
+				selling_rules = true   # SELL mode: pick a rule to sell
+				refresh()
+			else:
+				main.open_info("rules"))
 	shop_rules.mouse_entered.connect(func(): _describe("YOUR RUN", "Tap for every House Rule, every chip on the felt and your bag of balls (Tab)."))
 	P.place(desc_body, Vector2(6, 18), Vector2(276, 62))
 	next_lbl = P.label(self, "", P.FONT_SMALL, P.CREAM)
@@ -304,7 +310,13 @@ func _mark_felt() -> void:
 	if mode == "place" and selected_item >= 0 and selected_item < run.inventory.size():
 		Placing.mark(felt_view, run, selected_item)   # a held rack chip shows where it goes, even with an upgrade waiting
 	elif run.shop.get("pending_upgrade", "") != "":
-		Placing.mark_keys(felt_view, run.upgrade_targets())
+		# Gold: lay it (or replace what's there, refunded). Green: the same upgrade, levelling up.
+		var up: String = run.shop.pending_upgrade
+		var keys: Array = run.upgrade_targets()
+		Placing.mark_keys(felt_view, keys.filter(func(k): return run.upgrade_action(up, k) != "level"))
+		for k in keys:
+			if run.upgrade_action(up, k) == "level":
+				felt_view.twins[k] = true
 	else:
 		Placing.mark(felt_view, run, selected_item if mode == "place" else -1)
 
@@ -442,7 +454,7 @@ func _hint() -> String:
 	if not pb.is_empty():
 		return "Pick the ball it replaces, or JOIN to add it." if pb.type == "ball" else "Pick the ball to engrave."
 	if main.run.shop.get("pending_upgrade", "") != "":
-		return "Click a glowing spot on the felt to lay your %s." % Content.UPGRADES[main.run.shop.pending_upgrade].name
+		return "Click a glowing spot to lay your %s. On another upgrade it replaces it ($ back); on the same one (green) it levels up." % Content.UPGRADES[main.run.shop.pending_upgrade].name
 	if mode == "place" and selected_item >= 0 and selected_item < main.run.inventory.size():
 		var kind: String = main.run.inventory[selected_item].kind
 		return "Holding %s. %s Click a lit spot; right-click puts it down." % [Content.CHIPS[kind].name, Content.place_hint(kind)]
@@ -450,7 +462,7 @@ func _hint() -> String:
 		"move":
 			return "Click one of your chips on the felt to pick it up ($%d; free for chips placed since the last spin), then place it again." % Content.RELOCATE_PRICE
 		"sell":
-			return "Click one of your chips on the felt to sell it: half its price, +$1 per level above 1 (up to +$6)."
+			return "Click one of your chips on the felt to sell it: half its price, +$1 per level above 1 (up to +$6). Tap HOUSE RULES to sell a rule."
 		"refine":
 			if not "cashier" in main.run.shop.get("vendors", []):
 				return "The Cashier handles refines, and the Cashier isn't on."
@@ -506,6 +518,9 @@ func _next() -> void:
 		Sfx.play("click")
 	elif not main.run.pending_ball().is_empty():
 		status_lbl.text = "Put your new ball in the bag first."
+		Sfx.play("click")
+	elif main.run.shop.get("pending_rule", "") != "":
+		status_lbl.text = "Pick a House Rule to swap out first."
 		Sfx.play("click")
 
 
@@ -645,7 +660,11 @@ func _refresh_choice(run) -> void:
 	var routes: Array = run.shop.get("routes", [])
 	var stash: Array = run.shop.get("stash", [])
 	var pb: Dictionary = run.pending_ball()
-	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty() and pb.is_empty():
+	var pr: String = run.shop.get("pending_rule", "")
+	if pr == "" and not run.felt.house_rules.has(sell_rule_pick):
+		sell_rule_pick = ""
+	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty() and pb.is_empty() \
+			and pr == "" and not selling_rules:
 		return
 	for ab in cage_arrows:   # the counter's scroll arrows sit under the choice, not on it
 		ab.visible = false
@@ -661,7 +680,30 @@ func _refresh_choice(run) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	P.place(row, Vector2(0, 26), Vector2(CHOICE.size.x, 90))
 	choice.add_child(row)
-	if not pb.is_empty():
+	if pr != "" or selling_rules:
+		# Slots full: the new rule comes in for one of yours. Or SELL mode on your rules.
+		title.text = ("HOUSE RULES FULL: PICK ONE TO SWAP FOR %s" % Content.HOUSE_RULES[pr].name.to_upper()) if pr != "" else "SELL A HOUSE RULE"
+		row.add_theme_constant_override("separation", 4)
+		for r in run.felt.house_rules:
+			var lv: int = run.felt.rule_level(r)
+			var nm: String = Content.HOUSE_RULES[r].name + (" Lv%d" % lv if lv > 1 else "")
+			var back: int = run.rule_sell_value(r)
+			var body: String = "%s\n%s for $%d back." % [Content.HOUSE_RULES[r].desc, "Swapped out" if pr != "" else "Sells", back]
+			_choice_option(row, r, "+$%d" % back, nm, body, func():
+				var ok: bool = run.swap_rule(r) if pr != "" else run.sell_rule(r)
+				if ok:
+					Sfx.play("buy" if pr != "" else "cash")
+					main.fx.burst(CHOICE.get_center(), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
+					main.fx.pop_text(CHOICE.get_center() - Vector2(0, 30), ("SWAPPED! +$%d" if pr != "" else "SOLD! +$%d") % back, P.GOLD)
+					selling_rules = false
+					refresh(), InfoCard.for_id(r), 62.0, r)
+		if pr == "":
+			_choice_option(row, "", "", "Keep them", "Sell nothing.", func():
+				selling_rules = false
+				refresh(), {}, 46.0)
+		var sub2 := P.label(choice, "Rules sell for half their price, again for each level.", P.FONT_SMALL, P.DIM)
+		P.place(sub2, Vector2(8, CHOICE.size.y - 20))
+	elif not pb.is_empty():
 		var is_ball: bool = pb.type == "ball"
 		var what: String = Balls.ball_name({"kind": pb.id, "eng": pb.get("eng", ""), "num": pb.get("num", -1)}) if is_ball else Balls.engraving_name(pb.id, int(pb.get("num", -1)))
 		title.text = ("YOUR BAG: PICK THE BALL YOUR %s REPLACES" if is_ball else "YOUR BAG: PICK A BALL FOR %s") % what.to_upper()
@@ -906,6 +948,8 @@ func _build_windows(run) -> void:
 				tok.rarity = Content.rarity_of(item.id)
 			if item.get("level_up", false):
 				tok.badge = "LV%d" % (int(run.felt.rule_levels.get(item.id, 1)) + 1)
+			elif item.type == "rule" and run.can_swap_rule(item.id):
+				tok.badge = "SWAP"
 			elif item.type == "ball":
 				tok.rarity = InfoCard._ball_rarity(item)
 				if item.get("eng", "") != "":
@@ -918,7 +962,7 @@ func _build_windows(run) -> void:
 			tok.wobble = not tok.dim and run.buy_block(i) == ""
 			tok.disabled = item.sold
 			var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
-				"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)", "ball": "BALL", "engraving": "ENGRAVING"}[item.type]
+				"favour": "FAVOUR (next table)", "voucher": "PERK (whole run)", "ball": "BALL", "engraving": "ENCHANTMENT"}[item.type]
 			var vname: String = Content.VENDORS[v].name
 			tok.hover_target = func(_s):
 				_describe_stock(i)
@@ -942,7 +986,7 @@ func _build_windows(run) -> void:
 			tok.long_pressed = _reserve.bind(i)
 			tok.pressed.connect(_pick.bind(i))
 			row.add_child(tok)
-			if tok.rarity in ["rare", "legendary"] and not item.sold:
+			if tok.rarity in ["rare", "legendary", "mythic"] and not item.sold:
 				arrivals.append([tok, tok.rarity, "%s:%s" % [i, item.id]])
 
 
@@ -960,6 +1004,7 @@ func _greet_arrivals(arrivals: Array) -> void:
 		return
 	_greeted = sig
 	var legend: bool = arrivals.any(func(a): return a[1] == "legendary")
+	var myth: bool = arrivals.any(func(a): return a[1] == "mythic")
 	get_tree().create_timer(0.25).timeout.connect(func():
 		for a in arrivals:
 			if not is_instance_valid(a[0]):   # the counter was rebuilt meanwhile
@@ -968,11 +1013,14 @@ func _greet_arrivals(arrivals: Array) -> void:
 			if not tok.is_visible_in_tree():
 				continue
 			var at: Vector2 = main.fx.local(tok.get_global_transform() * (tok.size / 2.0))
-			if a[1] == "legendary":
+			if a[1] == "mythic":   # the whole spectrum, twice over
+				main.fx.burst(at, 60, [Color("#ff6b6b"), Color("#ffd93d"), Color("#6bcB77"), Color("#4d96ff"), Color("#c77dff"), P.CREAM], 180.0)
+				main.fx.flash(0.25)
+			elif a[1] == "legendary":
 				main.fx.burst(at, 34, [P.GOLD, Color("#fff1b0"), P.CREAM], 140.0)
 			else:
 				main.fx.burst(at, 16, [P.CYAN, P.CREAM], 90.0)
-		Sfx.play("legendary" if legend else "rare"))
+		Sfx.play("mythic" if myth else ("legendary" if legend else "rare")))
 
 
 ## The description panel for stock item `i`: what it is, what it does with your build, its price.
@@ -983,7 +1031,7 @@ func _describe_stock(i: int) -> void:
 	var item: Dictionary = run.shop.stock[i]
 	var v: String = item.vendor
 	var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
-		"favour": "FAVOUR (next table)", "voucher": "VOUCHER (whole run)", "ball": "BALL", "engraving": "ENGRAVING"}[item.type]
+		"favour": "FAVOUR (next table)", "voucher": "PERK (whole run)", "ball": "BALL", "engraving": "ENCHANTMENT"}[item.type]
 	var vname: String = Content.VENDORS[v].name
 	var body: String = run.item_desc(item)
 	if v != "cashier" and v != "pit_boss" and item.type != "loan":
@@ -1218,8 +1266,16 @@ func _on_felt(key: String, button: int) -> void:
 		if selected_item >= 0 and selected_item < run.inventory.size() and run.can_place_chip(run.inventory[selected_item].kind, key):
 			_place_selected(key)
 			return
+		var act: String = run.upgrade_action(run.shop.pending_upgrade, key)
+		var was: String = run.upgrade_on(key)
+		var cash0: int = run.cash
 		if run.apply_upgrade(key):
 			felt_view.flash(key)
+			if act == "level":
+				main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 12), "LEVEL %d!" % run.upgrade_level_on(key), P.GOOD)
+			elif act == "replace":
+				main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 12), "+$%d BACK" % (run.cash - cash0), P.GOLD)
+				status_lbl.text = "%s replaced: $%d back." % [Content.UPGRADES[was].name, run.cash - cash0]
 			main.fx.burst(main.fx.local(felt_view.key_global(key)), 20, [P.CYAN, P.GOLD, P.CREAM])
 			Sfx.play("chip_place")
 		else:

@@ -343,7 +343,7 @@ func current_target(idx: int = -1) -> float:
 		idx = table_idx
 	var target: float = Content.big_round(Content.targets_for(night)[idx] * Wheels.get_def(wheel_id).get("target", 1.0))
 	if felt.has_rule("rent_control"):
-		target = Content.big_round(target * (1.0 - Content.RENT_CONTROL_CUT))
+		target = Content.big_round(target * (1.0 - minf(0.3, Content.RENT_CONTROL_CUT * felt.rule_level("rent_control"))))
 	var gm := 1.0
 	if graded(3):
 		gm *= 1.1
@@ -460,6 +460,8 @@ func _start_table() -> void:
 	felt.second_wind_used = false
 	felt.ovation_used = false
 	_wheel_twists()
+	if table_idx == 1 and "high_roller_pass" in vouchers:
+		target = Content.big_ceil(target * Content.HIGH_ROLLER_PASS)
 	var route: Dictionary = Content.ROUTES.get(shop.get("route", ""), {}) if not boss else {}
 	if not route.is_empty():
 		target = Content.big_ceil(target * route.target)
@@ -470,11 +472,11 @@ func _start_table() -> void:
 	if graded(5) and table_idx >= 1:
 		spins -= 1
 	if boss and felt.has_rule("patron"):
-		spins += 1
+		spins += felt.rule_level("patron")
 	if "patience" in vouchers:
 		spins += 1
 	if felt.has_rule("klines_watch"):
-		spins += 1
+		spins += felt.rule_level("klines_watch")
 	table = {"target": target, "take": 0.0, "spins_left": spins, "spins_used": 0, "base_spins": spins,
 		"stack": stack_size - stack_owed, "boss": boss, "enforcer": enforcer, "docked": stack_owed, "loan": loan,
 		"favours": favours.duplicate(), "base_target": target, "route": shop.get("route", ""),
@@ -486,6 +488,7 @@ func _start_table() -> void:
 		cond = shop.get("next_condition", _roll_condition())
 	table.condition = cond
 	felt.condition = cond
+	_strike()
 	if cond == "short_stack":
 		table.stack = maxi(Content.MIN_STACK, table.stack - 4)
 	table.objective = shop.get("next_objective", _roll_objective())
@@ -731,6 +734,8 @@ func place_chip(index: int, key: String) -> bool:
 			changed.emit()
 			return true
 	var nc = felt.add_chip(item.kind, key, item.value, item.get("flaw", ""))
+	if item.kind == "lightning_rod" and felt.struck.is_empty():
+		_strike()
 	nc.mod = item.get("mod", "")
 	nc.copies = int(item.get("copies", 1))
 	fresh[str(nc.id)] = {"value": item.value, "copies": nc.copies, "whole": true}
@@ -955,6 +960,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	table.once = once
 	res.ball = ball
 	felt = res.felt_after
+	_strike()
 	_after_throw(ball, res)
 	if felt.arc_start >= 0:   # the Carousel's arc moves on (backwards, at the Ringmaster's table)
 		var step: int = -2 if felt.boss_is("reverse_arc") else Content.ARC_STEP
@@ -1091,20 +1097,21 @@ func _clear_table() -> void:
 	# Cleared with balls to spare: the balls-left cash becomes one option of a bonus pick.
 	var pick: bool = table.spins_left >= Content.EARLY_CLEAR_SPINS
 	var base_pay: int = Content.CLEAR_CASH[table_idx] + night * Content.CLEAR_CASH_STEP   # pay keeps pace with prices
-	var reward: int = base_pay + (0 if pick else table.spins_left * Content.CASH_PER_SPIN_LEFT) + comps
+	var per_left: int = Content.CASH_PER_SPIN_LEFT * (2 if "night_cap" in vouchers else 1)
+	var reward: int = base_pay + (0 if pick else table.spins_left * per_left) + comps
 	log_cash("Base pay", base_pay)
 	if not pick:
-		log_cash("Balls left", table.spins_left * Content.CASH_PER_SPIN_LEFT)
+		log_cash("Balls left", table.spins_left * per_left)
 	log_cash("Interest", comps)   # +$1 per $5 held, up to $5: a reason to save
 	if "comp_card" in vouchers:
 		reward += Content.COMP_CARD_CASH
 		log_cash("Comp Card", Content.COMP_CARD_CASH)
 	if felt.has_rule("comped"):
-		reward += Content.COMPED_CASH
-		log_cash("Comped", Content.COMPED_CASH)
+		reward += Content.COMPED_CASH * felt.rule_level("comped")
+		log_cash("Comped", Content.COMPED_CASH * felt.rule_level("comped"))
 	if felt.has_rule("compound_interest"):
-		reward += cash / 10
-		log_cash("Compound Interest", cash / 10)
+		reward += cash / 10 * felt.rule_level("compound_interest")
+		log_cash("Compound Interest", cash / 10 * felt.rule_level("compound_interest"))
 	var extras := []   # [label, cash]: conditions, routes, objectives and side bets
 	match table.get("condition", ""):
 		"early":
@@ -1344,6 +1351,18 @@ func _pick_rare(ids: Array):
 	for id in ids:
 		w.append(Content.RARITY_WEIGHT[Content.rarity_of(id)] * Content.tier_weight(Content.tier_of(id), night))
 	return rng.pick_weighted(ids, w)
+
+
+## Lightning Rod: strike fresh numbers for the next spin (none without a Rod on the felt).
+func _strike() -> void:
+	felt.struck = []
+	if not felt.perm_chips().any(func(c): return c.kind == "lightning_rod"):
+		return
+	var nums: Array = felt.board.pockets.filter(func(p): return p > 0)
+	for i in range(Content.LIGHTNING_STRIKES):
+		var p: int = rng.pick(nums)
+		nums.erase(p)
+		felt.struck.append(p)
 
 
 ## The Cage opens after a table is paid (run_state.gd fills this in).

@@ -314,6 +314,8 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		if personal_best and res.take >= 20.0 and not final_ball and ratio < 1.0:
 			fx.banner("PERSONAL BEST +" + P.num(res.take), P.CYAN, 1.4, 150, 8)
 			Sfx.play("sting")
+		if final_ball or ratio >= 0.4 or shown_tier >= 1:   # a big win: the felt flares and its rare chips glint hard
+			t.felt_view.flare_sweep()
 		_note_titles(res.take)
 		var legend: bool = Moments.title_id(Moments.win_tier(res.take)) == "legendary"
 		if (exceptional and not t.fast()) or legend:

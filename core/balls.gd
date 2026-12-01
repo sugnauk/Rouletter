@@ -14,7 +14,7 @@ const Content := preload("res://core/content.gd")
 const Resolver := preload("res://core/resolver.gd")
 
 ## How fancy a ball is (the Inspector and the Collector take the fanciest first).
-const RANK := {"common": 1, "uncommon": 2, "rare": 3, "legendary": 4}
+const RANK := {"common": 1, "rare": 2, "legendary": 3, "mythic": 4}
 
 
 static func ivory() -> Dictionary:

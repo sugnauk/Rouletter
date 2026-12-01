@@ -323,3 +323,29 @@ What changed from this round:
 | 15 | repeat_box | rare | +0.0% |
 | 16 | lamp | common | +0.0% |
 | 17 | silk | rare | +0.0% |
+
+---
+
+# Round 3 (v0.2.7): one ladder and one price scale
+
+Every item type now uses the same ranks: **common, rare, legendary**, plus **mythic** for six new chips. Balls lost their "uncommon" tier.
+
+Prices sit on **one scale across every kind of item**, by rank, and within a rank by strength (multipliers and whole-spin effects at the top of their band):
+
+| Rank | Chips / felt upgrades | House Rules | Balls | Enchantments (added to the ball) |
+|---|---|---|---|---|
+| Common | $3–5 | $5–6 | $3–5 (Ivory free) | +$3–4 |
+| Rare | $6–9 | $7–9 | $6–9 | +$5–7 |
+| Legendary | $10–13 | $10–13 | $11–13 | +$8–11 |
+| Mythic | $16–20 | – | – | – |
+
+- The plain **Number Chip** is the cheapest chip ($3); any enchanted ball costs more than any common chip.
+- The hidden rarity surcharge is gone: the price on the card is the price (plus the usual nightly mark-up).
+- Enforcer trophies show a $12 value (for selling) but are never sold in the Cage.
+
+Rank moves this round (from round 2's measurements and the standing rules: multipliers never common, cash/utility items stay put):
+- Up: Relay and Tall Stack (chips) to legendary; Box Office to rare; Diamond Square and Sweet Spot (felt) to legendary; Rent Control (rule) to legendary; Glass Ball, Relay Ball and Fever (enchant) to legendary.
+- Down: Sentinel and Green Thumb (zero-only chips) to common; Neighbour Link, Silk Box, Pinned Pocket (felt) to common; Lucky Sevens, Patron, Second Wind (rules) to common.
+- Balls: Cue, Mirror and Piggy became common; Twin Balls and Triplets rare.
+
+The full list with every rank and price is in `docs/items.md`.
