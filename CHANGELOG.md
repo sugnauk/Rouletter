@@ -6,7 +6,7 @@ the last number; a bigger change of direction bumps the middle one.
 ## 0.2.8
 - **Balance pass from simulation.** The aim: a good player wins about 1 run in 4, and every night has some risk.
   - **Payments retuned night by night.** Nights 2–5 ask for a bit more (no more free early nights); night 7 asks for less, so the jump upstairs isn't a wall. A smart test bot now wins about 28% of runs, up from 7% in 0.2.7.
-  - **Smaller betting stack that grows.** Runs start with 18 betting chips and gain 2 at each table cleared, up to 50.
+  - **Smaller betting stack that grows.** Runs start with 18 betting chips (was 25 at every table) and gain 2 at each table cleared, up to 50. The Pit Boss can now leave you as few as 6 (was 10).
   - **Chips on columns, dozens, colours and other boxes now build up** with level and stacking, like number chips, so spread-out builds can scale.
   - **New chips that scale with what you hold:** Deep Pockets, Chip Leader, Whale, Full Felt, Gallery and Shopaholic.
 - **Wheels evened out.** Each wheel's payments were adjusted so none is much harsher than the European wheel: the Zero Wheel, French, Carousel and No Zero ask for less; Mini and Crooked for more.
