@@ -6,6 +6,9 @@ extends SceneTree
 ##   bot=smart -> a bot that builds a team: levels chips it owns, prefers chips that play off
 ##               the ones it has (same family, or chips that feed other chips), skips the rest
 ##   report  -> also print item, Enforcer, condition and "where runs end" tables (docs/balance_report.md)
+##   study bots=smart,columns,... wheels=european,... runs=12 seed0=10000 dump=user://x.json
+##           -> the death-risk and pacing study: every run's tables, Cage visits and build growth,
+##              dumped as JSON (merge batches with tools/study_report.py). Build bots: see BUILDS.
 ## Prints clear rates per table for each wheel, using a simple greedy bot.
 
 var offered := {}     ## item id -> times on a Cage counter
@@ -55,6 +58,10 @@ func _initialize() -> void:
 			only = a.substr(6)
 		elif a.begins_with("grade="):
 			grade = int(a.substr(6)) - 1
+	if "study" in OS.get_cmdline_user_args():
+		_study(Profile.default_unlocks())
+		quit()
+		return
 	var unlocks := Profile.default_unlocks()
 	if all:
 		for e in Profile.catalogue():
@@ -600,3 +607,331 @@ func bot_shop(run) -> void:
 	if run.cash >= run.stack_price() + 4:
 		run.buy_stack()
 	place_inventory(run)
+
+
+# --- The death-risk and pacing study ----------------------------------------------------------
+
+## Themed bots that keep to one plan: where their betting chips go, which numbers their chips go
+## on, and what they buy (anything else stays on the counter). Number lists are filtered per wheel.
+const BUILDS := {
+	"columns": {"bets": ["COL2"], "nums": "col2", "want": ["pillar", "crown", "tall_stack", "hot", "high_society", "outside_connection",
+		"perm", "odds_maker", "gold_trim", "box_office", "collector", "kingmaker"]},
+	"dozens": {"bets": ["DOZ2"], "nums": "doz2", "want": ["dozen_watch", "box_office", "gold_trim", "hot", "high_society", "outside_connection",
+		"perm", "odds_maker", "collector", "teen_idol", "kingmaker"]},
+	"all_red": {"bets": ["RED"], "nums": "red", "want": ["red_herring", "true_colours", "lucky_colour", "red_streak", "crowd_pleaser",
+		"perm", "colour_coded", "satin_gloves", "even_stevens", "odds_maker", "fat_box", "kingmaker"]},
+	"all_black": {"bets": ["BLACK"], "nums": "black", "want": ["black_cat", "black_tie", "true_colours", "lucky_colour", "crowd_pleaser",
+		"perm", "colour_coded", "satin_gloves", "even_stevens", "odds_maker", "fat_box", "kingmaker"]},
+	"even_money": {"bets": ["ODD", "LOW"], "nums": "odd", "want": ["even_stevens", "odd_fellow", "low_roller", "streak_rider", "satin_gloves",
+		"la_partage", "en_prison", "odds_maker", "fat_box", "silk", "amplifier", "coin_purse", "perm"]},
+	"straights": {"bets": "nums2", "nums": "few", "want": ["perm", "kingmaker", "ace", "tower", "landlord", "gilded", "double_felt",
+		"heart_of_gold", "keystone", "spotlight", "snowball", "landslide", "sweet_spot", "diamond", "high_rise", "veterans"]},
+	"areas": {"bets": "nums2", "nums": "cluster", "want": ["block_party", "block_captain", "corner_post", "street_sign", "hinge",
+		"packed_house", "cornerstone", "perm", "ledger", "street_light", "doorbell", "six_shooter", "split_decision", "corner_office", "magnetized"]},
+	"zero": {"bets": "zero", "nums": "zero", "want": ["wildcard_zero", "sentinel", "green_thumb", "spare_key", "zero_tolerance",
+		"perm", "porch_light", "wheel_spoke", "la_partage", "kingmaker"]},
+	"wheel_sector": {"bets": "nums2", "nums": "sector", "want": ["porch_light", "wheel_spoke", "clover", "far_side", "spoke", "perm",
+		"block_party", "dealer_signature", "magnet", "mirror"]},
+}
+
+var _bot := "smart"
+var _study_runs: Array = []
+
+
+func _study(unlocks: Array) -> void:
+	var runs := 12
+	var seed0 := 10000
+	var bots := ["smart"]
+	var wheels: Array = Wheels.ORDER.duplicate()
+	var dump := "user://study.json"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("runs="):
+			runs = int(a.substr(5))
+		elif a.begins_with("seed0="):
+			seed0 = int(a.substr(6))
+		elif a.begins_with("bots="):
+			bots = Array(a.substr(5).split(","))
+		elif a.begins_with("wheels="):
+			wheels = Array(a.substr(7).split(","))
+		elif a.begins_with("dump="):
+			dump = a.substr(5)
+	for w in wheels:
+		for b in bots:
+			var t0 := Time.get_ticks_msec()
+			for s in range(runs):
+				_study_runs.append(_study_run(w, b, seed0 + s, unlocks))
+			var mine: Array = _study_runs.filter(func(r): return r.wheel == w and r.bot == b)
+			var won: int = mine.filter(func(r): return r.won).size()
+			print("STUDY %-12s %-12s runs %d  won %d  avg nights %.1f  (%.0fs)" % [w, b, mine.size(), won,
+				mine.map(func(r): return r.nights).reduce(func(x, y): return x + y, 0) / float(maxi(1, mine.size())), (Time.get_ticks_msec() - t0) / 1000.0])
+			var f := FileAccess.open(dump, FileAccess.WRITE)   # rewritten after each cell: a stopped batch keeps what it has
+			f.store_string(JSON.stringify(_study_runs))
+			f.close()
+
+
+## One run with bot `bot` on `wheel`: a record of every table, Cage visit and night.
+func _study_run(wheel: String, bot: String, sd: int, unlocks: Array) -> Dictionary:
+	_bot = bot
+	smart = bot == "smart"
+	var run = RunState.new()
+	run.start_run(sd, wheel, unlocks)
+	var rec := {"wheel": wheel, "bot": bot, "seed": sd, "tables": [], "cages": [], "nights_at": [], "won": false, "nights": 0, "spins": 0}
+	var tab := {}
+	var guard := 0
+	while guard < 600:
+		guard += 1
+		if run.goal_reached():
+			break
+		if run.phase == RunState.Phase.TABLE:
+			if run.table.spins_used == 0 and tab.get("idx", -1) != run.night * 3 + run.table_idx:
+				if run.table_idx == 0:
+					rec.nights_at.append(_build_snapshot(run))
+				tab = {"idx": run.night * 3 + run.table_idx, "night": run.night, "t": run.table_idx, "boss": bool(run.table.boss),
+					"target": float(run.table.target), "avail": int(run.table.spins_left), "used": 0, "take": 0.0, "best": 0.0, "cleared": false}
+			if not run.table_offer.is_empty():
+				run.take_table_offer(_pick_offer(run))
+			if bot in BUILDS:
+				_build_bet(run)
+			else:
+				bot_bet(run)
+			var res: Dictionary = run.spin()
+			var tk: float = float(res.get("take", 0.0))
+			tab.used += 1
+			tab.take += tk
+			tab.best = maxf(tab.best, tk)
+			rec.spins += 1
+			if run.phase != RunState.Phase.TABLE:
+				tab.cleared = run.phase != RunState.Phase.GAME_OVER
+				tab.spare = int(run.table.get("spins_left", 0)) if tab.cleared else 0
+				rec.tables.append(tab)
+				tab = {}
+		elif run.phase == RunState.Phase.SHOP:
+			if not run.shop.offer.is_empty():
+				run.take_offer(0)
+			if not run.shop.bonus.is_empty():
+				run.take_bonus(0)
+			if not run.shop.get("stash", []).is_empty():
+				if not run.take_stash(0):
+					run.take_stash(1)
+			if not run.shop.get("routes", []).is_empty():
+				run.pick_route("")
+			if run.shop.get("event", "") != "":
+				run.answer_event(1)
+			var cash_in: int = run.cash
+			var rr0: int = int(run.shop.get("reroll", 0))
+			if bot in BUILDS:
+				_build_shop(run)
+			else:
+				bot_shop(run)
+			var by := {}
+			for it in run.shop.stock:
+				if it.sold:
+					by[it.type] = int(by.get(it.type, 0)) + 1
+			rec.cages.append({"night": run.night, "t": run.table_idx, "cash_in": cash_in, "spent": cash_in - run.cash, "bought": by,
+				"rerolled": int(run.shop.get("reroll", 0)) != rr0})
+			if not run.leave_shop():
+				break
+		else:
+			break
+	rec.won = run.goal_reached() or run.phase == RunState.Phase.VICTORY
+	rec.nights = run.nights_cleared
+	if not tab.is_empty():   # the table it was on when the loop ended
+		rec.tables.append(tab)
+	return rec
+
+
+func _build_snapshot(run) -> Dictionary:
+	var lv := 0
+	for c in run.felt.perm_chips():
+		lv += c.value
+	var rl := 0
+	for r in run.felt.house_rules:
+		rl += run.felt.rule_level(r)
+	return {"night": run.night, "chips": run.felt.perm_chips().size(), "levels": lv, "rules": run.felt.house_rules.size(), "rule_levels": rl,
+		"upgrades": run.felt.square_upgrades.size() + run.felt.bet_upgrades.size(), "cash": run.cash, "stack": run.stack_size}
+
+
+func _pick_offer(run) -> int:
+	if _bot in BUILDS:
+		var want: Array = BUILDS[_bot].want
+		for i in range(run.table_offer.size()):
+			if run.table_offer[i].id in want:
+				return i
+		return 0
+	var best := 0
+	if smart:
+		for i in range(run.table_offer.size()):
+			if synergy_score(run, run.table_offer[i].id) > synergy_score(run, run.table_offer[best].id):
+				best = i
+	return best
+
+
+## The numbers a build plays on this wheel (its chips go here; "nums2" bets on the first two).
+func _theme_numbers(run) -> Array:
+	var B = run.felt.board
+	var nums: Array = range(1, B.numbers + 1)
+	match BUILDS[_bot].nums:
+		"col2":
+			return nums.filter(func(n): return n % 3 == 2)
+		"doz2":
+			var d: int = maxi(1, B.numbers / 3)
+			return nums.filter(func(n): return n > d and n <= 2 * d)
+		"red":
+			return nums.filter(func(n): return B.is_red(n))
+		"black":
+			return nums.filter(func(n): return B.is_black(n))
+		"odd":
+			return nums.filter(func(n): return n % 2 == 1)
+		"few":
+			return [17, 20, 14, 11].filter(func(n): return n <= B.numbers)
+		"cluster":
+			return [17, 14, 20, 16, 18, 13, 15, 19, 21].filter(func(n): return n <= B.numbers)
+		"zero":
+			var out: Array = B.zeros.duplicate()
+			var i: int = B.order.find(0) if 0 in B.order else 0
+			for d in [-2, -1, 1, 2]:
+				out.append(B.order[posmod(i + d, B.order.size())])
+			return out
+		"sector":   # the slice opposite zero (or the start of the wheel's order)
+			var j: int = (B.order.find(0) if 0 in B.order else 0) + B.order.size() / 2
+			var sl := []
+			for d in range(-3, 4):
+				sl.append(B.order[posmod(j + d, B.order.size())])
+			return sl
+	return nums
+
+
+func _build_bet(run) -> void:
+	_build_place(run)
+	if run.is_called_spin():
+		return
+	var per: int = maxi(1, run.table.stack / maxi(1, run.table.spins_left))
+	var keys := []
+	var spec = BUILDS[_bot].bets
+	if spec is Array:
+		keys = spec.filter(func(k): return run.can_bet_on(k))
+	elif _theme_chips(run) < 3:
+		# Number builds play safe until their theme has a few chips: the box that holds the
+		# most of their numbers (a dozen or column), like a player getting started.
+		var best := ""
+		var most := -1
+		for k in ["DOZ1", "DOZ2", "DOZ3", "COL1", "COL2", "COL3", "RED", "BLACK"]:
+			if run.can_bet_on(k):
+				var cnt: int = run.felt.board.bet(k).numbers.filter(func(n): return n in _theme_numbers(run)).size()
+				if cnt > most:
+					most = cnt
+					best = k
+		if best != "":
+			keys = [best]
+	elif spec == "zero":
+		for n in _theme_numbers(run).slice(0, 2):
+			if run.can_bet_on(Board.straight_key(n)):
+				keys.append(Board.straight_key(n))
+	else:
+		for n in _theme_numbers(run):
+			if keys.size() < 2 and run.can_bet_on(Board.straight_key(n)):
+				keys.append(Board.straight_key(n))
+	if keys.is_empty():
+		keys = ["DOZ1"] if run.can_bet_on("DOZ1") else []
+	if keys.is_empty():
+		return
+	var i := 0
+	while per > 0 and run.table.stack > 0 and i < 40:
+		run.place_bet(keys[i % keys.size()], 1)
+		per -= 1
+		i += 1
+
+
+## How many of the build's wanted chips are on the felt.
+func _theme_chips(run) -> int:
+	var want: Array = BUILDS[_bot].want
+	return run.felt.perm_chips().filter(func(c): return c.kind in want).size()
+
+
+## A build places its chips in its theme: its bet boxes, then its numbers (spread first, twins after).
+func _build_place(run) -> void:
+	var guard := 0
+	while not run.inventory.is_empty() and guard < 20:
+		guard += 1
+		var item: Dictionary = run.inventory[0]
+		var keys := []
+		var spec = BUILDS[_bot].bets
+		if spec is Array:
+			keys += spec
+		for n in _theme_numbers(run):
+			keys.append(Board.straight_key(n))
+		var B = run.felt.board
+		for k in B.all_bet_keys():   # lines and boxes over the theme's numbers, for line/box/cluster chips
+			if k not in keys and B.bet(k).numbers.size() > 0 and B.bet(k).numbers.all(func(n): return n in _theme_numbers(run)):
+				keys.append(k)
+		var placed := false
+		for k in keys:   # an empty spot first
+			if run.can_place_chip(item.kind, k) and run.felt.perm_chips().filter(func(c): return c.bet == k).is_empty() and run.place_chip(0, k):
+				placed = true
+				break
+		if not placed:
+			for k in keys:   # then stack on a twin
+				if run.can_place_chip(item.kind, k) and run.place_chip(0, k):
+					placed = true
+					break
+		if not placed:
+			run.inventory.remove_at(0)
+
+
+## A build buys only what its plan wants (in that order), and a bigger stack when it has spare cash.
+func _build_shop(run) -> void:
+	var want: Array = BUILDS[_bot].want
+	for pass_i in range(2):
+		var order := []
+		for i in range(run.shop.stock.size()):
+			var it: Dictionary = run.shop.stock[i]
+			if not it.sold and it.get("id", "") in want and it.get("flaw", "") == "":
+				order.append(i)
+		order.sort_custom(func(a, b): return want.find(run.shop.stock[a].id) < want.find(run.shop.stock[b].id))
+		var any := false
+		for i in order:
+			var item: Dictionary = run.shop.stock[i]
+			if not run.can_afford(item) or run.buy_block(i) != "":
+				continue
+			if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 6:
+				continue
+			if item.type == "rule" and run.can_swap_rule(item.id):
+				var drop := ""
+				for r in run.felt.house_rules:
+					if r not in want:
+						drop = r
+				if drop == "":
+					continue
+				run.buy(i)
+				run.swap_rule(drop)
+				any = true
+				continue
+			if run.buy(i):
+				any = true
+				if run.shop.pending_upgrade != "":
+					var t: Array = run.upgrade_targets()
+					var theme := {}
+					for n in _theme_numbers(run):
+						theme[Board.straight_key(n)] = true
+					var spec = BUILDS[_bot].bets
+					if spec is Array:
+						for k in spec:
+							theme[k] = true
+					var pick: String = t[0]
+					var best := -1
+					for k in t:
+						var act: String = run.upgrade_action(run.shop.pending_upgrade, k)
+						var sc: int = {"place": 2, "level": 3, "replace": 0}[act] + (4 if theme.has(k) else 0)
+						if sc > best:
+							best = sc
+							pick = k
+					run.apply_upgrade(pick)
+				if not run.pending_ball().is_empty():
+					run.apply_ball(bot_bag_slot(run))
+		# Nothing it wants on the counter and money to spare: one reroll.
+		if pass_i == 0 and not any and run.cash >= run.shop.get("reroll", 99) + 8 and run.reroll():
+			continue
+		break
+	if run.cash >= run.stack_price() + 4:
+		run.buy_stack()
+	_build_place(run)
