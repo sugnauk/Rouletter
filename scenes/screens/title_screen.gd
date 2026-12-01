@@ -142,8 +142,8 @@ func _process(delta: float) -> void:
 		_flicker = randf_range(0.08, 0.3)
 	# Chips tumble down over the table every few seconds, clear of the menu.
 	_next_chip -= delta
-	if _next_chip <= 0.0 and falling.size() < 8:
-		_next_chip = randf_range(1.2, 3.0)
+	if _next_chip <= 0.0 and falling.size() < 11:
+		_next_chip = randf_range(0.9, 2.2)
 		var kind: String = CHIP_KINDS[randi() % CHIP_KINDS.size()]
 		var cols := [P.RED, P.GOLD, P.CREAM, Color("#3f6fd1"), P.GOOD]
 		falling.append({"pos": Vector2(randf_range(40, 320) if portrait else randf_range(320, 620), -12.0),
@@ -249,9 +249,9 @@ func refresh() -> void:
 			elif r.weekly != "":
 				mode = "Weekly challenge"
 			elif r.grade > 0:
-				mode = "Grade %d marker" % (r.grade + 1)
+				mode = "Grade %d" % (r.grade + 1)
 			var ks: Array = main.kit_summary(r)
-			continue_info.text = "\n".join([top, "Marker $%s left  -  $%d cash  -  seed %d%s" % [P.money(r.marker_left()), r.cash, r.run_seed, ("  -  " + mode) if mode != "" else ""],
+			continue_info.text = "\n".join([top, "%s Take to go  -  $%d cash  -  seed %d%s" % [P.num(r.goal_left()), r.cash, r.run_seed, ("  -  " + mode) if mode != "" else ""],
 				", ".join(ks) if not ks.is_empty() else "No chips on the felt yet"])
 			ticket_view.visible = true
 	var nu: Dictionary = p.next_unlock()
@@ -265,4 +265,4 @@ func refresh() -> void:
 	else:
 		board_text[1] = "Next: %s at %d" % [nu.name, nu.cost]
 		board_text[2] = float(p.markers) / float(nu.cost)
-	info_lbl.text = "RUNS %d    WINS %d    BEST NIGHT %d    BEST TAKE %d" % [p.runs, p.wins, p.best_night, p.best_take]
+	info_lbl.text = "RUNS %d    WINS %d    BEST NIGHT %d    BEST TAKE %s" % [p.runs, p.wins, p.best_night, P.num(p.best_take)]

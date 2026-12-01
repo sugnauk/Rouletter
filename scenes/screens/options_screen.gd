@@ -25,7 +25,8 @@ const SECTIONS := [
 	["EFFECTS", [
 		["big_fx", "Big moments", "FULL: a spin worth half the table's payment slows the wheel; one worth the whole payment leans in (the wheel grows, the room dims, a heartbeat), and chips rain. REDUCED keeps the count and the sounds, without the lean, the dimming or the slow motion.", ["FULL", "REDUCED"]],
 		["shake", "Screen shake", "Shake on big wins and busts.", ["ON", "OFF"]],
-		["motion", "Room motion", "The casino around you: drifting lights, people passing, smoke. ON keeps it lively on the home screen and calm behind play; CALM keeps it calm everywhere; OFF holds it still.", ["ON", "CALM", "OFF"]],
+		["particles", "Particles", "How many coins, sparks and chips fly on a win. AUTO is MEDIUM on phones and the web, HIGH elsewhere. Drop it to LOW if a big spin stutters.", ["AUTO", "LOW", "MED", "HIGH"]],
+		["motion", "Room motion", "The casino around you: drifting lights, people passing. ON keeps it lively on the home screen and calm behind play; CALM keeps it calm everywhere; OFF holds it still.", ["ON", "CALM", "OFF"]],
 		["cards", "Loading cards", "The themed cards between screens. OFF switches screens instantly.", ["ON", "OFF"]],
 		["vibrate", "Vibration", "A little buzz on hits, big wins and placing chips: Android vibrates; iPhones (iOS 18+) give a light haptic tick instead.", ["ON", "OFF"], "touch"],
 	]],
@@ -239,6 +240,8 @@ func refresh() -> void:
 func _current(k: String, s: Dictionary) -> int:
 	if k == "speed":
 		return main.speed()
+	if k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH: shown from AUTO
+		return clampi(int(s.get(k, -1)) + 1, 0, 3)
 	var v = s.get(k, Profile.DEFAULT_SETTINGS.get(k, 0))
 	if v is bool:
 		return 0 if v else 1
@@ -272,7 +275,9 @@ func _choose(key: String, i: int) -> void:
 			main.cycle_speed()
 		refresh()
 		return
-	if cur is bool:
+	if key == "particles":
+		main.set_option(key, i - 1)
+	elif cur is bool:
 		main.set_option(key, i == 0)
 	else:
 		main.set_option(key, i)

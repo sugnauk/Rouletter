@@ -139,6 +139,10 @@ const SPRITE_COLOURS := {"k": "#1a1410", "w": "#f4ead5", "g": "#b8862b", "y": "#
 ## placed item reads at a glance (a smaller echo of its 12x12 icon). Colours: SPRITE_COLOURS.
 const MINI := {
 	"perm": ["..y..", "..y..", "yyyyy", "..y..", "..y.."],
+	"tower": [".v.v.", ".vvv.", ".vwv.", ".vvv.", "vvvvv"],
+	"block_captain": ["o.o.o", ".ooo.", "ooyoo", ".ooo.", "o.o.o"],
+	"landlord": ["..G..", ".GGG.", "GGGGG", ".GyG.", ".GyG."],
+	"packed_house": ["p.p.p", "ppppp", "pwpwp", "ppppp", "p.p.p"],
 	"magnet": ["w...w", "r...r", "r...r", "rrrrr", ".rrr."],
 	"compounding": ["..G..", ".GGG.", "G.G.G", "..G..", "..G.."],
 	"croupier": ["..b..", "..b..", "..b..", "ddddd", "d.d.d"],
@@ -237,8 +241,9 @@ const MINI := {
 ## A small pixel icon (12x12 at scale 1). `tiny` = draw a 6x6 glyph for inside chips.
 static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool = false) -> void:
 	c = c.round()
-	if id.begins_with("ball:"):
-		ball(ci, c, 4.5 * s, id.substr(5))
+	if id.begins_with("ball:"):   # "ball:<kind>" or, enchanted, "ball:<kind>:<enchant>"
+		var bp: PackedStringArray = id.substr(5).split(":")
+		ball(ci, c, 4.5 * s, bp[0], bp[1] if bp.size() > 1 else "")
 		return
 	if id.begins_with("eng:"):
 		ball(ci, c, 4.5 * s, "ivory", id.substr(4))
@@ -607,6 +612,13 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 ## A ball from the bag, in its own look, radius `r` at `c`. `eng` marks its engraving.
 ## `t` animates the shimmer (seconds). Plain Ivory is cream with a soft shine.
 static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String = "", t: float = 0.0) -> void:
+	if eng != "":   # enchanted: a halo in the enchant's rarity colour, breathing
+		var er: String = preload("res://core/content.gd").ENCHANTS.get(eng, {}).get("rarity", "common")
+		var hc: Color = {"common": P.VIOLET, "rare": P.CYAN, "legendary": P.GOLD}.get(er, P.VIOLET)
+		var tt: float = Time.get_ticks_msec() / 1000.0 if t == 0.0 else t
+		var br: float = 0.5 + 0.5 * sin(tt * 3.0 + c.x * 0.1)
+		ci.draw_circle(c, r + 2.5 + br, Color(hc, 0.18 + 0.12 * br), true, -1.0, false)
+		ci.draw_circle(c, r + 1.2, Color(hc, 0.35), true, -1.0, false)
 	var base := Color("#f4ead5")
 	var rim := Color("#9a8f80")
 	match kind:
@@ -775,6 +787,42 @@ static func _eng_mark(ci: CanvasItem, c: Vector2, r: float, eng: String) -> void
 		"weighted":
 			R.call(-3, -1, 7, 3, Color("#4a4f58"))
 			R.call(-2, 0, 5, 1, Color("#9aa0aa"))
+		"golden_touch", "midas":
+			R.call(-2, -2, 4, 4, P.GOLD)
+			R.call(-1, -1, 2, 2, P.GOLD.lightened(0.5))
+		"lucky_zero":
+			ci.draw_arc(c, 2.5 * u, 0, TAU, 10, P.GOOD, 1.0 * u)
+		"straight_shooter":
+			R.call(-3, 0, 7, 1, ink)
+			R.call(2, -1, 1, 3, ink)
+		"compound", "infinity":
+			ci.draw_arc(c + Vector2(-1.5, 0) * u, 1.6 * u, 0, TAU, 8, P.VIOLET if eng == "compound" else P.GOLD, 1.0)
+			ci.draw_arc(c + Vector2(1.5, 0) * u, 1.6 * u, 0, TAU, 8, P.VIOLET if eng == "compound" else P.GOLD, 1.0)
+		"gilded_ball":
+			R.call(-3, 1, 7, 2, P.GOLD)
+		"fever":
+			R.call(-1, -3, 2, 5, Color("#ff5d3d"))
+			R.call(-2, 0, 4, 2, Color("#ffb347"))
+		"echo":
+			ci.draw_arc(c, 1.5 * u, 0, TAU, 8, P.CYAN, 1.0)
+			ci.draw_arc(c, 3.0 * u, -0.8, 0.8, 6, P.CYAN, 1.0)
+		"hex":
+			R.call(-3, -3, 1, 1, P.VIOLET)
+			R.call(2, -3, 1, 1, P.VIOLET)
+			R.call(-1, -1, 2, 2, P.VIOLET)
+			R.call(-3, 2, 1, 1, P.VIOLET)
+			R.call(2, 2, 1, 1, P.VIOLET)
+		"crowd":
+			for dx in [-2, 0, 2]:
+				R.call(dx, -1, 1, 2, ink)
+		"royal":
+			R.call(-3, 0, 7, 2, P.GOLD)
+			R.call(-3, -2, 1, 2, P.GOLD)
+			R.call(0, -3, 1, 3, P.GOLD)
+			R.call(3, -2, 1, 2, P.GOLD)
+		"jackpot_charm":
+			R.call(-1, -3, 2, 6, P.GOLD)
+			R.call(-3, -1, 6, 2, P.GOLD)
 
 
 static func _tiny(ci: CanvasItem, id: String, c: Vector2) -> void:
@@ -897,3 +945,65 @@ static func neon(ci: CanvasItem, centre: Vector2, s: String, size: int, col: Col
 			ci.draw_string(font, p + d, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(col, 0.18 * alpha * on))
 	ci.draw_string(font, p + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.6 * alpha))
 	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(lit, alpha))
+
+
+# --- Table decor (Pawn Shop > TABLE DECOR, shown on the home screen's table) -------------------
+
+const DECOR_COLS := {"k": "#141016", "w": "#f4efe6", "g": "#4caf50", "G": "#2e7d32", "r": "#d0343a", "R": "#8a1f24",
+	"y": "#f2c14e", "Y": "#fff1a8", "b": "#9a6236", "B": "#5a3a1e", "o": "#ff8c2a", "c": "#bfe6ff", "C": "#5fa8d8",
+	"p": "#ff8fb3", "t": "#c8643c", "T": "#8e4228"}
+const DECOR_ART := {
+	"fern": ["....g..g....", "..g.gg.g.g..", ".g.gGgGg.g..", "..gGggGgg...", ".g.gGggG.g..", "...ggGgg....",
+		"....gGg.....", "..tttttttt..", "..TttttttT..", "...tttttt...", "...TttttT...", "....tttt...."],
+	"cactus": [".....GG.....", "....GgGG....", "..G.GgGG....", "..GGGgGG.G..", "...GGgGGGG..", ".....gGG....",
+		".....gGG....", "...rrrrrr...", "...RrrrrR...", "....rrrr....", "....RrrR....", "............"],
+	"duck": ["............", "............", "......yyy...", ".....yyyky..", ".....yyyyyoo", ".....yyyy...",
+		".yy.yyyyyy..", ".yyyyyyyyyy.", "..yyyyyyyyy.", "...yyyyyyy..", "....YYYYY...", "............"],
+	"cocktail": [".........r..", "..cccccccc..", "..cpppppcc..", "...cpppcc...", "....cppc....", ".....cc.....",
+		".....cc.....", ".....cc.....", ".....cc.....", "....cccc....", "...cccccc...", "............"],
+	"dice": ["............", "............", ".rrrrr......", ".rwrrr......", ".rrrrr.rrrrr", ".rrrwr.rwrwr",
+		".rrrrr.rrrrr", ".RRRRR.rwrwr", ".......rrrrr", ".......RRRRR", "............", "............"],
+	"lucky_cat": [".w.....w....", ".ww...ww..w.", ".wwwwwww..w.", ".wkwwwkw.ww.", ".wwwpwww.w..", ".wwwwwww.w..",
+		"..rryrr..w..", "..wwwwwwww..", "..wwyyyww...", "..wwyyyww...", "..wwwwwww...", "..BBBBBBB..."],
+	"lucky_cat_down": [".w.....w....", ".ww...ww....", ".wwwwwww....", ".wkwwwkw....", ".wwwpwww....", ".wwwwwww.ww.",
+		"..rryrr.ww..", "..wwwwwwww..", "..wwyyyww...", "..wwyyyww...", "..wwwwwww...", "..BBBBBBB..."],
+	"teddy": [".bb.....bb..", ".bBbbbbbBb..", "..bbbbbbb...", "..bkbbbkb...", "..bbbBbbb...", "..bbBBBbb...",
+		"...rrrrr....", "..bbbbbbbb..", ".bbbBBBbbbb.", ".bbbBBBbbbb.", "..bbbbbbbb..", "..bb....bb.."],
+	"panda": [".kk.....kk..", ".kkwwwwwkk..", "..wwwwwww...", ".wkkwwwkkw..", ".wkwwwwwkw..", ".wwwwkwwww..",
+		"..wwwwwww...", ".kkwwwwwkk..", "kkkwwwwwkkk.", "kkkwwwwwkkk.", ".kkwwwwwkk..", "..kk...kk..."],
+	"fishbowl": ["............", "...cccccc...", "..c......c..", ".c.CCCCCC.c.", ".cCCCCCCCCc.", ".cCCCCCCCCc.",
+		".cCCCCCCCCc.", ".cCCCCCCCCc.", ".cCCCCCgCCc.", "..cCCCgGCc..", "...cccccc...", "............"],
+	"trophy": [".YYYYYYYY...", "yyyyyyyyyyy.", "y.yyyyyyy.y.", "y.yyYyyyy.y.", ".yyyyyyyyy..", "...yyyyy....",
+		"....yyy.....", ".....y......", "....yyy.....", "...BBBBB....", "...ByyyB....", "...BBBBB...."],
+}
+
+
+## A table decoration as a 12x12 pixel sprite centred on `c`, each pixel `s` across. `t` animates
+## it: the lucky cat waves, the goldfish does laps, the duck bobs, the fern sways.
+static func decor(ci: CanvasItem, id: String, c: Vector2, s: float, t: float = 0.0) -> void:
+	var key := id
+	if id == "lucky_cat" and fmod(t, 0.8) > 0.4:
+		key = "lucky_cat_down"
+	if not DECOR_ART.has(key):
+		return
+	var rows: Array = DECOR_ART[key]
+	var o: Vector2 = (c - Vector2(6, 6) * s).round()
+	if id == "duck":
+		o.y += round(sin(t * 2.2) * s)
+	var px := maxf(1.0, round(s))
+	for y in range(12):
+		var row: String = rows[y]
+		var dx := 0.0
+		if id == "fern" and y < 7:   # the fronds sway, the pot stays put
+			dx = round(sin(t * 1.6 + y * 0.4) * (7 - y) * 0.12) * s
+		for x in range(12):
+			var ch: String = row[x]
+			if ch != ".":
+				ci.draw_rect(Rect2(o + Vector2(x * s + dx, y * s), Vector2(px, px)), Color(DECOR_COLS[ch]))
+	if id == "fishbowl":   # the goldfish swims to and fro inside the bowl
+		var fx: float = 5.0 + sin(t * 0.9) * 2.5
+		var right: bool = cos(t * 0.9) > 0.0
+		var fy: float = 5.0 + round(sin(t * 2.0) * 0.5)
+		for p in ([[0, 0], [1, 0], [0, 1], [1, 1], [-1 if right else 2, 0], [-1 if right else 2, 1]]):
+			var col: Color = Color("#ff8c2a") if p[0] in [0, 1] else Color("#ffb347")
+			ci.draw_rect(Rect2(o + Vector2((fx + p[0]) * s, (fy + p[1]) * s), Vector2(px, px)), col)

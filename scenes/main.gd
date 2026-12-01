@@ -13,6 +13,8 @@ const CoachPointer := preload("res://scenes/ui/coach_pointer.gd")
 const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
+const RunInfo := preload("res://scenes/ui/run_info.gd")
+const NightCard := preload("res://scenes/ui/night_card.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
@@ -48,10 +50,12 @@ var dialogue
 var fx
 var crt: CanvasLayer
 var transition
-var payoff               ## the "paid in full" ceremony (scenes/ui/payoff.gd)
+var payoff               ## the "you made it" ceremony when the run's goal is reached (scenes/ui/payoff.gd)
 var pointer              ## the guided run's pulsing frame on the thing to touch (scenes/ui/coach_pointer.gd)
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
+var night_card   ## tonight's three tables (scenes/ui/night_card.gd)
+var info_panel   ## the run at a glance: rules, felt chips, bag (scenes/ui/run_info.gd)
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
 var options_return := ""   ## screen the Options screen goes back to (when opened mid-run)
 var fast_ui := false
@@ -108,13 +112,20 @@ func _ready() -> void:
 	payoff = Payoff.new()
 	frame.add_child(payoff)
 	payoff.setup(self)
+	night_card = NightCard.new()
+	frame.add_child(night_card)
+	night_card.setup(self)
 	fx = FxLayer.new()
 	frame.add_child(fx)
+	apply_particles()
 	card = InfoCard.new()
 	frame.add_child(card)
 	dialogue = DialogueBox.new()
 	frame.add_child(dialogue)
 	pointer.dialogue = dialogue
+	info_panel = RunInfo.new()
+	info_panel.main = self
+	frame.add_child(info_panel)
 	pause = PauseMenu.new()
 	pause.main = self
 	frame.add_child(pause)
@@ -267,9 +278,13 @@ func _set_portrait(on: bool) -> void:
 	for k in screens:
 		if screens[k].has_method("relayout"):
 			screens[k].relayout(on)
-	for o in [dialogue, pause]:
+	for o in [dialogue, pause, info_panel]:
 		if o != null:
 			o.relayout()
+	if info_panel != null and info_panel.visible:
+		info_panel.refresh()
+	if night_card != null and night_card.visible:
+		night_card.size = Vector2(P.W, P.H)
 	if card != null:
 		card.hide_card()
 	_upright_tip()
@@ -393,10 +408,10 @@ func table_card() -> Array:
 		return ["NIGHT %d" % (run.night + 1), "%s  -  %s" % [e.name, e.desc], P.DANGER if not e.get("final", false) else P.GOLD, e.name]
 	if run.upstairs() and run.table_idx == 0:
 		return ["NIGHT %d" % (run.night + 1), "The Floor Above  -  %s  -  pay %s" % [run.table_name(), P.num(run.table.target)], P.VIOLET]
-	if run.table_idx == 0 and run.paid_off():
+	if run.table_idx == 0 and run.goal_reached():
 		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s  -  playing on" % [run.table_name(), P.num(run.table.target)], P.GOOD]
 	if run.table_idx == 0:
-		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s  -  marker $%s left" % [run.table_name(), P.num(run.table.target), P.money(run.marker_left())], P.GOLD]
+		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s  -  %s Take to go" % [run.table_name(), P.num(run.table.target), P.num(run.goal_left())], P.GOLD]
 	return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s" % [run.table_name(), P.num(run.table.target)], P.GOLD]
 
 
@@ -405,7 +420,14 @@ func route() -> void:
 	match run.phase:
 		RunState.Phase.TABLE:
 			var card := table_card()
-			go("table", card[0], card[1], card[2], card[3] if card.size() > 3 else "")
+			var to_table := func(): go("table", card[0], card[1], card[2], card[3] if card.size() > 3 else "")
+			# A new night opens on its three tables, the boss last.
+			if run.table_idx == 0 and int(run.table.get("spins_used", 0)) == 0 and not run.table.get("intro_seen", false) \
+					and not fast_ui and profile.settings.cards and not tutorial_on():
+				run.table.intro_seen = true
+				night_card.open(to_table)
+			else:
+				to_table.call()
 		RunState.Phase.SHOP:
 			var names := []
 			if tutorial_on():
@@ -423,26 +445,26 @@ func route() -> void:
 				tip("flaw")
 			if run.shop.stock.any(func(it): return it.type in ["chip", "upgrade", "rule"] and Content.rarity_of(it.id) != "common"):
 				tip("rarity")
-			if run.just_paid_off:   # the marker's clear: stamp it PAID, then the house lets you play on
-				run.just_paid_off = false
+			if run.just_reached:   # the goal's reached: stamp it, then the house lets you play on
+				run.just_reached = false
 				var cage_line := " and ".join(names) + (" is open" if names.size() == 1 else " are open")
 				var on_done := func():
 					go("shop", "PLAY ON", cage_line, P.GOOD)
-					quip("Rosa", "Paid in full. Nobody leaves a winning table, though.", 1.4)
+					quip("Rosa", "You made it. Nobody leaves a winning table, though.", 1.4)
 				if fast_ui:
 					on_done.call()
 				else:
 					Sfx.play_music("victory")
-					payoff.play(run.marker_total(), run.felt.board.def.name, "The house lets you play on, until a table beats you.", on_done)
+					payoff.play(run.goal_total(), run.felt.board.def.name, "The house lets you play on, until a table beats you.", on_done)
 			else:
 				go("shop", "THE CAGE", " and ".join(names) + (" is open" if names.size() == 1 else " are open"), P.GOLD)
 		_:
 			if run.phase == RunState.Phase.VICTORY:
-				go("end", "THE OWNER FALLS" if run.acts == 2 else "PAID IN FULL", "The Floor Above is yours, for tonight" if run.acts == 2 else "Mr. Vance almost smiles", P.GOOD)
-			elif run.paid_off():
-				go("end", "LAST CALL", "Paid in full, and %d more night%s on top" % [run.nights_past_marker(), "" if run.nights_past_marker() == 1 else "s"], P.GOOD)
+				go("end", "THE OWNER FALLS" if run.acts == 2 else "YOU MADE IT", "The Floor Above is yours, for tonight" if run.acts == 2 else "Mr. Vance almost smiles", P.GOOD)
+			elif run.goal_reached():
+				go("end", "LAST CALL", "%s Take, and %d more night%s on top" % [P.num(run.goal_total()), run.nights_past_goal(), "" if run.nights_past_goal() == 1 else "s"], P.GOOD)
 			else:
-				go("end", "LAST CALL", "The marker stays on the books", P.DANGER)
+				go("end", "LAST CALL", "%s Take short of %s" % [P.num(run.goal_left()), P.num(run.goal_total())], P.DANGER)
 
 
 func begin_flow() -> void:
@@ -499,7 +521,7 @@ func check_feats(event: String, ctx: Dictionary) -> void:
 
 func _on_table_cleared(info: Dictionary) -> void:
 	last_clear = info
-	if info.get("paid_off", false):   # bank the win now: the run plays on, but the wheel is beaten
+	if info.get("goal_reached", false):   # bank the win now: the run plays on, but the wheel is beaten
 		if not run.wheel_id in profile.wheels_won:
 			profile.wheels_won.append(run.wheel_id)
 		save_profile()
@@ -561,7 +583,7 @@ func _queue_scene(scene: Dictionary) -> void:
 
 
 func _on_run_ended(won_in: bool) -> void:
-	var won: bool = won_in or run.paid_off()   # once the marker's paid, the run is a win however it ends
+	var won: bool = won_in or run.goal_reached()   # once the goal's reached, the run is a win however it ends
 	_drop_tutorial()
 	delete_saved_run()
 	check_feats("end", {"won": won, "wheels_won": profile.wheels_won})
@@ -569,20 +591,20 @@ func _on_run_ended(won_in: bool) -> void:
 		var lvl: int = run.grade / 2 + 1
 		profile.challenge_level[run.challenge] = maxi(int(profile.challenge_level.get(run.challenge, 0)), lvl)
 	if run.weekly != "":
-		var code: String = RunState.share_code(run.weekly, run.nights_cleared, int(run.total_take), won)
-		profile.record_shared(run.weekly, run.nights_cleared, int(run.total_take), won, code)
+		var code: String = RunState.share_code(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won)
+		profile.record_shared(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won, code)
 		last_share_code = code
 		DisplayServer.clipboard_set(code)
 	if won and not run.wheel_id in profile.wheels_won:
 		profile.wheels_won.append(run.wheel_id)
-	var paid: int = run.marker_paid()
+	var paid: int = int(minf(run.goal_progress(), 9.0e18))
 	profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
-		"take": int(run.total_take), "best_spin": int(run.best_spin), "won": won, "grade": run.grade,
+		"take": run.total_take, "best_spin": run.best_spin, "won": won, "grade": run.grade,
 		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(),
 		"build": run.felt.perm_chips().map(func(c): return [c.bet, c.kind, c.value])})   # the final felt, for the Casebook
 	var res: Dictionary = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
 	last_summary = {"won": won, "take": run.total_take, "nights": run.nights_cleared,
-		"paid": paid, "marker": run.marker_total(), "markers": res.markers, "feats": run_feats.duplicate(),
+		"paid": run.goal_progress(), "marker": run.goal_total(), "markers": res.markers, "feats": run_feats.duplicate(),
 		"best_spin": run.best_spin, "beaten": run.beaten.duplicate()}
 	save_profile()
 
@@ -838,6 +860,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE and in_run() and not pause.visible and not dialogue.is_open():
 			open_pause()
 			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_TAB and in_run() and not dialogue.is_open() and not pause.visible:
+			open_info()
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F and in_run() and not dialogue.is_open():
 			cycle_speed()
 			get_viewport().set_input_as_handled()
@@ -851,6 +876,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func in_run() -> bool:
 	return current in ["table", "shop"] and (run.phase == RunState.Phase.TABLE or run.phase == RunState.Phase.SHOP)
+
+
+## Tonight's three tables (from the Cage's night track).
+func show_night() -> void:
+	if in_run():
+		night_card.open()
+
+
+## The run at a glance: House Rules, every chip on the felt, the bag of balls.
+func open_info(which: String = "") -> void:
+	if current == "table" and screens.table.spinning:
+		return
+	info_panel.open(which)
 
 
 func open_pause() -> void:
@@ -956,10 +994,22 @@ func apply_styles() -> void:
 	P.chip_skin = Content.CHIP_SKINS.get(str(profile.settings.get("chip_skin", "")), {})
 	P.trail = Content.TRAILS.get(str(profile.settings.get("trail", "")), {})
 	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})
+	P.decor = profile.decor()
+
+
+## The particle budget (Options > Particles): AUTO is MEDIUM on phones and the web.
+func apply_particles() -> void:
+	if fx == null or profile == null:
+		return
+	var q: int = int(profile.settings.get("particles", -1))
+	if q < 0:
+		q = 1 if OS.has_feature("web") or DisplayServer.is_touchscreen_available() else 2
+	fx.quality = [0.35, 0.65, 1.0][clampi(q, 0, 2)]
 
 
 func set_option(key: String, value) -> void:
 	profile.settings[key] = value
+	apply_particles()
 	if key == "tutorial" and bool(value):   # back on: every lesson plays again
 		profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 	if key == "text_size":

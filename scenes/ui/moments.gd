@@ -31,31 +31,40 @@ static func staging(ratio: float) -> String:
 	return ""
 
 
-## The spin's title, climbing with what it's worth against the table's target: each step is a
-## louder call than the last. [from ratio, title, size, colour, hold, shake, coins, sound]
-const TITLES := [
-	[0.08, "NOT BAD", 8, Color("#f4ead5"), 0.7, 0.0, 0, ""],
-	[0.15, "NICE", 8, Color("#7ee081"), 0.8, 0.0, 0, ""],
-	[0.25, "GREAT!", 16, Color("#7ee081"), 0.9, 2.0, 0, "win"],
-	[0.4, "BIG WIN!", 16, Color("#f2c14e"), 1.1, 4.0, 0, "big_win"],
-	[0.6, "HUGE WIN!", 16, Color("#f2c14e"), 1.2, 4.5, 20, "big_win"],
-	[0.8, "MASSIVE!", 24, Color("#ffb347"), 1.3, 5.0, 35, "big_win"],
-	[1.0, "JACKPOT!", 24, Color("#f2c14e"), 1.6, 6.0, 60, "jackpot"],
-	[2.0, "MONSTER SPIN!!", 24, Color("#d9a6ff"), 1.8, 7.0, 90, "jackpot"],
-	[5.0, "LEGENDARY!!!", 24, Color("#fff3b0"), 2.2, 8.0, 140, "jackpot"],
-]
-
-
-## The title step for a spin worth `ratio` of the target, or {} below the first.
-static func spin_title(ratio: float) -> Dictionary:
-	var out := {}
-	for i in range(TITLES.size()):
-		var t: Array = TITLES[i]
-		if ratio >= t[0]:
-			out = {"tier": i, "text": t[1], "size": t[2], "color": t[3], "hold": t[4], "shake": t[5], "coins": t[6], "sound": t[7]}
-	return out
-
-
 ## A multiplier slam's size: 8px, then 16, then 24 as the stack grows.
 static func slam_size(m: float) -> int:
 	return 8 if m < 2.0 else (16 if m < 5.0 else 24)
+
+
+## Win titles: what the banner calls a spin as its Take climbs, from a lucky tickle to a
+## decillion. Each one you reach is kept in the Casebook (TITLES).
+##   [id, text, from (Take), colour, size, level (how big the moment plays)]
+const TITLES := [
+	["haha", "NOT BAD!", 0.0, Color("#f2e8cf"), 16, 0],   # (ids stay as saved: "haha" was its old name)
+	["not_bad", "NICE ONE!", 50.0, Color("#7bd389"), 16, 1],
+	["on_fire", "ON FIRE!", 125.0, Color("#ff8c42"), 24, 2],
+	["jackpot", "JACKPOT!", 500.0, Color("#f2c14e"), 24, 3],
+	["big_shot", "BIG SHOT!", 5000.0, Color("#ffd166"), 24, 3],
+	["high_roller", "HIGH ROLLER!", 50000.0, Color("#4cc9f0"), 24, 4],
+	["monster", "MONSTER!", 1.0e6, Color("#a061e8"), 24, 4],
+	["whale", "WHALE!", 1.0e8, Color("#3a86ff"), 32, 5],
+	["unreal", "UNREAL!!", 1.0e10, Color("#00f5d4"), 32, 5],
+	["obscene", "OBSCENE!!", 1.0e12, Color("#ff006e"), 32, 6],
+	["mythic", "MYTHIC!!", 1.0e15, Color("#c77dff"), 32, 6],
+	["cosmic", "COSMIC!!!", 1.0e18, Color("#80ffdb"), 40, 7],
+	["godlike", "GODLIKE!!!", 1.0e24, Color("#ffffff"), 40, 8],
+	["legendary", "LEGENDARY!!!", 1.0e33, Color("#ffd700"), 48, 9],
+]
+
+
+## Which title a spin's Take earns (an index into TITLES).
+static func win_tier(take: float) -> int:
+	var t := 0
+	for i in range(TITLES.size()):
+		if take >= TITLES[i][2]:
+			t = i
+	return t
+
+
+static func title_id(i: int) -> String:
+	return TITLES[clampi(i, 0, TITLES.size() - 1)][0]

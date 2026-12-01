@@ -395,11 +395,18 @@ func _refresh_styles() -> void:
 		var table: Dictionary = Content.style_table(kind)
 		var x0: float = 16.0
 		var y: float
+		var t_: float = tile
+		var st: float = step
 		if portrait:
-			y = top + ri * 86.0
+			y = top + ri * 70.0
+			if kind == "decor":   # ten of them: smaller tiles so the row fits upright
+				t_ = 26.0
+				st = 30.0
 		else:
-			x0 = 16.0 if ri < 3 else 330.0
-			y = top - 6 + (ri if ri < 3 else ri - 3) * 64.0
+			x0 = 16.0 if ri < 3 or kind == "decor" else 330.0
+			y = top - 6 + (ri if ri < 3 else ri - 3) * 54.0
+			if kind == "decor":   # the decor row runs the full width under the rest
+				y = top - 6 + 3 * 54.0
 		P.place(P.label(styles_view, Content.STYLE_KINDS[ri][1], P.FONT_SMALL, P.DIM), Vector2(x0, y - 12))
 		var ids: Array = [""] + table.keys()
 		for i in range(ids.size()):
@@ -408,13 +415,13 @@ func _refresh_styles() -> void:
 			b.flat = true
 			b.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 			b.focus_mode = Control.FOCUS_NONE
-			P.place(b, Vector2(x0 + i * step, y), Vector2(tile, tile))
+			P.place(b, Vector2(x0 + i * st, y), Vector2(t_, t_))
 			styles_view.add_child(b)
 			b.draw.connect(_draw_tile.bind(b, kind, id))
-			var nm := P.label(styles_view, "HOUSE" if id == "" else str(table[id].name).split(" ")[0].to_upper(), P.FONT_SMALL, P.DIM)
+			var nm := P.label(styles_view, ("NONE" if kind == "decor" else "HOUSE") if id == "" else str(table[id].name).split(" ")[-1 if kind == "decor" else 0].to_upper(), P.FONT_SMALL, P.DIM)
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			nm.clip_text = true
-			P.place(nm, Vector2(x0 + i * step - 4, y + tile + 2), Vector2(tile + 8, 9))
+			P.place(nm, Vector2(x0 + i * st - 4, y + t_ + 2), Vector2(t_ + 8, 9))
 			b.mouse_entered.connect(_style_hover.bind(kind, id))
 			b.pressed.connect(_style_click.bind(kind, id))
 
@@ -433,10 +440,15 @@ func _style_hover(kind: String, id: String) -> void:
 		preview_id = id
 	style_preview.queue_redraw()
 	if id == "":
+		if kind == "decor":
+			detail.text = "Clear the table: every decoration goes back in the box."
+			return
 		detail.text = "House look: the game's own %s." % Content.STYLE_KINDS.filter(func(k): return k[0] == kind)[0][1].to_lower()
 		return
 	var e: Dictionary = table[id]
-	var state: String = "WEARING" if prof.settings.get(kind, "") == id else ("OWNED - click to wear" if prof.is_unlocked(id) else "%d Markers" % e.unlock)
+	var state: String = "WEARING" if str(prof.settings.get(kind, "")) == id else ("OWNED - click to wear" if prof.is_unlocked(id) else "%d Markers" % e.unlock)
+	if kind == "decor":
+		state = ("ON THE TABLE - click to take it off" if id in prof.decor() else ("OWNED - click to set it on the table (up to %d)" % Content.DECOR_MAX if prof.is_unlocked(id) else "%d Markers" % e.unlock))
 	detail.text = "%s  [%s]\n%s" % [e.name, state, e.desc]
 
 
@@ -463,7 +475,7 @@ func _style_click(kind: String, id: String) -> void:
 func _draw_tile(b: Button, kind: String, id: String) -> void:
 	var prof = main.profile
 	var r := Rect2(Vector2.ZERO, b.size)
-	var worn: bool = str(prof.settings.get(kind, "")) == id
+	var worn: bool = (id in prof.decor() or (id == "" and prof.decor().is_empty())) if kind == "decor" else str(prof.settings.get(kind, "")) == id
 	var owned: bool = id == "" or prof.is_unlocked(id)
 	_style_art(b, r, kind, id)
 	if not owned:
@@ -499,6 +511,8 @@ func _style_art(ci: CanvasItem, r: Rect2, kind: String, id: String) -> void:
 				var col: Color = Color.from_hsv(k / 6.0, 0.7, 1.0) if tc == "rainbow" else Color(tc)
 				ci.draw_circle(bp - Vector2(4 + k * r.size.x * 0.09, -k * 1.2), maxf(0.8, 2.6 - k * 0.35), Color(col, 0.85 - k * 0.12), true, -1.0, false)
 			Art.ball(ci, bp, r.size.x * 0.12, "ivory")
+		"decor":
+			_decor_tile(ci, r, id)
 		"lamp":
 			ci.draw_rect(r.grow(-2), Color("#0a0606"))
 			var shade := Color(e.get("shade", "#1f5a3a"))
@@ -510,6 +524,14 @@ func _style_art(ci: CanvasItem, r: Rect2, kind: String, id: String) -> void:
 				Vector2(cx + r.size.x * 0.28, ty + r.size.y * 0.22), Vector2(cx - r.size.x * 0.28, ty + r.size.y * 0.22)]), shade)
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(cx - r.size.x * 0.26, ty + r.size.y * 0.22), Vector2(cx + r.size.x * 0.26, ty + r.size.y * 0.22),
 				Vector2(cx + r.size.x * 0.42, r.end.y - 3), Vector2(cx - r.size.x * 0.42, r.end.y - 3)]), Color(light, 0.25))
+
+
+func _decor_tile(ci: CanvasItem, r: Rect2, id: String) -> void:
+	ci.draw_rect(r.grow(-2), Color("#0f2e20"))
+	ci.draw_rect(Rect2(r.position + Vector2(2, r.size.y * 0.72), Vector2(r.size.x - 4, r.size.y * 0.28 - 2)), Color("#5a3a1e"))   # a bit of rail
+	if id == "":
+		return
+	Art.decor(ci, id, r.get_center() - Vector2(0, r.size.y * 0.06), maxf(1.0, floor(r.size.x / 14.0)), Time.get_ticks_msec() / 1000.0)
 
 
 func _swatch(ci: CanvasItem, r: Rect2, cl: Dictionary) -> void:
@@ -571,3 +593,12 @@ func _buy(id: String) -> void:
 		var need: int = catalogue[id].cost - prof.markers
 		detail.text = "Not enough Markers yet: %d more. %s" % [need, _feat_list(_feats_for(need))]
 		Sfx.play("click")
+
+
+func _process(_delta: float) -> void:
+	# The decorations move (the cat waves, the fish swims): keep their tiles and the preview live.
+	if visible and tab == "styles":
+		style_preview.queue_redraw()
+		for b in styles_view.get_children():
+			if b is Button:
+				b.queue_redraw()

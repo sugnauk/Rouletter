@@ -7,7 +7,7 @@ extends Control
 ## A simple pinhole camera (proj) looks down the felt to the wheel at the far end. Every ~9s:
 ## the wheel spins and the ball drops into a pocket, a marker pops over the wheel, the winning
 ## square glows, the croupier's rake sweeps the losing stacks away, a payout slides onto the
-## winner, and the chips are set out again. Pendant lamps, bokeh, smoke and a slow camera drift
+## winner, and the chips are set out again. Pendant lamps, floating bokeh and a slow camera drift
 ## keep it alive in between.
 
 const P := preload("res://scenes/ui/palette.gd")
@@ -45,7 +45,7 @@ var tall := false             ## laid out for a phone held upright (the title's 
 var _cam := Vector3.ZERO
 var _f := 150.0
 var _bokeh: Array = []
-var amb = Ambience.new(1974, 30, 0.04, 0.5)   ## the room's life: drifting lights, passers-by, smoke
+var amb = Ambience.new(1974, 30, 0.04, 0.5)   ## the room's life: drifting lights, passers-by
 var level := 1.0                               ## 1 full, 0.5 calm, 0 still (main sets it)
 var _motes: Array = []
 var _stacks: Array = []       ## {x, z, n, col, win}: this round's chips
@@ -285,6 +285,7 @@ func _draw_scene() -> void:
 	_draw_wheel(ph)
 	_draw_chips(ph)
 	_draw_rake(ph)
+	_draw_decor()
 	_draw_front(W, H)
 
 
@@ -499,12 +500,31 @@ func _draw_rake(ph: float) -> void:
 	canvas.draw_rect(Rect2(ts - Vector2(0, tw), Vector2(1, tw * 2 + 1)), Color(1.0, 0.95, 0.7, 0.8))
 
 
-## Foreground: the near rail out of focus, smoke, and a soft vignette.
+## Table decor from the Pawn Shop (P.decor): up to three things set on the rail, in the order
+## they were put out: on the rail either side of the wheel, then down the right-hand rail.
+const DECOR_SPOTS := [Vector3(-2.45, 0.0, 8.6), Vector3(2.5, 0.0, 8.2), Vector3(2.52, 0.0, 5.6)]
+
+
+func _draw_decor() -> void:
+	for i in range(mini(P.decor.size(), DECOR_SPOTS.size())):
+		var at: Vector3 = DECOR_SPOTS[i]
+		var base := proj(at)
+		var px: float = maxf(1.0, round(_f * 0.042 / _depth(at)))   # one sprite pixel, in scene pixels
+		# A soft shadow on the rail, then the thing itself standing on it.
+		var sw: float = px * 7.0
+		canvas.draw_rect(Rect2(base + Vector2(-sw / 2.0, -px * 0.5), Vector2(sw, px)), Color(0, 0, 0, 0.35))
+		canvas.draw_rect(Rect2(base + Vector2(-sw / 2.0 + px, -px * 1.2), Vector2(sw - 2 * px, px * 0.7)), Color(0, 0, 0, 0.2))
+		Art.decor(canvas, P.decor[i], base - Vector2(0, 6.0 * px), px, t + i * 0.37)
+
+
+## Foreground: the near rail out of focus, floating motes, and a soft vignette.
 func _draw_front(W: float, H: float) -> void:
 	amb.draw_front(canvas, Vector2(W, H), maxf(level, 0.01), k)
 	for m in _motes:
 		var a := 0.10 + 0.08 * sin(t * 1.3 + m.ph)
-		canvas.draw_rect(Rect2(m.x * W + sin(t * 0.5 + m.ph) * 3.0 * k, m.y * H, maxf(1.0, k * 0.7), maxf(1.0, k * 0.7)), Color(WARM, a))
+		var mx: float = m.x * W + sin(t * 0.5 + m.ph) * 6.0 * k * level   # a lazy sway as they rise
+		var my: float = m.y * H + sin(t * 0.8 + m.ph * 1.7) * 2.0 * k * level
+		canvas.draw_rect(Rect2(mx, my, maxf(1.0, k * 0.7), maxf(1.0, k * 0.7)), Color(WARM, a))
 	for i in range(6):
 		var a := 0.32 - i * 0.05
 		canvas.draw_rect(Rect2(0, i * 2 * k, W, 2 * k), Color(0, 0, 0, a))

@@ -3,7 +3,7 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
-## 0.1.26
+## 0.2.3
 - **A landscape loading screen.** Laptops and phones held sideways no longer get a tall phone-shaped card while the game downloads. They get a wide card: ROULETTER in neon on the left, a big pixel roulette wheel on the right with the ball in a pocket, and the felt running along the bottom. The progress bar sits on the felt. Upright phones keep the tall card.
 - **Options > Orientation (phones):**
   - AUTO turns with your phone, as before.
@@ -15,12 +15,44 @@ the last number; a bigger change of direction bumps the middle one.
   - Volumes have a level bar.
   - Landscape has two columns with the explanation along the bottom; portrait has one scrolling column.
   - At Large text each setting's choices sit under its name.
-- **Spin titles climb.** A paying spin's title now grows with what it's worth against the table's payment: NOT BAD, NICE, GREAT!, BIG WIN!, HUGE WIN!, MASSIVE!, JACKPOT!, MONSTER SPIN!! and LEGENDARY!!!. Each step is bigger, brighter and louder than the last.
+  - Particles is in the Effects card (AUTO, LOW, MED, HIGH).
+- **Win titles start at NOT BAD!, not HAHA!.** The ladder now climbs NOT BAD!, NICE ONE!, ON FIRE!, JACKPOT! ... LEGENDARY!!! (titles you had already reached are kept).
 - **Big moments are saved for big spins.**
   - The heartbeat lean-in (the dim room, the spotlight and the rest) now plays only for a spin that alone covers the whole payment.
   - A spin worth half the payment gets the slow motion only.
   - Smaller spins play straight, even when they finish the table.
 - (Testing tool) A `turn` smoke run locks the orientation against the window, screenshots the turned game and clicks through it. The moments run adds the new slow moment.
+
+## 0.2.2
+- **Table decor in the Pawn Shop.** Ten little things to set on the home screen's table for Markers: a Potted Fern, a Cactus, a Rubber Duck, a Cocktail, Lucky Dice, a Lucky Cat, a Teddy Bear, a Panda Plush, a Goldfish Bowl and a Gold Trophy (2-5 Markers). Up to three at once, on the rail around the wheel; click one to put it out or take it back. Some move: the cat waves, the goldfish does laps, the duck bobs, the fern sways.
+- **No more smoke.** The rising wisps (the wiggly column of circles over the table) are gone, on the home screen and behind every other screen.
+- **A livelier home screen:** a few more chips tumble down, and the floating lights drift and bob a little more.
+- Fixed: Options > Particles on AUTO reset to LOW whenever the game was reloaded.
+
+## 0.2.1
+- **AUTO spin, from night 8.** An AUTO toggle joins the SPIN button once the nights get long. On, it throws again after every count with the bets that went back down, until you tap it off, your bets are gone or the table ends.
+- **The version shows in more places:** the pause menu and the end screen now carry it next to the seed (the title screen and credits already did), so a screenshot or a bug report says which build it came from.
+
+## 0.2.0
+A change of direction: the run chases a **Take goal** instead of a debt, and builds can now scale for as long as they compound.
+
+- **The goal is a million Take, not a million-dollar marker.** Every table's Take counts towards the run's goal: **1,000,000** (5,000,000 in Act II, +25% a grade). Reach it at any table and you've won; the run plays on until a table beats you. The HUD meter, the table cards, the cleared-table tally, the ceremony (a goal ticket stamped MADE IT), the end screen and the Casebook all speak in Take. Old saves' paid-off markers count as a reached goal.
+- **A new payment curve.** Three tables a night (Floor, High Roller, Enforcer): 8 on night 1, 400 on night 4, 10,000 on night 7, 200,000 on night 10 (where the million usually lands), then x3 a night after it.
+- **Builds that compound.** Small setups score exactly as before; committed ones grow:
+  - number chips' levels compound past level 3 (x1.1 a level); Kingmaker, Ace and Crown multiply again past level 3;
+  - **crowded squares:** 3+ of your chips on one number lift each other (x1.15 per other chip);
+  - **neighbourhoods:** 4+ chips on the numbers right next to one lift it (x1.06 each);
+  - four new **Crowd chips**: Tower, Block Captain, Landlord, Packed House.
+- **House Rules level up.** Buy a rule you own and it levels instead of taking a slot: payout bonuses count once more per level, multipliers multiply again. With your slots full the Pit Boss offers only level-ups, and the Cage never shows anything you couldn't buy.
+- **Enchanted balls replace engravings.** The Ballmaker sells three balls a visit; each may arrive enchanted (more often, and rarer, later on) and keeps it for good. 13 new enchants join the old 12, among them Infinity (x1.15 per win, forever), Royal, Fever, Echo, Straight Shooter and Jackpot Charm.
+- **The Cage: the Cashier plus one rotating merchant.** Everyone gets a turn before anyone comes back; nobody works two visits in a row.
+- **Every line of the count.** Each felt upgrade, House Rule, cluster line, Amplifier, level, stack and enchant gets its own line under the bet it changed, the score climbing with each one. The result scrolls; ALL > opens every line.
+- **Win titles.** The banner climbs as the score is counted: HAHA!, NOT BAD!, ON FIRE!, JACKPOT! ... up to LEGENDARY!!! for a decillion-Take spin (rainbow letters, sparks, slow motion). Titles you reach are kept in a new Casebook TITLES tab.
+- **Night view.** Each night opens on its three tables with the Enforcer marked BOSS; the Cage shows the night as three pips (tap for the card), and the run panel has a NIGHT tab.
+- **Run info on every platform.** The "i" button (or Tab) opens NIGHT, RULES, FELT, BAG and LAST SPIN tabs. Rule tokens open on a tap; holding any square can Inspect every chip on it.
+- **The table:** your bets stay on the felt while the spin is counted (winners fly home at the end), and the winning number glows.
+- **More particles, for less.** Four times the particle budget in one batched draw; gold spills from winning spots, glints, sparkle trails and chip clatter. Options > Particles (AUTO is MEDIUM on phones and the web).
+- **Big numbers everywhere.** Takes and payments are floats shown up to decillions (K, M, B, T, Q, Qi ... Dc, then 1.23e45). Fixed the lost-run end screen's message.
 
 ## 0.1.25
 - **No more story scenes.** The intro, the between-run scenes and the night interludes are gone: like Balatro, the game's personality now lives in quick lines, not text boxes you have to click through.

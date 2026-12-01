@@ -18,6 +18,7 @@ var _pour_tw: Tween = null   ## the meter filling towards the running score
 var _target := 1.0
 var _last_tick := 0
 var _meter_at := Vector2.ZERO
+var shown_tier := 0   ## the highest win title shown during this spin's count (Moments.TITLES)
 
 
 func _init(table) -> void:
@@ -43,6 +44,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var pkey := Board.straight_key(res.pocket)
 	var pocket_pos: Vector2 = fx.local(felt_view.key_global(pkey))
 	felt_view.flash(pkey, 1.4)
+	felt_view.glow_win(pkey, 600.0)   # held through the count; it fades once the count is done
 	var straight_hit: bool = res.events.any(func(e): return e.kind == "win" and e.label == "straight")
 	if B.is_zero(res.pocket):
 		fx.banner("ZERO!", P.GOOD, 1.0, 112)
@@ -54,6 +56,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	if res.has("pocket2"):   # Twin Ball: the gold ball's pocket too
 		var k2 := Board.straight_key(res.pocket2)
 		felt_view.flash(k2, 1.4)
+		felt_view.glow_win(k2, 600.0)
 		var p2: Vector2 = fx.local(felt_view.key_global(k2))
 		if res.pocket2 == res.pocket:
 			fx.banner("TWIN!", P.GOLD, 1.3, 112, 24)
@@ -102,6 +105,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var raked := []   # the losing spots, swept off by the magic rake once the build is lit
 	var streak_pitch: float = 0.04 * mini(6, maxi(0, streak - 1))
 	var mult_total := 1.0   # the multiplier stack so far: it slams in bigger as it builds
+	shown_tier = 0
 	var n_mult := 0
 	for e in events:
 		var key: String = e.key
@@ -112,34 +116,60 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			post = maxf(0.0, g1 + gross - maxf(0.0, lost))
 		match e.kind:
 			"win":
+				# The bet's own payout first; then every felt upgrade, House Rule and cluster line
+				# that changed it, one line each, the score climbing with every one.
+				var parts := _parts(e)
+				var first: float = parts[0][2]
 				if is_post:
-					post += e.amount
+					post += first
 				else:
-					gross += e.amount
+					gross += first
 				felt_view.flash(key, 0.6)
 				felt_view.pop(key)
 				felt_view.float_text(key, "+" + P.num(e.amount), P.GOLD)
-				fx.burst(at, 6 + mini(20, int(e.amount / 4.0)), [P.GOLD, P.CREAM])
-				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(e.amount / 6.0)))
-				fx.chip_drop(at, 1 + int(e.amount / 6.0), P.GOLD)   # the payout lands on the square
+				fx.burst(at, 6 + mini(20, int(minf(e.amount, 1e6) / 4.0)), [P.GOLD, P.CREAM])
+				fx.coin_spill(at, clampf(log(1.0 + e.amount) / log(10.0), 0.0, 8.0))   # gold tumbles out of the spot
+				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(minf(e.amount, 1e6) / 6.0)))
+				fx.chip_drop(at, 1 + int(minf(e.amount, 48.0) / 6.0), P.GOLD)   # the payout lands on the square
 				t.hits += 1
-				t.score_rows.append({"kind": "win", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(e.amount), "icon": who[0]})
+				t.score_rows.append({"kind": "win", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(first), "icon": who[0]})
 				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
 				main.buzz("win")
 				combo += 1
+				for i in range(1, parts.size()):
+					var pt: Array = parts[i]
+					t.spin_score = post if post >= 0.0 else maxf(0.0, g1 + gross - maxf(0.0, lost))
+					t.score_view.queue_redraw()
+					await _wait(_step_delay(delay))
+					if is_post:
+						post += pt[2]
+					else:
+						gross += pt[2]
+					_mod_row(pt, at)
 			"bonus":
+				var bparts := _parts(e)
 				if is_post:
-					post += e.amount
+					post += bparts[0][2]
 				else:
-					gross += e.amount
+					gross += bparts[0][2]
 				felt_view.flash(key, 0.4)
 				felt_view.float_text(key, "+%s" % t._fmt(e.amount), P.CYAN)
 				fx.burst(at, 8, [P.CYAN, P.CREAM])
+				fx.glint(at, 8, P.CYAN.lightened(0.4))
 				fx.fly(at, meter_at, P.CYAN, 2)
 				t.hits += 1
-				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(e.amount), "icon": who[0]})
+				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(bparts[0][2]), "icon": who[0]})
 				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
 				combo += 1
+				for i in range(1, bparts.size()):
+					t.spin_score = post if post >= 0.0 else maxf(0.0, g1 + gross - maxf(0.0, lost))
+					t.score_view.queue_redraw()
+					await _wait(_step_delay(delay))
+					if is_post:
+						post += bparts[i][2]
+					else:
+						gross += bparts[i][2]
+					_mod_row(bparts[i], at)
 			"loss":
 				lost += -e.amount
 				felt_view.float_text(key, P.num(e.amount), P.DANGER)
@@ -149,7 +179,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				Sfx.play("lose")
 			"refund":
 				lost -= e.amount
-				t.score_rows.append({"kind": "push", "text": e.label.to_upper(), "amount": "+%d BACK" % int(e.amount), "icon": "insurance" if e.label == "insurance" else ""})
+				t.score_rows.append({"kind": "push", "text": e.label.to_upper(), "amount": "+%s BACK" % P.num(e.amount), "icon": "insurance" if e.label == "insurance" else ""})
 			"ball2":
 				g1 += gross
 				gross = 0.0
@@ -187,8 +217,13 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		t.score_pop = 1.0
 		t.score_view.queue_redraw()
 		_pour(before + t.spin_score, e.kind == "mult")
+		# The title climbs with the score: NOT BAD, ON FIRE, JACKPOT ... each new one slams in.
+		var tier: int = Moments.win_tier(t.spin_score)
+		if tier > shown_tier and tier >= 1:
+			shown_tier = tier
+			_title_banner(tier, false)
 		await _wait(delay)
-		delay = maxf(0.08, delay * 0.82)
+		delay = maxf(0.04 if events.size() > 20 else 0.08, delay * 0.82)   # a long count speeds up
 	# More than one multiplier: the whole stack lands at once.
 	if n_mult >= 2:
 		fx.banners = fx.banners.filter(func(b): return b.y != 92.0)
@@ -198,19 +233,39 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		Sfx.play("jackpot" if mult_total >= 10.0 else "sting")
 		await _wait(0.35)
 	# The magic rake sweeps the losing chips off towards the wheel.
+	# The losers go now (the rake takes them); the winners stay on the felt till the count ends.
+	var lost_keys := {}
+	for e in events:
+		if e.kind == "loss" and e.key != "":
+			lost_keys[e.key] = true
+	felt_view.held_bets = felt_view.held_bets.filter(func(c): return not lost_keys.has(c.bet))
+	felt_view.queue_redraw()
 	if not raked.is_empty():
 		t.last_rake = raked.size()
 		fx.rake(raked, fx.local(t.wheel_view.get_global_transform() * (t.wheel_view.size / 2.0)))
 		Sfx.play("clear_all")
-	# Permanent chips that grew: a ring of sparks where they sit.
+	# Permanent chips that grew: a ring of sparks where they sit, and a line each in the count.
 	for ef in res.get("effects", []):
 		if ef.get("type", "") == "value" and ef.get("delta", 0) > 0:
 			var gc = run.felt.find(ef.id)
 			if gc != null:
 				fx.ring(fx.local(felt_view.key_global(gc.bet)), P.CYAN)
 				felt_view.pop(gc.bet)
+				var gname: String = Content.CHIPS[gc.kind].name.to_upper() if Content.CHIPS.has(gc.kind) else gc.kind.to_upper()
+				t.score_rows.append({"kind": "grow", "text": "%s ON %s  LEVELS UP" % [gname, t._bet_name(gc.bet)], "amount": "LV +%d" % ef.delta, "icon": gc.kind})
 	if res.respins > 0:
 		fx.banner("+%d SPIN" % res.respins, P.CYAN, 0.9, 140, 8)
+		t.score_rows.append({"kind": "push", "text": "EXTRA BALL%s" % ("S" if res.respins > 1 else ""), "amount": "+%d" % res.respins, "icon": "ball"})
+	if res.get("zero_sweep", false):
+		t.score_rows.append({"kind": "loss", "text": "THE SWEEPER TAKES 20% OF THE TABLE", "amount": "-20%", "icon": ""})
+	if res.zero_tax:
+		t.score_rows.append({"kind": "loss", "text": "ORO TAKES 10% OF THE TABLE", "amount": "-10%", "icon": ""})
+	var listed_cash := 0.0
+	for e in res.events:
+		if e.kind == "cash":
+			listed_cash += e.amount
+	if res.cash > int(listed_cash):   # cash from felt upgrades and rules that have no line of their own
+		t.score_rows.append({"kind": "cash", "text": "OTHER CASH THIS SPIN", "amount": "+$%d" % (res.cash - int(listed_cash)), "icon": "cash"})
 	t.spin_score = res.take
 	t.score_pop = 1.0
 	if res.events.is_empty():
@@ -224,7 +279,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var final_ball: bool = cleared and ctx.spins_before <= 1
 	var personal_best: bool = res.take > 0.0 and res.take > main.profile.best_spin
 	if personal_best:
-		main.profile.best_spin = int(res.take)
+		main.profile.best_spin = res.take
 	var ratio: float = res.take / maxf(1.0, target)
 	var exceptional: bool = final_ball or ratio >= 1.0 or (personal_best and res.take >= 20.0) or t.hits >= 5
 	if res.take > 0.0:
@@ -239,29 +294,31 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			fx.coin_rain(50)
 			Sfx.play("sting")
 			main.buzz("jackpot")
-		else:
-			# The spin's title climbs with what it's worth: NOT BAD, NICE, GREAT! ... LEGENDARY!!!
-			var st: Dictionary = Moments.spin_title(ratio)
-			if not st.is_empty():
-				var tier: int = st.tier
-				fx.banner(st.text, st.color, st.hold, 100, st.size)
-				if st.shake > 0.0:
-					main.shake(st.shake, 0.2 + 0.05 * tier)
-				if tier >= 2:   # GREAT! and up: a burst off the meter, bigger every step
-					fx.burst(meter_at, 16 + 10 * tier, [P.GOLD, P.CREAM, P.GOOD, P.CYAN].slice(0, 2 + mini(2, int(tier / 3.0))), 110.0 + 10.0 * tier)
-				if tier >= 3:
-					fx.flash(minf(0.9, 0.15 * (tier - 1)))
-					main.buzz("jackpot" if ratio >= 1.0 else "big")
-				if st.coins > 0:
-					fx.coin_rain(st.coins)
-				if st.sound != "":
-					Sfx.play(st.sound)
+		elif ratio >= 1.0:
+			# One spin paid the whole table: the full treatment, named for how big it was.
+			_title_banner(Moments.win_tier(res.take), true)
+			fx.flash(0.7)
+			main.shake(6.0, 0.5)
+			fx.coin_rain(60)
+			fx.burst(meter_at, 60, [P.GOLD, P.CREAM, P.GOOD, P.CYAN], 170.0)
+			Sfx.play("jackpot")
+		elif ratio >= 0.4:
+			fx.banner("BIG WIN", P.GOLD, 1.2, 100, 16)
+			fx.flash(0.3)
+			main.shake(4.0, 0.35)
+			fx.burst(meter_at, 40, [P.GOLD, P.CREAM, P.GOOD], 140.0)
+			Sfx.play("big_win")
+			main.buzz("big")
+		elif ratio >= 0.15:
+			fx.banner("NICE", P.GOOD, 0.8, 100, 8)
 		if personal_best and res.take >= 20.0 and not final_ball and ratio < 1.0:
-			fx.banner("PERSONAL BEST +%d" % int(res.take), P.CYAN, 1.4, 150, 8)
+			fx.banner("PERSONAL BEST +" + P.num(res.take), P.CYAN, 1.4, 150, 8)
 			Sfx.play("sting")
-		if exceptional and not t.fast():
-			Engine.time_scale = 0.45 * t.main.base_time_scale()
-			await t.get_tree().create_timer(0.35, true, false, true).timeout
+		_note_titles(res.take)
+		var legend: bool = Moments.title_id(Moments.win_tier(res.take)) == "legendary"
+		if (exceptional and not t.fast()) or legend:
+			Engine.time_scale = (0.3 if legend else 0.45) * t.main.base_time_scale()
+			await t.get_tree().create_timer(1.1 if legend else 0.35, true, false, true).timeout
 			t.main.apply_speed()
 		# The meter has mostly filled during the build; settle it on the real Take.
 		if _pour_tw != null and _pour_tw.is_valid():
@@ -283,6 +340,51 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	await _wait(0.6 if exceptional else 0.25)
 
 
+## A win title over the felt. `final`: the spin's last word (it paid the table, or it's the
+## biggest title yet), so it holds longer and lands harder. Every step up the ladder hits harder
+## than the last; LEGENDARY gets the works.
+func _title_banner(tier: int, final: bool) -> void:
+	var T: Array = Moments.TITLES[tier]
+	var fx = t.main.fx
+	var lvl: int = T[5]
+	var legend: bool = T[0] == "legendary"
+	var style: String = "legendary" if legend else ("wave" if lvl >= 4 else "")
+	fx.banners = fx.banners.filter(func(b): return b.y != 100.0)   # the new title replaces the last
+	var dur: float = 3.4 if legend else (0.9 + 0.12 * lvl + (0.6 if final else 0.0))
+	fx.banner(T[1], T[3], dur, 100, T[4], style)
+	fx.burst(_meter_at, 10 + 6 * lvl, [T[3], P.CREAM, P.GOLD], 100.0 + 15.0 * lvl)
+	t.main.shake(1.0 + 0.6 * lvl, 0.12 + 0.03 * lvl)
+	Sfx.play("sting", 1.0 + 0.05 * tier)
+	if lvl >= 5:
+		fx.edge_pulse(T[3], 0.4 + 0.06 * lvl)
+		t.main.buzz("big")
+	if lvl >= 6:
+		fx.flash(0.15 + 0.05 * (lvl - 6))
+		fx.coin_rain(20 + 10 * (lvl - 6))
+	if legend:
+		fx.flash(1.0)
+		fx.stamp("LEGENDARY", P.GOLD, 2.8)
+		fx.coin_rain(140)
+		for i in range(5):
+			fx.burst(Vector2(P.W * (0.1 + 0.2 * i), P.H * 0.3), 30, [Color.from_hsv(i / 5.0, 0.8, 1.0), P.GOLD, P.CREAM], 220.0)
+		t.main.shake(10.0, 1.2)
+		t.main.buzz("jackpot")
+		Sfx.play("jackpot")
+		Sfx.play("jackpot", 1.25)
+
+
+## Every title this spin reached goes in the Casebook; a new one gets a toast.
+func _note_titles(take: float) -> void:
+	var prof = t.main.profile
+	var top: int = Moments.win_tier(take)
+	var newest := ""
+	for i in range(1, top + 1):
+		if prof.note_title(Moments.title_id(i), take):
+			newest = Moments.TITLES[i][1]
+	if newest != "":
+		t.main.fx.toast("NEW TITLE: " + newest, "See them all in the Casebook.")
+
+
 ## Coins, layered by the size of the win: one tink for a small one, a cascade for a big one.
 func _coins(ratio: float) -> void:
 	var n: int = clampi(int(ratio * 14.0) + 1, 1, 9)
@@ -290,6 +392,37 @@ func _coins(ratio: float) -> void:
 		Sfx.play("cash", 1.0 + 0.07 * i + randf() * 0.05)
 		if i < n - 1:
 			await t.get_tree().create_timer(0.045).timeout
+
+
+## A win or bonus split into its lines: [label, tag, Take it adds, icon]. The first is the bet's
+## own payout; the rest are the modifiers the resolver recorded (e.steps). A share taken off later
+## (a multi ball's extra pocket) scales every line alike, so the lines always add up to e.amount.
+static func _parts(e: Dictionary) -> Array:
+	var steps: Array = e.get("steps", [])
+	if steps.is_empty():
+		return [["", "", e.amount, ""]]
+	var raw: float = float(e.get("base", 0.0))
+	for st in steps:
+		raw += st.d
+	var k: float = e.amount / raw if absf(raw) > 1e-9 else 1.0
+	var out := [["", "", float(e.get("base", 0.0)) * k, ""]]
+	for st in steps:
+		out.append([st.label, st.tag, st.d * k, st.icon])
+	return out
+
+
+## The pause between one modifier line and the next: quick, and quicker on a crowded spin.
+func _step_delay(delay: float) -> float:
+	return clampf(delay * 0.5, 0.04, 0.12)
+
+
+## One modifier's line under the bet it changed, and a little flourish where it landed.
+func _mod_row(pt: Array, at: Vector2) -> void:
+	var neg: bool = pt[2] < 0.0
+	t.score_rows.append({"kind": "mod", "text": "%s  %s" % [str(pt[0]).to_upper(), pt[1]], "amount": ("-" if neg else "+") + t._fmt(absf(pt[2])), "icon": pt[3], "sub": true, "neg": neg})
+	t.main.fx.burst(at, 4, [P.VIOLET if not neg else P.DANGER, P.CREAM], 70.0)
+	t.main.fx.glint(at, 5, (P.VIOLET if not neg else P.DANGER).lightened(0.5), 6.0)   # the chip shimmers as its modifier lands
+	Sfx.play("mult", 1.2 + 0.05 * mini(8, t.score_rows.size() % 9))
 
 
 ## Who a scoring step belongs to, for its pill: [icon, "Magnet on 17"]. Chips by their own kind
@@ -366,9 +499,9 @@ func receipt(res: Dictionary) -> String:
 			"bonus":
 				bonus += e.amount
 	if wins > 0.0:
-		parts.append("Bets +%d" % int(wins))
+		parts.append("Bets +" + P.num(wins))
 	if bonus > 0.0:
-		parts.append("Chips +%d" % int(bonus))
+		parts.append("Chips +" + P.num(bonus))
 	for e in res.events:
 		if e.kind == "mult":
 			parts.append("%s x%s" % [e.label, t._fmt(e.amount)])
@@ -378,7 +511,7 @@ func receipt(res: Dictionary) -> String:
 		parts.append("+$%d" % res.cash)
 	if parts.is_empty():
 		return "%s %s: nothing on it" % [B.label(res.pocket), B.colour_name(res.pocket)]
-	return "  ·  ".join(parts) + "   =  +%d" % int(res.take)
+	return "  ·  ".join(parts) + "   =  +" + P.num(res.take)
 
 
 ## The ball landed right next to one of your numbers: let the player feel it.
@@ -417,8 +550,8 @@ func show_tally() -> void:
 		rows.append(["INTEREST", "+$%d" % info.comps, P.GOLD])
 	for x in info.get("extras", []):
 		rows.append([x[0], "+$%d" % x[1], P.CYAN])
-	var spare: int = maxi(0, int(info.take - info.target))
-	if spare > 0:
-		rows.append(["SPARE TAKE", "+%d" % spare, P.VIOLET])
-	rows.append(["MARKER LEFT", "$" + P.money(run.marker_left()) if run.marker_left() > 0 else "PAID IN FULL", P.DANGER if run.marker_left() > 0 else P.GOOD])
+	var spare: float = maxf(0.0, floor(info.take - info.target))
+	if spare > 0.0:
+		rows.append(["SPARE TAKE", "+" + P.num(spare), P.VIOLET])
+	rows.append(["GOAL", (P.num(run.goal_left()) + " TO GO") if run.goal_left() > 0.0 else "MADE IT", P.DANGER if run.goal_left() > 0.0 else P.GOOD])
 	t.main.fx.show_tally("TABLE CLEARED  +$%d" % info.reward, rows)

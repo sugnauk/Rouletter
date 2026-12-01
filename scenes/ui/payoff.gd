@@ -1,6 +1,6 @@
 extends Control
-## The "paid in full" ceremony: the run's marker (an IOU to Mr. Vance) slides in, a red PAID stamp
-## slams onto it, coins rain and fireworks pop. Tap to skip. `play(...)` calls `done` when it ends.
+## The "made it" ceremony: the run's goal ticket (the Take it set out to score) slides in, a red
+## MADE IT stamp slams onto it, coins rain and fireworks pop. Tap to skip. `play(...)` calls `done` when it ends.
 
 const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
@@ -10,7 +10,7 @@ const STAMP_AT := 1.0 ## when the stamp lands
 
 var main
 var t := -1.0
-var amount := 0
+var amount := 0.0
 var wheel := ""
 var line := ""
 var done: Callable
@@ -25,7 +25,7 @@ func setup(main_in) -> void:
 	set_process(false)
 
 
-func play(amount_in: int, wheel_in: String, line_in: String, done_in: Callable) -> void:
+func play(amount_in: float, wheel_in: String, line_in: String, done_in: Callable) -> void:
 	amount = amount_in
 	wheel = wheel_in
 	line = line_in
@@ -110,7 +110,7 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([c, c + Vector2(cos(a), sin(a)) * far, c + Vector2(cos(a2), sin(a2)) * far]),
 				Color(P.GOLD, 0.07 * k))
 		draw_circle(c, 120.0, Color(P.GOLD, 0.08 * k), true, -1.0, false)
-	# The marker slides down into place.
+	# The goal ticket slides down into place.
 	var slide: float = clampf(t / 0.5, 0.0, 1.0)
 	slide = 1.0 - pow(1.0 - slide, 3.0)
 	var off := Vector2(0, -P.H * (1.0 - slide))
@@ -123,9 +123,9 @@ func _draw() -> void:
 	var font := P.font()
 	var tf := P.title_font()
 	var ink := Color(Color("#3a2414"), fade)
-	Art.text(self, tf, Vector2(0, lr.position.y + 22), "MARKER", 16, ink, true)
-	Art.text(self, font, Vector2(0, lr.position.y + 40), "I owe Mr. Vance the sum of", 8, ink, true)
-	Art.text(self, tf, Vector2(0, lr.position.y + 60), "$" + P.money(amount), 16, Color(Color("#6b1a14"), fade), true)
+	Art.text(self, tf, Vector2(0, lr.position.y + 22), "THE GOAL", 16, ink, true)
+	Art.text(self, font, Vector2(0, lr.position.y + 40), "Tonight I will take the house for", 8, ink, true)
+	Art.text(self, tf, Vector2(0, lr.position.y + 60), P.num(amount) + " TAKE", 16, Color(Color("#6b1a14"), fade), true)
 	Art.text(self, font, Vector2(0, lr.position.y + 78), wheel, 8, ink, true)
 	draw_line(Vector2(lr.position.x + 40, lr.end.y - 18), Vector2(lr.end.x - 40, lr.end.y - 18), ink, 1.0)
 	Art.text(self, font, Vector2(0, lr.end.y - 8), "signed, you", 8, Color(ink, 0.6 * fade), true)
@@ -135,7 +135,7 @@ func _draw() -> void:
 		var sc: float = lerpf(3.0, 1.0, sk)
 		draw_set_transform(nr.get_center() + Vector2(52, 34), deg_to_rad(-14.0), Vector2(sc, sc))
 		var red := Color(Color("#c8302a"), (0.35 + 0.6 * sk) * fade)
-		var txt := "PAID"
+		var txt := "MADE IT"
 		var w: float = tf.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 		var box := Rect2(Vector2(-w / 2.0 - 8, -19), Vector2(w + 16, 32))
 		draw_rect(box, red, false, 3.0)
@@ -146,7 +146,7 @@ func _draw() -> void:
 	if stamped:
 		var hk: float = clampf((t - STAMP_AT - 0.25) / 0.3, 0.0, 1.0) * fade
 		var shimmer: Color = P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(t * 6.0))
-		Art.text(self, tf, Vector2(P.W / 2.0, r.end.y + 34), "PAID IN FULL", 24, Color(shimmer, hk), true)
+		Art.text(self, tf, Vector2(P.W / 2.0, r.end.y + 34), "YOU MADE IT", 24, Color(shimmer, hk), true)
 		Art.text(self, font, Vector2(P.W / 2.0, r.end.y + 52), line, 8, Color(P.CREAM, hk), true)
 		if t > STAMP_AT + 0.8:
 			Art.text(self, font, Vector2(P.W / 2.0, P.H - 12), "tap to play on", 8, Color(P.DIM, hk * (0.6 + 0.4 * sin(t * 4.0))), true)

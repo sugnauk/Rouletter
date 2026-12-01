@@ -18,6 +18,8 @@ var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
 var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
 var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
+var _auto_from := 0
+var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: Rosa's coach and the call-bet lesson
 var turn := false       ## `-- turn`: the orientation lock turning the game in a window held the other way
@@ -55,6 +57,9 @@ func _process(delta: float) -> void:
 	if phoneux:
 		_run_plan(_phoneux_plan())
 		return
+	if features:
+		_run_plan(_features_plan())
+		return
 	if coach:
 		_run_plan(_coach_plan())
 		return
@@ -62,6 +67,8 @@ func _process(delta: float) -> void:
 		_run_plan(_turn_plan())
 		return
 	if perf:
+		if _storm:
+			_storm_tick(delta)
 		if _measure:
 			_frames.append(delta)
 			_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
@@ -173,11 +180,17 @@ func _process(delta: float) -> void:
 			main.run.inventory.clear()
 			main.run.cash = 0
 			main.run.shop.free_rerolls = 0
+			var keep_vendors: Array = main.run.shop.vendors
+			main.run.shop.vendors = ["cashier"]   # the rotating merchant may take chips or Take, not cash
+			var keep_stock: Array = main.run.shop.stock
+			main.run.shop.stock = main.run.shop.stock.filter(func(it): return it.vendor == "cashier")
 			sh.refresh()
 			var lit: bool = sh.nb.marquee
 			main.run.cash = 99
 			sh.refresh()
 			print("NEXT LIT: ", "OK" if lit and not sh.nb.marquee else "FAIL lit=%s rich=%s" % [lit, sh.nb.marquee])
+			main.run.shop.vendors = keep_vendors
+			main.run.shop.stock = keep_stock
 			main.run.shop.routes = keep_routes
 			main.run.shop.event = keep_event
 			main.run.cash = keep
@@ -232,14 +245,14 @@ func _process(delta: float) -> void:
 			shot("06j_bag_picker")
 			var slots: Array = run.pending_ball_slots()
 			run.apply_ball(slots[-1] if not slots.is_empty() else 0)
-			for i in range(run.shop.stock.size()):
-				if run.shop.stock[i].type == "engraving" and not run.shop.stock[i].sold:
-					run.buy(i)
-					break
+			# An enchanted ball (they turn up now and then): it keeps its enchant in the bag.
+			run.shop.stock.append({"type": "ball", "id": "gold", "eng": "royal", "icon": "ball:gold:royal", "price": 13,
+				"vendor": "ballmaker", "currency": "cash", "sold": false})
+			run.buy(run.shop.stock.size() - 1)
 			main.screens.shop.refresh()
 			print("BAG PICKER: ", "OK" if main.screens.shop.choice != null and not run.pending_ball().is_empty() else "FAIL")],
 		[12.65, func():
-			shot("06k_bag_engrave")
+			shot("06k_bag_enchanted")
 			run.apply_ball(0)
 			main.screens.shop.refresh()
 			print("BAG DONE: ", "OK" if run.pending_ball().is_empty() and run.balls[0].eng != "" else "FAIL")],
@@ -999,6 +1012,200 @@ func _perf_plan() -> Array:
 		[12.0, func():
 			report.call("after 6 bets")
 			shot("perf_table")
+			main.fx.quality = 1.0   # measure the full budget
+			_storm = true],
+		[16.0, func():
+			shot("perf_storm")
+			print("PERF storm particles alive: %d (quality %.2f)" % [main.fx.part_count(), main.fx.quality])
+			report.call("particle storm")
+			_storm = false
+			get_tree().quit()],
+	]
+
+
+## A jackpot that never stops: coin rain, bursts and flying chips every quarter second (perf).
+var _storm := false
+var _storm_t := 0.0
+
+
+func _storm_tick(delta: float) -> void:
+	_storm_t -= delta
+	if _storm_t > 0.0:
+		return
+	_storm_t = 0.25
+	var fx = main.fx
+	fx.coin_rain(60)
+	for i in range(10):
+		var at := Vector2(randf() * P.W, randf() * P.H * 0.7)
+		fx.burst(at, 30, [P.GOLD, P.CREAM, P.CYAN])
+		fx.fly(at, Vector2(P.W / 2.0, 20), P.GOLD, 4)
+		fx.chip_drop(at, 4, P.GOLD)
+
+
+## The newer screens, one stop each, with room between stops for the frame to land.
+## `-- features upright` runs it in the portrait layout.
+func _features_plan() -> Array:
+	return [
+		[0.6, func():
+			main.profile.seen_beats.append("tutorial_done")
+			main.start_run("european")],
+		[1.6, func():
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			if "upright" in OS.get_cmdline_user_args():
+				main._set_portrait(true)
+			r.felt.add_chip("ace", "S17", 2)
+			r.felt.add_chip("kingmaker", "S17", 1)
+			r.felt.add_chip("magnet", "S17", 1)
+			r.felt.add_chip("porch_light", "S20", 1)
+			r.felt.add_chip("box_office", "DOZ2", 1)
+			r.felt.square_upgrades[17] = "gilded"
+			r.felt.house_rules.append_array(["satin_gloves", "crowd_pleaser"])
+			var B = load("res://core/balls.gd")
+			r.balls[1] = B.make("gold")
+			r.balls[2] = B.make("glass")
+			r.balls[2].eng = "kiss"
+			main.screens.table.refresh()
+			main.open_info("rules")],
+		[2.4, func(): shot("f01_info_rules")],
+		[2.5, func():
+			main.info_panel.tab = "felt"
+			main.info_panel.refresh()],
+		[3.0, func(): shot("f02_info_felt")],
+		[3.1, func():
+			main.info_panel.tab = "bag"
+			main.info_panel.refresh()],
+		[3.6, func():
+			shot("f03_info_bag")
+			print("RUN INFO: ", "OK" if main.info_panel.visible and main.info_panel.list.get_child_count() >= 3 else "FAIL")
+			main.info_panel.close()
+			main.screens.table.overlays.on_bet_held("S17")],
+		[4.2, func():
+			shot("f04_hold_inspect")
+			main.screens.table.overlays.close_bet_menu()
+			# A crowded spin: modifiers on every bet, so the count has a long list to scroll.
+			var r = main.run
+			r.felt.house_rules.append_array(["black_tie", "high_society", "veterans"])
+			r.felt.square_upgrades[17] = "double_felt"
+			r.felt.bet_upgrades["BLACK"] = "lucky_colour"
+			r.felt.bet_upgrades["DOZ2"] = "hot"
+			r.felt.add_chip("crown", "S17", 3)
+			r.felt.add_chip("hinge", "SP17_20", 2)
+			r.table.target = 999999
+			r.table.stack = 40
+			for k in ["S17", "BLACK", "DOZ2", "COL2", "ODD", "SP17_20", "ST16"]:
+				r.place_bet(k, 2)
+			r.table_offer = []
+			r.inventory = []
+			_close_dialogue()
+			var t = main.screens.table
+			t.overlays.close_offer() if t.overlays.has_method("close_offer") else null
+			t.refresh()
+			t.force_pocket = 17
+			t._on_spin()
+			print("SPIN STARTED: ", "OK" if t.spinning else "FAIL tut=%s dlg=%s" % [main.tutorial_on(), main.dialogue.is_open()])],
+		[7.0, func(): shot("f05_count_mid")],
+		[18.0, func():
+			shot("f06_count_done")
+			var t = main.screens.table
+			print("SCORE LINES: ", t.score_rows.size(), " ", "OK" if t.score_rows.size() >= 12 and t.score_rows.any(func(x): return x.get("sub", false)) else "FAIL")
+			t.score_follow = false
+			t.score_scroll = 0.0
+			t.score_view.queue_redraw()],
+		[18.6, func():
+			shot("f07_count_top")
+			main.open_info("spin")],
+		[19.4, func():
+			shot("f08_info_spin")
+			main.info_panel.close()
+			main.screens.table._dismiss_score()
+			main.screens.table.count._title_banner(9, true)],   # OBSCENE!!
+		[19.9, func(): shot("f09_title_obscene")],
+		[21.5, func(): main.screens.table.count._title_banner(13, true)],   # LEGENDARY!!!
+		[21.65, func(): shot("f10_legendary_slam")],
+		[22.2, func(): shot("f11_legendary_mid")],
+		[23.4, func(): shot("f12_legendary_late")],
+		[24.2, func():
+			var r = main.run
+			r._open_shop()
+			r.shop.vendors = ["cashier", "ballmaker"]
+			r.shop.stock = r.shop.stock.filter(func(it): return it.vendor == "cashier")
+			for e in [["gold", "infinity"], ["comet", "fever"], ["glass", "golden_touch"]]:
+				r.shop.stock.append({"type": "ball", "id": e[0], "eng": e[1], "icon": "ball:%s:%s" % e, "price": Content.BALLS[e[0]].price + Content.ENCHANT_PRICE[Content.ENCHANTS[e[1]].rarity],
+					"vendor": "ballmaker", "currency": "cash", "sold": false})
+			main.show_screen("shop")],
+		[24.9, func():
+			_close_dialogue()
+			var sh = main.screens.shop
+			var bi: int = main.run.shop.stock.size() - 3
+			main.card_near(sh.counter, preload("res://scenes/ui/info_card.gd").for_stock(main.run, bi))],
+		[25.4, func():
+			shot("f14_ballmaker_enchanted")
+			main.hide_card(true)
+			main.run.night = 4   # upstairs, mid-run: the Floor paid, the High Roller next
+			main.run.table_idx = 1
+			main.screens.shop.refresh()],
+		[25.7, func():
+			shot("f15_cage_night_track")
+			main.show_night()],
+		[26.3, func():
+			shot("f16_night_card")
+			print("NIGHT CARD: ", "OK" if main.night_card.is_open() and main.night_card.plan.size() == 3 and main.night_card.plan[2].boss else "FAIL")
+			main.night_card.close()
+			main.open_info("night")],
+		[26.9, func():
+			shot("f17_info_night")
+			main.info_panel.close()],
+		[27.2, func():
+			for i in [1, 3, 6, 9]:
+				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), load("res://scenes/ui/moments.gd").TITLES[i][2] * 1.7)
+			main.screens.casebook.tab = "titles"
+			main.show_screen("casebook")],
+		[28.0, func():
+			shot("f13_casebook_titles")
+			var r = main.run
+			r.night = 7
+			r.table_idx = 0
+			r.phase = 1   # (shop) -> the next table
+			r.leave_shop()
+			r.table_offer = []
+			r.inventory = []
+			r.table.target = 1e12
+			r.table.spins_left = 12
+			main.show_screen("table")],
+		[28.8, func():
+			_close_dialogue()
+			var t = main.screens.table
+			main.run.place_bet("RED", 1)
+			t.refresh()
+			_auto_from = int(main.run.table.spins_used)
+			print("AUTO SHOWN: ", "OK" if t.auto_btn.visible else "FAIL")
+			t._toggle_auto()],
+		[29.6, func(): shot("f18_autospin")],
+		[38.0, func():
+			var t = main.screens.table
+			var thrown: int = int(main.run.table.spins_used) - _auto_from
+			print("AUTO SPIN: ", "OK (%d spins)" % thrown if thrown >= 2 else "FAIL (%d)" % thrown)
+			t._toggle_auto()
+			# Table decor: buy three and set them on the home table.
+			var pr = main.profile
+			pr.markers += 20
+			for id in ["fern", "lucky_cat", "panda"]:
+				pr.buy_unlock(id)
+				pr.equip_style("decor", id)
+			main.apply_styles()
+			main.quit_to_title()],
+		[39.5, func():
+			print("DECOR: ", "OK" if main.profile.decor() == ["fern", "lucky_cat", "panda"] else "FAIL %s" % [main.profile.decor()])
+			shot("f19_home_decor")
+			main.screens.pawn.tab = "styles"
+			main.show_screen("pawn")],
+		[40.4, func():
+			main.screens.pawn._style_hover("decor", "fishbowl")
+			main.screens.pawn.queue_redraw()],
+		[40.9, func():
+			shot("f20_pawn_decor")
 			get_tree().quit()],
 	]
 
@@ -1044,7 +1251,7 @@ func _phoneux_plan() -> Array:
 			shot("ux4_event")
 			main.run.shop.event = ""
 			main.fast_ui = false
-			main.run.just_paid_off = true
+			main.run.just_reached = true
 			main.route()],
 		[5.6, func():
 			shot("ux5_payoff")
@@ -1052,9 +1259,9 @@ func _phoneux_plan() -> Array:
 			main.payoff._finish()],
 		[6.2, func():
 			var r = main.run
-			r.paid_off_night = 3
+			r.goal_night = 3
 			r.nights_cleared = 6
-			main.last_summary = {"won": true, "take": 5400.0, "nights": 6, "paid": r.marker_total(), "marker": r.marker_total(),
+			main.last_summary = {"won": true, "take": 5400.0, "nights": 6, "paid": r.goal_total(), "marker": r.goal_total(),
 				"markers": 9, "feats": [], "best_spin": 900.0, "beaten": ["sweeper", "inspector"]}
 			main.show_screen("end")],
 		[7.6, func():
@@ -1159,7 +1366,7 @@ func _bigtext_plan() -> Array:
 		[0.6, func():
 			main.profile.seen_beats.append("tutorial_done")
 			main.set_option("text_size", 1 if "medium" in OS.get_cmdline_user_args() else 2)
-			main.say([{"speaker": "Mr. Vance", "text": "Sit down, friend. The marker you signed says one million dollars, and the house would like it back. You can pay it the slow way, a table at a time, or you can pay it the fast way. Nobody has ever picked the fast way twice."},
+			main.say([{"speaker": "Mr. Vance", "text": "Sit down, friend. You want to take this house for a million? Every table pays a little, if you keep up. Nobody keeps up forever."},
 				{"speaker": "Rosa", "text": "Short one."}])],
 		[1.2, func():
 			main.dialogue.advance()

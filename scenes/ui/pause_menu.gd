@@ -65,7 +65,7 @@ func _label_fast() -> void:
 func open() -> void:
 	_label_fast()
 	var r = main.run
-	var lines := ["SEED %d" % r.run_seed]
+	var lines := ["SEED %d   -   v%s" % [r.run_seed, preload("res://core/version.gd").VERSION]]
 	if r.challenge != "":
 		lines[0] += "  -  " + Content.CHALLENGES[r.challenge].name.to_upper()
 	elif r.weekly != "":

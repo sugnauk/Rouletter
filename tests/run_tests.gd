@@ -30,6 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -437,7 +438,7 @@ func test_inside_content() -> void:
 func test_act2() -> void:
 	var run = RunState.new()
 	run.start_run(7, "european", Profile.default_unlocks(), 2)
-	check(run.nights_total() == 8 and run.enforcer_order.size() == 8 and run.enforcer_order[7] == "owner", "Act II: 8 nights, the Owner last")
+	check(run.enforcer_order.size() == 8 and run.enforcer_order[7] == "owner" and run.goal_total() == Content.GOAL_ACT2, "Act II: the Owner on night 8, a 5M goal")
 	for i in range(4):
 		check(Content.ENFORCERS[run.enforcer_order[i]].get("act", 1) == 1, "Act I Enforcers first")
 	# Jump to night 5's boss table: the Act II Enforcers, upstairs names.
@@ -451,29 +452,36 @@ func test_act2() -> void:
 	run.table.take = run.table.target - 1
 	run.place_bet("S17", 1)
 	run.spin(17)
-	check(run.paid_off() and run.phase == RunState.Phase.SHOP and run.night == 8, "beating the Owner pays off Act II, then plays on")
-	# Act I still ends after night 4.
+	check(not run.goal_reached() and run.phase == RunState.Phase.SHOP and run.night == 8, "beating the Owner without the Take doesn't win Act II: the run goes on")
+	# Act I: a run is won the moment its Take reaches the goal, at whatever table.
 	var a1 = new_run()
-	a1.night = 3
-	a1.table_idx = 2
+	a1.night = 6
+	a1.table_idx = 1
 	a1._start_table()
+	a1.total_take = a1.goal_total() - 10.0
+	check(a1.goal_left() > 0.0 and not a1.goal_reached(), "short of the goal")
 	a1.table.take = a1.table.target
 	a1.place_bet("S17", 1)
 	a1.spin(17)
-	check(a1.paid_off() and a1.paid_off_night == 3 and a1.nights_total() == 4, "Act I pays off after night 4")
-	check(a1.phase == RunState.Phase.SHOP and a1.night == 4 and a1.just_paid_off, "...and plays on to night 5")
+	check(a1.goal_reached() and a1.goal_night == 6 and a1.just_reached, "Act I is won when the run's Take reaches 1M")
+	check(a1.phase == RunState.Phase.SHOP and a1.night == 6 and a1.table_idx == 2, "...and plays on")
 	a1.leave_shop()
-	check(a1.table.target > 0 and a1.phase == RunState.Phase.TABLE, "the next table after the marker")
-	var t5: int = Content.targets_for(4)[0]
-	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and t5 > Content.targets_for(3)[2], "the Take keeps climbing past the marker")
+	check(a1.table.target > 0 and a1.phase == RunState.Phase.TABLE, "the next table after the goal")
+	var t5: float = Content.targets_for(4)[0]
+	check(Content.targets_for(9)[0] > Content.targets_for(8)[0] * 2 and t5 > Content.targets_for(3)[2], "the Take keeps climbing past the goal")
 	var ended := []
 	a1.run_ended.connect(func(wn): ended.append(wn))
 	a1.table.spins_left = 1
 	a1.spin(17)
-	check(ended == [false] and a1.paid_off() and a1.nights_past_marker() == 0, "losing after the marker ends the run (still a paid-off run)")
+	check(ended == [false] and a1.goal_reached() and a1.nights_past_goal() == 0, "losing after the goal ends the run (still a won run)")
 	var a1d: Dictionary = a1.to_dict()
 	var a1b = RunState.new()
-	check(a1b.from_dict(a1d) and a1b.paid_off_night == 3, "the pay-off night survives a save")
+	check(a1b.from_dict(a1d) and a1b.goal_night == 6, "the goal night survives a save")
+	var old_save: Dictionary = a1.to_dict()
+	old_save.erase("goal_night")
+	old_save["paid_off_night"] = 3
+	var a1c = RunState.new()
+	check(a1c.from_dict(old_save) and a1c.goal_night == 3 and a1c.goal_reached(), "an old save's paid-off marker reads as a reached goal")
 	# New Enforcer twists.
 	var r = new_run()
 	r.felt.boss_rule = "no_inside"
@@ -490,8 +498,8 @@ func test_act2() -> void:
 	# Profile: Act II opens after an Act I win.
 	var p = Profile.new()
 	check(not p.act2_unlocked(), "Act II locked at first")
-	p.record_run(4, 50.0, true, 1, Content.MARKER_ACT1)
-	check(p.act2_unlocked() and p.total_paid == Content.MARKER_ACT1, "winning Act I opens Act II")
+	p.record_run(4, 50.0, true, 1, int(Content.GOAL_ACT1))
+	check(p.act2_unlocked() and p.total_paid == int(Content.GOAL_ACT1), "winning Act I opens Act II")
 	p.record_run(8, 10.0, true, 2)
 	check(p.act2_runs == 1 and p.act2_wins == 1, "Act II runs counted")
 
@@ -528,17 +536,20 @@ func test_dealer_and_endless() -> void:
 	run.place_bet("S17", 1)
 	run.spin(17)
 	check(run.cash > cash0, "cleared")
-	run.vouchers.append("house_credit")
 	run._restock()
+	var before := {}
+	for it in run.shop.stock:
+		before[it] = run.price_of(it)
+	run.vouchers.append("house_credit")
 	for it in run.shop.stock:
 		if it.currency == "cash":
-			check(run.price_of(it) == maxi(1, it.price - 1), "House Credit takes $1 off")
+			check(run.price_of(it) == maxi(1, before[it] - 1), "House Credit takes $1 off")
 	# Endless
 	var e = RunState.new()
 	e.start_run(3, "european", Profile.default_unlocks(), 3)
 	check(e.endless() and e.nights_total() > 1000, "endless never ends on a win")
-	var t8: int = Content.targets_for(8)[0]
-	var t9: int = Content.targets_for(9)[0]
+	var t8: float = Content.targets_for(8)[0]
+	var t9: float = Content.targets_for(9)[0]
 	check(t8 > Content.targets_for(7)[2] and t9 > t8, "endless targets keep climbing")
 	check(Content.ENFORCERS.has(e.enforcer_order[8 % e.enforcer_order.size()]), "Enforcers cycle")
 
@@ -570,25 +581,24 @@ func test_run_save() -> void:
 
 func test_run_marker() -> void:
 	var run = new_run()
-	check(run.marker_total() == Content.MARKER_ACT1 and run.marker_paid() == 0, "a fresh run owes the whole marker")
+	check(run.goal_total() == Content.GOAL_ACT1 and run.goal_progress() == 0.0, "a fresh run aims for 1,000,000 Take")
 	run.place_bet("S17", 1)
 	run.spin(17)
-	var p1: int = run.marker_paid()
-	check(p1 > 0 and p1 < run.marker_total() / 10, "the first table pays a small share")
+	var p1: float = run.goal_progress()
+	check(p1 > 0.0 and p1 < run.goal_total() / 1000.0, "the first table banks a little")
 	run.leave_shop()
-	run.table.take = run.table.target
 	run.place_bet("S17", 1)
 	run.spin(17)
-	check(run.marker_paid() > p1, "each table pays more")
+	check(run.goal_progress() > p1, "every table's Take counts towards the goal")
 	var w = new_run()
-	w.night = 3
-	w.table_idx = 2
-	w._start_table()
-	check(w.marker_paid() < w.marker_total() and w.marker_paid() > w.marker_total() / 2, "the last table is a big share")
+	w.total_take = w.goal_total() * 2.0
 	w.table.take = w.table.target
 	w.place_bet("S17", 1)
 	w.spin(17)
-	check(w.paid_off() and w.marker_paid() == w.marker_total() and w.marker_left() == 0, "a win pays the marker in full")
+	check(w.goal_reached() and w.goal_left() == 0.0, "past the goal: won")
+	var g = RunState.new()
+	g.start_run(7, "european", Profile.default_unlocks(), 1, 4)
+	check(g.goal_total() == Content.GOAL_ACT1 * (1.0 + Content.GOAL_GRADE_STEP * 4), "grades raise the goal")
 
 
 func test_feats() -> void:
@@ -670,7 +680,7 @@ func test_staged_vendors() -> void:
 	run.night = 1
 	for i in range(10):
 		var v: Array = run._pick_vendors()
-		check(v.size() == 2 and v[1] == "pit_boss", "night 2: the Pit Boss joins")
+		check(v.size() == 2 and v[1] in ["pit_boss", "ballmaker"], "night 2: the Pit Boss or the Ballmaker joins")
 	run.beaten = ["sal"]
 	var seen := {}
 	for i in range(40):
@@ -729,7 +739,7 @@ func test_grades() -> void:
 	g8._start_table()
 	check(g8.table.spins_left == Content.SPINS - 1, "Fast Tables: a spin fewer at the High Roller")
 	check(g8.table.target > g0.table.target, "Heavy Payments and Vance's Own raise the payment")
-	check(g8.marker_total() == int(round(Content.MARKER_ACT1 * (1.0 + Content.MARKER_GRADE_STEP * 8))), "a bigger marker")
+	check(g8.goal_total() == Content.GOAL_ACT1 * (1.0 + Content.GOAL_GRADE_STEP * 8), "a bigger goal")
 	var item := {"type": "chip", "id": "perm", "price": 4, "currency": "cash", "vendor": "cashier"}
 	check(g8.price_of(item) == 5 and g0.price_of(item) == 4, "Tight Cage: +$1")
 	var p = Profile.new()
@@ -1488,14 +1498,13 @@ func test_speed() -> void:
 	var o2 = Profile.new()
 	o2.from_dict(o.to_dict())
 	check(o2.settings.orientation == 1, "orientation survives a save")
-	# The spin titles climb: NOT BAD first, each step at least as loud as the last.
+	# The win titles climb from NOT BAD! (no more HAHA!), each one at least as loud as the last.
 	var Moments := preload("res://scenes/ui/moments.gd")
-	check(Moments.spin_title(0.05).is_empty() and Moments.spin_title(0.08).text == "NOT BAD", "small spins: nothing, then NOT BAD")
-	for i in range(1, Moments.TITLES.size()):
-		var a: Array = Moments.TITLES[i - 1]
-		var b: Array = Moments.TITLES[i]
-		check(b[0] > a[0] and b[2] >= a[2] and b[4] >= a[4] and b[5] >= a[5] and b[6] >= a[6], "%s outdoes %s" % [b[1], a[1]])
-	check(Moments.spin_title(1.0).text == "JACKPOT!" and Moments.spin_title(0.99).text == "MASSIVE!" and Moments.spin_title(9.0).text == "LEGENDARY!!!", "title boundaries")
+	check(Moments.TITLES[0][1] == "NOT BAD!" and Moments.TITLES[1][1] == "NICE ONE!", "the titles start at NOT BAD!")
+	for i in range(Moments.TITLES.size()):
+		check(not str(Moments.TITLES[i][1]).contains("HAHA"), "no HAHA title")
+		if i > 0:
+			check(Moments.TITLES[i][2] > Moments.TITLES[i - 1][2] and Moments.TITLES[i][5] >= Moments.TITLES[i - 1][5], "%s outdoes %s" % [Moments.TITLES[i][1], Moments.TITLES[i - 1][1]])
 
 
 func test_goal_groups() -> void:
@@ -1712,7 +1721,7 @@ func test_run_arc() -> void:
 	near(Resolver.resolve_spin(ts, 20).take, 2.0, "Skyline: +1 per chip in its column, every spin")
 	var hr = felt("european", [["perm", "S5", 4], ["perm", "S6", 3]])
 	hr.house_rules = ["high_rise"]
-	near(Resolver.resolve_spin(hr, 5).take, 4 * 35.0 * 2.0, "High Rise: level 4 scores x2")
+	near(Resolver.resolve_spin(hr, 5).take, 4 * 35.0 * Content.LEVEL_COMPOUND * 2.0, "High Rise: level 4 scores x2 (on top of its compounding level)")
 	near(Resolver.resolve_spin(hr, 6).take, 3 * 35.0, "...level 3 doesn't")
 	# Late: extra balls, Encore, Wind-Up, Second Wind.
 	var en = felt("european", [["perm", "S5", 1]])
@@ -1757,7 +1766,7 @@ func test_fast_odds() -> void:
 			res[p] = Resolver.resolve_spin(f, p)
 		for a in f.board.pockets:
 			for b in f.board.pockets:
-				var t := int(floor(Resolver.combine_twin(f, res[a], res[b]).take))
+				var t: float = floor(Resolver.combine_twin(f, res[a], res[b]).take)
 				exact[t] = exact.get(t, 0.0) + f.pocket_chance(a) * f.pocket_chance(b)
 		var fast: Dictionary = Odds._spin_distribution(f)
 		var same := exact.size() == fast.size()
@@ -1985,12 +1994,12 @@ func test_rent_control_target() -> void:
 
 func test_full_run_victory() -> void:
 	var run = new_run("mini", 3)
-	run.felt.add_chip("perm", "S7", 400)   # a monster chip on the hot number keeps up with any payment
-	run.felt.add_chip("perm", "SP7_10", 800)   # ...and a spare for when an Enforcer freezes one
+	run.felt.add_chip("perm", "S7", 400000)   # a monster chip on the hot number keeps up with any payment
+	run.felt.add_chip("perm", "SP7_10", 800000)   # ...and a spare for when an Enforcer freezes one
 	var ended := []
 	run.run_ended.connect(func(w): ended.append(w))
 	var guard := 0
-	while not run.paid_off() and run.phase != RunState.Phase.GAME_OVER and guard < 500:
+	while not run.goal_reached() and run.phase != RunState.Phase.GAME_OVER and guard < 1500:
 		guard += 1
 		if run.phase == RunState.Phase.SHOP:
 			run.leave_shop()
@@ -2004,8 +2013,8 @@ func test_full_run_victory() -> void:
 		if run.felt.boss_rule == "frozen" and run.felt.bet_chips().is_empty():
 			run.place_bet("S7", mini(run.table.stack, 20))
 		run.spin(7)
-	check(run.paid_off(), "a hot number on every spin pays off the run (phase %d, night %d table %d, %s, %s)" % [run.phase, run.night, run.table_idx, run.felt.boss_rule, run.message])
-	check(run.nights_cleared == Content.NIGHTS and ended.is_empty(), "4 nights, then the run plays on")
+	check(run.goal_reached(), "a hot number on every spin reaches the goal (phase %d, night %d table %d, %s, %s)" % [run.phase, run.night, run.table_idx, run.felt.boss_rule, run.message])
+	check(run.total_take >= run.goal_total() and ended.is_empty(), "the run is won at the goal, then plays on")
 
 
 func test_seeded_reproducible() -> void:
@@ -2507,8 +2516,7 @@ func test_ballmaker() -> void:
 	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["cashier", "ballmaker"], "reserved": -1}
 	run._restock()
 	var bm: Array = run.shop.stock.filter(func(it): return it.vendor == "ballmaker")
-	check(bm.size() == Content.BALLMAKER_BALLS + Content.BALLMAKER_ENGRAVINGS, "the Ballmaker sells 1 ball and 2 engravings")
-	check(bm[0].type == "ball" and bm[1].type == "engraving", "...a ball first")
+	check(bm.size() == Content.BALLMAKER_BALLS and bm.all(func(it): return it.type == "ball"), "the Ballmaker sells only balls (%d)" % bm.size())
 	check(run.leave_shop() or true, "")
 	run.phase = RunState.Phase.SHOP
 	run.cash = 99
@@ -2517,14 +2525,49 @@ func test_ballmaker() -> void:
 	check(not run.pending_ball().is_empty() and run.pending_ball_slots().size() == Content.BAG_SIZE + 1, "it waits for a slot: replace one of six, or join")
 	check(run.buy_block(run.shop.stock.find(bm[1])) != "" and not run.leave_shop(), "nothing else until it's in the bag")
 	check(run.apply_ball(Content.BAG_SIZE) and run.balls.size() == Content.BAG_SIZE + 1 and run.balls[-1].kind == bm[0].id, "it joins the bag")
-	var j: int = run.shop.stock.find(bm[1])
-	check(run.buy(j) and run.pending_ball_slots().size() == run.balls.size(), "an engraving goes on any ball")
-	check(run.apply_ball(2) and run.balls[2].eng == bm[1].id, "the ball is engraved")
+	# Enchanted balls: some arrive enchanted, more (and rarer) later; they cost more and keep it.
+	var seen := {"common": 0, "rare": 0, "legendary": 0}
+	var ench_early := 0
+	var ench_late := 0
+	for k in range(300):
+		var r = new_run()
+		r.phase = RunState.Phase.SHOP
+		r.night = 0 if k < 150 else 7
+		r.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["ballmaker"], "reserved": -1}
+		r.run_seed = 1000 + k
+		r._restock()
+		for it in r.shop.stock:
+			if it.get("eng", "") != "":
+				if k < 150:
+					ench_early += 1
+				else:
+					ench_late += 1
+					seen[Content.ENCHANTS[it.eng].rarity] += 1
+				check(it.price == Content.BALLS[it.id].price + Content.ENCHANT_PRICE[Content.ENCHANTS[it.eng].rarity], "an enchanted ball costs more")
+	check(ench_early > 0 and ench_late > ench_early, "balls arrive enchanted now and then, more often later (%d early, %d late)" % [ench_early, ench_late])
+	check(seen.legendary > 0 and seen.rare > 0, "late nights bring rare and legendary enchants (%s)" % [seen])
+	var eb := {"type": "ball", "id": "gold", "eng": "infinity", "price": 9, "vendor": "ballmaker", "currency": "cash", "sold": false, "icon": "ball:gold:infinity"}
+	run.shop.stock.append(eb)
+	check(run.buy(run.shop.stock.size() - 1) and run.apply_ball(0) and run.balls[0].kind == "gold" and run.balls[0].eng == "infinity", "an enchanted ball keeps its enchant in the bag")
 	# Vendors: the Ballmaker takes the window after the Floor table.
 	var v = new_run()
 	v.night = 1
 	v.table_idx = 1
-	check("ballmaker" in v._pick_vendors(), "the Ballmaker works the Cage after the Floor")
+	var turns := []
+	for k in range(12):
+		turns.append(v._pick_vendors())
+	check(turns.all(func(x): return x.size() == 2 and x[0] == "cashier"), "every Cage: the Cashier plus one merchant")
+	check(turns.any(func(x): return x[1] == "ballmaker"), "the Ballmaker takes a turn in the rotation")
+	var no_repeat := true
+	for k in range(1, turns.size()):
+		no_repeat = no_repeat and turns[k][1] != turns[k - 1][1]
+	check(no_repeat, "no merchant works two Cages in a row")
+	var first: Dictionary = {}
+	var w = new_run()
+	w.new_player = false
+	for k in range(3):
+		first[w._pick_vendors()[1]] = true
+	check(first.size() == 3, "everyone gets a turn before anyone comes back")
 	check(not Profile.catalogue().any(func(e): return Content.BALLS.has(e.id)), "balls are never locked")
 
 
@@ -2806,7 +2849,14 @@ func test_chip_descriptions() -> void:
 	d.amplifier = T.call([["amplifier", "DOZ1", 1], ["even_stevens", "RED", 1]], 1) == 2.0 + 1.0 + 2.0 and T.call([["even_stevens", "RED", 1]], 1) == 2.0
 	d.compound = is_equal_approx(T.call([["compound", "S17", 1], ["perm", "S5", 1]], 5), 35.0 * 1.1) and is_equal_approx(T.call([["compound", "S17", 3], ["perm", "S5", 1]], 5), 35.0 * 1.3)
 	d.landslide = G.call([["landslide", "S17", 2]], 17, "landslide") == 2 and G.call([["landslide", "S17", 64]], 17, "landslide") == 0 and G.call([["landslide", "S17", 2]], 5, "landslide") == 0
-	d.jackpot_bell = G.call([["jackpot_bell", "S17", 1]], 5, "jackpot_bell") == 1 and is_equal_approx(T.call([["jackpot_bell", "S17", 4]], 17), 140.0 * 2.0) and G.call([["jackpot_bell", "S17", 4]], 17, "jackpot_bell") == -3
+	d.jackpot_bell = G.call([["jackpot_bell", "S17", 1]], 5, "jackpot_bell") == 1 and is_equal_approx(T.call([["jackpot_bell", "S17", 4]], 17), 140.0 * Content.LEVEL_COMPOUND * 2.0) and G.call([["jackpot_bell", "S17", 4]], 17, "jackpot_bell") == -3
+	# The crowd chips: a Tower lifts its pile, a Block Captain and a Packed House count the chips
+	# touching the number, a Landlord levels them.
+	d.tower = is_equal_approx(T.call([["tower", "S17", 1], ["perm", "S17", 1]], 17), (35.0 + 35.0) * (1.0 + Content.TOWER_STEP * 2))
+	var around := [["perm", "S14", 1], ["perm", "S20", 1], ["perm", "S16", 1], ["perm", "S18", 1]]
+	d.block_captain = is_equal_approx(T.call([["block_captain", "S17", 1]] + around, 17), 35.0 * pow(Content.NEIGHBOUR_STEP, 4) + Content.CAPTAIN_BONUS * 4)
+	d.landlord = G.call([["landlord", "S17", 1], ["perm", "S20", 1]], 17, "perm") == 1
+	d.packed_house = is_equal_approx(T.call([["packed_house", "S2", 1], ["perm", "S17", 1], ["perm", "S20", 1]], 17), 35.0 * pow(Content.PACKED_STEP, 2))
 	var wc = felt(E, [["war_chest", "S17", 2], ["perm", "S5", 1]])
 	wc.purse = 30
 	d.war_chest = is_equal_approx(Resolver.resolve_spin(wc, 5).take, 35.0 * 3.0) and T.call([["war_chest", "S17", 1], ["perm", "S5", 1]], 5) == 35.0
@@ -2987,7 +3037,7 @@ func test_free_pool() -> void:
 	var p = Profile.new()
 	for id in ["far_side", "fibonacci", "momentum", "triplets", "sweet_spot", "bomb"]:
 		check(p.is_unlocked(id), "%s is open from the first run" % id)
-	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp"]), "the Pawn Shop sells wheels, extras and styles")
+	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp", "decor"]), "the Pawn Shop sells wheels, extras and styles")
 	# Every chip, upgrade, rule and ball can turn up in a fresh profile's runs.
 	var seen := {}
 	for sd in range(60):
@@ -3210,8 +3260,8 @@ func test_level_depth() -> void:
 	var three: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 3]]), 5).take
 	var ten: float = Resolver.resolve_spin(felt("european", [["perm", "S5", 10]]), 5).take
 	near(one, 35.0, "a level 1 chip pays plain odds")
-	near(three, 105.0, "levels are linear: level 3 pays 3x")
-	near(ten, 350.0, "...and level 10 pays 10x")
+	near(three, 105.0, "up to level 3, levels are linear: level 3 pays 3x")
+	near(ten, 350.0 * pow(Content.LEVEL_COMPOUND, 7), "...past it they compound: level 10 pays 10x, then x1.1 per level past 3")
 
 func test_scaling_economy() -> void:
 	var r = new_run()
@@ -3308,3 +3358,227 @@ func test_lessons() -> void:
 		check(FV.CALL_BETS.has(k) and FV.CALL_BETS[k].contains("%d"), "call bet %s explained" % k)
 	var b = Board.new("european")
 	check(b.bet("VOI").numbers.size() == 17 and b.bet("TIE").numbers.size() == 12 and b.bet("ORP").numbers.size() == 8, "call bets cover 17 / 12 / 8 numbers")
+
+
+func test_big_numbers() -> void:
+	var N := preload("res://core/num.gd")
+	check(N.num(950) == "950" and N.num(12400) == "12,400" and N.num(45300) == "45,300", "small Takes show in full")
+	check(N.num(453000) == "453.0K" and N.num(1250000) == "1.25M" and N.num(2.1e9) == "2.10B", "K, M, B")
+	check(N.num(3.2e15) == "3.20Q" and N.num(4.0e18) == "4.00Qi" and N.num(5.5e33) == "5.50Dc", "quadrillions to decillions")
+	check(N.num(1.234e45) == "1.23e45" and N.num(1e60) == "1.00e60", "past decillions: mantissa and exponent")
+	check(N.num(-2.5e6) == "-2.50M" and N.num(INF) == "INF" and N.num(NAN) == "0", "signs, infinity and NaN never crash")
+	check(N.money_f(1e20) == N.num(1e20), "whole numbers past the int range don't overflow")
+	check(Content.big_round(1e25) > 0.0 and Content.big_ceil(3.4e40) > 0.0 and Content.big_round(12.4) == 12.0, "big targets stay positive")
+	var r = RunState.new()
+	r.start_run(3, "european", Profile.default_unlocks(), 7)
+	r.night = 60
+	check(r.current_target() > 9.3e18, "a target past the int64 limit stays positive (%s)" % N.num(r.current_target()))
+
+
+func test_itemised_count() -> void:
+	var f = felt("european", [["perm", "S17", 2], ["bet", "S17", 2], ["bet", "BLACK", 3], ["bet", "DOZ2", 1]])
+	f.house_rules.append_array(["black_tie", "satin_gloves", "high_society"])
+	f.square_upgrades[17] = "double_felt"
+	f.bet_upgrades["BLACK"] = "lucky_colour"
+	f.bet_upgrades["DOZ2"] = "hot"
+	var r := Resolver.resolve_spin(f, 17)
+	var wins: Array = r.events.filter(func(e): return e.kind == "win")
+	var stepped: Array = wins.filter(func(e): return not e.get("steps", []).is_empty())
+	check(stepped.size() >= 3, "every bet with modifiers lists them (%d of %d)" % [stepped.size(), wins.size()])
+	var adds_up := true
+	for e in stepped:
+		var sum: float = e.base
+		for st in e.steps:
+			sum += st.d
+		adds_up = adds_up and absf(sum - e.amount) < 1e-6
+	check(adds_up, "a bet's line plus its modifier lines add up to what it paid")
+	var labels := []
+	for e in stepped:
+		for st in e.steps:
+			labels.append(st.label)
+	for want in ["Black Tie", "Double Felt", "Satin Gloves", "Lucky Colour", "Hot Box", "High Society"]:
+		check(want in labels, "%s gets its own line" % want)
+	near(Resolver.replay(r), r.take, "the itemised count still adds up to the Take", 1e-6)
+	# An Amplifier's doubling shows under each box bonus it doubles.
+	var g = felt("european", [["box_office", "DOZ2", 1], ["perm", "S14", 1], ["amplifier", "DOZ1", 1]])
+	var any_amp := false
+	for p in range(1, 37):
+		var rr := Resolver.resolve_spin(g, p)
+		for e in rr.events:
+			if e.kind == "bonus" and e.get("steps", []).any(func(st): return st.label == "Amplifier"):
+				any_amp = true
+	check(any_amp, "the Amplifier's x2 gets its own line")
+
+
+func test_win_titles() -> void:
+	var M := preload("res://scenes/ui/moments.gd")
+	check(M.TITLES.size() == 14, "14 win titles")
+	var want := [[20.0, "haha"], [49.0, "haha"], [50.0, "not_bad"], [124.0, "not_bad"], [125.0, "on_fire"], [499.0, "on_fire"],
+		[500.0, "jackpot"], [5000.0, "big_shot"], [1.2e6, "monster"], [3.0e15, "mythic"], [2.0e18, "cosmic"], [9.9e32, "godlike"], [1.0e33, "legendary"], [1e60, "legendary"]]
+	for w in want:
+		check(M.title_id(M.win_tier(w[0])) == w[1], "a spin of %s is %s" % [preload("res://core/num.gd").num(w[0]), w[1]])
+	var rising := true
+	for i in range(1, M.TITLES.size()):
+		rising = rising and M.TITLES[i][2] > M.TITLES[i - 1][2] and M.TITLES[i][5] >= M.TITLES[i - 1][5]
+	check(rising, "each title needs more Take and plays at least as big as the one below")
+	var p = Profile.new()
+	check(p.note_title("whale", 2.0e8, "2026-11-30") and not p.note_title("whale", 1.0e8), "a title is new only the first time")
+	p.note_title("whale", 5.0e8)
+	check(float(p.titles.whale.take) == 5.0e8, "a title keeps your best spin")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(p.to_dict())) if p.has_method("to_dict") else {}
+	if not d.is_empty():
+		var q = Profile.new()
+		q.from_dict(d) if q.has_method("from_dict") else null
+		check(q.titles.has("whale"), "titles are saved")
+
+
+func test_enchants() -> void:
+	check(Content.ENCHANTS.size() >= 24, "at least 24 enchants (%d)" % Content.ENCHANTS.size())
+	for k in Content.ENCHANTS:
+		check(Content.ENCHANTS[k].rarity in ["common", "rare", "legendary"] and Content.ENCHANTS[k].desc.length() <= 60, "enchant %s has a rarity and a short text" % k)
+	# Straight Shooter: straight-up bets pay double.
+	var ss = ball_run("ivory", "straight_shooter")
+	ss.place_bet("S5", 1)
+	check(ss.spin(5).take == 70.0, "Straight Shooter: a straight bet pays double")
+	# Echo: x1.5.
+	var ec = ball_run("ivory", "echo")
+	ec.place_bet("RED", 4)
+	check(ec.spin(1).take == 6.0, "Echo: x1.5")
+	# Jackpot Charm: x3, x10 on a straight hit.
+	var jc = ball_run("ivory", "jackpot_charm")
+	jc.place_bet("RED", 2)
+	check(jc.spin(1).take == 6.0, "Jackpot Charm: x3")
+	var jc2 = ball_run("ivory", "jackpot_charm")
+	jc2.place_bet("S5", 1)
+	check(jc2.spin(5).take == 350.0, "Jackpot Charm: x10 when your straight bet hits")
+	# Compound and Infinity grow with every win this ball scores.
+	var cp = ball_run("ivory", "compound")
+	cp.balls[0].wins = 5
+	cp._ready_ball()
+	cp.place_bet("RED", 2)
+	check(is_equal_approx(cp.spin(1).take, 3.0), "Compound: x1.5 after five wins")
+	var inf = ball_run("ivory", "infinity")
+	inf.balls[0].wins = 10
+	inf._ready_ball()
+	inf.place_bet("RED", 2)
+	near(inf.spin(1).take, 2.0 * pow(Content.INFINITY_STEP, 10), "Infinity: x1.15 per win, compounding", 1e-6)
+	var grow = ball_run("ivory", "infinity")
+	grow.place_bet("RED", 2)
+	grow.spin(1)
+	check(int(grow.balls[0].get("wins", 0)) == 1, "a scoring throw adds a win to its ball")
+	# Golden Touch: +3 per chip of yours on the landing number.
+	var gt = ball_run("ivory", "golden_touch")
+	gt.felt.add_chip("perm", "S9", 1)
+	gt.felt.add_chip("perm", "S9", 1)
+	gt.place_bet("RED", 2)
+	var gres: Dictionary = gt.spin(9)
+	check(gres.events.any(func(e): return e.label == "golden touch" and e.amount == 2.0 * Content.GOLDEN_TOUCH), "Golden Touch: +3 per chip on the number")
+	# Gilded Ball: the chip it lands on gains a level.
+	var gb = ball_run("ivory", "gilded_ball")
+	var gc = gb.felt.add_chip("perm", "S9", 1)
+	gb.place_bet("S9", 1)
+	gb.spin(9)
+	check(gb.felt.find(gc.id).value == 2, "Gilded Ball: the chip it lands on gains a level")
+	# Midas: +$2 per bet won.
+	var md = ball_run("ivory", "midas")
+	md.place_bet("RED", 1)
+	md.place_bet("ODD", 1)
+	var cash0: int = md.cash
+	md.spin(1)
+	check(md.cash - cash0 >= 2 * Content.MIDAS_CASH, "Midas: +$2 for each bet won")
+	# Royal: every multiplier counts x1.5 more.
+	var ry = ball_run("gold", "royal")
+	ry.place_bet("RED", 2)
+	near(ry.spin(1).take, 2.0 * 1.5 * 1.5, "Royal: the Gold Ball's x1.5 counts x1.5 more", 1e-6)
+	# Hex: slips past the Enforcer.
+	var hx = ball_run("ivory", "hex")
+	hx.felt.boss_rule = "skim"
+	hx.table.enforcer = "montague"
+	hx.place_bet("RED", 10)
+	check(hx.spin(1).take == 10.0 and hx.felt.boss_rule == "skim", "Hex: the Enforcer's twist doesn't touch its throw")
+	# Old saves: an engraving reads as the same enchant.
+	check(Content.ENGRAVINGS == Content.ENCHANTS and Balls.engraving_name("kiss") == "Kissed for Luck", "old engravings load as enchants")
+
+
+func test_rule_levels() -> void:
+	# A levelled rule counts again per level: payout bonuses add, multipliers multiply.
+	var f = felt("european", [["bet", "RED", 4]])
+	f.house_rules = ["satin_gloves"]
+	near(Resolver.resolve_spin(f, 1).take, 6.0, "Satin Gloves Lv 1: red pays 1.5:1")
+	f.rule_levels["satin_gloves"] = 3
+	near(Resolver.resolve_spin(f, 1).take, 4.0 * 2.5, "Satin Gloves Lv 3: red pays 2.5:1")
+	var g = felt("european", [["bet", "S17", 1]])
+	g.house_rules = ["purist"]
+	g.rule_levels["purist"] = 3
+	near(Resolver.resolve_spin(g, 17).take, 35.0 * 8.0, "Purist Lv 3: x2, x2, x2")
+	var h = felt("european", [["perm", "S20", 1]])
+	h.house_rules = ["black_tie"]
+	h.rule_levels["black_tie"] = 2
+	near(Resolver.resolve_spin(h, 20).take, 35.0 * 2.25, "Black Tie Lv 2: x1.5 twice")
+	# The Cage: once the slots are full, the Pit Boss offers only level-ups of rules you own.
+	var run = new_run()
+	run.phase = RunState.Phase.SHOP
+	run.unlocked = Content.HOUSE_RULES.keys()
+	var owned: Array = Content.LEVELLING_RULES.slice(0, run.relic_slots())
+	run.felt.house_rules = owned.duplicate()
+	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["pit_boss"], "reserved": -1}
+	run._restock()
+	check(not run.shop.stock.is_empty() and run.shop.stock.all(func(it): return it.id in owned and it.get("level_up", false)), "full slots: only level-ups of your own rules")
+	var lv_id: String = run.shop.stock[0].id
+	run.stack_size = 99
+	check(run.buy(0) and run.felt.rule_levels.get(lv_id, 1) == 2 and run.felt.house_rules.size() == owned.size(), "buying it levels it up, no new slot")
+	# Nothing you can't buy is shown.
+	run.shop.stock.append({"type": "rule", "id": "la_partage", "price": 3, "vendor": "pit_boss", "currency": "stack", "sold": false})
+	check(run.item_hidden(run.shop.stock.size() - 1), "a new rule with no slot for it stays off the counter")
+	var save: Dictionary = run.felt.to_dict()
+	check(FeltState.from_dict(save).rule_levels.get(lv_id, 1) == 2, "rule levels are saved")
+
+
+func test_night_plan() -> void:
+	var run = new_run()
+	var plan: Array = run.night_plan()
+	check(plan.size() == 3 and not plan[0].boss and not plan[1].boss and plan[2].boss and plan[2].enforcer != "", "three tables a night, the boss last")
+	check(plan[0].target < plan[1].target and plan[1].target < plan[2].target, "each table asks more")
+	check(plan[0].state == "now" and plan[1].state == "later" and plan[2].state == "later", "at the first table")
+	check(plan[0].target == run.table.target, "the table being played shows its own payment")
+	run.table.take = run.table.target
+	run.place_bet("S17", 1)
+	run.spin(17)
+	plan = run.night_plan()
+	check(plan[0].state == "cleared" and plan[1].state == "next", "in the Cage: the first paid, the second next")
+	var promised: float = plan[1].target
+	run.leave_shop()
+	check(run.table.target == promised, "the Cage's promise is what the table asks (%s vs %s)" % [promised, run.table.target])
+	check(run.night_plan()[1].state == "now", "then it's being played")
+
+
+func test_table_decor() -> void:
+	var Art := preload("res://scenes/ui/art.gd")
+	check(Content.DECOR.size() >= 10, "ten table decorations to buy")
+	for id in Content.DECOR:
+		var e: Dictionary = Content.DECOR[id]
+		check(e.name != "" and int(e.unlock) > 0 and Art.DECOR_ART.has(id), "%s has a name, a Marker price and its art" % id)
+		check(Art.DECOR_ART[id].size() == 12 and Art.DECOR_ART[id].all(func(r): return r.length() == 12), "%s is a 12x12 sprite" % id)
+	var p = Profile.new()
+	p.markers = 20
+	check(not p.equip_style("decor", "panda"), "you can't put out what you don't own")
+	check(p.buy_unlock("panda") and p.markers == 20 - Content.DECOR.panda.unlock, "buying the panda spends its Markers")
+	p.markers = 99
+	for id in ["fern", "duck", "trophy"]:
+		p.buy_unlock(id)
+	p.equip_style("decor", "panda")
+	check(p.decor() == ["panda"], "a decoration goes on the table")
+	p.equip_style("decor", "panda")
+	check(p.decor().is_empty(), "click it again and it comes off")
+	for id in ["panda", "fern", "duck", "trophy"]:
+		p.equip_style("decor", id)
+	check(p.decor() == ["fern", "duck", "trophy"], "three at most: the oldest goes back in the box")
+	p.equip_style("decor", "")
+	check(p.decor().is_empty(), "NONE clears the table")
+	p.equip_style("decor", "duck")
+	var q = Profile.new()
+	q.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(q.decor() == ["duck"], "the table decor is saved")
+	var old = Profile.new()
+	old.from_dict({"settings": {"decor": "panda", "particles": -1}})
+	check(old.decor().is_empty() and int(old.settings.particles) == -1, "an old decor string loads empty; AUTO particles survive a reload")

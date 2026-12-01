@@ -1,6 +1,6 @@
 extends RefCounted
 ## Persistent meta-progression between runs: Markers, unlocks, story beats, stats, options.
-## (The debt itself belongs to each run: see RunState.marker_total.)
+## (Each run's Take goal belongs to the run: see RunState.goal_total.)
 ## Plain data + JSON so tests can round-trip it to any path.
 
 const Content := preload("res://core/content.gd")
@@ -15,9 +15,10 @@ var runs: int = 0
 var wins: int = 0
 var best_night: int = 0
 var total_paid: int = 0      ## lifetime dollars paid on markers (a stat)
-var best_take: int = 0       ## best single-run Take (a stat)
-var best_spin: int = 0       ## best single spin ever (personal-best celebrations)
+var best_take: float = 0.0       ## best single-run Take (a stat)
+var best_spin: float = 0.0       ## best single spin ever (personal-best celebrations)
 var feats: Array = []        ## Feats earned (core/feats.gd)
+var titles: Dictionary = {}  ## win titles reached (scenes/ui/moments.gd TITLES): id -> {take, date}
 var seen_items: Array = []   ## Almanac: content ids that have appeared in the Cage
 var used_items: Array = []   ## Almanac: content ids you have bought
 var challenge_level: Dictionary = {}   ## challenge id -> levels beaten (0-3); level N+1 opens after N
@@ -33,7 +34,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "tutorial": true, "orientation": 0}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -44,7 +45,7 @@ const SPEEDS := [
 ## Screen fit: shrink the play area (and pin it to the top) when a phone browser hides part of it.
 const FIT_MIN := 0.7
 const FIT_STEP := 0.05
-var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
+var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 var save_path: String = DEFAULT_PATH
 
 
@@ -75,7 +76,7 @@ static func content_ids() -> Array:
 static func catalogue() -> Array:
 	var out := []
 	var cats := {"wheel": Wheels.WHEELS, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS,
-		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS}
+		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS, "decor": Content.DECOR}
 	for cat in cats:
 		var table: Dictionary = cats[cat]
 		for id in table:
@@ -91,7 +92,7 @@ static func catalogue() -> Array:
 static func tree() -> Array:
 	var by := {}
 	for e in catalogue():
-		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp"]:
+		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp", "decor"]:
 			continue   # styles aren't a chain: any can be bought (STYLES tab)
 		var cat: String = "wheel" if e.category == "wheel" else "extra"
 		by[cat] = by.get(cat, []) + [e.id]
@@ -146,8 +147,28 @@ func next_unlock() -> Dictionary:
 func equip_style(kind: String, id: String) -> bool:
 	if id != "" and (not is_unlocked(id) or not Content.style_table(kind).has(id)):
 		return false
+	if kind == "decor":   # decor toggles; several can be out at once ("" clears them all)
+		var on: Array = decor()
+		if id == "":
+			on = []
+		elif id in on:
+			on.erase(id)
+		else:
+			on.append(id)
+			while on.size() > Content.DECOR_MAX:
+				on.pop_front()   # the oldest goes back in the box
+		settings.decor = on
+		return true
 	settings[kind] = id
 	return true
+
+
+## The decorations out on the home table, oldest first.
+func decor() -> Array:
+	var d = settings.get("decor", [])
+	if not (d is Array):
+		return []
+	return d.filter(func(x): return Content.DECOR.has(str(x)))
 
 
 ## Daily results ("D..." ids) and Weekly results ("W...") each keep their own list and best.
@@ -209,12 +230,20 @@ func note_used(id: String) -> void:
 		used_items.append(id)
 
 
-## Act II opens once you have won an Act I run (paid a marker in full).
+## Act II opens once you have won an Act I run (reached its Take goal).
 func act2_unlocked() -> bool:
 	return wins > 0 or "free" in seen_beats
 
 
-## Called once when a run ends. `paid` is how much of that run's marker was paid off.
+## Called once when a run ends. `paid` is how much of that run's goal was reached (a stat).
+## A spin reached title `id` with this Take: keep the best. True the first time it's reached.
+func note_title(id: String, take: float, date: String = "") -> bool:
+	var fresh: bool = not titles.has(id)
+	if fresh or take > float(titles[id].get("take", 0.0)):
+		titles[id] = {"take": take, "date": date if date != "" else Time.get_date_string_from_system()}
+	return fresh
+
+
 func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1, paid: int = 0, grade: int = 0) -> Dictionary:
 	runs += 1
 	if won:
@@ -224,7 +253,7 @@ func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1
 		if won:
 			act2_wins += 1
 	total_paid += paid
-	best_take = maxi(best_take, int(total_take))
+	best_take = maxf(best_take, total_take)
 	var earned := nights_cleared * Content.MARKERS_PER_NIGHT + (Content.MARKERS_VICTORY if won else 0)
 	markers += earned
 	if won:
@@ -267,7 +296,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -296,16 +325,17 @@ func from_dict(d_in: Dictionary) -> void:
 	wins = int(d.get("wins", 0))
 	best_night = int(d.get("best_night", 0))
 	total_paid = int(d.get("total_paid", 0))
-	best_take = int(d.get("best_take", 0))
-	best_spin = int(d.get("best_spin", 0))
+	best_take = float(d.get("best_take", 0))
+	best_spin = float(d.get("best_spin", 0))
 	feats = d.get("feats", [])
+	titles = d.get("titles", {})
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])
 	history = d.get("history", [])
 	best_grade = int(d.get("best_grade", -1))
 	act2_runs = int(d.get("act2_runs", 0))
 	act2_wins = int(d.get("act2_wins", 0))
-	settings = DEFAULT_SETTINGS.duplicate()
+	settings = DEFAULT_SETTINGS.duplicate(true)
 	var saved: Dictionary = d.get("settings", {})
 	for k in saved:
 		if settings.has(k):
@@ -315,6 +345,10 @@ func from_dict(d_in: Dictionary) -> void:
 				settings[k] = str(saved[k])
 			elif k == "text_size" or k == "orientation":
 				settings[k] = clampi(int(saved[k]), 0, 2)
+			elif k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH
+				settings[k] = clampi(int(saved[k]), -1, 2)
+			elif k == "decor":   # several decorations out at once (an older string is dropped)
+				settings[k] = (saved[k] as Array).map(func(x): return str(x)) if saved[k] is Array else []
 			elif DEFAULT_SETTINGS[k] is int:
 				settings[k] = clampi(int(saved[k]), 0, SPEEDS.size() - 1)
 			else:

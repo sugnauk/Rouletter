@@ -21,7 +21,7 @@ static func _spin_distribution(felt) -> Dictionary:
 	if not felt.board.def.get("twin", false):
 		var sp: Dictionary = Preview.spins(felt)
 		for pocket in pockets:
-			var t := int(floor(sp[pocket].take))
+			var t: float = floor(sp[pocket].take)
 			dist[t] = dist.get(t, 0.0) + felt.pocket_chance(pocket)
 		return dist
 	# Twin Ball: resolve each pocket once and group pockets that resolve the same way, then combine
@@ -52,11 +52,11 @@ static func _spin_distribution(felt) -> Dictionary:
 			var take: float = maxf(0.0, ga.g + gb.g - maxi(0, ga.l + gb.l - refund))
 			var pair_q: float = ga.q * gb.q
 			if is_same(ga, gb) and take > 0.0:   # the same pocket twice is a TWIN: x3
-				var t3 := int(floor(take * Content.TWIN_MULT))
+				var t3: float = floor(take * Content.TWIN_MULT)
 				dist[t3] = dist.get(t3, 0.0) + ga.qq
 				pair_q -= ga.qq
 			if pair_q > 1e-12:
-				var t := int(floor(take))
+				var t: float = floor(take)
 				dist[t] = dist.get(t, 0.0) + pair_q
 	return dist
 
@@ -66,7 +66,7 @@ static func hit_chance(felt, need: float, spins: int) -> float:
 		return 1.0
 	if spins <= 0:
 		return 0.0
-	return Preview._cached("hc%d/%d#%s" % [int(ceil(need)), spins, Preview.signature(felt)], func(): return _hit_chance(felt, need, spins))
+	return Preview._cached("hc%s/%d#%s" % [str(ceil(need)), spins, Preview.signature(felt)], func(): return _hit_chance(felt, need, spins))
 
 
 ## Sums are counted in BINS steps between 0 and the target (exact for small targets), so the
@@ -76,13 +76,13 @@ const BINS := 256
 
 
 static func _hit_chance(felt, need: float, spins: int) -> float:
-	var target := int(ceil(need))
-	var scale: float = maxf(1.0, float(target) / BINS)
+	var target: float = ceil(need)
+	var scale: float = maxf(1.0, target / BINS)
 	var goal: int = int(ceil(target / scale))
 	var step := {}
 	var dist := spin_distribution(felt)
 	for d in dist:
-		var b: int = mini(int(floor(d / scale)), goal)
+		var b: int = int(minf(floor(d / scale), goal))
 		step[b] = step.get(b, 0.0) + dist[d]
 	# Cap sums at the goal: everything at or above it counts as a hit.
 	var cur := {0: 1.0}
