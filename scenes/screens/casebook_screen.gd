@@ -336,12 +336,12 @@ func _guide() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_read_row(b)
 		b.mouse_entered.connect(func(): _guide_page(g))
-	var rb := P.button(list, "REPLAY THE GUIDED FIRST RUN", func():
-		while "tutorial_done" in main.profile.seen_beats:
-			main.profile.seen_beats.erase("tutorial_done")
-		main.save_profile()
+	var rb := P.button(list, "PLAY THE GUIDED FIRST RUN AGAIN", func():
 		Sfx.play("click")
-		_show("GUIDED FIRST RUN", "Done: your next run on the European wheel will be guided again, step by step. You can skip it from any of Wei and Mei's lines."),
+		if main.has_saved_run():   # don't throw away a run in progress without asking
+			_show("GUIDED FIRST RUN", "Wei and Mei walk you through a fresh run on the European wheel, step by step. This ends the run you have in progress.", "Start the guided run", func(): main.replay_tutorial())
+		else:
+			main.replay_tutorial(),
 		Vector2(list_w - 12, 20), P.FONT_SMALL)
 	rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_read_row(rb)

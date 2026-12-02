@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.10
+- **Fix: replaying the tutorial.** Casebook > How to Play > PLAY THE GUIDED FIRST RUN AGAIN now starts the guided run straight away on the European wheel, with Wei and Mei. Before, it only cleared a flag, so it did nothing if you'd ever pressed SKIP TUTORIAL (which turns lessons off), started on another wheel, or continued a saved run. It switches lessons back on, and if a run is in progress it asks before replacing it.
+
 ## 0.3.9
 - **One clean reading font.** All reading text (the Casebook, How to Play, Options, item cards, Wei and Mei's bubbles, hints) now uses Silkscreen, the thin, clean face of the small labels: 8px at Small, 12px at Medium (the default) and 16px at Large. Big titles keep the chunky Press Start 2P.
 

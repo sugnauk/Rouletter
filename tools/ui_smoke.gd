@@ -1339,9 +1339,15 @@ func _menus_plan() -> Array:
 		[2.5, func(): main.open_options()],
 		[3.0, func(): shot("m4_options")],
 		[3.1, func(): main.show_screen("credits")],
-		[3.6, func():
-			shot("m5_credits")
-			get_tree().quit()],
+		[3.4, func():
+			main.profile.seen_beats.append("tutorial_done")
+			main.set_option("tutorial", false)   # as if the player had skipped it
+			main.replay_tutorial()],
+		[5.0, func():
+			print("SMOKE CHECK replay tutorial: ", "PASS" if main.tutorial_on() and main.current == "table" else "FAIL")
+			shot("m6_replayed")],
+		[3.35, func(): shot("m5_credits")],
+		[5.2, func(): get_tree().quit()],
 	]
 
 
