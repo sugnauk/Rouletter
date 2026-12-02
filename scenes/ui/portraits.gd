@@ -118,12 +118,13 @@ static func draw(ci: CanvasItem, who: String, r: Rect2) -> void:
 		return
 	if who in [Guides.WEI, Guides.MEI, Guides.BOTH]:   # the guides: their own sprites, head and shoulders
 		_backdrop(Color("#2a1418") if who == Guides.MEI else Color("#14141c"))
-		var gu: float = r.size.x / 28.0
+		var crop := Rect2(8, 1, 40, 40)
 		if who == Guides.BOTH:
-			Guides.draw(ci, Guides.WEI, Vector2(r.position.x + r.size.x * 0.3, r.position.y + 48.0 * gu * 0.8), gu * 0.8, "smile", 0.0, false, false)
-			Guides.draw(ci, Guides.MEI, Vector2(r.position.x + r.size.x * 0.72, r.position.y + 48.0 * gu * 0.8), gu * 0.8, "smile", 0.0, false, true)
+			var half := Rect2(r.position, Vector2(r.size.x / 2.0, r.size.y))
+			ci.draw_texture_rect_region(Guides.texture(Guides.WEI, "smile", false, false), half, Rect2(18, 1, 20, 40))
+			ci.draw_texture_rect_region(Guides.texture(Guides.MEI, "smile", false, false), Rect2(half.position + Vector2(half.size.x, 0), half.size), Rect2(18, 1, 20, 40))
 		else:
-			Guides.draw(ci, who, Vector2(r.get_center().x, r.position.y + 48.0 * gu), gu, "smile", Time.get_ticks_msec() / 1000.0, false, false)
+			ci.draw_texture_rect_region(Guides.texture(who, "smile", false, false), r, crop)
 		ci.draw_rect(r, P.GOLD.darkened(0.1), false, 1.0)
 		return
 	var d: Dictionary = CAST.get(who, _fallback(who))

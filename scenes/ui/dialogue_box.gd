@@ -197,7 +197,7 @@ func _paginate_bubble() -> void:
 	shown = 0.0
 	var lh: float = font.get_height(fs) + 3.0
 	var bh: float = b_wrapped.size() * lh + 30.0
-	var foot_x: float = P.W - 46.0 * guide_u if guide_right else 46.0 * guide_u
+	var foot_x: float = P.W - 56.0 * guide_u if guide_right else 56.0 * guide_u
 	var bx: float = (foot_x - 24.0 * guide_u - bw) if guide_right else (foot_x + 24.0 * guide_u)
 	bx = clampf(bx, 6.0, P.W - bw - 6.0)
 	var by: float = P.H - 30.0 * guide_u - bh
@@ -328,7 +328,7 @@ func _draw_bubble() -> void:
 		return
 	var ci := bubble
 	var e: float = 1.0 - pow(1.0 - clampf(say_t / 0.28, 0.0, 1.0), 3.0)
-	var foot := Vector2((P.W - 46.0 * guide_u + (1.0 - e) * 90.0) if guide_right else (46.0 * guide_u - (1.0 - e) * 90.0), P.H + 6.0)
+	var foot := Vector2((P.W - 56.0 * guide_u + (1.0 - e) * 90.0) if guide_right else (56.0 * guide_u - (1.0 - e) * 90.0), P.H + 6.0)
 	var full: String = text_lbl.text
 	var talking: bool = int(shown) < full.length()
 	var mood: String = str(lines[idx].get("mood", "talk"))
@@ -339,7 +339,7 @@ func _draw_bubble() -> void:
 	var front: String = Guides.MEI if who == Guides.MEI else Guides.WEI
 	var back: String = Guides.WEI if front == Guides.MEI else Guides.MEI
 	var back_mood: String = str(lines[idx].get("other", "smile"))
-	var bfoot: Vector2 = foot + Vector2((1.0 if guide_right else -1.0) * 28.0 * guide_u, -2.0 * guide_u)   # behind, towards the edge
+	var bfoot: Vector2 = foot + Vector2((1.0 if guide_right else -1.0) * 24.0 * guide_u, -2.0 * guide_u)   # behind, towards the edge
 	Guides.draw(ci, back, bfoot, guide_u * 0.92, mood if both else back_mood, say_t + 0.7, talking and both, not guide_right)
 	Guides.draw(ci, front, foot, guide_u, mood, say_t, talking, guide_right)
 	# The bubble pops in a little big, then settles.

@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.2
+- **Uncle Wei and Auntie Mei redrawn.** New, more detailed pixel sprites, shaded pixel by pixel with rounded forms, proper eyes, lips and hands, and a clean outline.
+  - Wei: a navy suit with red piping, a burgundy waistcoat, a tie, a red pocket square and a styled black quiff.
+  - Mei: long dark hair, a black shirt under a cream waistcoat, red lips, gold earrings and a bracelet.
+  - Both stand a little larger in the tutorial bubbles, and their Casebook portraits are cropped head and shoulders.
+- **Sharper wheel numbers.** Wheel numbers are drawn at full resolution in a smooth bold face, sized to fit their plates, instead of the small pixel font scaled up.
+
 ## 0.3.1
 - **New guides: Uncle Wei and Auntie Mei.** A married pair of high rollers replace Rosa everywhere: the tutorial, lessons, tips, quips, the Casebook and the Cage events. He always bets black, she always bets red, they never stop arguing about it, and between them one of them wins every spin. That's how they stay ahead.
   - They're big animated pixel sprites (breathing, blinking, talking, pointing, a raised palm for "not yet"). They talk in comic speech bubbles whose tails point at what they're explaining, sometimes both at once.
