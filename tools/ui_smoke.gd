@@ -25,6 +25,7 @@ var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: the guides' coach and the call-bet lesson
+var wheelfx := false    ## `-- wheelfx`: the table wheel at each art density (K 1..3), for comparing legibility
 var dragfx := false     ## `-- dragfx`: a real drag out of the free-pick box and out of a Cage window, mid-drag shots
 var menus := false      ## `-- menus`: the Casebook tabs, a How to Play page, Options and Credits
 var items := false      ## `-- items`: Mythic chips, upgrade swaps and levels, the rule swap, every icon
@@ -71,6 +72,9 @@ func _process(delta: float) -> void:
 		return
 	if dragfx:
 		_run_plan(_dragfx_plan())
+		return
+	if wheelfx:
+		_run_plan(_wheelfx_plan())
 		return
 	if features:
 		_run_plan(_features_plan())
@@ -2183,3 +2187,45 @@ func _dragfx_plan() -> Array:
 			print("SMOKE CHECK every upgrade drawn: PASS")
 			get_tree().quit()],
 	]
+
+
+func _wheelfx_plan() -> Array:
+	var WV = load("res://scenes/ui/wheel_view.gd")
+	var WA = load("res://scenes/ui/wheel_art.gd")
+	var wv = func(): return main.screens.table.wheel_view
+	var set_k = func(k: int):
+		WV.force_k = k
+		wv.call()._cache_key = ""
+		wv.call().queue_redraw()
+	var plan := [
+		[0.5, func():
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			_lessons_seen()
+			main.start_run("european")],
+		[2.0, func(): _close_dialogue()],
+		[2.05, func(): shot("w_first_frame")],   # the classic wheel shows at once...
+	]
+	var tt := 14.0
+	plan.append([tt - 0.1, func():
+		shot("w_auto")   # ...and the fine one has swapped in
+		print("SMOKE CHECK fine wheel swapped in: ", "PASS" if wv.call()._k >= 2 and wv.call()._baked else "FAIL k=%d" % wv.call()._k)])
+	for k in [1, 2, 3]:
+		plan.append([tt, set_k.bind(k)])
+		plan.append([tt + 8.0, func(): shot("w_k%d" % k)])
+		tt += 8.2
+	plan.append([tt, func():   # stopped at an angle
+		WV.force_k = -1
+		wv.call()._cache_key = ""
+		wv.call().wheel_rot = 0.37
+		wv.call().queue_redraw()])
+	plan.append([tt + 2.0, func():
+		shot("w_auto_rot")
+		print("SMOKE CHECK auto K=%d scale=%.2f" % [wv.call()._k, wv.call().screen_scale()])])
+	plan.append([tt + 2.2, func():
+		var b = main.run.felt.board
+		var t0 := Time.get_ticks_usec()
+		WA.paint(b, {}, P.finish_look(null), 71.0, true, 3)
+		print("SMOKE CHECK K=3 full paint (spread over frames in game): %d ms" % ((Time.get_ticks_usec() - t0) / 1000))
+		get_tree().quit()])
+	return plan

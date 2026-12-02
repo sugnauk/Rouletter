@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.27
+- **Sharper wheels on phones.** The wheel is still pixel art, but on a high-resolution screen it's now painted on a 2–3x finer pixel grid, matched to the screen. Frets, the ball track, the shine and the turret come out crisp instead of turning to mush.
+- **Readable wheel numbers.** The numbers are painted onto the wheel in pixel digits on that finer grid, so they stay clear even when the wheel stops at an angle.
+- **No slowdown.** The fine wheel is painted a few milliseconds per frame. The classic wheel shows straight away and the sharp one replaces it moments later, once per wheel per session. Small screens and menu previews keep the classic wheel.
+
 ## 0.3.26
 - **The call bets are gone.** Voisins, Tiers and Orphelins have been removed: the Pawn Shop unlock, the extra strip on the felt, their lesson, and the Pinned Pocket upgrade, which only boosted them.
   - Anyone who bought the Call Bets unlock gets their 2 Markers back.

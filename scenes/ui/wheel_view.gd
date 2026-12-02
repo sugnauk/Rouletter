@@ -51,6 +51,12 @@ var _cache_key := ""
 const WheelArt := preload("res://scenes/ui/wheel_art.gd")
 ## Painted wheels shared by every WheelView (the table, menus, previews), by look and size.
 static var _painted := {}
+## The art's density (WheelArt.K): how many art pixels per canvas pixel, picked from how big the
+## screen really draws the wheel. A phone (about 3 screen pixels per canvas pixel) gets a finer
+## pixel grid and numbers baked in as crisp pixel digits; force_k overrides it (tools, tests).
+static var force_k := -1
+var _k := 1
+var _baked := false   ## the numbers are painted into the rotor (else drawn as text on top)
 
 
 func _ready() -> void:
@@ -74,6 +80,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_paint_pending()
 	if idle_spin and not animating:
 		wheel_rot += delta * 0.4
 		ball_angle -= delta * 0.9
@@ -245,12 +252,12 @@ func _draw() -> void:
 	if r < 8.0:
 		return
 	_ensure_cache(r)
-	var ts: Vector2 = _tex_bowl.get_size()
+	var ts: Vector2 = _tex_bowl.get_size() / float(_k)   # a K-times finer texture, drawn at the same size
 	draw_circle(c + Vector2(1, 2), r + 3.0, Color(0, 0, 0, 0.4), true, -1.0, false)   # its shadow on the table
 	_lean(self, c, r)
-	draw_texture(_tex_bowl, c - ts / 2.0)
+	draw_texture_rect(_tex_bowl, Rect2(c - ts / 2.0, ts), false)
 	draw_set_transform_matrix(_lean_xf(c, r) * Transform2D(wheel_rot, c))
-	draw_texture(_tex_rotor, -ts / 2.0)
+	draw_texture_rect(_tex_rotor, Rect2(-ts / 2.0, ts), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -265,19 +272,74 @@ func _lean(ci: CanvasItem, c: Vector2, r: float) -> void:
 	ci.draw_set_transform_matrix(_lean_xf(c, r))
 
 
+## How many real screen pixels one canvas pixel of the wheel covers (the window's stretch times any
+## scaling of the play area): the art density is matched to it.
+func screen_scale() -> float:
+	if not is_inside_tree():
+		return 1.0
+	var vp := get_viewport()
+	return (vp.get_final_transform() * get_global_transform_with_canvas()).get_scale().x
+
+
 ## Re-paint the wheel when anything it shows changes (board, finish, size, crooked pockets).
 func _ensure_cache(r: float) -> void:
 	var look: Dictionary = P.finish_look(finish)
-	var key := "%s|%s|%s|%s|%d" % [board.def.get("name", ""), str(board.order), str(look), str(weights), int(r)]
+	var sc: float = screen_scale()
+	var k: int = force_k if force_k > 0 else clampi(roundi(sc), 1, 3)
+	var baked: bool = k >= 2 and r >= 30.0   # room on the plates for pixel digits
+	var base := "%s|%s|%s|%s|%d" % [board.def.get("name", ""), str(board.order), str(look), str(weights), int(r)]
+	var key := "%s|%d|%s" % [base, k, baked]
+	if not _painted.has(key) and k > 1:
+		# The fine wheel takes a while to paint (no threads on the web): show the classic one now
+		# and paint the fine one a few rows a frame, swapping it in when it's done.
+		if not _jobs.has(key):
+			var job = WheelArt.new()
+			job.begin(board, weights, look, r, baked, k)
+			_jobs[key] = job
+		_pending = key
+		key = "%s|1|false" % base
+		k = 1
+		baked = false
 	if key == _cache_key and _tex_bowl != null:
 		return
 	_cache_key = key
 	if not _painted.has(key):
 		if _painted.size() >= 12:
 			_painted.clear()
-		_painted[key] = WheelArt.paint(board, weights, look, r, false)
+		_painted[key] = WheelArt.paint(board, weights, look, r, baked, k)
 	_tex_bowl = _painted[key][0]
 	_tex_rotor = _painted[key][1]
+	_k = k
+	_baked = baked
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if k > 1 else CanvasItem.TEXTURE_FILTER_NEAREST   # fine art: smooth as it turns
+	nums.queue_redraw()
+
+
+## Fine wheels being painted, a few rows a frame (key -> WheelArt painter), and the one this view waits for.
+static var _jobs := {}
+var _pending := ""
+
+
+## Work on the fine wheel this view is waiting for: about 8 ms a frame, then swap it in.
+func _paint_pending() -> void:
+	if _pending == "":
+		return
+	var job = _jobs.get(_pending)
+	if job == null:
+		_pending = ""
+		return
+	var t0 := Time.get_ticks_usec()
+	var done := false
+	while not done and Time.get_ticks_usec() - t0 < 8000:
+		done = job.step(6)
+	if done:
+		if _painted.size() >= 12:
+			_painted.clear()
+		_painted[_pending] = job.result
+		_jobs.erase(_pending)
+		_pending = ""
+		_cache_key = ""
+		queue_redraw()
 
 
 
@@ -304,7 +366,7 @@ static func num_font() -> Font:
 ## The numbers round the plates, turning with the wheel and reading outwards. Sized to fit the
 ## narrowest plate: white, with a crisp shadow (no heavy outline).
 func _draw_nums() -> void:
-	if board == null:
+	if board == null or _baked:   # baked into the rotor as pixel digits
 		return
 	var c := (size / 2.0).floor()
 	var r: float = floor(min(size.x, size.y) / 2.0) - 2.0
