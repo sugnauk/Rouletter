@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.19
+- **Wheel numbers in the game's pixel face.** The numbers use Silkscreen, the same face as the felt, drawn sharp at your screen's resolution as the wheel turns. They're pure white with a crisp shadow for contrast, and no heavy outline.
+
 ## 0.3.18
 - **Back to the smooth wheel numbers.** The wheel's numbers are the bold, smooth, high-definition face from 0.3.16 again, with its faint shadow (0.3.17's pixel digits are gone).
 

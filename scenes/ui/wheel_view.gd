@@ -293,18 +293,16 @@ func _wedge_on(ci: CanvasItem, c: Vector2, r0: float, r1: float, a0: float, a1: 
 	ci.draw_colored_polygon(pts, col)
 
 
-## A bold, smooth face for the wheel's numbers (the engine's own font, emboldened).
+## The wheel's numbers are in the game's own pixel face (Silkscreen, as on the felt), drawn as text
+## at the screen's resolution: sharp as the wheel turns, and in keeping with the pixel art.
 static func num_font() -> Font:
 	if _numfont == null:
-		var fv := FontVariation.new()
-		fv.base_font = ThemeDB.fallback_font
-		fv.variation_embolden = 0.8
-		_numfont = fv
+		_numfont = P.font()
 	return _numfont
 
 
 ## The numbers round the plates, turning with the wheel and reading outwards. Sized to fit the
-## narrowest plate, with a faint shadow (no heavy outline).
+## narrowest plate: white, with a crisp shadow (no heavy outline).
 func _draw_nums() -> void:
 	if board == null:
 		return
@@ -335,8 +333,8 @@ func _draw_nums() -> void:
 		var at: Vector2 = c + Vector2(cos(a), sin(a)) * rm
 		nums.draw_set_transform_matrix(lean * Transform2D(a + PI / 2.0, at))
 		var o := Vector2(-w / 2.0, font.get_ascent(fs) * 0.5 - 0.5)
-		nums.draw_string(font, o + Vector2(0, 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.45))   # a faint shadow
-		nums.draw_string(font, o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#fbf3e2"))
+		nums.draw_string(font, o + Vector2(0.35, 0.45), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.8))   # a crisp shadow, for contrast
+		nums.draw_string(font, o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 	nums.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
