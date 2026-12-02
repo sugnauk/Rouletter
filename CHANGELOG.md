@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.5
+- **Uncle Wei's new look:** an emerald velvet dinner jacket with black satin shawl lapels, a black shirt open at the collar, a gold chain, a gold silk pocket square and a gold watch.
+- **Auntie Mei's scarf is fluffy now:** soft white puffs wrapped round her neck, one end tumbling down her front, with wisps at the edges.
+
 ## 0.3.4
 - **Uncle Wei looks his age.** He has a slick black side part in place of the tall quiff, and his face now shows the years: forehead lines, crow's feet, creases under the eyes, smile lines from nose to mouth, and a softer jaw.
 - His hair can be one of four styles (side part, slicked back, textured crop or silver fox), each a single setting in `scenes/ui/guides.gd`.
