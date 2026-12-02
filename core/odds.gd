@@ -12,7 +12,7 @@ const Content := preload("res://core/content.gd")
 ## Crooked pockets are weighted by width; on the Twin Ball wheel every pair of balls counts.
 ## Cached per felt (the HUD asks after every bet).
 static func spin_distribution(felt) -> Dictionary:
-	return Preview._cached("odds#" + Preview.signature(felt), func(): return _spin_distribution(felt))
+	return Preview._cached("odds#" + Preview.sig(felt), func(): return _spin_distribution(felt))
 
 
 static func _spin_distribution(felt) -> Dictionary:
@@ -66,7 +66,7 @@ static func hit_chance(felt, need: float, spins: int) -> float:
 		return 1.0
 	if spins <= 0:
 		return 0.0
-	return Preview._cached("hc%s/%d#%s" % [str(ceil(need)), spins, Preview.signature(felt)], func(): return _hit_chance(felt, need, spins))
+	return Preview._cached("hc%s/%d#%s" % [str(ceil(need)), spins, Preview.sig(felt)], func(): return _hit_chance(felt, need, spins))
 
 
 ## Sums are counted in BINS steps between 0 and the target (exact for small targets), so the

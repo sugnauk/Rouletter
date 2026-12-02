@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.7
+- **Fix: late-game drops to the Home Screen.** On a crowded late-game felt, the felt-preview cache (odds, "pays on" hovers, could-clear rings) could hold about 60 MB of full felt snapshots. It emptied and refilled in a saw-tooth, and on the web memory once grown is never handed back, so a long run kept ratcheting the page's memory up until iOS closed the Home Screen app.
+  - The cache is now keyed by short hashes, capped at 192 entries (oldest first out), drops hover jobs once they're done, and is cleared at every Cage visit and new run.
+  - Memory soak (`tools/soak.gd`, a 63-chip felt through 300 layout changes): before, +60 MB peaks; now a flat +6 MB.
+- **Never lose a spin.** The run saves as soon as a spin's result is decided, before the count plays, and on the web whenever the page is hidden (switching apps, locking the phone).
+- **Straight back in.** If the app is closed mid-run, the next launch skips the title and resumes your run ("Picked up where you left off"). A normal quit to the title still opens on the title.
+
 ## 0.3.6
 - **Uncle Wei is the black side:** a black dinner jacket with black satin lapels over a crisp white polo (soft collar, button placket), a white pocket square and a gold watch.
 - **Auntie Mei's scarf is a fluffy white stole** draped round her shoulders, open at the throat, in place of the trailing scarf.

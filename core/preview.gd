@@ -14,8 +14,39 @@ const Balls := preload("res://core/balls.gd")
 
 ## Results are cached by the felt's state, so hovering back and forth (and the per-refresh
 ## "could clear" rings) don't re-run dozens of spin resolutions on slow devices.
+## Bounded by count and keyed by a short hash of the layout, so a crowded late-game felt can't
+## grow it into hundreds of MB (on the web, memory once grown is never given back, and iOS kills a
+## Home Screen app that uses too much). The oldest quarter goes when it's full.
 static var _cache := {}
-const CACHE_MAX := 1024
+const CACHE_MAX := 192
+
+
+## Forget everything (a new table, a Cage visit, a new run: old layouts never come back).
+static func clear() -> void:
+	_cache.clear()
+
+
+## How full it is: entries, and the felt copies held by unfinished hover jobs.
+static func stats() -> String:
+	var jobs := 0
+	for k in _cache:
+		if str(k).begins_with("w"):
+			jobs += 1
+	return "%d entries, %d jobs" % [_cache.size(), jobs]
+
+
+## Make room: drop the oldest quarter (dictionaries keep insertion order).
+static func _make_room() -> void:
+	if _cache.size() < CACHE_MAX:
+		return
+	var drop: int = CACHE_MAX / 4
+	for k in _cache.keys().slice(0, drop):
+		_cache.erase(k)
+
+
+## The layout's cache key: a hash of its full signature (thousands of characters late game).
+static func sig(felt) -> String:
+	return signature(felt).sha256_text()
 
 
 static func signature(felt) -> String:
@@ -32,8 +63,7 @@ static func signature(felt) -> String:
 static func _cached(key: String, make: Callable):
 	if _cache.has(key):
 		return _cache[key]
-	if _cache.size() >= CACHE_MAX:
-		_cache.clear()
+	_make_room()
 	var v = make.call()
 	_cache[key] = v
 	return v
@@ -46,16 +76,15 @@ static func _cached(key: String, make: Callable):
 ## multipliers, "id:<n>" for each chip that grew or moved.
 static func spins(felt) -> Dictionary:
 	fill_spins(felt, 1 << 30)
-	return _cache["s#" + signature(felt)].pockets
+	return _cache["s#" + sig(felt)].pockets
 
 
 ## Resolve this layout's pockets for up to `budget_usec` (a hover steps it a few ms a frame).
 ## True once every pocket is done.
 static func fill_spins(felt, budget_usec: int) -> bool:
-	var key := "s#" + signature(felt)
+	var key := "s#" + sig(felt)
 	if not _cache.has(key):
-		if _cache.size() >= CACHE_MAX:
-			_cache.clear()
+		_make_room()
 		_cache[key] = {"done": false, "pockets": {}}
 	var entry: Dictionary = _cache[key]
 	if entry.done:
@@ -111,36 +140,38 @@ static func expected_value(felt) -> Dictionary:
 
 ## Are this layout's spins all worked out (so readers won't stall the frame)?
 static func spins_ready(felt) -> bool:
-	return _cache.get("s#" + signature(felt), {}).get("done", false)
+	return _cache.get("s#" + sig(felt), {}).get("done", false)
 
 
 ## pays_on, a few milliseconds at a time: the pockets once they're known, null while working.
 ## The imagined layout (with the new chip) is kept so its spins can fill across frames.
 static func pays_on_try(felt, kind: String, key: String, value: int, flaw: String, budget_usec: int):
-	var pk := "p%s/%s/%d/%s#%s" % [kind, key, value, flaw, signature(felt)]
+	var pk := "p%s/%s/%d/%s#%s" % [kind, key, value, flaw, sig(felt)]
 	if _cache.has(pk):
 		return _cache[pk]
 	var wk := "w" + pk
 	if not _cache.has(wk):
 		var with = felt.copy()
 		var nc = with.add_chip(kind, key, value, flaw)
+		_make_room()
 		_cache[wk] = {"felt": with, "id": nc.id}
 	var job: Dictionary = _cache[wk]
 	if not fill_spins(job.felt, budget_usec):
 		return null
-	var sp: Dictionary = _cache["s#" + signature(job.felt)].pockets
+	var sp: Dictionary = _cache["s#" + sig(job.felt)].pockets
 	var nc2 = job.felt.find(job.id)
 	var out := []
 	for p in felt.board.pockets:
 		if nc2 != null and _acted(sp[p], nc2):
 			out.append(p)
 	_cache[pk] = out
+	_cache.erase(wk)   # the job's felt copy is done with
 	return out
 
 
 ## If `pocket` hits: {keys (bet areas that score or trigger), take, cash}.
 static func fires_at(felt, pocket: int) -> Dictionary:
-	return _cached("f%d#%s" % [pocket, signature(felt)], func(): return _fires_at(felt, pocket))
+	return _cached("f%d#%s" % [pocket, sig(felt)], func(): return _fires_at(felt, pocket))
 
 
 static func _fires_at(felt, pocket: int) -> Dictionary:
@@ -152,7 +183,7 @@ static func _fires_at(felt, pocket: int) -> Dictionary:
 
 ## Pockets where adding chip `kind` on `key` gives more Take, cash or levels than without it.
 static func pays_on(felt, kind: String, key: String, value: int = 1, flaw: String = "") -> Array:
-	return _cached("p%s/%s/%d/%s#%s" % [kind, key, value, flaw, signature(felt)], func(): return _pays_on(felt, kind, key, value, flaw))
+	return _cached("p%s/%s/%d/%s#%s" % [kind, key, value, flaw, sig(felt)], func(): return _pays_on(felt, kind, key, value, flaw))
 
 
 static func _pays_on(felt, kind: String, key: String, value: int = 1, flaw: String = "") -> Array:
@@ -196,7 +227,7 @@ static func chip_pays_on(felt, chip_id: int) -> Array:
 ## Jobs for the chips in `ids` whose pockets aren't known yet (for a screen to step a few
 ## milliseconds a frame while you hover). One job per layout: every chip reads the same spins.
 static func jobs_for(felt, ids: Array) -> Array:
-	if ids.is_empty() or _cache.get("s#" + signature(felt), {}).get("done", false):
+	if ids.is_empty() or _cache.get("s#" + sig(felt), {}).get("done", false):
 		return []
 	return [{"felt": felt}]
 
@@ -211,7 +242,7 @@ static func step_jobs(jobs: Array, budget_usec: int) -> bool:
 
 ## A chip's pockets, if this layout's spins are already worked out (null while they aren't).
 static func chip_pays_cached(felt, chip_id: int):
-	if not _cache.get("s#" + signature(felt), {}).get("done", false):
+	if not _cache.get("s#" + sig(felt), {}).get("done", false):
 		return null
 	return chip_pays_on(felt, chip_id)
 
@@ -285,7 +316,7 @@ static func ev_gain_chip(felt, kind: String, key: String) -> float:
 
 ## Pockets whose spin alone would pay the remaining `need`.
 static func clearing_pockets(felt, need: float) -> Array:
-	return _cached("c%s#%s" % [str(need), signature(felt)], func(): return _clearing_pockets(felt, need))
+	return _cached("c%s#%s" % [str(need), sig(felt)], func(): return _clearing_pockets(felt, need))
 
 
 static func _clearing_pockets(felt, need: float) -> Array:

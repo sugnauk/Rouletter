@@ -19,6 +19,7 @@ const NightCard := preload("res://scenes/ui/night_card.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
+const Preview := preload("res://core/preview.gd")
 const RunState := preload("res://core/run_state.gd")
 const Profile := preload("res://core/profile.gd")
 const Feats := preload("res://core/feats.gd")
@@ -170,8 +171,15 @@ func _ready() -> void:
 	run.table_cleared.connect(_on_table_cleared)
 	run.run_ended.connect(_on_run_ended)
 	# The home screen's live table is the title now: the game opens on it through a loading card.
+	_watch_page()
 	if fast_ui:
 		show_screen("title")
+	elif session_was_open() and has_saved_run():   # the app was closed mid-run: straight back in
+		show_screen("title")
+		transition.cover_then_reveal("ROULETTER", "Back at your table")
+		(func():
+			continue_run()
+			fx.toast("WELCOME BACK", "Picked up where you left off.")).call_deferred()
 	else:
 		show_screen("title")
 		transition.cover_then_reveal("ROULETTER", "The Gilded Ace  -  1974")
@@ -347,8 +355,11 @@ func show_screen(n: String) -> void:
 	screens[n].visible = true
 	_recenter()
 	screens[n].call("refresh")
+	if n == "shop" and changed:
+		Preview.clear()   # the next table is a new felt: old layouts never come back
 	if n == "table" or n == "shop":
 		save_run()
+		set_session_open(true)
 	if n == "end" and last_summary.get("won", false):
 		Sfx.play_music("victory")
 	else:
@@ -368,11 +379,58 @@ func save_run() -> void:
 		run.save_to(run_save_path())
 
 
+# --- Coming back after the app was closed mid-run -----------------------------------------------
+# A Home Screen web app can be closed by the phone at any moment (memory, a call, swiping away).
+# A small flag file says a run was open; if it's still there at launch, the run picks straight
+# back up instead of waiting on the title screen.
+
+func session_flag_path() -> String:
+	return profile.save_path.get_basename() + "_session.flag"
+
+
+func set_session_open(open: bool) -> void:
+	if fast_ui and profile.save_path == Profile.DEFAULT_PATH:
+		return
+	var path := session_flag_path()
+	if open:
+		if not FileAccess.file_exists(path):
+			var f := FileAccess.open(path, FileAccess.WRITE)
+			if f != null:
+				f.store_string("1")
+	elif FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func session_was_open() -> bool:
+	return FileAccess.file_exists(session_flag_path())
+
+
+var _page_cb = null   ## (keeps the browser callback alive)
+
+
+## On the web: save the moment the page is hidden (switching apps, locking the phone), because
+## iOS may close a hidden Home Screen app without warning.
+func _watch_page() -> void:
+	if not OS.has_feature("web"):
+		return
+	_page_cb = JavaScriptBridge.create_callback(func(_args):
+		if run != null and current in ["table", "shop"]:
+			save_run()
+		save_profile())
+	var doc = JavaScriptBridge.get_interface("document")
+	var win = JavaScriptBridge.get_interface("window")
+	if doc != null:
+		doc.addEventListener("visibilitychange", _page_cb)
+	if win != null:
+		win.addEventListener("pagehide", _page_cb)
+
+
 func has_saved_run() -> bool:
 	return FileAccess.file_exists(run_save_path())
 
 
 func delete_saved_run() -> void:
+	set_session_open(false)
 	if has_saved_run():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(run_save_path()))
 
@@ -489,6 +547,7 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	var g: int = grade if opts.get("weekly", "") != "" or opts.get("challenge", "") != "" else mini(grade, profile.max_grade())
 	opts = opts.duplicate()
 	opts.new_player = profile.best_night == 0 and profile.wins == 0
+	Preview.clear()
 	run.start_run(seed_v, wheel, profile.unlocked, acts, g, opts)
 	run_feats = []
 	last_layout = {}
@@ -963,6 +1022,7 @@ func reset_progress() -> void:
 
 func quit_to_title() -> void:
 	save_run()
+	set_session_open(false)   # a clean exit: next launch opens on the title
 	go("title", "LAST ORDERS", "Your seat is kept for you", P.GOLD)
 
 

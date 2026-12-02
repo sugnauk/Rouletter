@@ -1517,6 +1517,7 @@ func _on_spin() -> void:
 	felt_view.held_bets = run.felt.bet_chips().map(func(c): return c.copy())   # they stay in view through the count
 	felt_view.win_glow = {}
 	var res: Dictionary = run.spin(pocket, pocket2)
+	main.save_run()   # the spin is decided: keep it, even if the app is closed mid-count
 	# A multi ball: extra balls split off on the wheel; every pocket it lit rings on the felt.
 	var lit: Array = res.get("lit", [])
 	if lit.size() > 1:
