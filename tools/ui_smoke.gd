@@ -39,8 +39,11 @@ var _proc: Array = []
 var wait_idle := false   ## the plan's clock holds while a spin is counting (set alongside a spin)
 
 
+var _busy := false   ## a scripted step is still working (the plan's clock holds)
+
+
 func _process(delta: float) -> void:
-	if wait_idle and main != null and main.screens.has("table") and main.screens.table.spinning:
+	if _busy or (wait_idle and main != null and main.screens.has("table") and main.screens.table.spinning):
 		return
 	wait_idle = false
 	t += delta
@@ -959,28 +962,25 @@ func _coach_plan() -> Array:
 			_close_dialogue()],
 		[3.0, func():
 			shot("c2_demo1_ready")
-			_close_dialogue()
-			tb.call()._on_spin()
-			wait_idle = true],
+			_demo_spin()],
 		[3.1, func():
 			shot("c2b_demo1_counted")
 			print("SMOKE CHECK demo spin 1 counted: ", "PASS" if main.in_demo() and main.run.table.take > 1000.0 and main.tutorial.want() == "talk" else "FAIL take=%s want=%s" % [main.run.table.take, main.tutorial.want()])
 			print("SMOKE CHECK demo isolated: ", "PASS" if main.profile.best_spin == 0.0 and main.demo_real != null and main.demo_real.table.take == 0.0 else "FAIL best=%s" % main.profile.best_spin)
 			_close_dialogue()],
-		[3.6, func():
-			_close_dialogue()
-			tb.call()._on_spin()
-			wait_idle = true],
+		[3.6, func(): _demo_spin()],
 		[3.7, func():
 			shot("c2c_demo2_counted")
 			_close_dialogue()],
 		[4.2, func():
-			_close_dialogue()
-			tb.call()._on_spin()
-			wait_idle = true],
+			var n0: int = main.run.felt.chips.size()
+			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)   # the demo felt can't be touched
+			print("SMOKE CHECK demo felt locked: ", "PASS" if main.run.felt.chips.size() == n0 else "FAIL")
+			_demo_spin()],
 		[4.3, func():
 			shot("c2d_demo3_counted")
-			print("SMOKE CHECK demo 3: ", "PASS" if main.demo_board == 2 and main.run.table.take > 1000.0 else "FAIL")
+			print("SMOKE CHECK demo 3 is LEGENDARY: ", "PASS" if main.demo_board == 2 and main.run.table.take >= 1.0e33 else "FAIL board=%d take=%s want=%s" % [main.demo_board, main.run.table.take, main.tutorial.want() if main.tutorial != null else "?"])
+			print("SMOKE CHECK demo throws a special ball: ", "PASS" if main.run.balls.size() > 0 and main.run.balls[0].kind == "glass" else "FAIL")
 			_close_dialogue()],
 		[4.9, func():
 			print("SMOKE CHECK back to the real run: ", "PASS" if not main.in_demo() and main.run.wheel_id == "french" and main.run.table.take == 0.0 else "FAIL")
@@ -1632,18 +1632,51 @@ func _styles_plan() -> Array:
 		[0.6, func():
 			main.profile.seen_beats.append("tutorial_done")
 			main.profile.markers = 6
+			main.profile.unlocked.append("sandbox")
 			main.screens.pawn.tab = "unlocks"
 			main.show_screen("pawn")],
-		[1.2, func():
+		[1.0, func():
 			shot("st_%s1_unlocks" % tag)
+			main.profile.markers = 60
 			main.screens.pawn.tab = "styles"
+			main.screens.pawn.style_kind = "cloth"
 			main.screens.pawn.refresh()],
-		[1.5, func():
-			main.screens.pawn._style_click("cloth", "midnight")
-			main.screens.pawn._style_click("finish", "walnut")],
-		[1.8, func():
+		[1.2, func():
+			main.screens.pawn._style_click("cloth", "baccarat")
+			main.screens.pawn._style_click("finish", "midnight_chrome")
+			main.screens.pawn._style_click("ball_skin", "eight_ball")
+			main.screens.pawn._style_click("trail", "gold_dust")
+			main.screens.pawn._style_click("chip_skin", "vaporwave")],
+		[1.4, func():
+			main.screens.pawn.style_kind = "cloth"
+			main.screens.pawn.refresh()
+			main.screens.pawn._style_hover("cloth", "jade")],
+		[1.6, func():
 			shot("st_%s2_styles" % tag)
-			print("STYLES: ", "OK" if main.profile.settings.cloth == "midnight" and main.profile.settings.finish == "walnut" else "FAIL")
+			print("STYLES: ", "OK" if main.profile.settings.cloth == "baccarat" and main.profile.settings.finish == "midnight_chrome" and main.profile.settings.ball_skin == "eight_ball" else "FAIL")
+			main.screens.pawn.style_kind = "ball_skin"
+			main.screens.pawn.refresh()
+			main.screens.pawn._style_hover("ball_skin", "glow")],
+		[1.8, func():
+			shot("st_%s2b_balls" % tag)
+			main.screens.pawn.style_kind = "decor"
+			main.screens.pawn.refresh()
+			for id in ["slot_machine", "crystal_ball", "champagne"]:
+				main.screens.pawn._style_click("decor", id)
+			main.screens.pawn._style_hover("decor", "money_plant")],
+		[2.0, func():
+			shot("st_%s2c_decor" % tag)
+			print("MODES: ", "OK" if main.profile.tree().size() == 3 and main.profile.tree()[1].title == "RUN MODES" else "FAIL")
+			main.profile.unlocked.append("rich")
+			main.show_screen("title")],
+		[2.4, func():
+			shot("st_%s2d_home" % tag)
+			main.show_screen("select")
+			main.screens.select._cycle_kit(1)
+			main.screens.select._cycle_kit(1)],
+		[2.7, func():
+			shot("st_%s2e_run_mode" % tag)
+			print("RUN MODE BTN: ", main.screens.select.kit_btn.text)
 			main.profile.best_grade = 2
 			main.start_run("european")],
 		[2.8, func():
@@ -1672,8 +1705,9 @@ func _styles_plan() -> Array:
 		[4.35, func(): shot("st_%s6_run_build" % tag)],
 		[4.4, func():
 			shot("st_%s5_rarity" % tag)
-			main.profile.settings.cloth = ""
-			main.profile.settings.finish = ""
+			for k in ["cloth", "finish", "ball_skin", "trail", "chip_skin"]:
+				main.profile.settings[k] = ""
+			main.profile.settings.decor = []
 			main.apply_styles()
 			get_tree().quit()],
 	]
@@ -1954,6 +1988,21 @@ func _finish_table() -> void:
 
 
 ## Move the open dialogue on by exactly one line (finishing its typing first).
+## The guided demo: talk through to the next demo step, SPIN, and hold the plan's clock until the
+## count is done.
+func _demo_spin() -> void:
+	_busy = true
+	var guard := 0
+	while guard < 600 and not (main.tutorial_on() and main.tutorial.want() == "demo" and not main.dialogue.is_open()):
+		_close_dialogue()
+		guard += 1
+		await get_tree().process_frame
+	main.screens.table._on_spin()
+	while main.screens.table.spinning:
+		await get_tree().process_frame
+	_busy = false
+
+
 func _next_line() -> void:
 	if not main.dialogue.is_open():
 		return
@@ -2252,6 +2301,63 @@ func _wheelfx_plan() -> Array:
 			print("PATH ", ", ".join(log_path.slice(0, 8)))
 			get_tree().quit()])
 		return sp
+	if "nums" in OS.get_cmdline_user_args():   # the wheel's numbers, four ways
+		var WA2 = load("res://scenes/ui/wheel_art.gd")
+		var setv = func(msdf: bool, plate: float, upright: bool):
+			WV.msdf_nums = msdf
+			WV._numfont = null
+			WV.upright_nums = upright
+			WA2.PLATE_IN = plate
+			wv.call()._cache_key = ""
+			wv.call().queue_redraw()
+			wv.call().nums.queue_redraw()
+		var np := [
+			[0.5, func():
+				if "tutorial_done" not in main.profile.seen_beats:
+					main.profile.seen_beats.append("tutorial_done")
+				_lessons_seen()
+				main.start_run("european")],
+			[2.0, func(): _close_dialogue()],
+		]
+		var t3 := 2.5
+		var vars := [["current", false, 0.68, false], ["a_msdf", true, 0.68, false], ["b_big", true, 0.63, false], ["c_upright", true, 0.63, true]]
+		for v in vars:
+			np.append([t3, func():
+				setv.call(v[1], v[2], v[3])
+				wv.call().wheel_rot = 0.0])
+			np.append([t3 + 0.3, func(): shot("n_%s_still" % v[0])])
+			np.append([t3 + 0.35, func():
+				wv.call().wheel_rot = 0.41
+				wv.call().queue_redraw()
+				wv.call().nums.queue_redraw()])
+			np.append([t3 + 0.65, func(): shot("n_%s_angle" % v[0])])
+			t3 += 0.9
+		np.append([t3, func(): get_tree().quit()])
+		return np
+	if "score" in OS.get_cmdline_user_args():   # the counter at each rung of the ladder
+		var sc := [
+			[0.5, func():
+				if "tutorial_done" not in main.profile.seen_beats:
+					main.profile.seen_beats.append("tutorial_done")
+				_lessons_seen()
+				main.start_run("european")],
+			[2.0, func(): _close_dialogue()],
+		]
+		var tt2 := 2.5
+		for v in [12.0, 80.0, 300.0, 7000.0, 90000.0, 3.0e6, 4.0e10]:
+			sc.append([tt2, func():
+				var ts = main.screens.table
+				ts.spin_score_vis = true
+				ts.score_view.visible = true
+				ts.score_hold = 30.0
+				ts.last_pocket = 17
+				ts.spin_score = v
+				ts.shown_score = v * 0.9
+				ts._score_digits = 0])
+			sc.append([tt2 + 0.25, func(): shot("sc_%d" % int(log(v) / log(10.0)))])
+			tt2 += 0.6
+		sc.append([tt2, func(): get_tree().quit()])
+		return sc
 	if "allwheels" in OS.get_cmdline_user_args():   # every wheel at this size, once the fine one is in
 		var Wh = load("res://core/wheels.gd")
 		var ap := []
@@ -2263,11 +2369,11 @@ func _wheelfx_plan() -> Array:
 				_lessons_seen()
 				main.start_run(id)])
 			ap.append([t2 + 1.5, func(): _close_dialogue()])
-			ap.append([t2 + 11.0, func():
+			ap.append([t2 + 3.0, func():
 				_close_dialogue()
 				shot("wa_%s" % id)
-				print("SMOKE CHECK %s fine wheel: " % id, "PASS" if wv.call()._k >= 2 else "FAIL k=%d" % wv.call()._k)])
-			t2 += 11.5
+				print("SMOKE CHECK %s classic pixel wheel: " % id, "PASS" if wv.call()._k == 1 and not wv.call()._baked else "FAIL k=%d" % wv.call()._k)])
+			t2 += 3.5
 		ap.append([t2, func(): get_tree().quit()])
 		return ap
 	var plan := [
@@ -2282,7 +2388,7 @@ func _wheelfx_plan() -> Array:
 	var tt := 14.0
 	plan.append([tt - 0.1, func():
 		shot("w_auto")   # ...and the fine one has swapped in
-		print("SMOKE CHECK fine wheel swapped in: ", "PASS" if wv.call()._k >= 2 and wv.call()._baked else "FAIL k=%d" % wv.call()._k)])
+		print("SMOKE CHECK classic pixel wheel: ", "PASS" if wv.call()._k == 1 and not wv.call()._baked and wv.call().texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST else "FAIL k=%d" % wv.call()._k)])
 	for k in [1, 2, 3]:
 		plan.append([tt, set_k.bind(k)])
 		plan.append([tt + 8.0, func(): shot("w_k%d" % k)])

@@ -199,6 +199,15 @@ func test_wheel_density() -> void:
 			if c.a > 0.5 and c.r > 0.93 and c.g > 0.9 and c.b > 0.82:
 				lit += 1
 	check(lit > 200, "pixel digits are baked into the rotor (%d pixels)" % lit)
+	# In the game the wheel is always the classic one: 1x, nearest filtering, numbers as text.
+	var WV = load("res://scenes/ui/wheel_view.gd")
+	var wv = WV.new()
+	root.add_child(wv)
+	wv.size = Vector2(150, 150)
+	wv.board = b
+	wv._ensure_cache(71.0)
+	check(wv._k == 1 and not wv._baked and wv.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "the game's wheel is the classic chunky one")
+	wv.queue_free()
 
 
 func test_pinned_sector() -> void:
@@ -1203,14 +1212,53 @@ func test_long_term() -> void:
 	var tour := Feats.check("end", {"won": true, "run": g, "wheels_won": ["european", "american", "mini", "twin", "crooked", "carousel", "no_zero"]}, [])
 	check(tour.has("grand_tour"), "Grand Tour once every wheel is won")
 	check(not Feats.check("end", {"won": true, "run": g, "wheels_won": []}, []).has("grand_tour"), "...not before")
-	# Starter kits.
+	# Run modes: the wheel's kit is always given; a mode adds a rule and (except Sandbox) bigger payments.
+	var std = RunState.new()
+	std.start_run(5, "european", Profile.default_unlocks(), 1, 0, {})
 	var k = RunState.new()
-	k.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "banker_kit"})
-	check(k.inventory.is_empty() and k.cash == Content.START_CASH + 8, "Banker's Kit")
-	var k2 = RunState.new()
-	k2.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "collector_kit"})
-	check(k2.inventory.size() == 3, "Collector's Kit")
-	check(Profile.catalogue().any(func(x): return x.category == "starter"), "starters are sold at the Pawn Shop")
+	k.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "rich"})
+	check(k.cash == std.cash + 8 and k.inventory.size() == std.inventory.size(), "Rich Mode: +$8, and the wheel's kit is kept")
+	check(k.table.target >= std.table.target * 1.15 - 1.0 and k.table.target > std.table.target, "Rich Mode: payments +15%")
+	check(k.current_target(1) > std.current_target(1), "Rich Mode: the next table's preview is raised too")
+	var bs = RunState.new()
+	bs.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "big_stack"})
+	check(bs.table.stack == std.table.stack + 5 and bs.table.target > std.table.target, "Big Stack: +5 chips, bigger payments")
+	var ln = RunState.new()
+	ln.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "long_nights"})
+	check(ln.table.spins_left == std.table.spins_left + 1 and ln.table.target > std.table.target, "Long Nights: +1 ball, bigger payments")
+	var gc = RunState.new()
+	gc.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "golden_cage"})
+	var it := {"type": "chip", "id": "magnet", "price": 4, "currency": "cash"}
+	check(gc.price_of(it) == std.price_of(it) - 1, "Golden Cage: $1 off")
+	check(gc.price_of({"type": "chip", "id": "magnet", "price": 1, "currency": "cash"}) >= 1, "Golden Cage: never below $1")
+	var lb = RunState.new()
+	lb.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "lucky_bag"})
+	check(lb.balls.filter(func(b): return Content.BALLS.get(b.kind, {}).get("rarity", "") == "rare").size() == 2, "Lucky Bag: two rare balls")
+	var sb = RunState.new()
+	sb.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "sandbox"})
+	check(sb.cash == std.cash + 46 and sb.table.stack == std.table.stack + 20 and sb.table.spins_left == std.table.spins_left + 2, "Sandbox: lots of help")
+	check(sb.table.target == std.table.target and sb.is_practice() and not k.is_practice(), "Sandbox: payments unchanged, but it's practice")
+	for m in Content.STARTERS:
+		var md: Dictionary = Content.STARTERS[m]
+		check(md.get("practice", false) or md.get("target_x", 1.0) > 1.0, "%s: help comes with bigger payments" % m)
+		check(Content.mode_line(m) != "", "%s has a short line" % m)
+	check(Content.mode_line("rich") == "+$8 to start · interest up to +$2 · payments +15%", "mode line reads plainly (%s)" % Content.mode_line("rich"))
+	# Interest: Rich Mode pays up to $2 more.
+	k.cash = 100
+	std.cash = 100
+	k.cash_log = {}
+	std.cash_log = {}
+	k.table.take = k.table.target
+	std.table.take = std.table.target
+	k._clear_table()
+	std._clear_table()
+	check(int(k.cash_log.get("Interest", 0)) == Content.COMPS_MAX + 2 and int(std.cash_log.get("Interest", 0)) == Content.COMPS_MAX, "Rich Mode: interest pays up to $2 more")
+	check(Profile.catalogue().any(func(x): return x.category == "starter"), "run modes are sold at the Pawn Shop")
+	check(Profile.tree().map(func(l): return l.title) == ["WHEELS", "RUN MODES", "EXTRAS"], "the Pawn Shop lanes")
+	# Old starter kits: Banker's becomes Rich Mode; the others refund their Markers.
+	var op = Profile.new()
+	op.from_dict({"version": Profile.PROFILE_VERSION, "unlocked": ["french", "banker_kit", "collector_kit", "high_roller_kit"], "markers": 1})
+	check(op.is_unlocked("rich") and not "banker_kit" in op.unlocked and op.markers == 12, "old kits: Banker's -> Rich Mode, others refunded (%d)" % op.markers)
 
 
 ## Stacking a chip on its twin must never be worse than owning the two chips apart.
@@ -1475,7 +1523,7 @@ func test_meta() -> void:
 	var p = Profile.new()
 	p.markers = 100
 	var lanes := Profile.tree()
-	check(lanes.size() == 2 and lanes.all(func(l): return l.ids.size() <= 6), "the Pawn Shop is two short lanes: wheels and extras")
+	check(lanes.size() == 3 and lanes.all(func(l): return l.ids.size() <= 6), "the Pawn Shop is three short lanes: wheels, run modes and extras")
 	var lane: Array = lanes[0].ids
 	check(not p.buy_unlock(lane[1]) and p.buy_unlock(lane[0]) and p.buy_unlock(lane[1]), "unlocks open top to bottom")
 	check(p.next_unlock().is_empty() or p.can_unlock(p.next_unlock().id), "the next unlock is always buyable")
@@ -1960,7 +2008,7 @@ func test_dialogue_pacing() -> void:
 	check(dlg.idx == 2, "...and won't skip an unread key line")
 	for i in range(10):   # a burst of taps: the first finishes the typing, the rest wait out the pause
 		dlg._tap_advance()
-	check(dlg.idx == 2 and dlg.read_need() >= 1.2, "ten fast taps don't get past a key line before its reading pause")
+	check(dlg.idx == 2 and is_equal_approx(dlg.read_need(), 0.8), "ten fast taps don't get past a line before its 0.8 s pause")
 	dlg.read_t = dlg.read_need()
 	dlg._tap_advance()
 	check(dlg.idx == 3, "once read, a tap moves on")
@@ -3524,7 +3572,29 @@ func test_free_pool() -> void:
 	var p = Profile.new()
 	for id in ["far_side", "fibonacci", "momentum", "triplets", "sweet_spot", "bomb"]:
 		check(p.is_unlocked(id), "%s is open from the first run" % id)
-	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp", "decor"]), "the Pawn Shop sells wheels, extras and styles")
+	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp", "decor", "ball_skin"]), "the Pawn Shop sells wheels, extras and styles")
+	# Every style and mode id is its own: never the id of a chip, upgrade, rule or ball (those are
+	# always "unlocked", so a clash would hand the style out free), and never another's.
+	var ids_seen := {}
+	for e in Profile.catalogue():
+		check(not ids_seen.has(e.id) and not Profile.content_ids().has(e.id), "%s is a unique Pawn Shop id" % e.id)
+		ids_seen[e.id] = true
+	for kind_row in Content.STYLE_KINDS:
+		var tbl: Dictionary = Content.style_table(kind_row[0])
+		check(not tbl.is_empty(), "%s has styles" % kind_row[0])
+		for sid in tbl:
+			check(int(tbl[sid].get("unlock", 0)) >= 1 and int(tbl[sid].unlock) <= 6 and str(tbl[sid].get("desc", "")) != "", "%s: a price and a line" % sid)
+	for did in Content.DECOR:
+		check(preload("res://scenes/ui/art.gd").DECOR_ART.has(did), "%s has a sprite" % did)
+		for row in preload("res://scenes/ui/art.gd").DECOR_ART[did]:
+			check(row.length() == 12 and Array(row.split("")).all(func(ch): return ch == "." or preload("res://scenes/ui/art.gd").DECOR_COLS.has(ch)), "%s sprite rows are 12 known pixels" % did)
+	for bid in Content.BALL_SKINS:
+		var bsk: Dictionary = Content.BALL_SKINS[bid]
+		check(bsk.has("base") and bsk.has("rim") and bsk.get("mark", "") in ["", "stripe", "eight", "veins", "glow"], "%s ball skin is drawable" % bid)
+	check(Content.CLOTHS.size() >= 12 and Content.FINISHES.size() >= 9 and Content.CHIP_SKINS.size() >= 8 and Content.TRAILS.size() >= 7 and Content.LAMPS.size() >= 7 and Content.DECOR.size() >= 16, "about double the styles")
+	var pq = Profile.new()
+	pq.markers = 9
+	check(pq.buy_unlock("pearl") and pq.equip_style("ball_skin", "pearl") and pq.settings.ball_skin == "pearl", "buy and wear a ball skin")
 	# Every chip, upgrade, rule and ball can turn up in a fresh profile's runs.
 	var seen := {}
 	for sd in range(60):

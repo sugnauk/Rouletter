@@ -576,13 +576,21 @@ static func _element(ci: CanvasItem, c: Vector2, r: float, el: String, t: float,
 
 ## A ball from the bag, in its own look, radius `r` at `c`. `eng` marks its engraving.
 ## `t` animates the shimmer (seconds). Plain Ivory is cream with a soft shine.
-static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String = "", t: float = 0.0) -> void:
+static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String = "", t: float = 0.0, skin = null) -> void:
 	var el: String = ELEMENT.get(eng, "")
 	var tt: float = (Time.get_ticks_msec() / 1000.0 if t == 0.0 else t) + c.x * 0.013   # balls side by side don't move in step
 	if el != "":   # enchanted: its element, alive behind the ball
 		_element(ci, c, r, el, tt, false)
 	var base := Color("#f4ead5")
 	var rim := Color("#9a8f80")
+	# A Pawn Shop ball skin dresses the plain ball (pass `skin` to draw a particular one).
+	var sk: Dictionary = (skin if skin is Dictionary else P.ball_skin) if kind == "ivory" else {}
+	if not sk.is_empty():
+		base = Color(sk.base)
+		rim = Color(sk.rim)
+		if sk.get("mark", "") == "glow":   # a soft halo, breathing
+			var g: float = 0.5 + 0.5 * sin(tt * 3.0)
+			ci.draw_circle(c, r + 1.5 + g, Color(Color(sk.line), 0.18 + 0.12 * g), true, -1.0, false)
 	match kind:
 		"gold":
 			base = Color("#f2c14e")
@@ -691,6 +699,8 @@ static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String
 				ci.draw_rect(Rect2(c + Vector2(0, -r + 1), Vector2(1, r * 2 - 2)), Color("#f4ead5"))
 			"relay":   # a baton stripe
 				ci.draw_rect(Rect2(c + Vector2(-r + 1, -1), Vector2(r * 2 - 2, 2)), Color("#3a7ad8"))
+		if not sk.is_empty():
+			_skin_mark(ci, c, r, sk)
 		# The shine, top left.
 		ci.draw_circle(c - Vector2(r * 0.35, r * 0.35), maxf(0.8, r * 0.28), Color(1, 1, 1, 0.75 if kind != "ghost" else 0.4), true, -1.0, false)
 	if el != "":   # ...and in front of it
@@ -922,11 +932,31 @@ static func neon(ci: CanvasItem, centre: Vector2, s: String, size: int, col: Col
 	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(lit, alpha))
 
 
+## A ball skin's markings over the ball body (see Content.BALL_SKINS).
+static func _skin_mark(ci: CanvasItem, c: Vector2, r: float, sk: Dictionary) -> void:
+	var line := Color(sk.get("line", "#ffffff"))
+	match sk.get("mark", ""):
+		"stripe":
+			ci.draw_rect(Rect2(c + Vector2(-r + 1, -maxf(1.0, r * 0.3)), Vector2(r * 2 - 2, maxf(1.0, r * 0.6))), Color(line, 0.85))
+		"eight":   # a white spot with an 8 (just a dot on small balls)
+			ci.draw_circle(c, maxf(0.8, r * 0.45), line, true, -1.0, false)
+			if r >= 6.0:
+				ci.draw_circle(c - Vector2(0, r * 0.12), r * 0.13, Color("#1a1a1e"), false, 1.0, false)
+				ci.draw_circle(c + Vector2(0, r * 0.14), r * 0.16, Color("#1a1a1e"), false, 1.0, false)
+		"veins":
+			ci.draw_line(c + Vector2(-r * 0.7, -r * 0.2), c + Vector2(r * 0.1, r * 0.1), Color(line, 0.7), 1.0)
+			ci.draw_line(c + Vector2(r * 0.1, r * 0.1), c + Vector2(r * 0.5, r * 0.6), Color(line, 0.5), 1.0)
+		"glow":
+			ci.draw_circle(c, maxf(0.7, r * 0.35), Color(line, 0.6), true, -1.0, false)
+	if sk.has("sheen"):
+		ci.draw_circle(c + Vector2(r * 0.25, r * 0.25), maxf(0.7, r * 0.4), Color(Color(sk.sheen), 0.45), true, -1.0, false)
+
+
 # --- Table decor (Pawn Shop > TABLE DECOR, shown on the home screen's table) -------------------
 
 const DECOR_COLS := {"k": "#141016", "w": "#f4efe6", "g": "#4caf50", "G": "#2e7d32", "r": "#d0343a", "R": "#8a1f24",
 	"y": "#f2c14e", "Y": "#fff1a8", "b": "#9a6236", "B": "#5a3a1e", "o": "#ff8c2a", "c": "#bfe6ff", "C": "#5fa8d8",
-	"p": "#ff8fb3", "t": "#c8643c", "T": "#8e4228"}
+	"p": "#ff8fb3", "t": "#c8643c", "T": "#8e4228", "s": "#c9d1dc", "S": "#6a7080", "v": "#b98cff", "V": "#5a3a9a"}
 const DECOR_ART := {
 	"fern": ["....g..g....", "..g.gg.g.g..", ".g.gGgGg.g..", "..gGggGgg...", ".g.gGggG.g..", "...ggGgg....",
 		"....gGg.....", "..tttttttt..", "..TttttttT..", "...tttttt...", "...TttttT...", "....tttt...."],
@@ -950,6 +980,18 @@ const DECOR_ART := {
 		".cCCCCCCCCc.", ".cCCCCCCCCc.", ".cCCCCCgCCc.", "..cCCCgGCc..", "...cccccc...", "............"],
 	"trophy": [".YYYYYYYY...", "yyyyyyyyyyy.", "y.yyyyyyy.y.", "y.yyYyyyy.y.", ".yyyyyyyyy..", "...yyyyy....",
 		"....yyy.....", ".....y......", "....yyy.....", "...BBBBB....", "...ByyyB....", "...BBBBB...."],
+	"horseshoe": ["............", "..ss....ss..", ".sSs....sSs.", ".ss......ss.", ".ss......ss.", ".ss......ss.",
+		".sss....sss.", "..ssSssSss..", "...ssssss...", "............", "..BBBBBBBB..", ".BBBBBBBBBB."],
+	"potted_clover": ["...gg..gg...", "..gGgggGgg..", "..ggGggGg...", "...gggggg...", "..gGgggGgg..", "..gggg.ggg..",
+		"......g.....", ".....g......", "...tttttt...", "...TttttT...", "....tttt....", "............"],
+	"money_plant": ["...y...y....", "..yYy.yYy...", "...yg.gy.y..", ".y..ggg.yYy.", "yYy.gGg..y..", ".y.g.g.g....",
+		"...gGgGg....", "....ggg.....", "..tttttttt..", "..TttttttT..", "...tttttt...", "....TTTT...."],
+	"crystal_ball": ["....vvvv....", "..vvVvvvvv..", ".vvVcvvvvvv.", ".vVcvvvVvvv.", ".vvvvvvvvVv.", ".vvvvvVvvvv.",
+		"..vvvvvvvv..", "...vvvvvv...", "..yyyyyyyy..", ".yYyyyyyyYy.", ".BBBBBBBBBB.", "............"],
+	"champagne": ["....wY......", "....GG......", "....GG......", "...GGGG.....", "..sGGGGs....", ".sscGGcss...",
+		".sccccccs...", ".scccccsc...", ".sSssSssS...", ".ssssssss...", "..SSSSSS....", "............"],
+	"slot_machine": ["...rrrrrr...", "..rRrrrrRr.k", "..rwwwwwwr.k", "..rwrwrwrr.k", "..rwwwwwwr.r", "..rrrrrrrr.k",
+		"..ryyyyyyr.k", "..rrrrrrrrkk", "..RRRRRRRR..", "..RyyyyyyR..", "..RRRRRRRR..", "............"],
 }
 
 

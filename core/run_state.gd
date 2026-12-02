@@ -508,6 +508,8 @@ func price_of(item: Dictionary) -> int:
 		p += 1
 	if item.get("currency", "cash") == "cash" and "house_credit" in vouchers:
 		p = maxi(1, p - 1)
+	if item.get("currency", "cash") == "cash" and mode().has("discount"):   # Golden Cage
+		p = maxi(1, p - int(mode().discount))
 	return p
 
 

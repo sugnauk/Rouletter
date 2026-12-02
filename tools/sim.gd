@@ -28,6 +28,7 @@ const Preview := preload("res://core/preview.gd")
 var smart := false
 var strength := false  ## `strength`: rank every item by how much it adds to late-game builds
 var snapshots := []     ## late-game runs saved for the strength report (run.to_dict())
+var run_mode := ""     ## `mode=<id>`: every run in this run mode (Content.STARTERS)
 var playon := false   ## `playon`: keep going past the marker until a table is lost, and report how deep builds get
 
 
@@ -54,6 +55,8 @@ func _initialize() -> void:
 			playon = true
 		elif a.begins_with("act="):
 			acts = int(a.substr(4))
+		elif a.begins_with("mode="):
+			run_mode = a.substr(5)
 		elif a.begins_with("wheel="):
 			only = a.substr(6)
 		elif a.begins_with("grade="):
@@ -231,7 +234,7 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 	var wins := 0
 	for s in range(runs):
 		var run = RunState.new()
-		run.start_run(5000 + s, wheel, unlocks, acts, grade)
+		run.start_run(5000 + s, wheel, unlocks, acts, grade, {"starter": run_mode})
 		var guard := 0
 		var top_table := 0.0
 		while guard < (6000 if playon else 400):

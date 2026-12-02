@@ -43,20 +43,21 @@ const STEPS := [
 	# --- The demo: three big felts, one spin each ------------------------------------------------
 	{"screen": "table", "want": "talk", "point": "", "board": 0, "say": [
 		{"who": "Uncle Wei", "text": "Welcome to the Gilded Ace! I'm Uncle Wei. First, feel a big night.", "target": "", "mood": "smile"},
-		{"who": "Auntie Mei", "text": "I'm Auntie Mei. This table is covered in our chips. Watch them pay.", "target": "felt", "mood": "point"}]},
+		{"who": "Auntie Mei", "text": "I'm Auntie Mei. These three tables are rigged to show you. Just watch.", "target": "felt", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "They're the only rigged spins you'll ever get. Well, those and your first ball.", "target": "", "mood": "wink", "key": true}]},
 	{"screen": "table", "want": "demo", "point": "spin", "board": 0, "status": "Press SPIN.", "say": [
-		{"who": "Auntie Mei", "text": "Chips on every red number. Press SPIN!", "target": "spin", "mood": "point"}]},
+		{"who": "Auntie Mei", "text": "My red build: all kinds of chips on red, and a Gold ball. SPIN!", "target": "spin", "mood": "point"}]},
 	{"screen": "table", "want": "talk", "point": "", "board": 0, "say": [
-		{"who": "Auntie Mei", "text": "Red came up, so every red chip paid at once. That's a combo.", "target": "felt", "mood": "smile", "key": true}]},
+		{"who": "Auntie Mei", "text": "Red came up, and every chip on red joined in. That's a combo.", "target": "felt", "mood": "smile", "key": true}]},
 	{"screen": "table", "want": "demo", "point": "spin", "board": 1, "status": "Press SPIN.", "say": [
-		{"who": "Uncle Wei", "text": "My way: everything piled on one column. Spin it!", "target": "spin", "mood": "point"}]},
+		{"who": "Uncle Wei", "text": "My way: one column, packed with chips that feed each other. Spin it!", "target": "spin", "mood": "point"}]},
 	{"screen": "table", "want": "talk", "point": "", "board": 1, "say": [
-		{"who": "Uncle Wei", "text": "One column hit and the whole pile paid.", "target": "felt", "mood": "smile", "key": true}]},
+		{"who": "Uncle Wei", "text": "The column hit, and every chip in it paid. The Comet ball added more.", "target": "felt", "mood": "smile", "key": true}]},
 	{"screen": "table", "want": "demo", "point": "spin", "board": 2, "status": "Press SPIN.", "say": [
-		{"who": "Auntie Mei", "text": "Last one: a few numbers stacked very high. Spin!", "target": "spin", "mood": "point"}]},
+		{"who": "Auntie Mei", "text": "Last one: one block of numbers, full of legendary chips. Spin!", "target": "spin", "mood": "point"}]},
 	{"screen": "table", "want": "talk", "point": "", "board": 2, "say": [
-		{"who": "Auntie Mei", "text": "One number, a huge score. Rare, but worth it.", "target": "felt", "mood": "surprised", "key": true},
-		{"who": "Uncle Wei", "text": "That's where a good run ends up. Now let's start yours.", "target": "", "mood": "wink"}]},
+		{"who": "Auntie Mei", "text": "LEGENDARY! Every multiplier in that block went off at once.", "target": "felt", "mood": "surprised", "key": true},
+		{"who": "Uncle Wei", "text": "Rigged, remember. After your first ball the wheel's fair. Your run now!", "target": "", "mood": "wink", "key": true}]},
 	# --- Table 1: roulette in plain words, then your first chips and bets -------------------------
 	{"screen": "table", "want": "talk", "point": "wheel", "say": [
 		{"who": "Auntie Mei", "text": "Roulette in a minute. The wheel has 37 pockets: 1 to 36 and a green 0.", "target": "wheel", "mood": "point", "key": true},
@@ -66,7 +67,9 @@ const STEPS := [
 		{"who": "Uncle Wei", "text": "The big boxes round the edge are outside bets. They win often, pay less.", "target": "felt:RED", "mood": "point", "key": true},
 		{"who": "Auntie Mei", "text": "One number is an inside bet. It rarely wins, but pays 35 to 1.", "target": "felt:S17", "mood": "point", "key": true},
 		{"who": "Uncle Wei", "text": "Your score here is the Take. Hit this target before your balls run out.", "target": "hud", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "You get {stack} chips to bet with each table. They don't carry over, so use them.", "target": "stack", "mood": "no", "key": true}]},
+		{"who": "Auntie Mei", "text": "You get {stack} chips to bet with each table. They don't carry over, so use them.", "target": "stack", "mood": "no", "key": true},
+		{"who": "Uncle Wei", "text": "Here's the twist: you never win more chips. Winnings go straight into your Take.", "target": "hud", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "A winning bet comes back to your stack. A losing bet, the house keeps.", "target": "stack", "mood": "point", "key": true}]},
 	{"screen": "table", "want": "place_even", "point": "rack", "status": "Put Even Stevens on RED or BLACK.", "say": [
 		{"who": "Uncle Wei", "text": "These two are felt chips. They stay all run and pay for free.", "target": "rack", "mood": "point", "key": true},
 		{"who": "Auntie Mei", "text": "Even Stevens pays when its colour wins. Put it on RED or BLACK.", "target": "felt:RED", "mood": "point", "key": true},
@@ -81,6 +84,8 @@ const STEPS := [
 		{"who": "Uncle Wei", "text": "Good spread. Press SPIN.", "target": "spin", "mood": "point"}]},
 	{"screen": "table", "want": "talk", "point": "", "say": [
 		{"who": "Auntie Mei", "text": "{colour} came up! Both felt chips paid, and your {colour} bet.", "target": "hud", "mood": "surprised", "key": true},
+		{"who": "Uncle Wei", "text": "See? Your winning chips came back, and what they won went into your Take.", "target": "stack", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "Any bet that lost is gone. The house keeps losing chips.", "target": "stack", "mood": "no", "key": true},
 		{"who": "Uncle Wei", "text": "Spread your bets and something nearly always pays. Play it out.", "target": "spin", "mood": "wink"}]},
 	{"screen": "table", "want": "spin_free", "point": "", "say": []},
 	# --- Cage 1: the shop, one area at a time ------------------------------------------------------

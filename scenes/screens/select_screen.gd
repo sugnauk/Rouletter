@@ -32,7 +32,7 @@ var diff_name: Label
 var diff_info: Label
 var diff_arrows: Array = []
 var mode := ""             ## "" standard, "weekly", "daily", or a Content.CHALLENGES id
-var kit := ""              ## "" the wheel's kit, or a Content.STARTERS id
+var kit := ""              ## the run mode: "" standard, or a Content.STARTERS id
 var mode_btn: Button
 var kit_btn: Button
 var seed_edit: LineEdit
@@ -189,7 +189,7 @@ func relayout(tall: bool) -> void:
 
 
 func _deal() -> void:
-	var opts := {"seed": RunState.parse_seed(seed_edit.text), "starter": kit}
+	var opts := {"seed": RunState.parse_seed(seed_edit.text), "starter": kit if mode == "" else ""}
 	if mode in ["weekly", "daily"]:
 		var w: Dictionary = _preset()
 		opts = {"seed": w.seed, "weekly": w.id}
@@ -378,8 +378,8 @@ func refresh() -> void:
 	if not main.profile.is_unlocked(kit):
 		kit = ""
 	mode_btn.text = "MODE: " + ("STANDARD" if mode == "" else (mode.to_upper() if mode in ["weekly", "daily"] else Content.CHALLENGES[mode].name.to_upper()))
-	kit_btn.text = "KIT: " + ("WHEEL'S OWN" if kit == "" else Content.STARTERS[kit].name.to_upper())
-	kit_btn.visible = mode in ["", "no_outside", "gauntlet", "shoestring"] and Content.STARTERS.keys().any(func(k): return prof.is_unlocked(k))
+	kit_btn.text = "RUN MODE: " + ("STANDARD" if kit == "" else Content.STARTERS[kit].name.to_upper())
+	kit_btn.visible = mode == "" and Content.STARTERS.keys().any(func(k): return prof.is_unlocked(k))
 	var shared: bool = mode in ["weekly", "daily"]
 	seed_lbl.text = "CODE" if shared else "SEED"
 	seed_edit.placeholder_text = "a friend's code" if shared else "random"
@@ -416,9 +416,7 @@ func refresh() -> void:
 	var kit_names := []
 	for k in d.kit:
 		kit_names.append("%s x%d" % [Content.CHIPS[k.kind].name, k.value])
-	if kit != "" and mode != "fence_run" and not mode in ["weekly", "daily"]:
-		kit_names = [Content.STARTERS[kit].name]
-	elif mode == "fence_run":
+	if mode == "fence_run":
 		kit_names = ["Magnet x1", "Permanent x1", "+$%d" % Content.FENCE_RUN_CASH]
 	var edge: float = float(b.zeros.size()) / b.pockets.size() * 100.0
 	if acts == 2:
@@ -460,4 +458,6 @@ func refresh() -> void:
 		"STARTING KIT  " + (", ".join(kit_names) if not kit_names.is_empty() else "none"),
 		"BUILT-IN RULES  " + (", ".join(rules) if not rules.is_empty() else "none"),
 	])
+	if kit != "" and mode == "":   # the run mode, under the wheel's own story
+		desc_lbl.text += "\n%s: %s." % [Content.STARTERS[kit].name.to_upper(), Content.mode_line(kit)]
 	go_btn.disabled = not unlocked

@@ -925,15 +925,57 @@ const CHALLENGES := {
 const CHALLENGE_LEVELS := 3            ## each level adds two marker grades (I: base, II: grade 3, III: grade 5)
 const SHOESTRING_STACK := 12
 const FENCE_RUN_CASH := 10
-## Alternative starting kits, bought at the Pawn Shop and picked on the wheel screen.
+## Run modes: whole-run rules bought at the Pawn Shop and picked on the wheel screen (the run's
+## `starter`). The wheel's own kit is always given; a mode only adds a rule. Every mode that helps
+## also raises every table's payment (`target_x`), so the Take still has teeth. Sandbox is the free
+## one: lots of help, no raise, but it earns nothing (no Markers, Feats, titles or records).
 const STARTERS := {
-	"banker_kit": {"name": "Banker's Kit", "unlock": 4, "kit": [], "cash": 8,
-		"desc": "Start with no chips, but +$8."},
-	"collector_kit": {"name": "Collector's Kit", "unlock": 5, "random": 3, "cash": 0,
-		"desc": "Start with three random common chips instead of the wheel's kit."},
-	"high_roller_kit": {"name": "High Roller's Kit", "unlock": 6, "kit": [{"kind": "kingmaker", "value": 1}], "cash": 0,
-		"desc": "Start with a Kingmaker instead of the wheel's kit."},
+	"rich": {"name": "Rich Mode", "unlock": 3, "cash": 8, "interest": 2, "target_x": 1.15,
+		"desc": "Start with +$8, and interest pays up to $2 more. Payments +15%."},
+	"big_stack": {"name": "Big Stack", "unlock": 4, "stack": 5, "target_x": 1.25,
+		"desc": "+5 betting chips at every table. Payments +25%."},
+	"golden_cage": {"name": "Golden Cage", "unlock": 5, "discount": 1, "target_x": 1.2,
+		"desc": "Everything in the Cage costs $1 less (min $1). Payments +20%."},
+	"long_nights": {"name": "Long Nights", "unlock": 5, "spins": 1, "target_x": 1.3,
+		"desc": "+1 ball at every table. Payments +30%."},
+	"lucky_bag": {"name": "Lucky Bag", "unlock": 6, "rare_balls": 2, "target_x": 1.2,
+		"desc": "Your bag starts with two random rare balls. Payments +20%."},
+	"sandbox": {"name": "Sandbox", "unlock": 2, "cash": 46, "stack": 20, "spins": 2, "no_twists": true, "practice": true,
+		"desc": "Practice: $50 to start, +20 chips, +2 balls, no Enforcer twists. Earns no Markers, Feats or records."},
 }
+## Old starter kits (before 0.3.36): kept ones become a mode, the rest refund their Markers.
+const RETIRED_STARTERS := {"banker_kit": "rich", "collector_kit": 5, "high_roller_kit": 6}
+
+
+## The run mode's short line: "+$8 to start · payments +15%".
+static func mode_line(id: String) -> String:
+	var m: Dictionary = STARTERS.get(id, {})
+	if m.is_empty():
+		return "The house rules, nothing extra."
+	var bits := []
+	if m.get("practice", false):
+		bits.append("$%d to start" % (START_CASH + int(m.get("cash", 0))))
+	elif m.has("cash"):
+		bits.append("+$%d to start" % m.cash)
+	if m.has("interest"):
+		bits.append("interest up to +$%d" % m.interest)
+	if m.has("stack"):
+		bits.append("+%d chips" % m.stack)
+	if m.has("spins"):
+		bits.append("+%d ball%s a table" % [m.spins, "" if m.spins == 1 else "s"])
+	if m.has("discount"):
+		bits.append("Cage $%d off" % m.discount)
+	if m.has("rare_balls"):
+		bits.append("%d rare balls" % m.rare_balls)
+	if m.get("no_twists", false):
+		bits.append("no Enforcer twists")
+	if m.get("practice", false):
+		bits.append("practice: no Markers, Feats or records")
+	else:
+		bits.append("payments +%d%%" % int(round((m.get("target_x", 1.0) - 1.0) * 100.0)))
+	return " · ".join(bits)
+
+
 const LOU_STAKE := 3
 const LOU_PAYOUT := 9
 
@@ -1053,6 +1095,18 @@ const CLOTHS := {
 		"desc": "Purple baize with gold art-deco fans."},
 	"suede": {"name": "Tan Suede", "felt": "#6b4a2a", "trim": "#f4ead5", "weave": "checks", "unlock": 3,
 		"desc": "Warm tan suede with cream lines."},
+	"lagoon": {"name": "Teal Lagoon", "felt": "#0e5a5e", "trim": "#bff0ff", "weave": "dots", "unlock": 1,
+		"desc": "Sea-glass teal with pale aqua lines."},
+	"burgundy": {"name": "Burgundy Velvet", "felt": "#5a1430", "trim": "#f4ead5", "weave": "diamond", "unlock": 2,
+		"desc": "Wine-dark velvet with cream lines."},
+	"baccarat": {"name": "Baccarat Black", "felt": "#141418", "trim": "#f2c14e", "weave": "fans", "unlock": 4,
+		"desc": "Black baize and gold: the high-limit room."},
+	"rose_gold": {"name": "Rose Gold Cloth", "felt": "#7a3a44", "trim": "#ffc8a8", "weave": "pinstripe", "unlock": 3,
+		"desc": "Dusky rose with blush-gold lines."},
+	"ivory_silk": {"name": "Ivory Silk", "felt": "#8a7e66", "trim": "#2a1a10", "weave": "checks", "unlock": 4,
+		"desc": "Pale silk with ink-dark lines. Bold."},
+	"jade": {"name": "Jade Cloth", "felt": "#1e6a50", "trim": "#e8d8a0", "weave": "chevrons", "unlock": 5,
+		"desc": "Polished jade green with old-gold chevrons."},
 }
 ## Finishes re-wood every wheel: its bowl, rails and the turret.
 const FINISHES := {
@@ -1066,6 +1120,14 @@ const FINISHES := {
 		"desc": "Gold leaf, engraved scrollwork, ruby and sapphire studs."},
 	"chrome": {"name": "Chrome Wheel", "style": "chrome", "wood": "#8a96a6", "dark": "#3a4250", "turret": "#e8f0ff", "metal": "#d8e2ee", "metal_l": "#ffffff", "unlock": 3,
 		"desc": "Polished steel, cold and modern."},
+	"cherry": {"name": "Cherry Wheel", "style": "rosewood", "wood": "#9a3a24", "dark": "#4a160c", "turret": "#e0b45a", "metal": "#d8a848", "metal_l": "#fff0c0", "unlock": 1,
+		"desc": "Bright cherry wood with a brass turret."},
+	"bone": {"name": "Bone Wheel", "style": "chrome", "wood": "#d8ccb0", "dark": "#7a6a50", "turret": "#f4ead5", "metal": "#e8dcc0", "metal_l": "#ffffff", "unlock": 3,
+		"desc": "Carved bone and old ivory, warm and pale."},
+	"jade_wheel": {"name": "Jade Wheel", "style": "ebony", "wood": "#1e5a44", "dark": "#0a2a1e", "turret": "#e8d8a0", "metal": "#c8b878", "metal_l": "#fff8d8", "unlock": 4,
+		"desc": "Green jade with an old-gold turret."},
+	"midnight_chrome": {"name": "Midnight Chrome", "style": "chrome", "wood": "#3a4a6a", "dark": "#141c30", "turret": "#bfe6ff", "metal": "#9ab8e0", "metal_l": "#e8f4ff", "unlock": 5,
+		"desc": "Blued steel that glints like the small hours."},
 }
 
 
@@ -1079,12 +1141,24 @@ const CHIP_SKINS := {
 		"desc": "Silver, oxblood, slate and black."},
 	"gold_rush": {"name": "Gold Rush Chips", "cols": ["#f4e3b0", "#e0b45a", "#c9922a", "#8a5a12"], "unlock": 3,
 		"desc": "Every chip a shade of gold."},
+	"classic": {"name": "Classic Casino Chips", "cols": ["#f4f4f4", "#c0392b", "#2f9e44", "#1a1a1a"], "unlock": 1,
+		"desc": "White, red, green and black: the real thing."},
+	"pastel": {"name": "Pastel Chips", "cols": ["#fff4e0", "#ffb8c8", "#b8e0ff", "#c8f0c0"], "unlock": 2,
+		"desc": "Sugared almonds: blush, sky and mint."},
+	"vaporwave": {"name": "Vaporwave Chips", "cols": ["#e0f8ff", "#ff71ce", "#01cdfe", "#b967ff"], "unlock": 3,
+		"desc": "Pink, cyan and violet, straight out of 1986."},
+	"mono": {"name": "Monochrome Chips", "cols": ["#f4f4f4", "#a8a8a8", "#585858", "#202020"], "unlock": 2,
+		"desc": "Four greys. Very serious money."},
 }
 ## Ball trails: the plain ball's trail as it rolls (special balls keep their own).
 const TRAILS := {
 	"comet_blue": {"name": "Comet Trail", "col": "#7fb8ff", "unlock": 1, "desc": "A cold blue streak behind the ball."},
-	"ember": {"name": "Ember Trail", "col": "#ff7a3d", "unlock": 2, "desc": "Sparks and embers behind the ball."},
+	"ember": {"name": "Ember Trail", "col": "#ff7a3d", "sparkle": true, "unlock": 2, "desc": "Sparks and embers behind the ball."},
 	"rainbow": {"name": "Rainbow Trail", "col": "rainbow", "unlock": 3, "desc": "Every colour of the strip, one after another."},
+	"gold_dust": {"name": "Gold Dust Trail", "col": "#f2c14e", "sparkle": true, "unlock": 4, "desc": "The ball sheds gold glitter as it rolls."},
+	"ghost_wisp": {"name": "Ghost Wisp Trail", "col": "#d8e4ff", "unlock": 2, "desc": "A pale wisp that lingers."},
+	"emerald_trail": {"name": "Emerald Trail", "col": "#3ad07a", "unlock": 1, "desc": "A lucky green streak."},
+	"bubblegum": {"name": "Bubblegum Trail", "col": "#ff8fc8", "unlock": 1, "desc": "Pink and sweet, all the way round."},
 }
 ## Lamps: the shade and light of the lamp over the home table.
 const LAMPS := {
@@ -1092,6 +1166,9 @@ const LAMPS := {
 	"amber": {"name": "Amber Lamp", "shade": "#8a5a12", "light": "#ffc46a", "unlock": 1, "desc": "Honey glass, a deep warm glow."},
 	"tiffany": {"name": "Tiffany Lamp", "shade": "#2a7a8a", "light": "#bff0ff", "unlock": 2, "desc": "Turquoise leaded glass, a cool glow."},
 	"neon_lamp": {"name": "Neon Lamp", "shade": "#3a1a5a", "light": "#ff6bd8", "unlock": 3, "desc": "A bar-sign pink hum."},
+	"bankers": {"name": "Banker's Lamp", "shade": "#1e6a3a", "light": "#fff0b0", "unlock": 1, "desc": "Green glass and brass, like a counting house."},
+	"ice": {"name": "Ice Lamp", "shade": "#a8d8f0", "light": "#e8f8ff", "unlock": 2, "desc": "Frosted glass, a cold white light."},
+	"sunset": {"name": "Sunset Lamp", "shade": "#c84a2a", "light": "#ffb070", "unlock": 3, "desc": "Orange glass, golden-hour glow."},
 }
 ## Table decor: little things to set on the home screen's table. Unlike the other styles you
 ## can have several out at once (DECOR_MAX), each on its own spot on the rail.
@@ -1106,11 +1183,31 @@ const DECOR := {
 	"panda": {"name": "Panda Plush", "unlock": 4, "desc": "A round, soft panda. It's seen a lot of spins."},
 	"fishbowl": {"name": "Goldfish Bowl", "unlock": 4, "desc": "One goldfish, doing laps. Its name is Marker."},
 	"trophy": {"name": "Gold Trophy", "unlock": 5, "desc": "For the high roller. Polished every night."},
+	"horseshoe": {"name": "Lucky Horseshoe", "unlock": 1, "desc": "Hung the right way up, so the luck can't fall out."},
+	"potted_clover": {"name": "Potted Clover", "unlock": 1, "desc": "In a little pot. Someone counted the leaves twice."},
+	"money_plant": {"name": "Money Plant", "unlock": 3, "desc": "Coins for leaves. Water it with tips."},
+	"crystal_ball": {"name": "Crystal Ball", "unlock": 3, "desc": "It knows where the ball will land. It isn't telling."},
+	"champagne": {"name": "Champagne Bucket", "unlock": 4, "desc": "On ice, for the big night."},
+	"slot_machine": {"name": "Tiny Slot Machine", "unlock": 6, "desc": "Three sevens, forever. Wrong game, right spirit."},
 }
 const DECOR_MAX := 3   ## decorations out on the table at once
+## Ball skins: how the plain (Ivory) ball looks. Special balls keep their own look.
+## mark: "" plain, "stripe" a band, "eight" a pool-ball spot, "veins" marbling, "glow" a halo.
+const BALL_SKINS := {
+	"pearl": {"name": "Pearl Ball", "base": "#f4f0f8", "rim": "#a8a0b8", "mark": "", "sheen": "#ffd8f0", "unlock": 1,
+		"desc": "A pearl with a pink sheen."},
+	"marble": {"name": "Marble Ball", "base": "#e8e4dc", "rim": "#8a8478", "mark": "veins", "line": "#6a7080", "unlock": 2,
+		"desc": "Polished marble, grey veins and all."},
+	"eight_ball": {"name": "Eight Ball", "base": "#1a1a1e", "rim": "#000000", "mark": "eight", "line": "#f4f4f4", "unlock": 3,
+		"desc": "The pool hall's favourite. Bad luck elsewhere; fine here."},
+	"gold_plated": {"name": "Gold-Plated Ball", "base": "#f2c14e", "rim": "#8a6414", "mark": "stripe", "line": "#fff1a8", "unlock": 4,
+		"desc": "Gold plate with a bright band. Looks only: it pays like Ivory."},
+	"glow": {"name": "Glow Ball", "base": "#d8ffe8", "rim": "#3ad07a", "mark": "glow", "line": "#7affb0", "unlock": 5,
+		"desc": "Glows in the dark, so you never lose it on the wheel."},
+}
 
 ## Every kind of style the Pawn Shop sells: [settings key, row title, table].
-const STYLE_KINDS := [["cloth", "TABLE CLOTH"], ["finish", "WHEEL FINISH"], ["chip_skin", "BETTING CHIPS"], ["trail", "BALL TRAIL"], ["lamp", "TABLE LAMP"], ["decor", "TABLE DECOR"]]
+const STYLE_KINDS := [["cloth", "TABLE CLOTH"], ["finish", "WHEEL FINISH"], ["chip_skin", "BETTING CHIPS"], ["ball_skin", "BALL"], ["trail", "BALL TRAIL"], ["lamp", "TABLE LAMP"], ["decor", "TABLE DECOR"]]
 
 
 static func style_table(kind: String) -> Dictionary:
@@ -1121,6 +1218,8 @@ static func style_table(kind: String) -> Dictionary:
 			return FINISHES
 		"chip_skin":
 			return CHIP_SKINS
+		"ball_skin":
+			return BALL_SKINS
 		"trail":
 			return TRAILS
 		"lamp":

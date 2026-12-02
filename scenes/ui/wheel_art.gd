@@ -21,6 +21,10 @@ const DIGITS_BIG := {
 	"5": [15, 8, 14, 1, 1, 14], "6": [6, 8, 14, 9, 9, 6], "7": [15, 1, 2, 2, 4, 4], "8": [6, 9, 6, 9, 9, 6], "9": [6, 9, 9, 7, 1, 6],
 }
 
+## Where the number plates start (as a fraction of the radius): the plates run from here out to the
+## rotor's band, the pocket's back and floor below. A lower value means bigger plates and numbers.
+static var PLATE_IN := 0.68
+
 var img: Image
 var D := 0
 var C := 0.0
@@ -242,7 +246,7 @@ func _rotor_setup(board, weights: Dictionary, L: Dictionary, r: float) -> void:
 	var metal := _ramp(Color(L.metal))
 	var style: String = L.style
 	var text_col := Color("#fbf3e2")
-	var t_mid: float = r * 0.7675         # the numbers' centre line (the middle of the plates)
+	var t_mid: float = r * (PLATE_IN + 0.855) / 2.0   # the numbers' centre line (the middle of the plates)
 	var widest := 1
 	for s in labels:
 		widest = maxi(widest, s.length())
@@ -316,7 +320,7 @@ func _rotor_rows(y0: int, y1: int) -> void:
 				var edge: float = minf(a - starts[i], starts[i + 1] - a) * d
 				if edge < 0.75:
 					col = metal[1] if q < 0.835 else metal[4]                  # a fret, its outer tip lit
-				elif q >= 0.68:
+				elif q >= PLATE_IN:
 					col = pc.darkened(0.1)                                    # the number plate
 					if q > 0.845:
 						col = pc.lightened(0.2)                               # its lit top edge
@@ -333,11 +337,11 @@ func _rotor_rows(y0: int, y1: int) -> void:
 					elif _text_at(labels[i], u + o, v, big) or _text_at(labels[i], u - o, v, big) \
 							or _text_at(labels[i], u, v + o, big) or _text_at(labels[i], u, v - o, big):
 						col = pc.darkened(0.6)                                # a dark outline, so it reads on any colour
-				elif q >= 0.67:
+				elif q >= PLATE_IN - 0.01:
 					col = metal[2]                                            # a fine line under the plates
-				elif q >= 0.605:
+				elif q >= PLATE_IN - 0.075:
 					col = pc                                                   # the pocket's lit back
-					if q < 0.62:
+					if q < PLATE_IN - 0.06:
 						col = pc.darkened(0.15)
 				else:
 					col = pc.darkened(0.45)                                   # the pocket's floor
