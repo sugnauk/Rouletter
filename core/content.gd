@@ -207,7 +207,7 @@ const BALLS := {
 		"desc": "Both wheel neighbours pay half; losing bets lose double."},
 }
 const BAG_SIZE := 6                     ## balls in a new bag (all Ivory)
-const BAG_MAX := 8                      ## a bag holds up to this many
+const BAG_MAX := 6                      ## one ball per throw: a new ball replaces one (older saves may hold more)
 const BALL_RARITY_WEIGHT := {"common": 6, "rare": 3, "legendary": 1}
 const GLASS_HITS := 3
 const GLASS_SHARDS := 5

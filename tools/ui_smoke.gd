@@ -214,6 +214,15 @@ func _process(delta: float) -> void:
 				run.shop.bonus = [{"type": "cash", "amount": 5}, {"type": "favour", "id": "fat_stack"}, {"type": "reroll", "amount": 2}]
 			main.screens.shop.refresh()],
 		[10.2, func(): shot("06g_shop_bonus")],
+		[10.3, func():   # the bonus: tapping does nothing; dropping the cash into TAKE pays it
+			var sh = main.screens.shop
+			var cash0: int = run.cash
+			var tb = sh.choice.get_node_or_null("TakeBox")
+			var key: String = sh.free_picks.keys()[0] if not sh.free_picks.is_empty() else ""
+			print("SMOKE CHECK bonus has a TAKE box: ", "PASS" if tb != null and key != "" else "FAIL")
+			if key != "":
+				sh.free_picks[key].call()   # what a drop into the TAKE box does
+			print("SMOKE CHECK bonus taken by drop: ", "PASS" if run.cash > cash0 and run.shop.bonus.is_empty() else "FAIL")],
 		[10.75, func(): _staff(["cashier"])],
 		[10.85, func(): shot("06e_shop_cashier_only")],
 		[10.9, func():
@@ -552,7 +561,11 @@ func _process(delta: float) -> void:
 			main.route()],
 		[57.9, func():
 			_close_dialogue()
-			main.screens.shop._pick(0)],
+			var sh0 = main.screens.shop
+			var stock_n: int = main.run.shop.stock.filter(func(it): return it.sold).size()
+			sh0._pick(0)
+			sh0._pick(0)   # a second tap: only the card again, never a purchase
+			print("SMOKE CHECK tap never buys: ", "PASS" if main.run.shop.stock.filter(func(it): return it.sold).size() == stock_n else "FAIL")],
 		[58.2, func(): shot("36_cage_pick")],
 		[58.4, func():
 			main.hide_card()
@@ -616,6 +629,15 @@ func _process(delta: float) -> void:
 		[62.2, func():
 			var sh = main.screens.shop
 			sh._on_stock_dropped(0, "RED")
+			print("SMOKE CHECK drop on felt buys: ", "PASS" if main.run.shop.stock[0].sold else "FAIL")
+			var chip_i := -1
+			for k in range(main.run.shop.stock.size()):
+				if not main.run.shop.stock[k].sold and main.run.shop.stock[k].type == "chip" and main.run.buy_block(k) == "":
+					chip_i = k
+			if chip_i >= 0:
+				var n0: int = main.run.inventory.size()
+				sh._on_stock_dropped(chip_i, "")   # into the rack box
+				print("SMOKE CHECK drop in rack buys: ", "PASS" if main.run.inventory.size() == n0 + 1 else "FAIL")
 			sh._start_stock_drag(2)],
 		[62.5, func(): shot("42_drag_upgrade")],
 		[62.6, func():

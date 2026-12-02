@@ -895,11 +895,9 @@ func _ready_ball() -> void:
 
 
 ## Where in the bag a new ball can go: any slot to replace, plus a new slot while there's room.
-func bag_slots(kind: String) -> Array:
-	var out := range(balls.size())
-	if kind == "ball" and balls.size() < Content.BAG_MAX:
-		out.append(balls.size())
-	return out
+func bag_slots(_kind: String) -> Array:
+	# One ball per throw: a new ball (or an engraving) goes onto a ball already in the bag.
+	return range(balls.size())
 
 
 ## A new table on a novel wheel: the Crooked Wheel's fat pockets move, the Carousel's arc

@@ -80,8 +80,8 @@ const STEPS := [
 		{"who": "Auntie Mei", "text": "Table paid! This is the Cage, the shop. Your cash buys felt chips and things that last all run.", "target": "counter", "mood": "smile", "key": true},
 		{"who": "Uncle Wei", "text": "Cash you keep earns interest: +$1 for every $5 you hold when you clear a table, up to $5.", "target": "", "mood": "talk", "key": true},
 		{"who": "Auntie Mei", "text": "My green PICK tags fit your {build}. The gold BEST tag is the one I'd buy.", "target": "counter", "mood": "point"}]},
-	{"screen": "shop", "want": "buy", "point": "counter", "status": "Drag an item onto the felt (or your rack) to buy it.", "say": [
-		{"who": "Uncle Wei", "text": "Drag something onto the felt to buy it and put it down. Put it on {area}.", "target": "counter", "mood": "point"}]},
+	{"screen": "shop", "want": "buy", "point": "counter", "status": "Drag an item into your RACK (or onto the felt) to buy it.", "say": [
+		{"who": "Uncle Wei", "text": "To buy, drag it into your RACK, or straight onto the felt. Tapping only shows what it does.", "target": "rack", "mood": "point", "key": true}]},
 	{"screen": "shop", "want": "talk", "point": "", "say": [
 		{"who": "Auntie Mei", "text": "Don't spend down to nothing: a cushion earns interest.", "target": "", "mood": "no"},
 		{"who": "Uncle Wei", "text": "Nothing good? Reroll for new stock. It costs a bit more each time.", "target": "counter", "mood": "wink"}]},

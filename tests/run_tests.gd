@@ -2946,9 +2946,19 @@ func test_ballmaker() -> void:
 	run.cash = 99
 	var i: int = run.shop.stock.find(bm[0])
 	check(run.buy(i), "buy a ball")
-	check(not run.pending_ball().is_empty() and run.pending_ball_slots().size() == Content.BAG_SIZE + 1, "it waits for a slot: replace one of six, or join")
+	check(not run.pending_ball().is_empty() and run.pending_ball_slots().size() == Content.BAG_SIZE, "it waits for a slot: one of your six balls to replace")
 	check(run.buy_block(run.shop.stock.find(bm[1])) != "" and not run.leave_shop(), "nothing else until it's in the bag")
-	check(run.apply_ball(Content.BAG_SIZE) and run.balls.size() == Content.BAG_SIZE + 1 and run.balls[-1].kind == bm[0].id, "it joins the bag")
+	check(run.apply_ball(2) and run.balls.size() == Content.BAG_SIZE and run.balls[2].kind == bm[0].id, "it replaces the ball in that slot; the bag stays at six")
+	check(not run.apply_ball(Content.BAG_SIZE), "there's no slot past the six")
+	# Drag-to-buy: straight onto a slot in one go.
+	var j: int = run.shop.stock.find(bm[1])
+	check(run.buy_ball_onto(j, 4) and run.balls[4].kind == bm[1].id and run.balls.size() == Content.BAG_SIZE and run.pending_ball().is_empty(), "dropped on slot 5, it replaces that ball")
+	check(not run.buy_ball_onto(j, 0), "a sold ball can't be dropped again")
+	# An older save with eight balls keeps them, and can't add.
+	var old = new_run()
+	for k in range(2):
+		old.balls.append(Balls.ivory())
+	check(old.bag_slots("ball").size() == 8, "an older 8-ball bag keeps its eight slots to replace, and no more")
 	# Enchanted balls: some arrive enchanted, more (and rarer) later; they cost more and keep it.
 	var seen := {"common": 0, "rare": 0, "legendary": 0}
 	var ench_early := 0

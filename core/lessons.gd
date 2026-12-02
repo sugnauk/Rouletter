@@ -26,8 +26,8 @@ const LESSONS := {
 		["These chips pay for your other chips nearby. That's why we keep saying: one area, piled high.", "", "W"],
 		["Cluster chips sit on the lines between numbers and multiply the chips under them. Overlap them.", "", "M"]]},
 	"ball_bag": {"covers": [], "lines": [
-		["The Ballmaker! These are your balls for the table, thrown in order. The ring shows which is next.", "balls", "W"],
-		["A special ball can light extra pockets or multiply its throw. Engrave one with your build's number.", "balls", "M"]]},
+		["The Ballmaker! Your bag holds one ball for each throw, shown up there beside your rack.", "balls", "W"],
+		["Drag a new ball onto the ball it should replace. Swap out a plain Ivory first.", "balls", "M"]]},
 	"call_bets": {"covers": [], "lines": [
 		["You've got the call bets: three bets on slices of the wheel, not of the felt. Hold one to see its numbers.", "felt:VOI", "W"],
 		["Voisins du Zero is the 17 numbers around 0 on the wheel.", "felt:VOI", "M"],

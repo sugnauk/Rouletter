@@ -733,6 +733,19 @@ func buy(i: int) -> bool:
 	return true
 
 
+## Drag-to-buy for the Ballmaker: buy counter item `i` (a ball or an engraving) straight onto bag
+## slot `slot`, replacing (or engraving) the ball there. False if either can't happen.
+func buy_ball_onto(i: int, slot: int) -> bool:
+	if i < 0 or i >= shop.stock.size() or buy_block(i) != "":
+		return false
+	var it: Dictionary = shop.stock[i]
+	if not it.type in ["ball", "engraving"] or slot not in bag_slots(it.type):
+		return false
+	if not buy(i):
+		return false
+	return apply_ball(slot)
+
+
 ## The ball or engraving just bought, waiting for its place in the bag ({} = none).
 func pending_ball() -> Dictionary:
 	return shop.get("pending_ball", {}) if phase == Phase.SHOP else {}

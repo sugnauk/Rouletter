@@ -48,7 +48,11 @@ static func denom_color(v: int) -> Color:
 
 ## Pixel sprites for items that used to be lettered tiles: 12 rows of 12 characters.
 ## Colours: see SPRITE_COLOURS ('.' is transparent).
+const HdIcons := preload("res://scenes/ui/hd_icons.gd")
 const SPRITES := {
+	"cash": ["...kkkkkk...", "..kYyyyyyk..", ".kYyykkyyyk.", "kYyykyyyyygk", "kyyyykkyyygk", "kyyyyyykyygk", "kyyyykkyyygk", "kyyyyykyyygk", ".kyyyyyyygk.", "..kgyyyyggk.", "...kkkkkk...", "............"],
+	"reroll": ["....kkkk.k..", "..kkwwwwkwk.", ".kwwkkkkwwk.", ".kwk...kwwwk", "kwk.....kkk.", "kwk.........", "kwk.....kwk.", "kwk.....kwk.", ".kwk...kwk..", ".kwwkkkkwk..", "..kkwwwwk...", "....kkkk...."],
+	"stack": ["............", "..kkkkkkkk..", ".krrrrrrrrk.", ".kkkkkkkkkk.", ".krwrrwrrwk.", ".kkkkkkkkkk.", ".kwrrwrrwrk.", ".kkkkkkkkkk.", ".krwrrwrrwk.", ".kkkkkkkkkk.", "............", "............"],
 	"perm": ["...kkkkkk...", ".kkwyyyywkk.", ".kyyyyyyyyk.", "kwyyOOOOyywk", "kyyOOYYOOyyk", "kyyOYYYYOyyk", "kyyOYYYYOyyk", "kyyOOYYOOyyk", "kwyyOOOOyywk", ".kgyyyyyygk.", ".kkwggggwkk.", "...kkkkkk..."],
 	"magnet": [".c........c.", ".kkkk..kkkk.", ".kwwk..kwwk.", ".kwwk..kwwk.", ".krrk..krrk.", ".krrk..krrk.", ".krrk..krrk.", ".krrkkkkrrk.", ".krrrrrrrrk.", ".kRrrrrrrRk.", "..kRRRRRRk..", "...kkkkkk..."],
 	"compounding": [".....kk.....", "....kGGk....", "...kGGGGk...", "..kGGGGGGk..", ".kkkGGGGkkk.", "...kGffGk...", "...kGffGk...", "..kkkkkkkk..", ".kyyyyyyyyk.", ".kggggggggk.", ".kyyyyyyyyk.", ".kkkkkkkkkk."],
@@ -361,6 +365,9 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 		_tiny(ci, id, c)
 		return
 	var o := c - Vector2(6, 6) * s
+	if s >= 2 and HdIcons.has(id):   # shown big: the detailed 24x24 version, same size on screen
+		ci.draw_texture_rect(HdIcons.texture(id), Rect2(o, Vector2(12, 12) * s), false)
+		return
 	if SPRITES.has(id):
 		var rows: Array = SPRITES[id]
 		for y in range(12):

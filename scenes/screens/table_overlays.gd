@@ -67,16 +67,39 @@ func refresh_offer(run) -> void:
 	Art.card_panel(offer_panel, P.GOLD)
 	P.place(offer_panel, t.offer_rect().position, t.offer_rect().size)
 	t.add_child(offer_panel)
-	var title := P.label(offer_panel, "ON THE HOUSE: PICK A CHIP", P.FONT, P.GOLD)
+	var title := P.label(offer_panel, "ON THE HOUSE: A FREE CHIP", P.FONT, P.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var pw: float = offer_panel.size.x
 	var ph: float = offer_panel.size.y
 	P.place(title, Vector2(0, 8), Vector2(pw, 12))
+	var tall: bool = P.portrait
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 10 if tall else 14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	P.place(row, Vector2(0, 26), Vector2(pw, 100))
+	# Free chips are taken by dragging one into the TAKE box (a tap only shows its card).
+	P.place(row, Vector2(0, 22 if tall else 26), Vector2(pw if tall else pw - 100, 80))
 	offer_panel.add_child(row)
+	var takes := {}
+	var tb := Control.new()
+	if tall:
+		P.place(tb, Vector2(8, ph - 30), Vector2(pw - 88, 26))
+	else:
+		P.place(tb, Vector2(pw - 100, 26), Vector2(90, ph - 54))
+	tb.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, tb.size)
+		var glow: float = 0.55 + 0.45 * sin(Time.get_ticks_msec() / 160.0)
+		Art.rbox(tb, r, Color(0.05, 0.04, 0.03, 0.85), Color(P.GOOD, glow), 4, 1)
+		var lines := ["DRAG ONE HERE TO TAKE IT"] if tall else ["DRAG ONE", "HERE TO", "TAKE IT"]
+		for k in range(lines.size()):
+			Art.text(tb, P.font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 4 + (k - (lines.size() - 1) / 2.0) * 11), lines[k], 8, P.GOOD.lerp(P.CREAM, 0.4), true))
+	tb.set_drag_forwarding(Callable(), func(_at, data): return data is Dictionary and data.has("offer") and takes.has(int(data.offer)),
+		func(_at, data): takes[int(data.offer)].call())
+	var tick := Timer.new()
+	tick.wait_time = 1.0 / 15.0
+	tick.autostart = true
+	tick.timeout.connect(tb.queue_redraw)
+	tb.add_child(tick)
+	offer_panel.add_child(tb)
 	for i in range(run.table_offer.size()):
 		var o: Dictionary = run.table_offer[i]
 		var spec: Dictionary = Content.CHIPS[o.id]
@@ -96,14 +119,14 @@ func refresh_offer(run) -> void:
 				for p in Preview.pays_on(run.felt, o.id, Preview.rep_key(run.felt, o.id)):
 					t.felt_view.preview[Board.straight_key(p)] = P.CYAN
 			t.felt_view.queue_redraw()
-			t.main.card_near(tok, InfoCard.for_offer(o.id, "FREE CHIP  " + Content.DIRECTIONS[o.dir].to_upper(), ("Free: tap again to take it, then place it." if t.main.touch_mode else "Free: click to take it, then place it.")))
+			t.main.card_near(tok, InfoCard.for_offer(o.id, "FREE CHIP  " + Content.DIRECTIONS[o.dir].to_upper(), "Free: drag it into the TAKE box, then place it on the felt."))
 		tok.hover_exit = func():
 			t.main.hide_card()
 			t.felt_view.preview = {}
 			t.felt_view.queue_redraw()
-		tok.pressed.connect(func():
-			if not t.main.confirm_pick("offer|%d|%s" % [i, o.id], func(): tok.hover_target.call(tok)):
-				return
+		tok.pressed.connect(func(): tok.hover_target.call(tok))   # a tap reads it; dragging it to TAKE takes it
+		tok.drag_data = {"offer": i}
+		takes[i] = func():
 			t.main.hide_card()
 			if run.take_table_offer(i):
 				t.main.profile.note_seen(o.id)
@@ -113,7 +136,7 @@ func refresh_offer(run) -> void:
 				Sfx.play("buy")
 				t.main.fx.burst(t.main.fx.local(tok.get_global_transform() * (tok.size / 2.0)), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
 				t.refresh()
-				t._status("%s: click the felt to place it." % spec.name))
+				t._status("%s is in your rack: now put it on the felt." % spec.name)
 		col.add_child(tok)
 		var n := P.label(col, spec.name, P.FONT_SMALL, P.CREAM)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -121,7 +144,7 @@ func refresh_offer(run) -> void:
 		n.custom_minimum_size = Vector2(90, 0)
 	var sub := P.label(offer_panel, "A free chip at every table.", P.FONT_SMALL, P.DIM)
 	P.place(sub, Vector2(8, ph - 20))
-	sub.visible = ph >= 140.0   # no room for the footnote on a phone held upright
+	sub.visible = false   # (the TAKE box says what to do)
 	var sk := P.button(offer_panel, "No thanks", func():
 		run.skip_table_offer()
 		Sfx.play("click")

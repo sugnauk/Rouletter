@@ -1502,6 +1502,10 @@ func _on_spin() -> void:
 	if not fast() and (decisive or _near_bet(pocket)):
 		finish = Moments.FINISHES[randi() % Moments.FINISHES.size()]   # how the ball settles: never the same twice in a row feels canned
 	wheel_view.spin_to(pocket, dur, pocket2, finish)
+	# Every throw, the wheel leans in a little (bigger, above the felt) so you can follow the ball.
+	if main.profile.settings.shake:
+		wheel_view.z_index = 6
+		create_tween().tween_property(wheel_view, "zoom", SPIN_ZOOM, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	# Staging by what this one spin is worth: the whole target or more leans in with a heartbeat;
 	# half of it slows the wheel; less plays straight (even when it happens to clear the table).
 	var staging: String = "moment" if force_moment != "" else Moments.staging(run.spin_ratio(pocket))
@@ -1511,6 +1515,7 @@ func _on_spin() -> void:
 	force_moment = ""
 	await wheel_view.spin_done
 	_lean_out()
+	_spin_zoom_out()
 	Sfx.play("ball_drop")
 	main.buzz("place")
 	main.shake(1.2, 0.1)
@@ -1736,6 +1741,21 @@ func _moment_at(kind: String, after: float) -> void:
 	if lean_active and kind in ["lean", "spotlight", "spotlight_red"]:
 		Sfx.play("heartbeat")
 		main.buzz("tick")
+
+
+const SPIN_ZOOM := 1.12   ## how far the wheel leans in on every throw
+
+
+## After the landing: hold the zoom a beat so the pocket reads big, then ease back.
+func _spin_zoom_out() -> void:
+	if wheel_view.zoom == 1.0 and wheel_view.z_index == 0:
+		return
+	var tw := create_tween()
+	tw.tween_interval(0.6)
+	tw.tween_property(wheel_view, "zoom", 1.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		if not lean_active:
+			wheel_view.z_index = 0)
 
 
 func _lean_out() -> void:
