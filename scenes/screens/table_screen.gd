@@ -15,7 +15,6 @@ const FeltView := preload("res://scenes/ui/felt_view.gd")
 const WheelView := preload("res://scenes/ui/wheel_view.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 const TableCount := preload("res://scenes/screens/table_count.gd")
-const TableTop := preload("res://scenes/ui/table_top.gd")
 const TableOverlays := preload("res://scenes/screens/table_overlays.gd")
 const Preview := preload("res://core/preview.gd")
 const Story := preload("res://core/story.gd")
@@ -57,7 +56,6 @@ var _pay_job: Dictionary = {}   ## a rack chip held over a square: where it pays
 var _jobs_key := ""
 var portrait := false     ## laid out for a phone held upright (see relayout)
 var felt_home := Vector2(MID_X, 32)
-var table_top   ## the table under the wheel and felt (scenes/ui/table_top.gd)
 var bet_lbl: Label
 var rack_lbl: Label
 var rules_lbl: Label
@@ -131,8 +129,6 @@ func fast() -> bool:
 func setup() -> void:
 	count = TableCount.new(self)
 	overlays = TableOverlays.new(self)
-	table_top = TableTop.new()   # the casino table everything sits on (drawn first, under it all)
-	add_child(table_top)
 	hud = _canvas(Vector2(0, 0), Vector2(640, 24), _draw_hud)
 	tray_view = _canvas(Vector2(186, 248), Vector2(450, 108), _draw_tray)
 
@@ -306,8 +302,6 @@ func setup() -> void:
 	add_child(zoom_bg)
 	move_child(score_view, -1)   # the spin result covers the tray's chips and labels
 	move_child(felt_view, -1)
-	move_child(table_top, 0)
-	felt_view.on_table = true
 
 
 ## Landscape (640x360) or portrait (360x640). Portrait stacks the table up the phone: the
@@ -317,15 +311,15 @@ func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
 	# The felt is the star: it grows to fill the space between the strip and the tray.
-	felt_view.fit = Vector2(352, 282) if tall else Vector2(450, 194)
+	felt_view.fit = Vector2(352, 292) if tall else Vector2(450, 194)
 	if felt_view.run != null:
 		felt_view.layout()
 	var fs: Vector2 = felt_view.size
 	if not tall:
 		P.place(hud, Vector2.ZERO, Vector2(640, 24))
 		P.place(wheel_view, Vector2(4, 26), Vector2(176, 176))
-		P.place(balls_view, Vector2(4, 201), Vector2(176, 13))
-		P.place(spin_btn, Vector2(8, 215), Vector2(168, 24))
+		P.place(balls_view, Vector2(4, 204), Vector2(176, 13))
+		P.place(spin_btn, Vector2(8, 219), Vector2(168, 24))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		P.place(gauge_view, Vector2(4, 250), Vector2(176, 56))
 		P.place(history_view, Vector2(4, 310), Vector2(176, 40))
@@ -391,7 +385,6 @@ func relayout(tall: bool) -> void:
 		P.place(info_btn, Vector2(258, 4), Vector2(24, 12))
 	if not zoomed:
 		felt_view.position = felt_home
-	_place_table(Rect2(0, 24, 640, 224) if not tall else Rect2(0, 44, 360, 462))
 	zoom_lbl.size.x = P.W
 	if overlays != null:
 		overlays.relayout()
@@ -413,20 +406,6 @@ func stack_at() -> Vector2:
 ## The middle of the payment bar (for coins flying into it).
 func meter_center() -> Vector2:
 	return Vector2(180, 31) if portrait else Vector2(MID_X + 150, 12)
-
-
-## Lay the table under the wheel and felt: its cloth, the wheel's well, and where the felt sits on
-## it (so the lamp's light runs on unbroken from the table into the printed squares).
-func _place_table(r: Rect2) -> void:
-	P.place(table_top, Vector2.ZERO, Vector2(P.W, P.H))
-	table_top.top = r
-	table_top.cloth = felt_view.felt_col
-	var wc: Vector2 = wheel_view.position + (wheel_view.size / 2.0).floor()
-	table_top.well = Vector3(wc.x, wc.y, floor(minf(wheel_view.size.x, wheel_view.size.y) / 2.0) - 2.0)
-	var cr: Rect2 = table_top.cloth_rect()
-	felt_view.lamp_area = Rect2(cr.position - felt_home, cr.size)
-	table_top.queue_redraw()
-	felt_view.queue_redraw()
 
 
 func _canvas(pos: Vector2, sz: Vector2, fn: Callable) -> Control:

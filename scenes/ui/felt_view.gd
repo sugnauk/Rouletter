@@ -499,16 +499,9 @@ func _draw() -> void:
 func _draw_felt() -> void:
 	var B = run.felt.board
 	var font := P.font()
-	# The felt is a cut-out cloth shape, framed by a wooden rail in the wheel's own finish; or,
-	# on the table screen, printed on the table's own cloth (TableTop draws the rail round that).
+	# The felt is a cut-out cloth shape, framed by a wooden rail in the wheel's own finish.
+	_draw_rail()
 	var bounds := _bounds()
-	if on_table and lamp_area.size != Vector2.ZERO:
-		bounds = lamp_area
-		for part in _rail_parts_now():
-			var pr: Rect2 = part[0]
-			Art.rbox_corners(self, pr.grow(1.0), Color(0, 0, 0, 0), Color(trim_col, 0.5), part[1] + Vector4.ONE * 0.0, 1)
-	else:
-		_draw_rail()
 	var held := not legal.is_empty() or not twins.is_empty()   ## placing something: dim where it can't go
 	var glow := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 160.0)
 	var arc: Array = run.felt.arc_pockets()
@@ -694,7 +687,10 @@ func _draw_rail() -> void:
 	var wood := Color(L.wood)
 	var dark := Color(L.dark)
 	var metal := Color(L.metal) if L.style != "chrome" else Color(L.dark).lightened(0.3)
-	_rail_parts_now()
+	if _rail_parts.is_empty():   # the felt's outline only changes with its layout
+		var all: Array = rects.values()
+		for m in _merged():
+			_rail_parts.append([m, _outer_corners(m, all)])
 	# [grow, offset, colour]: drawn layer by layer across every part, so the joins vanish.
 	var layers := [
 		[6.0, Vector2(0, 2), Color(0, 0, 0, 0.4)],
@@ -741,19 +737,6 @@ func _outer_corners(r: Rect2, all: Array) -> Vector4:
 static var _nap: Texture2D
 static var _dots: Texture2D
 var _rail_parts: Array = []   ## [merged rect, corner radii] for the rail, rebuilt on layout
-## On the table screen the layout is printed on the table's cloth: no rail of its own, and the
-## lamp's light sampled over `lamp_area` (the table's cloth, in felt coordinates) so it runs on
-## unbroken from the table into the squares.
-var on_table := false
-var lamp_area := Rect2()
-
-
-func _rail_parts_now() -> Array:
-	if _rail_parts.is_empty():   # the felt's outline only changes with its layout
-		var all: Array = rects.values()
-		for m in _merged():
-			_rail_parts.append([m, _outer_corners(m, all)])
-	return _rail_parts
 
 
 ## Every other pixel lit (for dithered highlights): a 2x1 tile.
