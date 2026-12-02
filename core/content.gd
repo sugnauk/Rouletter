@@ -686,7 +686,7 @@ const RARITY := {
 	"lightning_rod": "mythic", "gravity_well": "mythic", "philosophers_stone": "mythic", "hall_of_mirrors": "mythic", "doppelganger": "mythic",
 	"open_house": "mythic",
 	"accountants_book": "legendary", "ace": "legendary", "block_party": "legendary", "conductor": "legendary", "corner_post": "legendary",
-	"crescendo": "legendary", "crowd_pleaser": "legendary", "crown": "legendary", "diamond": "legendary", "thirteen": "rare", "cornerstone": "rare", "gold_trim": "rare", "double_felt": "legendary",
+	"crescendo": "legendary", "crowd_pleaser": "legendary", "crown": "legendary", "diamond": "legendary", "thirteen": "rare", "cornerstone": "rare", "polish": "rare", "gold_trim": "rare", "double_felt": "legendary",
 	"echo": "legendary", "fractal": "legendary", "hinge": "legendary", "hot_hand": "legendary", "house_odds": "legendary", "ivory_tower": "legendary",
 	"jackpot_bell": "legendary", "kingmaker": "legendary", "klines_watch": "legendary", "momentum": "legendary", "oros_coin": "legendary",
 	"packed_house": "legendary", "relay": "legendary", "rent_control": "legendary", "sals_whistle": "legendary", "standing_ovation": "legendary",
@@ -956,7 +956,7 @@ const ALMANAC := [
 	["CASH & TIME CHIPS", "CHIPS", ["mint", "penny", "tip_jar", "signpost", "piggy_bank", "golden_goose", "spare_key", "respin"]],
 	["BALLS", "BALLS", ["lucky", "bouncing", "comet", "twin_balls", "cue", "mirror_ball", "piggy", "triplets", "gold", "glass", "avalanche", "rubber", "ripple", "prism", "chain", "scatter", "thief", "ghost", "popcorn", "firework", "bomb"]],
 	["NUMBER UPGRADES", "UPGRADES", ["gilded", "double_felt", "diamond", "magnetized", "twin_square", "link", "spoke", "sweet_spot", "lamp", "cornerstone", "pinned"]],
-	["OUTSIDE UPGRADES", "UPGRADES", ["hot", "silk", "gold_trim", "fat_box", "repeat_box", "lucky_colour"]],
+	["OUTSIDE UPGRADES", "UPGRADES", ["hot", "silk", "gold_trim", "fat_box", "repeat_box", "lucky_colour", "polish"]],
 	["PAYOUT RULES", "HOUSE_RULES", ["split_decision", "corner_office", "sevens", "satin_gloves", "high_society", "black_tie", "thirteen", "veterans"]],
 	["MULTIPLIER RULES", "HOUSE_RULES", ["red_streak", "hot_hand", "dealer_signature", "momentum", "last_call", "double_down", "late_bloomer"]],
 	["SAFETY RULES", "HOUSE_RULES", ["la_partage", "en_prison", "insurance", "zero_tolerance", "rent_control", "patron", "bankroll"]],
@@ -1167,6 +1167,8 @@ const UPGRADES := {
 		"price": 11, "tier": 2, "note": "One square where every kind of bet pays better."},
 	"cornerstone": {"name": "Cornerstone", "desc": "Ball lands here: splits and corners over it score x2.", "target": "number",
 		"price": 6, "tier": 0, "note": "Rewards building inside bets around one square of the grid."},
+	"polish": {"name": "Chip Polish", "desc": "One of your chips on the felt gains a level.", "target": "chip", "levels": false,
+		"price": 7, "tier": 0, "note": "A buff and a shine: one level, any chip, no twin needed."},
 }
 
 # --- House Rules (relics) ---------------------------------------------------------------
@@ -1474,6 +1476,8 @@ static func place_hint(kind: String) -> String:
 				return "Goes on a column or dozen."
 			"even":
 				return "Goes on an even-money box."
+			"chip":
+				return "Goes on one of your chips on the felt."
 		return "Goes on a number."
 	return ""
 

@@ -262,7 +262,11 @@ func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1
 	return {"paid": paid, "markers": earned}
 
 
-const PROFILE_VERSION := 3   ## profile save format (see migrate())
+const PROFILE_VERSION := 4   ## profile save format (see migrate())
+## Profiles saved before this format start over (0.3.15): everyone replays the guided first night.
+## Only the Options are kept. `was_reset` tells the game to drop the old run save too.
+const RESET_BEFORE := 4
+var was_reset := false
 
 
 ## Older profiles load with defaults for anything missing; this records which format a file
@@ -289,6 +293,10 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 			if "carousel_win" not in fs:
 				fs.append("carousel_win")
 		v = 3
+	if v < 4:
+		# 3 -> 4 (0.3.15): nothing to convert. from_dict starts a pre-4 profile over (keeping only
+		# its Options) before migrating, so everyone replays the guided first night.
+		v = 4
 	d["version"] = v
 	return d
 
@@ -300,6 +308,9 @@ func to_dict() -> Dictionary:
 
 
 func from_dict(d_in: Dictionary) -> void:
+	if not d_in.is_empty() and int(d_in.get("version", 1)) < RESET_BEFORE:
+		d_in = {"version": PROFILE_VERSION, "settings": d_in.get("settings", {})}
+		was_reset = true
 	var d := migrate(d_in)
 	markers = int(d.get("markers", 0))
 	unlocked = d.get("unlocked", default_unlocks())

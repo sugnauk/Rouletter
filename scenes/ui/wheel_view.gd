@@ -42,6 +42,8 @@ var _bounces := 0
 ## bowl, and the rotor that turns, both drawn with nearest filtering so every pixel stays crisp.
 ## The ball, trails and highlights go on `fg`, a pixel layer on top, redrawn every frame.
 var fg: Control
+var nums: Control   ## the pocket numbers, as sharp text over the pixel wheel
+static var _numfont: Font = null
 var finish = null   ## a finish to show instead of the equipped one (a preview), or null
 var _tex_bowl: Texture2D
 var _tex_rotor: Texture2D
@@ -53,6 +55,15 @@ static var _painted := {}
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# The pocket numbers: high-definition text between the pixel wheel and the ball, drawn at the
+	# screen's own resolution (smooth filtering), so they stay sharp on a phone as the wheel turns.
+	nums = Control.new()
+	nums.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nums.set_anchors_preset(Control.PRESET_FULL_RECT)
+	nums.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	nums.draw.connect(_draw_nums)
+	add_child(nums)
+	draw.connect(nums.queue_redraw)
 	fg = Control.new()
 	fg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -264,7 +275,7 @@ func _ensure_cache(r: float) -> void:
 	if not _painted.has(key):
 		if _painted.size() >= 12:
 			_painted.clear()
-		_painted[key] = WheelArt.paint(board, weights, look, r)
+		_painted[key] = WheelArt.paint(board, weights, look, r, false)
 	_tex_bowl = _painted[key][0]
 	_tex_rotor = _painted[key][1]
 
@@ -280,6 +291,51 @@ func _wedge_on(ci: CanvasItem, c: Vector2, r0: float, r1: float, a0: float, a1: 
 		var a: float = lerp(a0, a1, float(s2) / steps)
 		pts.append(c + Vector2(cos(a), sin(a)) * r0)
 	ci.draw_colored_polygon(pts, col)
+
+
+## The wheel's numbers are in the game's own pixel face (Silkscreen, as on the felt), drawn as text
+## at the screen's resolution: sharp as the wheel turns, and in keeping with the pixel art.
+static func num_font() -> Font:
+	if _numfont == null:
+		_numfont = P.font()
+	return _numfont
+
+
+## The numbers round the plates, turning with the wheel and reading outwards. Sized to fit the
+## narrowest plate: white, with a crisp shadow (no heavy outline).
+func _draw_nums() -> void:
+	if board == null:
+		return
+	var c := (size / 2.0).floor()
+	var r: float = floor(min(size.x, size.y) / 2.0) - 2.0
+	if r < 20.0:
+		return
+	var n: int = board.order.size()
+	var font: Font = num_font()
+	var rm: float = r * 0.7675            # the middle of the number plates
+	var narrow: float = TAU
+	for i in range(n):
+		narrow = minf(narrow, _seg(i))
+	var arc: float = narrow * rm
+	var widest := "88"
+	for p in board.order:
+		if board.label(p).length() > widest.length():
+			widest = board.label(p)
+	# As big as the narrowest plate allows: the widest label fits its arc, and the height fits the ring.
+	var fs: int = 16
+	while fs > 4 and (font.get_string_size(widest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > arc * 0.92 or fs > r * 0.16):
+		fs -= 1
+	var lean := _lean_xf(c, r)
+	for i in range(n):
+		var a: float = pocket_angle(i)
+		var txt: String = board.label(board.order[i])
+		var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at: Vector2 = c + Vector2(cos(a), sin(a)) * rm
+		nums.draw_set_transform_matrix(lean * Transform2D(a + PI / 2.0, at))
+		var o := Vector2(-w / 2.0, font.get_ascent(fs) * 0.5 - 0.5)
+		nums.draw_string(font, o + Vector2(0.35, 0.45), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.8))   # a crisp shadow, for contrast
+		nums.draw_string(font, o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	nums.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## The live layer, redrawn every frame on top of the cached wheel: highlights on the pockets,

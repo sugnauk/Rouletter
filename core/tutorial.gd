@@ -93,6 +93,7 @@ const STEPS := [
 	{"screen": "shop", "want": "talk", "point": "", "say": [
 		{"who": "Auntie Mei", "text": "Now how runs get big. Buy a chip you already own and drop it on its twin: it levels up.", "target": "counter", "mood": "point"},
 		{"who": "Uncle Wei", "text": "A level 3 chip pays three times a level 1. Same spot, triple the money.", "target": "rack", "mood": "talk"},
+		{"who": "Auntie Mei", "text": "No twin? A Chip Polish puts one level on any chip of yours. Drop it on the one you love.", "target": "counter", "mood": "wink"},
 		{"who": "Auntie Mei", "text": "Then multipliers. Wins add up, multipliers multiply the whole spin. That's the late game.", "target": "counter", "mood": "smile"},
 		{"who": "Uncle Wei", "text": "Felt upgrades too: a Hot column pays 3 to 1 forever. Stack it all on one area.", "target": "counter", "mood": "wink"}]},
 	{"screen": "shop", "want": "buy", "point": "counter", "status": "Buy something for your build (a twin, an upgrade, a PICK).", "say": []},

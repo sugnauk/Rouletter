@@ -138,6 +138,11 @@ static func rank_stock(run) -> Array:
 		if it.type == "chip" and run.owns_kind(id, it.get("flaw", "")):
 			score = 100.0
 			why = "Drop it on your %s and it levels up: more pay from the same spot." % name_of(id)
+		elif it.type == "upgrade" and Content.UPGRADES.get(id, {}).get("target", "") == "chip":
+			if run.felt.perm_chips().is_empty():
+				continue
+			score = 85.0
+			why = "Chip Polish puts a level on your best chip: no twin needed."
 		elif it.type == "upgrade" and wanted:
 			score = 80.0
 			why = "%s turns up your %s's boxes. Upgrades never leave the felt." % [name_of(id), bname]

@@ -36,6 +36,11 @@ func _ready() -> void:
 			driver.set("menus", "menus" in OS.get_cmdline_user_args())
 			add_child(driver)
 	profile.load_from()
+	if profile.was_reset:   # a profile from before 0.3.15 started over: its run goes too, once
+		var run_path: String = profile.save_path.get_basename() + "_run.save"
+		if FileAccess.file_exists(run_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(run_path))
+		profile.save()
 
 
 func save_profile() -> void:

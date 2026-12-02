@@ -66,7 +66,7 @@ const UPGRADE_COLORS := {
 	"diamond": Color("#9ad7ff"), "magnetized": RED, "twin_square": Color("#3aa6b9"), "spoke": Color("#d4a373"),
 	"gold_trim": Color("#ffd166"), "fat_box": Color("#c08ad8"), "repeat_box": Color("#e0aaff"),
 	"lucky_colour": Color("#38b000"), "lamp": Color("#ffb703"), "silk": Color("#ff8fab"),
-	"sweet_spot": Color("#f77f00"), "cornerstone": Color("#b8862b"),
+	"sweet_spot": Color("#f77f00"), "cornerstone": Color("#b8862b"), "polish": Color("#5fd3d3"),
 }
 
 ## Fonts (SIL Open Font License, see fonts/*-OFL.txt):
