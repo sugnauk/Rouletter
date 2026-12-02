@@ -3,6 +3,24 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.20
+- **The highlight reel comes first.** Uncle Wei's late-game reel now opens the tutorial, right after one welcome line, before any explaining.
+  - Taps can no longer skip a build before its score has counted up, so the habit of tapping through dialogue can't blow past it. The first build can't be skipped at all.
+  - Each build is described in plain words, and the bubble fits on a phone.
+- **Roulette from zero.** For anyone who's never played, Wei and Mei now start with the basics:
+  - what the wheel is (37 pockets, 1 to 36 in red or black, a green 0);
+  - that the ball picks one number;
+  - that the felt has the same numbers;
+  - how bets pay (one number 35 for 1, outside bets like RED 1 for 1, dozens and columns 2 for 1);
+  - what the Take is, and how many balls and chips you get.
+
+  Then they introduce felt chips as "what real roulette doesn't have". Every word is explained before it's used, and the pointer frames the wheel, the felt or the number being talked about.
+- **Skippable, but not past what matters.**
+  - Lines that teach the essentials carry a gold KEY tag: the basics, outside bets, felt chips, building on one area, levels and multipliers, and the four rules.
+  - A tap first finishes the typing. The next tap moves on only after a short reading pause, longer on KEY lines, shown as a small filling bar.
+  - The skip button in the guided night is now SKIP AHEAD: it skips the chatter but stops at every KEY line. The tutorial can still be turned off in Options.
+- How to Play's first page is now "Roulette in a minute".
+
 ## 0.3.19
 - **Wheel numbers in the game's pixel face.** The numbers use Silkscreen, the same face as the felt, drawn sharp at your screen's resolution as the wheel turns. They're pure white with a crisp shadow for contrast, and no heavy outline.
 

@@ -42,6 +42,8 @@ var line := ""
 var next_btn: Button
 var skip_btn: Button
 var pick_box: Control
+var counted := false          ## this build's score has finished counting (taps may move on)
+var shown_t := 0.0            ## seconds since this build came up
 
 
 func _ready() -> void:
@@ -50,10 +52,16 @@ func _ready() -> void:
 	felt_view = FeltView.new()
 	felt_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(felt_view)
-	next_btn = P.button(self, "NEXT  >", func(): _next(), Vector2(64, 16), P.FONT_SMALL)
-	skip_btn = P.button(self, "SKIP", func(): _finish(""), Vector2(48, 16), P.FONT_SMALL)
-	P.place(next_btn, Vector2(P.W - 72, P.H - 24))
-	P.place(skip_btn, Vector2(P.W - 126, P.H - 24))
+	next_btn = P.button(self, "NEXT  >", func():
+		if _may_move():
+			_next(), Vector2(64, 16), P.FONT_SMALL)
+	skip_btn = P.button(self, "SKIP REEL", func():
+		if _may_leave():
+			_finish(""), Vector2(64, 16), P.FONT_SMALL)
+	# On a phone held upright the guide's bubble takes the bottom: the buttons go up top.
+	var by: float = 40.0 if P.portrait else P.H - 24.0
+	P.place(next_btn, Vector2(P.W - 72, by))
+	P.place(skip_btn, Vector2(P.W - 142, by))
 
 
 func play(is_guided: bool, done: Callable) -> void:
@@ -63,7 +71,20 @@ func play(is_guided: bool, done: Callable) -> void:
 	_next()
 
 
+## Taps and NEXT move on only once this build's score has counted up (and not in its first
+## moments), so the habit of tapping through dialogue can't blow through the reel unseen.
+func _may_move() -> bool:
+	return counted and shown_t >= 0.6
+
+
+## SKIP REEL: the guided run's first build always plays out (everyone sees one score climb).
+func _may_leave() -> bool:
+	return not guided or idx > 0 or counted
+
+
 func _next() -> void:
+	counted = false
+	shown_t = 0.0
 	idx += 1
 	_token += 1
 	main.fx.clear_callouts()
@@ -150,6 +171,7 @@ func _count(r: Dictionary, tok: int) -> void:
 	main.shake(6.0, 0.5)
 	Sfx.play("jackpot")
 	fx.callouts_done(1.2)
+	counted = true
 	await get_tree().create_timer(2.4).timeout
 	if tok == _token and phase == "reel":
 		_next()
@@ -162,7 +184,7 @@ func _show_pick() -> void:
 	next_btn.visible = false
 	skip_btn.text = "NONE" if guided else "CLOSE"
 	who = Guides.MEI
-	line = "That's where runs go. Pick a style and we'll point out the pieces as they turn up."
+	line = "That's where good runs end up. Pick a style to aim for and we'll point out its pieces as you go."
 	line_t = 0.0
 	if not guided and (main.run == null):
 		_finish("")
@@ -189,12 +211,14 @@ func _finish(aim: String) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if phase == "reel" and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_next()   # tap: on to the next build
+		if _may_move():
+			_next()   # tap: on to the next build, once this one's score has counted
 		accept_event()
 
 
 func _process(delta: float) -> void:
 	t += delta
+	shown_t += delta
 	line_t += delta
 	queue_redraw()
 
@@ -218,26 +242,33 @@ func _draw() -> void:
 	var foot := Vector2(36, P.H + 4)
 	var shown: int = int(line_t * 50.0)
 	Guides.draw(self, who, foot, u, "talk" if shown < line.length() else ("point" if phase == "pick" else "smile"), t, shown < line.length(), false)
-	var bw: float = minf(330.0, P.W - 150.0)
-	var b := Rect2(70, P.H - 52, bw, 40)
+	var bw: float = minf(330.0, P.W - (84.0 if P.portrait else 150.0))
+	var rf := P.read_font()
+	var fs := P.read_size()
+	var lines: Array = _wrap(line.substr(0, shown), rf, fs, bw - 20)
+	var full_n: int = mini(4, _wrap(line, rf, fs, bw - 20).size())   # the bubble fits the whole line from the start
+	var bh: float = 18.0 + full_n * (rf.get_height(fs) + 2.0)
+	var b := Rect2(70, P.H - 12 - bh, bw, bh)
 	var ink := Color("#1a1410")
 	Art.rbox(self, b, Color("#f8f0de"), ink, 6, 2)
 	draw_colored_polygon(PackedVector2Array([b.position + Vector2(0, 14), b.position + Vector2(-10, 22), b.position + Vector2(0, 24)]), Color("#f8f0de"))
 	var tag := Rect2(b.position + Vector2(10, -7), Vector2(P.font().get_string_size(who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12, 12))
 	Art.rbox(self, tag, Guides.tag_col(who), ink, 3, 1)
 	draw_string(P.font(), tag.position + Vector2(6, 9), who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
-	var rf := P.read_font()
-	var fs := P.read_size()
-	var words: String = line.substr(0, shown)
-	var lines: Array = []
+	for i in range(mini(4, lines.size())):
+		draw_string(rf, b.position + Vector2(10, 12 + rf.get_ascent(fs) + i * (rf.get_height(fs) + 2)), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+
+
+## Word-wrap `text` to lines no wider than `w`.
+static func _wrap(text: String, font: Font, fs: int, w: float) -> Array:
+	var out: Array = []
 	var cur := ""
-	for wd in words.split(" "):
+	for wd in text.split(" "):
 		var trial: String = wd if cur == "" else cur + " " + wd
-		if cur != "" and rf.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > bw - 20:
-			lines.append(cur)
+		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+			out.append(cur)
 			cur = wd
 		else:
 			cur = trial
-	lines.append(cur)
-	for i in range(mini(2, lines.size())):
-		draw_string(rf, b.position + Vector2(10, 12 + rf.get_ascent(fs) + i * (rf.get_height(fs) + 2)), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+	out.append(cur)
+	return out

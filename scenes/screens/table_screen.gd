@@ -542,6 +542,8 @@ func _on_hover(k: String) -> void:
 ## The guides' coach (core/lessons.gd) points at these by name.
 func coach_target(name: String):
 	match name:
+		"wheel":
+			return wheel_view
 		"hud":
 			return hud
 		"balls":

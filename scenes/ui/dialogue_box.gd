@@ -18,6 +18,10 @@ var text_lbl: Label
 var hint: Label
 var skip_btn: Button      ## shown while the guided first run is talking (main.tutorial)
 var on_skip: Callable
+## SKIP AHEAD (the guided night): the skip button jumps past the chatter to the next key line
+## (lines flagged "key": the ones a new player must take in), never past one. Off once it closes.
+var skip_ahead := false
+var read_t := 0.0     ## seconds the current page has been fully shown (the reading pause)
 var page := 0             ## which page of a long line is showing
 var pages: Array = [""]   ## the line, split to fit the box
 var page_lines := 3       ## lines that fit in the text box
@@ -79,6 +83,9 @@ func _ready() -> void:
 	skip_btn.add_theme_font_size_override("font_size", P.FONT_SMALL)
 	skip_btn.visible = false
 	skip_btn.pressed.connect(func():
+		if skip_ahead:
+			_skip_ahead()
+			return
 		var cb := on_skip
 		on_skip = Callable()
 		visible = false
@@ -121,7 +128,8 @@ func say(new_lines: Array, done: Callable = Callable()) -> void:
 	idx = 0
 	say_t = 0.0
 	on_done = done
-	skip_btn.visible = on_skip.is_valid()
+	skip_btn.visible = on_skip.is_valid() or skip_ahead
+	skip_btn.text = "SKIP AHEAD" if skip_ahead else "SKIP TUTORIAL"
 	_show_line()
 	visible = true
 
@@ -166,6 +174,7 @@ func _paginate() -> void:
 	page = mini(page, pages.size() - 1)
 	text_lbl.text = pages[page]
 	shown = 0.0
+	read_t = 0.0
 	text_lbl.visible_characters = 0
 	hint.text = "more  >" if page + 1 < pages.size() else "click / space"
 
@@ -195,6 +204,7 @@ func _paginate_bubble() -> void:
 	b_wrapped = pages[page]
 	text_lbl.text = " ".join(b_wrapped)   # (advance() reads its length)
 	shown = 0.0
+	read_t = 0.0
 	var lh: float = font.get_height(fs) + 3.0
 	var bh: float = b_wrapped.size() * lh + 30.0
 	var foot_x: float = P.W - 56.0 * guide_u if guide_right else 56.0 * guide_u
@@ -235,6 +245,8 @@ func _process(delta: float) -> void:
 		spot_t += delta
 		shade.queue_redraw()
 	var before := int(shown)
+	if int(shown) >= text_lbl.text.length():
+		read_t += delta
 	shown += delta * 45.0
 	text_lbl.visible_characters = int(shown)
 	if guide_mode:
@@ -249,14 +261,55 @@ func _process(delta: float) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		advance()
+		_tap_advance()
 		accept_event()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event is InputEventKey and event.pressed and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-		advance()
+		_tap_advance()
 		get_viewport().set_input_as_handled()
+
+
+## Is this line one a new player must take in (flagged "key")?
+func is_key() -> bool:
+	return not lines.is_empty() and idx < lines.size() and bool(lines[idx].get("key", false))
+
+
+## How long a page must stay up, once typed, before a tap moves on: a moment for chatter, and
+## about a second per 25 characters (1.2 to 3 s) for a key line.
+func read_need() -> float:
+	if not is_key():
+		return 0.35
+	return clampf(text_lbl.text.length() / 25.0, 1.2, 3.0)
+
+
+## A player's tap or key: finish the typing, then move on only once the line has had its reading
+## pause, so a burst of taps can't race past what matters. (advance() itself stays instant, for
+## code and tests.)
+func _tap_advance() -> void:
+	if shown < text_lbl.text.length():
+		advance()
+		return
+	if read_t < read_need():
+		return
+	advance()
+
+
+## SKIP AHEAD: past this step's chatter to its next key line (that line still gets its pause).
+## On an unread key line it does nothing; with no key line left, the talk ends.
+func _skip_ahead() -> void:
+	if is_key() and (shown < text_lbl.text.length() or read_t < read_need()):
+		return
+	for j in range(idx + 1, lines.size()):
+		if bool(lines[j].get("key", false)):
+			idx = j
+			_show_line()
+			return
+	idx = lines.size() - 1
+	page = pages.size() - 1
+	shown = 9999.0
+	advance()
 
 
 func advance() -> void:
@@ -272,6 +325,7 @@ func advance() -> void:
 	if idx >= lines.size():
 		visible = false
 		guide_mode = false
+		skip_ahead = false
 		spot = Rect2()
 		if panel_top:
 			panel_top = false
@@ -371,6 +425,11 @@ func _draw_bubble() -> void:
 		Art.rbox(ci, tag, Guides.tag_col(nm), ink, 3, 1)
 		ci.draw_string(P.font(), tag.position + Vector2(6, 9), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
 		tx += tw + 4.0
+	if is_key():   # a line that matters: a gold KEY tag beside the names
+		var kw: float = P.font().get_string_size("KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10.0
+		var kt := Rect2(Vector2(tx, b_rect.position.y - 7), Vector2(kw, 12))
+		Art.rbox(ci, kt, P.GOLD, ink, 3, 1)
+		ci.draw_string(P.font(), kt.position + Vector2(5, 9), "KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
 	# The words, typing out.
 	var left: int = int(shown)
 	var lh: float = font.get_height(fs) + 3.0
@@ -387,7 +446,11 @@ func _draw_bubble() -> void:
 		for i in range(n):
 			var dp := b_rect.position + Vector2(12.0 + i * 7.0, b_rect.size.y - 8.0)
 			ci.draw_rect(Rect2(dp, Vector2(4, 4)), P.GOLD.darkened(0.2) if i <= st else Color(ink, 0.25))
-	if not talking and fmod(say_t, 0.8) < 0.55:
+	if not talking and read_t < read_need():   # the reading pause: a small bar fills, then the arrow
+		var bp := b_rect.end - Vector2(30, 9)
+		ci.draw_rect(Rect2(bp, Vector2(20, 3)), Color(ink, 0.2))
+		ci.draw_rect(Rect2(bp, Vector2(20.0 * clampf(read_t / read_need(), 0.0, 1.0), 3)), P.GOLD.darkened(0.2))
+	elif not talking and fmod(say_t, 0.8) < 0.55:
 		var ap := b_rect.end - Vector2(14, 10)
 		ci.draw_colored_polygon(PackedVector2Array([ap, ap + Vector2(8, 0), ap + Vector2(4, 5)]), ink)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_coach", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
 	]:
@@ -1804,15 +1804,20 @@ func test_tutorial() -> void:
 	var T = load("res://core/tutorial.gd")
 	var tu = T.new()
 	var b = Board.new("european")
-	# Table 1. Talk first (the guides introduce themselves), then the highlight reel, then the two kinds of chip.
-	check(tu.screen() == "table" and tu.want() == "talk" and not tu.allows("bet", "RED") and not tu.allows("spin"), "tutorial starts at the table with the guides talking")
-	check(tu.did("talk") and tu.want() == "reel", "then the highlight reel")
+	# Table 1. One welcome line, then the highlight reel straight away, then roulette from zero.
+	check(tu.screen() == "table" and tu.want() == "talk" and T.STEPS[0].say.size() == 1 and not tu.allows("bet", "RED") and not tu.allows("spin"), "tutorial opens with one welcome line")
+	check(tu.did("talk") and tu.want() == "reel", "then the highlight reel, right at the start")
 	tu.aim = "columns"
-	check(tu.did("reel") and tu.want() == "talk", "then the chips lesson")
+	check(tu.did("reel") and tu.want() == "talk", "then the roulette basics")
+	var basics: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
+	check(basics.contains("37 pockets") and basics.contains("1 to 36") and basics.contains("green 0") and basics.contains("winning number"), "...what the wheel is and how the ball picks a number")
+	check(T.STEPS[tu.idx].say.any(func(l): return l.target == "wheel") and T.STEPS[tu.idx].say.any(func(l): return l.target == "felt"), "...pointing at the wheel and the felt")
+	tu.did("talk")
+	var pays: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
+	check(pays.contains("35") and pays.contains("outside") and pays.contains("RED"), "then how bets pay: one number vs the outside bets")
+	tu.did("talk")
 	var lines: Array = tu.lines(Content.START_STACK, Content.START_STACK, b)
-	check(lines.any(func(l): return str(l.text).contains(str(Content.START_STACK))), "the chips lesson quotes this table's betting chips")
-	check(lines.any(func(l): return str(l.text).contains("Column Tower")), "...and names the build picked in the reel")
-	check(lines.any(func(l): return str(l.text).contains("felt chips")), "...and says felt chips are the ones that stay")
+	check(lines.any(func(l): return str(l.text).contains("Take")) and lines.any(func(l): return str(l.text).contains(str(Content.START_STACK))), "then the Take and this table's chips to bet with")
 	check(not lines.any(func(l): return str(l.text).contains("{")), "...with every placeholder filled")
 	tu.did("talk")
 	# First bets: a colour box, then a dozen or column. Numbers are refused.
@@ -1879,6 +1884,11 @@ func test_tutorial() -> void:
 				var txt: String = t3.fill(str(l.text), b)
 				who_ok = who_ok and l.who in ["Uncle Wei", "Auntie Mei", "Wei & Mei"] and l.has("mood") and l.has("target") and txt.length() <= 120 and not txt.contains("{")
 	check(who_ok, "every tutorial line has a guide, a mood and a target, and fits a bubble for every build")
+	# The lessons that matter are flagged key (they can't be skipped past or tapped through).
+	var keyed := func(match_text: String) -> bool:
+		return T.STEPS.any(func(st): return st.say.any(func(l): return l.get("key", false) and str(l.text).contains(match_text)))
+	for word in ["37 pockets", "outside", "dozen", "felt chip", "one area", "level", "multipliers", "Build the felt"]:
+		check(keyed.call(word), "a key line teaches: %s" % word)
 	# Every build's Box Office column holds some of its numbers.
 	var Co = load("res://core/coach.gd")
 	for aim in ["columns", "dozens", "all_red", "all_black", "straights"]:
@@ -1893,6 +1903,33 @@ func test_tutorial() -> void:
 	var sk = T.new()
 	sk.finish()
 	check(not sk.active and sk.want() == "", "skipping ends it straight away")
+
+
+func test_dialogue_pacing() -> void:
+	var dlg = load("res://scenes/ui/dialogue_box.gd").new()
+	root.add_child(dlg)
+	if dlg.skip_btn == null:   # (the test runner's tree may not have readied it yet)
+		dlg._ready()
+	var mk := func(t: String, key: bool) -> Dictionary:
+		return {"speaker": "Auntie Mei", "text": t, "target": Callable(), "key": key}
+	dlg.skip_ahead = true
+	dlg.say([mk.call("Chatter one.", false), mk.call("Chatter two.", false), mk.call("Bet on the outside: RED, a dozen or a column.", true), mk.call("More chatter.", false)])
+	check(dlg.skip_btn.text == "SKIP AHEAD", "the guided night's skip button skips ahead, not the whole tutorial")
+	dlg._skip_ahead()
+	check(dlg.idx == 2 and dlg.is_key(), "SKIP AHEAD stops at the key line")
+	dlg._skip_ahead()
+	check(dlg.idx == 2, "...and won't skip an unread key line")
+	for i in range(10):   # a burst of taps: the first finishes the typing, the rest wait out the pause
+		dlg._tap_advance()
+	check(dlg.idx == 2 and dlg.read_need() >= 1.2, "ten fast taps don't get past a key line before its reading pause")
+	dlg.read_t = dlg.read_need()
+	dlg._tap_advance()
+	check(dlg.idx == 3, "once read, a tap moves on")
+	dlg._skip_ahead()
+	check(not dlg.is_open() and not dlg.skip_ahead, "with no key lines left, SKIP AHEAD ends the talk")
+	dlg.say([mk.call("A story line.", false)])
+	check(dlg.skip_btn.text != "SKIP AHEAD", "outside the guided night the skip button is the usual one")
+	dlg.queue_free()
 
 
 func test_chip_polish() -> void:
