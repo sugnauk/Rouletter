@@ -5,6 +5,8 @@
 signal spin_done
 signal fret(speed: float)          ## the ball clicked over a fret (speed 0..1, for the tick's pitch)
 signal bounce(n: int)               ## the ball bounced as it dropped into the pockets
+signal dropped                      ## the ball left the track and started down the cone
+signal hop(pocket: int, n: int)     ## the ball came down on `pocket` mid-skitter (n: which hop)
 
 const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
@@ -152,6 +154,19 @@ func _ball_end(pocket: int, end_rot: float, from: float, laps: float) -> float:
 	return e
 
 
+## The pocket at angle `rel` on the wheel (measured like pocket_angle, without the wheel's turn).
+func pocket_on(rel: float) -> int:
+	var n: int = board.order.size()
+	var best := 0
+	var bd := INF
+	for i in range(n):
+		var d: float = absf(angle_difference(pocket_angle(i) - wheel_rot, rel))
+		if d < bd:
+			bd = d
+			best = i
+	return board.order[best]
+
+
 ## Where `pocket` sits on screen (global coordinates), for effects that start at the wheel.
 func pocket_global(pocket: int) -> Vector2:
 	var c := (size / 2.0).floor()
@@ -285,8 +300,19 @@ func _ball_at(b: Dictionary, t: float) -> Array:
 func _sim_step(delta: float) -> void:
 	if _sim.is_empty():
 		return
+	var t_was: float = _sim.t
 	_sim.t += delta
 	var t: float = minf(_sim.t, _sim.D)
+	var b: Dictionary = _sim.balls[0]
+	if t_was < b.t_fall and t >= b.t_fall:
+		dropped.emit()
+	if t > b.t_hit and t < b.t_set:   # each hop landing: which pocket it touched down on
+		var nh: int = b.hops.size() - 1
+		var j: int = int((t - b.t_hit) / (b.t_set - b.t_hit) * nh)
+		if j > int(_sim.get("hop_j", -1)):
+			_sim.hop_j = j
+			var land_rel: float = b.t_rel + float(b.hops[j]) * b.seg
+			hop.emit(pocket_on(land_rel), j + 1)
 	wheel_rot = _rot_at(t)
 	var b0: Array = _ball_at(_sim.balls[0], t)
 	ball_angle = b0[0]

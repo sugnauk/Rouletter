@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.30
+- **Every spin builds now, not just the big ones.**
+  - As the ball skitters across the pockets, each pocket it bounces over that would pay you lights up on the wheel and the felt, with a bright, rising tick and a tap on phones. It's on your number!
+  - A pocket that would pay off the whole table gets a crowd "ooh" too.
+  - The ball leaving the track gets a soft whoosh.
+- **The landing punches by what it pays.** A winning pocket bursts gold and glints, and the wheel kicks a little, all before the count starts. A bigger win gets a bigger burst, a stronger kick and a heavier buzz. A blank lands with just the thud.
+- **Slow motion is kept for moments that matter:** a spin worth half the table's target slows as the ball comes down, a spin worth all of it gets the full moment (heartbeat, lean-in, spotlight and the rest), and the count slows for record-breaking spins. Ordinary spins stay brisk.
+
 ## 0.3.29
 - **The ball moves like a real one.** Every throw now plays out in four phases:
   - The ball races round the track against the turning wheel, slowing as friction bites, with a faint chatter.

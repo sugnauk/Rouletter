@@ -2189,6 +2189,9 @@ func _dragfx_plan() -> Array:
 	]
 
 
+var _lit_hops := [0, 0]   ## wheelfx spin: [hops, hops on a paying pocket]
+
+
 func _wheelfx_plan() -> Array:
 	var WV = load("res://scenes/ui/wheel_view.gd")
 	var WA = load("res://scenes/ui/wheel_art.gd")
@@ -2226,7 +2229,26 @@ func _wheelfx_plan() -> Array:
 					if trial == 0:
 						shot("s_%d" % f)])
 			tt += 4.0
-		sp.append([tt, func():
+		sp.append([tt, func():   # a real table spin: RED bet, so half the pockets pay
+			var ts = main.screens.table
+			main.run.inventory = []   # (the kit would want placing before a spin)
+			main.run.table_offer = []
+			main.run.place_bet("RED", 5)
+			ts.refresh()
+			ts._run_analysis(1 << 30)
+			ts.wheel_view.hop.connect(func(p, _n):
+				_lit_hops[0] += 1
+				if ts._hop_takes.get(p, 0.0) > 0.0:
+					_lit_hops[1] += 1)
+			ts.force_pocket = 1   # red: a win, so the landing punches
+			ts._on_spin()
+			wait_idle = true])
+		sp.append([tt + 0.1, func():
+			var ts = main.screens.table
+			print("SMOKE CHECK hops reported (%d, %d on paying pockets): " % [_lit_hops[0], _lit_hops[1]], "PASS" if _lit_hops[0] >= 2 and not ts._hop_takes.is_empty() else "FAIL")
+			print("SMOKE CHECK winning landing ratio %.3f: " % ts._land_ratio, "PASS" if ts._land_ratio > 0.0 else "FAIL")
+			print("SMOKE CHECK time scale restored: ", "PASS" if absf(Engine.time_scale - main.base_time_scale()) < 0.01 else "FAIL %.2f" % Engine.time_scale)])
+		sp.append([tt + 0.6, func():
 			print("PATH ", ", ".join(log_path.slice(0, 8)))
 			get_tree().quit()])
 		return sp

@@ -138,6 +138,8 @@ func setup() -> void:
 	balls_view = _canvas(Vector2(4, 190), Vector2(176, 13), _draw_balls)
 	wheel_view.fret.connect(_on_fret)
 	wheel_view.bounce.connect(_on_bounce)
+	wheel_view.hop.connect(_on_hop)
+	wheel_view.dropped.connect(func(): Sfx.play("whoosh", 0.75))
 	lean_dim = ColorRect.new()
 	lean_dim.color = Color(0.02, 0.01, 0.03, 0.0)
 	lean_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1512,6 +1514,14 @@ func _on_spin() -> void:
 	var finish := ""
 	if not fast() and (decisive or _near_bet(pocket)):
 		finish = Moments.FINISHES[randi() % Moments.FINISHES.size()]   # how the ball settles: never the same twice in a row feels canned
+	# What each pocket would pay this spin (worked out for the HUD already), so the ball's hops
+	# over your pockets can light them as it skitters, and the landing can punch by its size.
+	_hop_takes = {}
+	if Preview.spins_ready(run.felt):
+		var sp: Dictionary = Preview.spins(run.felt)
+		for q in sp:
+			_hop_takes[q] = float(sp[q].take)
+	_land_ratio = run.spin_ratio(pocket)
 	wheel_view.spin_to(pocket, dur, pocket2, finish)
 	# Every throw, the wheel leans in a little (bigger, above the felt) so you can follow the ball.
 	if main.profile.settings.shake:
@@ -1519,7 +1529,7 @@ func _on_spin() -> void:
 		create_tween().tween_property(wheel_view, "zoom", SPIN_ZOOM, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	# Staging by what this one spin is worth: the whole target or more leans in with a heartbeat;
 	# half of it slows the wheel; less plays straight (even when it happens to clear the table).
-	var staging: String = "moment" if force_moment != "" else Moments.staging(run.spin_ratio(pocket))
+	var staging: String = "moment" if force_moment != "" else Moments.staging(_land_ratio)
 	if staging != "" and main.big_fx() and main.profile.settings.shake:
 		var kind: String = force_moment if force_moment != "" else ("slow" if staging == "slow" else Moments.pick(run.table.boss, last_moment))
 		_moment_at(kind, maxf(0.1, dur - 0.8))
@@ -1530,6 +1540,7 @@ func _on_spin() -> void:
 	Sfx.play("ball_drop")
 	main.buzz("place")
 	main.shake(1.2, 0.1)
+	_land_punch(pocket)
 	main.fx.beam(main.fx.local(wheel_view.pocket_global(pocket)), main.fx.local(felt_view.key_global(Board.straight_key(pocket))))
 	var ctx := {"before": run.table.take, "target": run.table.target, "spins_before": run.table.spins_left,
 		"stakes": run.felt.bet_stakes(), "layout": run.felt.chips.filter(func(c): return c.is_bet()).map(func(c): return [c.bet, c.value])}
@@ -1656,6 +1667,48 @@ func _on_fret(speed: float) -> void:
 		return
 	_tick_at = now
 	Sfx.play("tick", 0.75 + 0.6 * speed)
+
+
+var _hop_takes := {}   ## this spin: what each pocket would pay (for the hops and the landing)
+var _land_ratio := 0.0  ## this spin's Take against the table's target
+
+
+## Mid-skitter the ball touches down on a pocket: if that pocket would pay you, it lights on the
+## wheel and the felt with a bright, rising tick ("it's on my number!"), bigger for a big one.
+func _on_hop(pocket: int, n: int) -> void:
+	var take: float = _hop_takes.get(pocket, 0.0)
+	if take <= 0.0:
+		return
+	var big: bool = take >= maxf(1.0, main.run.table.target - main.run.table.take)
+	felt_view.flash(Board.straight_key(pocket), 0.35 if not big else 0.6)
+	wheel_view.highlight = [pocket]
+	wheel_view.queue_redraw()
+	get_tree().create_timer(0.16).timeout.connect(func():
+		if wheel_view.highlight == [pocket]:
+			wheel_view.highlight = []
+			wheel_view.queue_redraw())
+	Sfx.play("win", 1.5 + 0.12 * n)
+	if big:
+		Sfx.play("ooh", 1.1)
+	main.buzz("tick")
+
+
+## The landing, sized to what it pays before the count even starts: a win bursts gold out of the
+## pocket and kicks the wheel; a big one more so. A blank lands with just the thud.
+func _land_punch(pocket: int) -> void:
+	if _land_ratio <= 0.0 or not main.big_fx():
+		return
+	var at: Vector2 = main.fx.local(wheel_view.pocket_global(pocket))
+	var k: float = clampf(_land_ratio, 0.05, 1.5)
+	main.fx.burst(at, int(10 + 30 * k), [P.GOLD, P.CREAM, P.pocket_of(main.run.felt.board, pocket)], 70.0 + 80.0 * k)
+	main.fx.glint(at, int(4 + 8 * k))
+	Sfx.play("win", 1.0 + 0.3 * minf(k, 1.0))
+	main.buzz("win" if k < 0.5 else "big")
+	if main.profile.settings.shake:
+		var z0: float = wheel_view.zoom
+		var tw := create_tween()
+		tw.tween_property(wheel_view, "zoom", z0 + 0.04 + 0.06 * minf(k, 1.0), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(wheel_view, "zoom", z0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## The ball bouncing into the pockets: a clatter that climbs, and a tap on phones.
