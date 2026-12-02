@@ -12,6 +12,7 @@ const P := preload("res://scenes/ui/palette.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Art := preload("res://scenes/ui/art.gd")
+const WheelArt := preload("res://scenes/ui/wheel_art.gd")
 
 const GRID_W := 288.0
 const ROW_H := 22.0
@@ -177,6 +178,7 @@ func layout() -> void:
 		_turn(h)
 	size = custom_minimum_size
 	_find_corners()
+	_rail_parts = []
 	queue_redraw()
 
 
@@ -497,11 +499,9 @@ func _draw() -> void:
 func _draw_felt() -> void:
 	var B = run.felt.board
 	var font := P.font()
-	# No frame: the felt is a cut-out cloth shape on the table, with a soft shadow under it.
-	for k in rects:
-		var sr: Rect2 = (rects[k] as Rect2).grow(1.0)
-		sr.position.y += 2.0
-		_cell(sr, k, Color(0, 0, 0, 0.35))
+	# The felt is a cut-out cloth shape, framed by a wooden rail in the wheel's own finish.
+	_draw_rail()
+	var bounds := _bounds()
 	var held := not legal.is_empty() or not twins.is_empty()   ## placing something: dim where it can't go
 	var glow := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 160.0)
 	var arc: Array = run.felt.arc_pockets()
@@ -548,14 +548,25 @@ func _draw_felt() -> void:
 		# bottom, then the felt's printed lines in gold. The colour fills the whole square, right
 		# under its line, so no seam shows through at a browser's fractional scale.
 		_cell(r, k, bg)
-		draw_rect(Rect2(inner.position + Vector2(rc.x, 0), Vector2(inner.size.x - rc.x - rc.y, 1)), bg.lightened(0.1))
-		draw_rect(Rect2(inner.position.x + rc.w, inner.end.y - 1, inner.size.x - rc.w - rc.z, 1), bg.darkened(0.12))
+		# Rich cloth: a fine pixel nap, and the lamp's pool of light over the middle of the table.
+		var cr := inner.grow(-1.0)
+		if cr.size.x > 2 and cr.size.y > 2:
+			draw_texture_rect(_nap_tile(), cr, true)
+			var lamp := _lamp_tex(bounds.size)
+			draw_texture_rect_region(lamp, cr, Rect2(cr.position - bounds.position, cr.size))
+		# Engraved: the printed line casts a 1px groove on its lit side, and the square's own
+		# bevel shades its far edges.
+		draw_rect(Rect2(inner.position + Vector2(rc.x, 0), Vector2(inner.size.x - rc.x - rc.y, 1)), bg.darkened(0.35))
+		draw_rect(Rect2(inner.position + Vector2(0, rc.x + 1), Vector2(1, inner.size.y - rc.x - rc.w - 1)), bg.darkened(0.28))
+		draw_rect(Rect2(inner.position + Vector2(rc.x + 1, 1), Vector2(inner.size.x - rc.x - rc.y - 2, 1)), bg.lightened(0.12))
+		draw_rect(Rect2(inner.position.x + rc.w, inner.end.y - 1, inner.size.x - rc.w - rc.z, 1), bg.darkened(0.18))
+		draw_rect(Rect2(inner.end.x - 1, inner.position.y + rc.y + 1, 1, inner.size.y - rc.y - rc.z - 2), bg.darkened(0.14))
 		if weave != "plain" and (not Board.is_straight(k) or Board.straight_number(k) <= 0):
 			var m: float = 2.0 + (CORNER_R if round_corners.has(k) else 0.0)
 			var wr := inner.grow(-m)
 			if wr.size.x > 2 and wr.size.y > 2:
 				draw_texture_rect(_weave_tile(weave), wr, true, Color(bg.lightened(0.5), 0.22))
-		_cell(r, k, Color(0, 0, 0, 0), Color(trim_col, 0.55))
+		_cell(r, k, Color(0, 0, 0, 0), Color(trim_col, 0.78))
 		if win_glow.has(k):
 			var wa: float = clampf(win_glow[k] / 0.6, 0.0, 1.0)
 			var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
@@ -595,7 +606,11 @@ func _draw_felt() -> void:
 		var tx: float = floor(r.get_center().x - tw / 2.0)
 		if not Board.is_straight(k) and _is_strip(r) and not _chips_at(k).is_empty():
 			tx = r.position.x + 3.0  # make room for the chips on the right of a strip
-		draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
+		if Board.is_straight(k) and r.size.y >= 30.0 and r.size.x >= 18.0:
+			_digits(text, Vector2(floor(r.get_center().x), r.position.y + 3.0), 2, tcol)   # the wheel's own numerals
+		else:
+			draw_string(font, Vector2(tx, floor(ty) + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(0, 0, 0, 0.6))
+			draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
 		_draw_chips(k, r, font)
 		if twins.has(k):
 			_cell(r.grow(-1.0), k, Color(0, 0, 0, 0), Color(P.GOOD, glow), 2)
@@ -625,6 +640,178 @@ func _draw_felt() -> void:
 		var pos: Vector2 = (f.pos - Vector2(w / 2.0, 0)).floor()
 		draw_string(font, pos + Vector2(1, 1), f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT, Color(0, 0, 0, a))
 		draw_string(font, pos, f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT, Color(f.col, a))
+
+
+## The felt's outline as a few big rectangles: squares that share a whole edge merge, until none
+## do (a standard felt comes out as the number block and the outside strips).
+func _merged() -> Array:
+	var out: Array = []
+	for k in rects:
+		out.append(rects[k])
+	var merged := true
+	while merged:
+		merged = false
+		for i in range(out.size()):
+			for j in range(i + 1, out.size()):
+				var a: Rect2 = out[i]
+				var b: Rect2 = out[j]
+				var join := false
+				if is_equal_approx(a.position.y, b.position.y) and is_equal_approx(a.size.y, b.size.y) and (is_equal_approx(a.end.x, b.position.x) or is_equal_approx(b.end.x, a.position.x)):
+					join = true
+				elif is_equal_approx(a.position.x, b.position.x) and is_equal_approx(a.size.x, b.size.x) and (is_equal_approx(a.end.y, b.position.y) or is_equal_approx(b.end.y, a.position.y)):
+					join = true
+				if join:
+					out[i] = a.merge(b)
+					out.remove_at(j)
+					merged = true
+					break
+			if merged:
+				break
+	return out
+
+
+func _bounds() -> Rect2:
+	var b := Rect2()
+	var first := true
+	for k in rects:
+		b = rects[k] if first else b.merge(rects[k])
+		first = false
+	return b
+
+
+## The rail: a wooden frame round the felt's cut-out shape, in the equipped wheel finish's tones,
+## lit from the top left like the wheel: a dark outline, a lit and a shaded bevel, the wood, a
+## brass inlay line, then a strip of shadowed cloth where the felt meets it.
+func _draw_rail() -> void:
+	var L: Dictionary = P.finish_look()
+	var wood := Color(L.wood)
+	var dark := Color(L.dark)
+	var metal := Color(L.metal) if L.style != "chrome" else Color(L.dark).lightened(0.3)
+	if _rail_parts.is_empty():   # the felt's outline only changes with its layout
+		var all: Array = rects.values()
+		for m in _merged():
+			_rail_parts.append([m, _outer_corners(m, all)])
+	# [grow, offset, colour]: drawn layer by layer across every part, so the joins vanish.
+	var layers := [
+		[6.0, Vector2(0, 2), Color(0, 0, 0, 0.4)],
+		[6.0, Vector2.ZERO, dark.darkened(0.5)],
+		[4.0, Vector2(1, 1), wood.darkened(0.4)],
+		[4.0, Vector2(-1, -1), wood.lightened(0.3)],
+		[3.0, Vector2.ZERO, wood],
+		[2.0, Vector2.ZERO, metal.darkened(0.1)],
+		[1.0, Vector2.ZERO, felt_col.darkened(0.45)],
+	]
+	for l in layers:
+		for part in _rail_parts:
+			var m: Rect2 = part[0]
+			var g: float = l[0]
+			var rv: Vector4 = part[1]
+			var rr := Vector4(rv.x + g if rv.x > 0 else 0.0, rv.y + g if rv.y > 0 else 0.0, rv.z + g if rv.z > 0 else 0.0, rv.w + g if rv.w > 0 else 0.0)
+			var gr: Rect2 = m.grow(g)
+			gr.position += l[1]
+			Art.rbox_corners(self, gr, l[2], Color(0, 0, 0, 0), rr, 1)
+	# A dithered sheen along the rail's lit top edge.
+	for part in _rail_parts:
+		var mr: Rect2 = part[0]
+		if mr.position.y <= 0.5:
+			draw_texture_rect(_dots_tile(), Rect2(mr.position.x + CORNER_R, mr.position.y - 4.0, mr.size.x - CORNER_R * 2.0, 1), true, wood.lightened(0.5))
+
+
+## The rounded (outside) corners of a merged part of the felt.
+func _outer_corners(r: Rect2, all: Array) -> Vector4:
+	var outside := func(pt: Vector2) -> bool:
+		for o in all:
+			if o.has_point(pt):
+				return false
+		return true
+	var e := 1.5
+	var tl: bool = outside.call(r.position + Vector2(-e, -e)) and outside.call(r.position + Vector2(-e, e)) and outside.call(r.position + Vector2(e, -e))
+	var trp := Vector2(r.end.x, r.position.y)
+	var tr: bool = outside.call(trp + Vector2(e, -e)) and outside.call(trp + Vector2(e, e)) and outside.call(trp + Vector2(-e, -e))
+	var br: bool = outside.call(r.end + Vector2(e, e)) and outside.call(r.end + Vector2(e, -e)) and outside.call(r.end + Vector2(-e, e))
+	var blp := Vector2(r.position.x, r.end.y)
+	var bl: bool = outside.call(blp + Vector2(-e, e)) and outside.call(blp + Vector2(-e, -e)) and outside.call(blp + Vector2(e, e))
+	return Vector4(CORNER_R if tl else 0.0, CORNER_R if tr else 0.0, CORNER_R if br else 0.0, CORNER_R if bl else 0.0)
+
+
+static var _nap: Texture2D
+static var _dots: Texture2D
+var _rail_parts: Array = []   ## [merged rect, corner radii] for the rail, rebuilt on layout
+
+
+## Every other pixel lit (for dithered highlights): a 2x1 tile.
+static func _dots_tile() -> Texture2D:
+	if _dots == null:
+		var img := Image.create(2, 1, false, Image.FORMAT_RGBA8)
+		img.set_pixel(0, 0, Color.WHITE)
+		img.set_pixel(1, 0, Color(1, 1, 1, 0))
+		_dots = ImageTexture.create_from_image(img)
+	return _dots
+static var _lamps := {}
+
+
+## The cloth's nap: an 8x8 tile of faint light and dark flecks, tiled over every square.
+static func _nap_tile() -> Texture2D:
+	if _nap == null:
+		var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		for y in range(8):
+			for x in range(8):
+				var h: float = fposmod(sin(x * 12.9898 + y * 78.233) * 43758.5453, 1.0)
+				if h < 0.16:
+					img.set_pixel(x, y, Color(0, 0, 0, 0.08))
+				elif h > 0.88:
+					img.set_pixel(x, y, Color(1, 1, 1, 0.05))
+		_nap = ImageTexture.create_from_image(img)
+	return _nap
+
+
+## The lamp's pool of light: brighter over the middle of the felt, darker towards the rail, in
+## three dithered bands (pixel art, no blur). One texture per felt size.
+static func _lamp_tex(sz: Vector2) -> Texture2D:
+	var w := maxi(1, int(ceil(sz.x)))
+	var h := maxi(1, int(ceil(sz.y)))
+	var key := Vector2i(w, h)
+	if _lamps.has(key):
+		return _lamps[key]
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var tones := [Color(1, 0.95, 0.8, 0.07), Color(0, 0, 0, 0), Color(0, 0, 0, 0.1), Color(0, 0, 0, 0.2)]
+	for y in range(h):
+		for x in range(w):
+			var dx: float = (x + 0.5 - w / 2.0) / (w / 2.0)
+			var dy: float = (y + 0.5 - h * 0.45) / (h / 2.0)
+			var d: float = sqrt(dx * dx * 0.8 + dy * dy * 0.7) * 2.4
+			var i := int(d)
+			if d - i > 0.75 and (x + y) % 2 == 0:
+				i += 1
+			var c: Color = tones[clampi(i, 0, 3)]
+			if c.a > 0.0:
+				img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	if _lamps.size() > 8:
+		_lamps.clear()
+	_lamps[key] = tex
+	return tex
+
+
+## Numbers in the wheel's own 3x5 pixel numerals, at `z`x, centred on `top`, with a drop shadow.
+func _digits(s: String, top: Vector2, z: int, col: Color) -> void:
+	var w: int = (s.length() * 4 - 1) * z
+	var x0: float = top.x - floor(w / 2.0)
+	for ci in range(s.length()):
+		var rows: Array = WheelArt.DIGITS.get(s[ci], [0, 0, 0, 0, 0])
+		for ry in range(5):
+			for gx in range(3):
+				if (rows[ry] >> (2 - gx)) & 1 == 1:
+					var at := Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z)
+					draw_rect(Rect2(at + Vector2(0, z / 2 if z > 1 else 1), Vector2(z, z)), Color(0, 0, 0, 0.55))
+	for ci in range(s.length()):
+		var rows2: Array = WheelArt.DIGITS.get(s[ci], [0, 0, 0, 0, 0])
+		for ry in range(5):
+			for gx in range(3):
+				if (rows2[ry] >> (2 - gx)) & 1 == 1:
+					draw_rect(Rect2(Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z), Vector2(z, z)), col)
 
 
 ## Is pixel `px` inside one of `r`'s rounded corners (the cut-away part)?

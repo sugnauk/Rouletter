@@ -3,6 +3,22 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.11
+- **The wheels, redrawn as crisp pixel art.** Every wheel is now painted pixel by pixel at its real size and drawn with sharp pixels, in place of the smooth, slightly soft drawing. Wood, brass and steel are shaded in hand-picked tones lit from the top left, with checker-dithered highlights instead of blurry glows.
+  - The numbers are a little 3x5 pixel font mapped round the plates, with a drop shadow. The Mini wheel's wide plates get them at double size.
+  - Each finish has its own pixel details:
+    - House mahogany: radial grain and a brass inlay ring.
+    - Walnut: brass studs.
+    - Ebony: mother-of-pearl dots and a pearl ring.
+    - Rosewood: marquetry sectors.
+    - Chrome: turned steel bands.
+    - Gilded: engraved scrollwork on the rim and track, a laurel ring, ruby and sapphire diamonds, and a ruby on the turret.
+  - Painted wheels are shared between screens, so each look is drawn only once.
+- **A felt to match.**
+  - A wooden rail now frames the felt's cut-out shape, in the equipped wheel finish's own wood and brass, with a lit and a shaded bevel like the wheel's rim.
+  - The cloth has a fine pixel nap, and a lamp's pool of light falls over the middle of the table.
+  - Every square is engraved: brighter printed gold lines, a groove and bevel inside each square, and numbers in the wheel's own pixel numerals.
+
 ## 0.3.10
 - **Fix: replaying the tutorial.** Casebook > How to Play > PLAY THE GUIDED FIRST RUN AGAIN now starts the guided run straight away on the European wheel, with Wei and Mei. Before, it only cleared a flag, so it did nothing if you'd ever pressed SKIP TUTORIAL (which turns lessons off), started on another wheel, or continued a saved run. It switches lessons back on, and if a run is in progress it asks before replacing it.
 

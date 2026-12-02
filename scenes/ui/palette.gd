@@ -90,6 +90,18 @@ static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's
 static var decor: Array = []            ## Content.DECOR ids out on the home table (up to DECOR_MAX)
 
 
+## A wheel finish's look (the equipped one, or `f`), with the house mahogany and brass filling the
+## gaps. The wheel and the felt's rail both read it, so they always match.
+static func finish_look(f = null) -> Dictionary:
+	var src: Dictionary = f if f != null else finish
+	var d := {"style": "mahogany", "wood": "#5c2618", "dark": "#2a0f08", "metal": "#d4a64a", "metal_l": "#fff0b8", "accent": "#e0b45a"}
+	for k in src:
+		d[k] = src[k]
+	if not src.has("metal") and src.has("turret"):
+		d.metal = src.turret
+	return d
+
+
 ## Reading text is Silkscreen at every size: the thin, clean face of the small labels, at 8px
 ## (SMALL), 12px (MEDIUM, the default) or 16px (LARGE). Titles keep Press Start 2P.
 static func read_size() -> int:
