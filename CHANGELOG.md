@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.4
+- **Uncle Wei looks his age.** He has a slick black side part in place of the tall quiff, and his face now shows the years: forehead lines, crow's feet, creases under the eyes, smile lines from nose to mouth, and a softer jaw.
+- His hair can be one of four styles (side part, slicked back, textured crop or silver fox), each a single setting in `scenes/ui/guides.gd`.
+
 ## 0.3.3
 - **Uncle Wei and Auntie Mei, round three.** Both faces are rebuilt as human heads: a cranium, cheekbones, a jaw angle and a rounded chin (his squarer, hers a softer V). They have almond eyes with an iris, pupil and catch-light, a lit nose bridge and nostrils, and real lips.
   - Wei: a black jacket with satin lapels over a grey V-neck knit and a white open-collared shirt, a white pocket square, broad shoulders, and a side-parted, swept-back quiff with a glossy sheen and a forelock. Sharper jaw, confident half-smile.

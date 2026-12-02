@@ -403,10 +403,35 @@ static func _wei(mood: String, blink: bool, open: bool) -> void:
 		_rect(22 - spread, y, 2, 1, col("shirt_l"))
 		_rect(33 + spread, y, 2, 1, col("shirt").darkened(0.06))
 	_face(mood, blink, open, false)
+	_age_lines()
 	_arm(mood, sleeve)
 	_chips(62)
 	_rect(4, 60, 9, 1, col("trim"))   # a steel watch at his wrist
 	_put(12, 60, Color("#ffffff"))
+
+
+## The years on his face: forehead lines, crow's feet, creases under the eyes, deep smile lines,
+## a touch of softening along the jaw. Drawn in a soft skin shadow so they read as age, not dirt.
+static func _age_lines() -> void:
+	var ln := col("skin_d")
+	var soft := col("skin").lerp(col("skin_d"), 0.55)
+	for x in range(22, 35):   # two forehead lines
+		if x % 4 != 0:
+			_put(x, 14, soft)
+		if x > 23 and x < 33 and x % 3 != 0:
+			_put(x, 16, soft)
+	for side in [-1, 1]:
+		_put(_mx(18, side), 22, ln)   # crow's feet
+		_put(_mx(18, side), 24, ln)
+		_put(_mx(17, side), 23, soft)
+		for x in [21, 22, 23]:      # the crease under each eye
+			_put(_mx(x, side), 26, soft)
+		_put(_mx(24, side), 29, ln)   # smile lines from the nose to the mouth
+		_put(_mx(24, side), 30, ln)
+		_put(_mx(23, side), 31, ln)
+		_put(_mx(23, side), 32, soft)
+		_put(_mx(22, side), 34, soft)   # a little softening at the jaw
+	_put(28, 35, soft)   # the chin's crease
 
 
 ## His hair, in one of the styles (wei_hair). All of them sit low and close to the head.
@@ -450,8 +475,6 @@ static func _wei_hair(style: String) -> void:
 						c2 = c2.lightened(0.12)
 					elif x <= 21 and (x + 2 * y) % 6 == 0:
 						c2 = c2.lightened(0.1)
-					if style == "silver" and absf(x - 21.0) < 2.0:
-						c2 = c2.darkened(0.3)   # darker roots by the part
 				"back":   # combed straight back
 					if int(x * 3) % 5 == 0:
 						c2 = c2.lightened(0.12)
@@ -473,7 +496,7 @@ static func _wei_hair(style: String) -> void:
 					_put(x, tops[x] + 2, h.lerp(hl, 0.5))
 	if style in ["side", "silver"]:   # the part: a clean line on his left
 		for y in range(6, 12):
-			_put(21, y, hd if y < 8 else col("skin_d").lerp(hd, 0.4))
+			_put(21, y, (h.darkened(0.25) if style == "silver" else hd) if y < 8 else col("skin").lerp(h, 0.5))
 
 
 # --- Auntie Mei: a red dress, a white silk scarf, gold and pearls --------------------------------
