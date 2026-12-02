@@ -4,6 +4,7 @@
 
 const P := preload("res://scenes/ui/palette.gd")
 const Tutorial := preload("res://core/tutorial.gd")
+const BuildReel := preload("res://scenes/ui/build_reel.gd")
 const DialogueBox := preload("res://scenes/ui/dialogue_box.gd")
 const Backdrop := preload("res://scenes/ui/backdrop.gd")
 const TableScene := preload("res://scenes/ui/table_scene.gd")
@@ -18,6 +19,7 @@ const NightCard := preload("res://scenes/ui/night_card.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
+const Preview := preload("res://core/preview.gd")
 const RunState := preload("res://core/run_state.gd")
 const Profile := preload("res://core/profile.gd")
 const Feats := preload("res://core/feats.gd")
@@ -116,18 +118,23 @@ func _ready() -> void:
 	frame.add_child(night_card)
 	night_card.setup(self)
 	fx = FxLayer.new()
+	fx.z_index = 50   # above everything on the screens (the wheel and the spotlight raise their own z)
 	frame.add_child(fx)
 	apply_particles()
 	card = InfoCard.new()
+	card.z_index = 60
 	frame.add_child(card)
 	dialogue = DialogueBox.new()
+	dialogue.z_index = 60
 	frame.add_child(dialogue)
 	pointer.dialogue = dialogue
 	info_panel = RunInfo.new()
 	info_panel.main = self
+	info_panel.z_index = 60
 	frame.add_child(info_panel)
 	pause = PauseMenu.new()
 	pause.main = self
+	pause.z_index = 70
 	frame.add_child(pause)
 	crt = CanvasLayer.new()
 	crt.layer = 10
@@ -164,8 +171,15 @@ func _ready() -> void:
 	run.table_cleared.connect(_on_table_cleared)
 	run.run_ended.connect(_on_run_ended)
 	# The home screen's live table is the title now: the game opens on it through a loading card.
+	_watch_page()
 	if fast_ui:
 		show_screen("title")
+	elif session_was_open() and has_saved_run():   # the app was closed mid-run: straight back in
+		show_screen("title")
+		transition.cover_then_reveal("ROULETTER", "Back at your table")
+		(func():
+			continue_run()
+			fx.toast("WELCOME BACK", "Picked up where you left off.")).call_deferred()
 	else:
 		show_screen("title")
 		transition.cover_then_reveal("ROULETTER", "The Gilded Ace  -  1974")
@@ -341,8 +355,11 @@ func show_screen(n: String) -> void:
 	screens[n].visible = true
 	_recenter()
 	screens[n].call("refresh")
+	if n == "shop" and changed:
+		Preview.clear()   # the next table is a new felt: old layouts never come back
 	if n == "table" or n == "shop":
 		save_run()
+		set_session_open(true)
 	if n == "end" and last_summary.get("won", false):
 		Sfx.play_music("victory")
 	else:
@@ -362,11 +379,58 @@ func save_run() -> void:
 		run.save_to(run_save_path())
 
 
+# --- Coming back after the app was closed mid-run -----------------------------------------------
+# A Home Screen web app can be closed by the phone at any moment (memory, a call, swiping away).
+# A small flag file says a run was open; if it's still there at launch, the run picks straight
+# back up instead of waiting on the title screen.
+
+func session_flag_path() -> String:
+	return profile.save_path.get_basename() + "_session.flag"
+
+
+func set_session_open(open: bool) -> void:
+	if fast_ui and profile.save_path == Profile.DEFAULT_PATH:
+		return
+	var path := session_flag_path()
+	if open:
+		if not FileAccess.file_exists(path):
+			var f := FileAccess.open(path, FileAccess.WRITE)
+			if f != null:
+				f.store_string("1")
+	elif FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func session_was_open() -> bool:
+	return FileAccess.file_exists(session_flag_path())
+
+
+var _page_cb = null   ## (keeps the browser callback alive)
+
+
+## On the web: save the moment the page is hidden (switching apps, locking the phone), because
+## iOS may close a hidden Home Screen app without warning.
+func _watch_page() -> void:
+	if not OS.has_feature("web"):
+		return
+	_page_cb = JavaScriptBridge.create_callback(func(_args):
+		if run != null and current in ["table", "shop"]:
+			save_run()
+		save_profile())
+	var doc = JavaScriptBridge.get_interface("document")
+	var win = JavaScriptBridge.get_interface("window")
+	if doc != null:
+		doc.addEventListener("visibilitychange", _page_cb)
+	if win != null:
+		win.addEventListener("pagehide", _page_cb)
+
+
 func has_saved_run() -> bool:
 	return FileAccess.file_exists(run_save_path())
 
 
 func delete_saved_run() -> void:
+	set_session_open(false)
 	if has_saved_run():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(run_save_path()))
 
@@ -450,7 +514,7 @@ func route() -> void:
 				var cage_line := " and ".join(names) + (" is open" if names.size() == 1 else " are open")
 				var on_done := func():
 					go("shop", "PLAY ON", cage_line, P.GOOD)
-					quip("Rosa", "You made it. Nobody leaves a winning table, though.", 1.4)
+					quip("Uncle Wei", "You made it! Nobody leaves a winning table, though.", 1.4)
 				if fast_ui:
 					on_done.call()
 				else:
@@ -483,6 +547,7 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	var g: int = grade if opts.get("weekly", "") != "" or opts.get("challenge", "") != "" else mini(grade, profile.max_grade())
 	opts = opts.duplicate()
 	opts.new_player = profile.best_night == 0 and profile.wins == 0
+	Preview.clear()
 	run.start_run(seed_v, wheel, profile.unlocked, acts, g, opts)
 	run_feats = []
 	last_layout = {}
@@ -515,7 +580,7 @@ func check_feats(event: String, ctx: Dictionary) -> void:
 		run_feats.append(id)
 		fx.toast("FEAT: " + f.name.to_upper(), "+%d Marker%s" % [f.reward, "" if f.reward == 1 else "s"])
 		if id == "millionaire":
-			quip("Rosa", "A million on one spin. I'm going to need a bigger rake.", 1.2)
+			quip("Auntie Mei", "A million on one spin! Wei, close your mouth.", 1.2)
 	save_profile()
 
 
@@ -630,7 +695,8 @@ func say(lines: Array, done: Callable = Callable()) -> void:
 # --- The guided first run (core/tutorial.gd) ----------------------------------------------------
 
 var tutorial = null      ## a Tutorial while the first run is being guided, else null
-var _tut_said := -1      ## the step Rosa last explained
+var _tut_said := -1      ## the step the guides last explained
+var reel: Control = null ## the highlight reel, while it's showing
 
 
 ## True while the guided run is on, and only for the run it was started for: a tutorial left
@@ -649,31 +715,66 @@ func _drop_tutorial() -> void:
 	tutorial = null
 	if pointer != null:
 		pointer.target = Callable()
+		pointer.hint = ""
 	_tut_said = -1
 	if dialogue != null:
 		dialogue.on_skip = Callable()
 
 
-## Rosa explains the current step (once), with a Skip button on every line.
+## The guides explain the current step (once), with a Skip button on every line. A talk-only step
+## moves on when they've finished; the reel step plays the highlight reel.
 func tutorial_prompt() -> void:
-	if not tutorial_on() or dialogue.is_open() or _tut_said == tutorial.idx:
+	if not tutorial_on() or dialogue.is_open() or _tut_said == tutorial.idx or reel != null:
 		return
 	if current == "table" and screens.table.spinning:   # wait for the count to finish
 		return
 	_tut_said = tutorial.idx
+	var st: Dictionary = tutorial.step()
+	if st.want == "reel":
+		pointer.target = Callable()
+		pointer.hint = ""
+		show_reel(true, func(): tutorial_did("reel"))
+		return
+	var stack: int = run.table.get("stack", Content.START_STACK) if run != null and not run.table.is_empty() else Content.START_STACK
+	var said: Array = tutorial.lines(run.stack_size if run != null else Content.START_STACK, stack)
 	var lines := []
-	var targets: Array = Lessons.GUIDED_TARGETS.get(tutorial.idx, [])
-	var says: Array = tutorial.step().say
-	for i in range(says.size()):
-		lines.append({"speaker": "Rosa", "text": says[i], "target": coach_rect.bind(targets[i] if i < targets.size() else "")})
-	var pt: String = Lessons.GUIDED_POINT[tutorial.idx] if tutorial.idx < Lessons.GUIDED_POINT.size() else ""
-	if pt == "felt:COL2":
-		pt = "felt:COL1"
+	for l in said:
+		lines.append({"speaker": l.who, "text": l.text, "target": coach_rect.bind(l.get("target", "")), "mood": l.get("mood", "talk"),
+			"other": l.get("other", "smile"), "step": tutorial.idx, "steps": Tutorial.STEPS.size()})
+	var pt: String = st.get("point", "")
 	pointer.target = coach_rect.bind(pt) if pt != "" else Callable()
+	pointer.hint = st.get("status", "")
 	dialogue.on_skip = end_tutorial
 	dialogue.say(lines, func():
 		dialogue.on_skip = Callable()
+		if tutorial_on() and tutorial.want() == "talk":
+			tutorial_did("talk")
 		_refresh_current())
+
+
+## Auntie Mei puts her foot down (a refused move in the guided run), or nudges you.
+func tutorial_says(text: String) -> void:
+	if text != "":
+		fx.quip(Tutorial.NUDGE_WHO, text)
+
+
+## The highlight reel: Wei shows off five late-game builds. `guided` (the first run) ends on
+## picking a build to aim for; from the Casebook it can set the current run's aim too.
+func show_reel(guided: bool, done: Callable = Callable()) -> void:
+	if reel != null:
+		return
+	reel = BuildReel.new()
+	reel.main = self
+	reel.z_index = 45   # under the callouts (fx is 50), so the words land on top of it
+	frame.add_child(reel)
+	reel.play(guided, func(aim: String):
+		if aim != "" and run != null:
+			run.aim = aim
+			run.aim_until = 3 if guided else 99
+		reel.queue_free()
+		reel = null
+		if done.is_valid():
+			done.call())
 
 
 ## The player did something the tutorial may be waiting for.
@@ -689,6 +790,7 @@ func tutorial_did(action: String, key: String = "") -> void:
 
 func end_tutorial() -> void:
 	pointer.target = Callable()
+	pointer.hint = ""
 	if tutorial != null:
 		tutorial.finish()
 	tutorial = null
@@ -703,7 +805,7 @@ func end_tutorial() -> void:
 	_refresh_current()
 
 
-# --- Rosa's lessons (core/lessons.gd): coached the first time you meet each part -----------------
+# --- The guides' lessons (core/lessons.gd): coached the first time you meet each part -----------
 
 ## The global rect of a named coach target on the current screen ("felt:KEY" for a felt spot), or
 ## an empty rect when there's nothing to point at.
@@ -742,7 +844,7 @@ func lesson(id: String) -> bool:
 	save_profile()
 	var lines := []
 	for ln in l.lines:
-		lines.append({"speaker": "Rosa", "text": ln[0], "target": coach_rect.bind(ln[1] if ln.size() > 1 else "")})
+		lines.append({"speaker": Lessons.speaker(ln[2] if ln.size() > 2 else "M"), "text": ln[0], "target": coach_rect.bind(ln[1] if ln.size() > 1 else "")})
 	dialogue.on_skip = skip_lessons
 	dialogue.say(lines, func(): dialogue.on_skip = Callable())
 	return true
@@ -920,6 +1022,7 @@ func reset_progress() -> void:
 
 func quit_to_title() -> void:
 	save_run()
+	set_session_open(false)   # a clean exit: next launch opens on the title
 	go("title", "LAST ORDERS", "Your seat is kept for you", P.GOLD)
 
 

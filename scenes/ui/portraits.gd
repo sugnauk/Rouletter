@@ -7,6 +7,7 @@ extends RefCounted
 ## Unknown speakers fall back to a tinted silhouette seeded from their name.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Guides := preload("res://scenes/ui/guides.gd")
 
 const SKIN := [Color("#f1c27d"), Color("#e0ac69"), Color("#c68642"), Color("#8d5524"), Color("#ffdbac")]
 const OUTLINE := Color("#0c0810")
@@ -16,8 +17,6 @@ const RIM := Color(1.0, 0.82, 0.55)
 const CAST := {
 	"Mr. Vance": {"suit": "#14141c", "shirt": "#f4ead5", "skin": 4, "hair": "#9aa0a6", "hair_style": "slick",
 		"extras": ["bowtie", "cigar", "lapels"], "bg": "#3b1020", "face": "sly"},
-	"Rosa": {"suit": "#16141c", "shirt": "#f4ead5", "skin": 1, "hair": "#2a1610", "hair_style": "bob",
-		"extras": ["visor", "vest", "bowtie", "chip_earring", "lips"], "bg": "#0f3a26", "face": "warm"},
 	"Lucky Lou": {"suit": "#6b4426", "shirt": "#d6c38a", "skin": 1, "hair": "#3b2414", "hat": "fedora", "hat_col": "#3d3d4a",
 		"extras": ["stubble", "loose_tie", "toothpick", "lapels"], "bg": "#1f2a1f", "face": "grin"},
 	"Abe": {"suit": "#5a4a3a", "shirt": "#d9cbb0", "skin": 4, "hair": "#cfcfcf", "hair_style": "bald",
@@ -86,7 +85,7 @@ static var _u := 1.0
 
 
 static func has(who: String) -> bool:
-	return CAST.has(who)
+	return CAST.has(who) or who in [Guides.WEI, Guides.MEI, Guides.BOTH]
 
 
 ## One pixel-grid rectangle (48x48 grid coordinates).
@@ -116,6 +115,17 @@ static func draw(ci: CanvasItem, who: String, r: Rect2) -> void:
 		ci.draw_circle(r.get_center() - Vector2(0, _u * 3), 6.5 * _u, P.BLACK, true, -1.0, false)
 		_px(21, 33, 6, 9, P.GOLD.darkened(0.5))
 		ci.draw_rect(r, P.GOLD, false, 1.0)
+		return
+	if who in [Guides.WEI, Guides.MEI, Guides.BOTH]:   # the guides: their own sprites, head and shoulders
+		_backdrop(Color("#2a1418") if who == Guides.MEI else Color("#14141c"))
+		var crop := Rect2(8, 1, 40, 40)
+		if who == Guides.BOTH:
+			var half := Rect2(r.position, Vector2(r.size.x / 2.0, r.size.y))
+			ci.draw_texture_rect_region(Guides.texture(Guides.WEI, "smile", false, false), half, Rect2(18, 1, 20, 40))
+			ci.draw_texture_rect_region(Guides.texture(Guides.MEI, "smile", false, false), Rect2(half.position + Vector2(half.size.x, 0), half.size), Rect2(18, 1, 20, 40))
+		else:
+			ci.draw_texture_rect_region(Guides.texture(who, "smile", false, false), r, crop)
+		ci.draw_rect(r, P.GOLD.darkened(0.1), false, 1.0)
 		return
 	var d: Dictionary = CAST.get(who, _fallback(who))
 	var ex: Array = d.get("extras", [])

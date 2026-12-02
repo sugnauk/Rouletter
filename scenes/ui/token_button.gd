@@ -14,6 +14,7 @@ var hover_text := ""
 var selected := false
 var dim := false
 var rarity := "common"       ## "rare" (cyan frame) / "legendary" (shimmering gold frame) / "mythic" (prismatic)
+var pick := false            ## Auntie Mei's pick: it fits the build the guides are steering you towards
 var level := 0               ## > 1: a "LV n" tag on the token
 var hover_target: Callable
 var hover_exit: Callable      ## optional: called when the pointer leaves
@@ -96,6 +97,14 @@ func _draw() -> void:
 		_draw_legendary(r, t)
 	if rib != "":
 		_draw_ribbon(rib, P.rarity_col(rarity))
+	if pick:   # a jade tag along the bottom edge, gently pulsing
+		var pp: float = 0.5 + 0.5 * sin(t * 4.0)
+		Art.rbox(self, r.grow(1.0 + pp), Color(0, 0, 0, 0), Color(Color("#4fbf8f"), 0.5 + 0.5 * pp), 4)
+		var font := P.font()
+		var tw: float = font.get_string_size("PICK", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6
+		var tr := Rect2(floor((size.x - tw) / 2.0), size.y - (19 if price != "" else 9), tw, 9)
+		Art.rbox(self, tr, Color("#4fbf8f"), Color("#bff0da"), 2)
+		draw_string(font, tr.position + Vector2(3, 7), "PICK", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0c2a1c"))
 	if disabled or dim:
 		Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 2)
 
@@ -194,5 +203,5 @@ func _process(delta: float) -> void:
 			_hold = -1.0
 			if long_pressed.is_valid():
 				long_pressed.call()
-	if (rarity in ["rare", "legendary", "mythic"] or wobble or Art.is_live_icon(icon_id)) and is_visible_in_tree():
+	if (rarity in ["rare", "legendary", "mythic"] or wobble or pick or Art.is_live_icon(icon_id)) and is_visible_in_tree():
 		queue_redraw()

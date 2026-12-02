@@ -58,6 +58,13 @@ var overflow: float = 0.0            ## spare Take (scored past each payment): t
 var favours: Array = []          ## Dealer favours waiting for the next table
 var vouchers: Array = []         ## run-wide perks from the Dealer
 var items_bought := 0            ## everything bought in the Cage this run (Shopaholic)
+var aim := ""                    ## the build the guides are steering you towards (core/builds.gd), or ""
+var aim_until := 0               ## ...up to and including this night (1-based); 99 = the whole run
+
+
+## The guides' pick is showing (an aim is set and its nights haven't run out).
+func aim_active() -> bool:
+	return aim != "" and night < aim_until
 var best_spin: float = 0.0       ## run summary: the biggest single spin
 var beaten: Array = []           ## run summary: Enforcers beaten this run
 var new_player := false
@@ -221,7 +228,7 @@ const SAVE_VERSION := 4   ## run save format (see migrate())
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
-	"vendor_cycle": [], "last_vendor": ""}
+	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "stack_size", "stack_buys",
 	"stack_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]

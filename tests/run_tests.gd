@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_showcase_and_builds", "test_preview_cache_bounded", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
 	]:
@@ -1119,7 +1119,7 @@ func test_table_variety() -> void:
 	check(r7.inventory.back().get("flaw", "") == "hot", "the Fence's free chip is hot")
 	r7.shop.event = "dolores_tip"
 	r7.answer_event(0)
-	check("extra_spin" in r7.favours, "Rosa's extra ball")
+	check("extra_spin" in r7.favours, "Auntie Mei's extra ball")
 
 
 func test_long_term() -> void:
@@ -1311,7 +1311,7 @@ func test_onboarding() -> void:
 	vet.start_run(21, "european", Profile.default_unlocks())
 	check(vet.feature_on("event") and vet.table.objective != "", "veterans get everything from the start")
 	for k in ["free_chip", "job", "condition", "route", "event", "refine"]:
-		check(Story.TIPS.has(k), "Rosa explains %s" % k)
+		check(Story.TIPS.has(k), "the guides explain %s" % k)
 
 
 func test_explosive() -> void:
@@ -1791,29 +1791,99 @@ func test_tutorial() -> void:
 	var T = load("res://core/tutorial.gd")
 	var tu = T.new()
 	var b = Board.new("european")
-	check(tu.want() == "place_col" and tu.lit_keys(b) == ["COL1", "COL2", "COL3"], "tutorial starts by placing the Box Office on a column")
-	check(not tu.allows("bet", "RED") and not tu.allows("spin") and not tu.allows("place", "S5", "magnet"), "...nothing else is allowed yet")
-	check(tu.allows("place", "COL2", "box_office") and not tu.allows("place", "DOZ1", "box_office"), "...only a column")
-	check(not tu.did("bet", "RED") and tu.did("place", "COL2"), "wrong actions don't advance; the right one does")
-	check(tu.want() == "place_num" and tu.allows("place", "S7", "magnet") and not tu.allows("place", "RED", "magnet"), "then the Magnet on a number")
-	tu.did("place", "S7")
-	check(tu.want() == "bet_red" and tu.allows("bet", "RED") and not tu.allows("bet", "S9"), "then a bet on red, only red")
-	tu.did("bet", "RED")
-	check(tu.want() == "spin" and tu.allows("spin"), "then SPIN")
+	# Talk first (the guides introduce themselves), then the highlight reel, then the stack lesson.
+	check(tu.want() == "talk" and not tu.allows("bet", "RED") and not tu.allows("spin"), "tutorial starts with the guides talking")
+	check(tu.did("talk") and tu.want() == "reel", "then the highlight reel")
+	check(tu.did("reel") and tu.want() == "talk", "then the betting-stack lesson")
+	var lines: Array = tu.lines(Content.START_STACK, Content.START_STACK)
+	check(lines.any(func(l): return str(l.text).contains(str(Content.START_STACK))), "the stack lesson quotes this table's chips")
+	check(lines.any(func(l): return str(l.text).contains(str(Content.STACK_PER_TABLE))), "...and how many more each table adds")
+	check(lines.any(func(l): return str(l.text).contains("only")), "...and that they're for this table only")
+	tu.did("talk")
+	# First bets: a colour box, then a dozen or column. Numbers are refused.
+	check(tu.want() == "bet_even" and tu.lit_keys(b) == ["RED", "BLACK"], "then pick a side: red or black")
+	check(not tu.allows("bet", "S5") and not tu.allows("bet", "S1-2") and tu.refusal("bet", "S5") == T.REFUSE_INSIDE, "...single numbers and inside bets are refused")
+	check(tu.allows("bet", "BLACK") and tu.did("bet", "BLACK"), "...black is fine")
+	check(tu.want() == "bet_box" and not tu.allows("bet", "S9") and tu.allows("bet", "COL1") and tu.allows("bet", "DOZ3"), "then a dozen or a column")
+	check(not tu.did("bet", "BLACK") and tu.did("bet", "DOZ2"), "...more on black doesn't move on; a dozen does")
+	check(tu.want() == "spin" and tu.allows("spin") and tu.allows("bet", "RED") and not tu.allows("bet", "S3"), "then SPIN (more boxes allowed, numbers not)")
 	var p: int = tu.rigged_pocket(b)
-	check(b.is_red(p) and Board.grid_row(p) == 1, "the rigged ball lands on a red number in the Box Office's column (%d)" % p)
-	var f = felt("european", [["box_office", "COL2", 1], ["bet", "RED", 1]])
-	check(Resolver.resolve_spin(f, p).take >= 4.0 + 1.0, "...so both the chip and the bet pay")
+	check(not b.is_red(p) and p >= 13 and p <= 24, "the rigged ball lands on a black number in the second dozen (%d)" % p)
+	var f = felt("european", [["bet", "BLACK", 2], ["bet", "DOZ2", 2]])
+	check(Resolver.resolve_spin(f, p).take >= 2.0 + 4.0, "...so both box bets pay")
 	tu.did("spin")
-	check(tu.want() == "spin_free" and tu.allows("bet", "S3") and tu.allows("spin"), "after the first spin the table is free play")
+	check(tu.want() == "talk", "after the spin: the guides crow about it")
+	tu.did("talk")
+	check(tu.want() == "place_col" and tu.allows("place", "COL2", "box_office") and not tu.allows("place", "DOZ1", "box_office") and tu.allows("place", "S7", "magnet"), "then the Box Office on a column (and the Magnet on a number)")
+	tu.did("place", "COL2")
+	check(tu.want() == "spin_free" and tu.allows("bet", "S3") and tu.allows("spin"), "then the table is free play")
+	check(tu.nudge(9) == "" and tu.nudge(4) != "" and tu.nudge(2) == "", "one nudge when the stack runs low")
 	tu.did("shop")
 	check(tu.want() == "buy", "in the Cage: buy something")
 	tu.did("buy")
 	tu.did("leave")
 	check(not tu.active and tu.allows("bet", "S1"), "then it's over and everything is allowed")
+	# Every line has a speaker (Wei, Mei or both), a mood and a target slot.
+	var who_ok := true
+	for st in T.STEPS:
+		for l in st.say:
+			who_ok = who_ok and l.who in ["Uncle Wei", "Auntie Mei", "Wei & Mei"] and l.has("mood") and l.has("target") and str(l.text).length() <= 120
+	check(who_ok, "every tutorial line has a guide, a mood and a target, and fits a bubble")
+	# A column bet with red: the rigged pocket is red and in that column.
+	var t2 = T.new()
+	t2.colour_key = "RED"
+	t2.box_key = "COL1"
+	var p2: int = t2.rigged_pocket(b)
+	check(b.is_red(p2) and Board.grid_row(p2) == 0, "red and column 1: a red number in column 1 (%d)" % p2)
 	var sk = T.new()
 	sk.finish()
 	check(not sk.active and sk.want() == "", "skipping ends it straight away")
+
+
+func test_showcase_and_builds() -> void:
+	var S = load("res://core/showcase.gd")
+	var Bd = load("res://core/builds.gd")
+	for r in S.REELS:
+		var res: Dictionary = S.score(r)
+		check(res.take >= 1.0e6, "highlight reel %s pays at least 1M on its pocket (%d)" % [r.id, int(res.take)])
+		check(Bd.BUILDS.has(r.id), "reel %s is a build archetype" % r.id)
+	for id in Bd.BUILDS:
+		var b: Dictionary = Bd.BUILDS[id]
+		check(b.has("name") and b.has("pitch") and str(b.pitch).length() <= 60, "build %s has a name and a short pitch" % id)
+		for w in b.want:
+			check(Content.CHIPS.has(w) or Content.UPGRADES.has(w) or Content.HOUSE_RULES.has(w), "build %s wants a real item (%s)" % [id, w])
+	for a in Bd.AIMS:
+		check(Bd.BUILDS.has(a), "aim %s is a build" % a)
+	var run = new_run()
+	run.aim = "columns"
+	run.aim_until = 3
+	check(run.aim_active(), "an aim shows its picks")
+	var back = RunState.new()
+	back.from_dict(JSON.parse_string(JSON.stringify(run.to_dict())))
+	check(back.aim == "columns" and back.aim_until == 3, "the aim survives a save")
+	run.night = 3
+	check(not run.aim_active(), "...and runs out after its nights")
+
+
+func test_preview_cache_bounded() -> void:
+	# A crowded felt through many layouts: the cache stays under its cap, hover jobs are dropped
+	# once done, and clear() empties it (late-game memory on phones).
+	Preview.clear()
+	var f = felt("european", [])
+	for n in range(1, 37):
+		f.add_chip("perm", "S%d" % n, 3)
+	var peak := 0
+	for i in range(Preview.CACHE_MAX + 60):
+		f.spin_no = 1 + i % 7
+		f.hit_streak = i % 9
+		f.last_pocket = i % 37
+		Preview.pays_on_try(f, "perm", "S%d" % (1 + i % 36), 1, "", 1 << 30)
+		peak = maxi(peak, Preview._cache.size())
+	check(peak <= Preview.CACHE_MAX, "the preview cache never passes its cap (%d)" % peak)
+	check(not Preview._cache.keys().any(func(k): return str(k).begins_with("w")), "finished hover jobs don't keep their felt copies")
+	check(Preview.sig(f).length() == 64, "cache keys are short hashes, not whole felt signatures")
+	Preview.clear()
+	check(Preview._cache.is_empty(), "clear() empties the preview cache")
 
 
 func test_balance_content() -> void:
@@ -2324,14 +2394,14 @@ func test_pattern_placement() -> void:
 
 func test_cast() -> void:
 	var Portraits = load("res://scenes/ui/portraits.gd")
-	# Rosa, the croupier, is the guide now: nobody is still called Dolores.
+	# Uncle Wei and Auntie Mei are the guides now: nobody is still called Dolores or Rosa.
 	var left := []
 	for path in ["res://core/story.gd", "res://core/tutorial.gd", "res://core/content.gd", "res://core/run_state.gd",
 			"res://scenes/main.gd", "res://scenes/screens/casebook_screen.gd", "res://scenes/screens/table_overlays.gd"]:
-		if FileAccess.get_file_as_string(path).contains("Dolores"):
+		if FileAccess.get_file_as_string(path).contains("Dolores") or FileAccess.get_file_as_string(path).contains("Rosa"):
 			left.append(path)
 	check(left.is_empty(), "no Dolores left in the game %s" % [left])
-	check(Story.TUTORIAL.table.lines.any(func(l): return l.speaker == "Rosa"), "Rosa explains the table")
+	check(Story.TUTORIAL.table.lines.any(func(l): return l.speaker == "Uncle Wei") and Story.TUTORIAL.table.lines.any(func(l): return l.speaker == "Auntie Mei"), "Wei and Mei explain the table")
 	# Every speaker and every Enforcer has a portrait of their own (no hashed fallback).
 	var missing := []
 	var speakers := {}
@@ -2349,11 +2419,13 @@ func test_cast() -> void:
 func test_tutorial_red_back() -> void:
 	var T = load("res://core/tutorial.gd")
 	var tut = T.new()
-	tut.idx = 3   # the "spin" step, right after betting RED
+	tut.back_to("spin")
 	check(tut.want() == "spin", "tutorial at the spin step")
-	check(tut.allows("bet", "RED"), "RED can go back on at the spin step")
-	check(not tut.allows("bet", "S5"), "...but nothing else")
+	check(tut.allows("bet", "RED") and tut.allows("bet", "COL2"), "box bets can go back on at the spin step")
+	check(not tut.allows("bet", "S5"), "...but not numbers")
 	check(tut.allows("take_back"), "and a bet can come off")
+	tut.back_to("bet_box")
+	check(tut.want() == "bet_box", "a missing box bet steps back to it")
 
 
 func test_pending_upgrade() -> void:
@@ -3518,9 +3590,9 @@ func test_lessons() -> void:
 			check(str(ln[0]).length() <= 200, "lesson %s line fits a bubble (%d)" % [id, str(ln[0]).length()])
 		for tk in l.covers:
 			check(S.TIPS.has(tk), "lesson %s covers a real tip (%s)" % [id, tk])
-	check(L.GUIDED_POINT.size() == T.STEPS.size(), "a pointer for every guided step")
-	for i in L.GUIDED_TARGETS:
-		check(L.GUIDED_TARGETS[i].size() == T.STEPS[i].say.size(), "guided step %d: a target per line" % i)
+	for id in L.LESSONS:
+		for ln in L.LESSONS[id].lines:
+			check(ln.size() == 3 and L.speaker(ln[2]) in ["Uncle Wei", "Auntie Mei", "Wei & Mei"], "lesson %s: every line has a guide" % id)
 	check(L.id_of("call_bets") == "lesson_call_bets", "lesson ids")
 	var p = Profile.new()
 	check(p.settings.get("tutorial", false) == true, "the tutorial is on by default")

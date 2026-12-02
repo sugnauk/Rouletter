@@ -21,6 +21,18 @@ var _chip_cols := PackedColorArray()
 var _buf := PackedFloat32Array()
 var quality := 1.0                   ## particle count scale (Options > Particles; phones default lower)
 var banners: Array = []   ## {text, col, t, dur, y, size}
+## The hit callouts: words that land one per beat, each slamming in on top of the last, the older
+## ones stepping down beneath it. They age in real time (slow-mo doesn't stretch them) and leave
+## together once the count is done (callouts_done).
+var callq: Array = []      ## waiting to land: {text, col, size, style, tag}
+var callouts: Array = []   ## landed, oldest first: {..., t, vd (shown depth)}
+var call_beat := 0.16      ## seconds between landings (the table sets it shorter at Fastest)
+var _call_gap := 0.0
+var _call_end := -1.0      ## once set: seconds the stack holds after the last word lands
+var _call_fade := 0.0      ## 0..1 as the whole stack fades out
+var _call_life := 0.0      ## since the last word was added (a safety: it never hangs about)
+const CALL_Y := 100.0      ## where the top word sits (in 360-high screen units)
+const CALL_KEEP := 4       ## words visible in the stack
 var stamps: Array = []    ## {text, col, t, dur}
 var flyers: Array = []    ## {from, to, mid, col, t, dur, size} chips arcing into a target
 var texts: Array = []     ## {text, pos, col, t, dur} small floating labels anywhere
@@ -36,7 +48,7 @@ var rolls: Array = []     ## {from, to, kind, t, dur} a ball rolling somewhere (
 var edge_a := 0.0         ## a pulse round the screen edge (the last ball)
 var edge_col := Color(0.9, 0.2, 0.2)
 var corner_k := 0.0       ## someone watching from the bottom-left corner (0 hidden .. 1 shown)
-var corner_who := "Rosa"
+var corner_who := "Uncle Wei"
 var corner_text := "Fingers crossed."
 
 
@@ -153,6 +165,106 @@ func banner(text: String, col: Color, dur: float = 1.1, y: float = 120.0, size: 
 	banners.append({"text": text, "col": col, "t": 0.0, "dur": dur, "y": y, "size": size, "style": style})
 
 
+## A hit callout: queued, then slammed in on top of the stack on the next free beat.
+## opts.replace: a tag; a word with the same tag (waiting or landed) is replaced, and the new one
+## re-slams on top (the running multiplier).
+func callout(text: String, col: Color, size: int = 16, style: String = "", opts: Dictionary = {}) -> void:
+	var tag: String = opts.get("replace", "")
+	if tag != "":
+		callq = callq.filter(func(c): return c.tag != tag)
+		callouts = callouts.filter(func(c): return c.tag != tag)
+	callq.append({"text": text, "col": col, "size": size, "style": style, "tag": tag, "t": 0.0, "vd": 0.0})
+	_call_end = -1.0
+	_call_fade = 0.0
+	_call_life = 0.0
+
+
+## The count is over: the stack holds `hold` seconds after its last word lands, then fades as one.
+func callouts_done(hold: float) -> void:
+	_call_end = hold
+
+
+## Wait (up to `cap` seconds) for every queued callout to land.
+func wait_callouts(cap: float = 1.5) -> void:
+	var waited := 0.0
+	while not callq.is_empty() and waited < cap:
+		await get_tree().process_frame
+		waited += get_process_delta_time() / maxf(0.01, Engine.time_scale)
+
+
+func clear_callouts() -> void:
+	callq.clear()
+	callouts.clear()
+	_call_end = -1.0
+	_call_fade = 0.0
+
+
+func _step_callouts(delta: float) -> void:
+	if callq.is_empty() and callouts.is_empty():
+		return
+	var rd: float = delta / maxf(0.01, Engine.time_scale)   # real time
+	_call_gap -= rd
+	_call_life += rd
+	if not callq.is_empty() and _call_gap <= 0.0:
+		var c: Dictionary = callq.pop_front()
+		callouts.append(c)
+		if callouts.size() > CALL_KEEP + 2:
+			callouts.pop_front()
+		_call_gap = call_beat * (0.55 if callq.size() > 3 else 1.0)   # a backlog lands quicker
+		burst(Vector2(P.W / 2.0, CALL_Y * P.H / 360.0 - c.size * 0.5), 6 + c.size / 4, [c.col, P.CREAM], 90.0)
+	var n := callouts.size()
+	for i in range(n):
+		var c: Dictionary = callouts[i]
+		c.t += rd
+		c.vd = lerpf(c.vd, float(n - 1 - i), 1.0 - exp(-rd * 16.0))
+	if callq.is_empty() and not callouts.is_empty():
+		if _call_end < 0.0 and _call_life > 6.0:
+			_call_end = 0.0
+		if _call_end >= 0.0:
+			if _call_end > 0.0:
+				_call_end = maxf(0.0, _call_end - rd)
+			else:
+				_call_fade += rd / 0.3
+				if _call_fade >= 1.0:
+					clear_callouts()
+
+
+## The callout stack: oldest drawn first, so the newest is always on top.
+func _draw_callouts(font: Font) -> void:
+	var n := callouts.size()
+	var base_y: float = CALL_Y * P.H / 360.0
+	for i in range(n):
+		var c: Dictionary = callouts[i]
+		var d: float = c.vd
+		if d > CALL_KEEP - 0.5:
+			continue
+		var a: float = clampf(1.0 - 0.22 * d, 0.0, 1.0) * (1.0 - _call_fade)
+		var sc: float = pow(0.88, d)
+		if i == n - 1 and c.t < 0.14:   # the slam: in big, settling with a little overshoot
+			var k: float = c.t / 0.14
+			sc *= lerpf(1.7, 1.0, 1.0 - pow(1.0 - k, 3.0)) - 0.06 * sin(k * PI)
+		var size: int = _fit({"text": c.text, "size": c.size})
+		var y: float = base_y + d * (size * 0.6 + 6.0)
+		var w: float = font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var cx: float = P.W / 2.0
+		draw_set_transform(Vector2(cx, y - size * 0.4), 0.0, Vector2(sc, sc))
+		var pos := Vector2(-w / 2.0, size * 0.4)
+		if c.style != "" and d < 0.5:   # the top title keeps its wave / legendary dress
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_draw_fancy({"text": c.text, "col": c.col, "size": c.size, "style": c.style, "y": y * 360.0 / P.H,
+				"t": minf(c.t, 0.5) if _call_fade <= 0.0 else 0.8 + 0.2 * _call_fade, "dur": 100.0 if _call_fade <= 0.0 else 1.0}, font)
+			continue
+		var plate := Rect2(pos + Vector2(-8, -size - 4), Vector2(w + 16, size + 12))
+		draw_rect(plate, Color(0, 0, 0, 0.62 * a))
+		draw_rect(Rect2(plate.position, Vector2(plate.size.x, 1)), Color(c.col, 0.6 * a))
+		draw_string(font, pos + Vector2(2, 2), c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
+		var col: Color = c.col
+		if i == n - 1 and c.t < 0.06:
+			col = Color.WHITE   # a flash on the letters as it lands
+		draw_string(font, pos, c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(col, a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func stamp(text: String, col: Color, dur: float = 1.4) -> void:
 	stamps.append({"text": text, "col": col, "t": 0.0, "dur": dur})
 
@@ -230,7 +342,7 @@ func edge_pulse(col: Color, a: float = 0.5) -> void:
 
 
 func busy() -> bool:
-	return not _pp.is_empty() or not banners.is_empty() or not stamps.is_empty() or not tally.is_empty()
+	return not _pp.is_empty() or not banners.is_empty() or not stamps.is_empty() or not tally.is_empty() or not callouts.is_empty() or not callq.is_empty()
 
 
 ## Someone says a line from the bottom-left corner: their portrait slides in with a speech bubble
@@ -267,6 +379,7 @@ func _process(delta: float) -> void:
 			quips.pop_front()
 		queue_redraw()
 	_step_parts(delta)
+	_step_callouts(delta)
 	for b in banners:
 		b.t += delta
 		if b.get("style", "") == "legendary" and b.t > 0.15 and randf() < 0.9:
@@ -329,7 +442,7 @@ var _was_busy := true
 
 
 func busy_any() -> bool:
-	return not (banners.is_empty() and stamps.is_empty() and flyers.is_empty() and texts.is_empty() and tally.is_empty()
+	return not (banners.is_empty() and callouts.is_empty() and callq.is_empty() and stamps.is_empty() and flyers.is_empty() and texts.is_empty() and tally.is_empty()
 		and toasts.is_empty() and quips.is_empty() and beams.is_empty() and drops.is_empty() and rakes.is_empty()
 		and rings.is_empty() and rolls.is_empty()) or flash_a > 0.0 or edge_a > 0.0 or corner_k > 0.01
 
@@ -533,6 +646,8 @@ func _draw() -> void:
 		draw_circle(box.position + Vector2(12, 13), 7, Color(P.GOLD, slide), true, -1.0, false)
 		draw_string(small, box.position + Vector2(9, 16), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.WOOD_DARK, slide))
 		ty += 30.0
+	if not callouts.is_empty():
+		_draw_callouts(font)
 	if flash_a > 0.0:
 		draw_rect(Rect2(-4000, -4000, 8640, 8360), Color(1, 0.97, 0.88, flash_a))
 
@@ -596,7 +711,7 @@ func _draw_quip(q: Dictionary, small: Font) -> void:
 	var k: float = q.t
 	var e: float = clampf(k / 0.25, 0.0, 1.0) * clampf((q.dur - k) / 0.25, 0.0, 1.0)
 	e = 1.0 - pow(1.0 - e, 3.0)
-	var lift: float = 50.0 if corner_k > 0.01 else 0.0   # sit above Rosa when she's watching the last ball
+	var lift: float = 50.0 if corner_k > 0.01 else 0.0   # sit above the guide watching the last ball
 	var pr := Rect2(Vector2(6 - 50.0 * (1.0 - e), P.H - 46 - lift), Vector2(40, 40))
 	draw_rect(pr.grow(2), Color(0, 0, 0, 0.55 * e))
 	Portraits.draw(self, q.who, pr)

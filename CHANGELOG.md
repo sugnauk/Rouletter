@@ -3,6 +3,61 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.7
+- **Fix: late-game drops to the Home Screen.** On a crowded late-game felt, the felt-preview cache (odds, "pays on" hovers, could-clear rings) could hold about 60 MB of full felt snapshots. It emptied and refilled in a saw-tooth, and on the web memory once grown is never handed back, so a long run kept ratcheting the page's memory up until iOS closed the Home Screen app.
+  - The cache is now keyed by short hashes, capped at 192 entries (oldest first out), drops hover jobs once they're done, and is cleared at every Cage visit and new run.
+  - Memory soak (`tools/soak.gd`, a 63-chip felt through 300 layout changes): before, +60 MB peaks; now a flat +6 MB.
+- **Never lose a spin.** The run saves as soon as a spin's result is decided, before the count plays, and on the web whenever the page is hidden (switching apps, locking the phone).
+- **Straight back in.** If the app is closed mid-run, the next launch skips the title and resumes your run ("Picked up where you left off"). A normal quit to the title still opens on the title.
+
+## 0.3.6
+- **Uncle Wei is the black side:** a black dinner jacket with black satin lapels over a crisp white polo (soft collar, button placket), a white pocket square and a gold watch.
+- **Auntie Mei's scarf is a fluffy white stole** draped round her shoulders, open at the throat, in place of the trailing scarf.
+
+## 0.3.5
+- **Uncle Wei's new look:** an emerald velvet dinner jacket with black satin shawl lapels, a black shirt open at the collar, a gold chain, a gold silk pocket square and a gold watch.
+- **Auntie Mei's scarf is fluffy now:** soft white puffs wrapped round her neck, one end tumbling down her front, with wisps at the edges.
+
+## 0.3.4
+- **Uncle Wei looks his age.** He has a slick black side part in place of the tall quiff, and his face now shows the years: forehead lines, crow's feet, creases under the eyes, smile lines from nose to mouth, and a softer jaw.
+- His hair can be one of four styles (side part, slicked back, textured crop or silver fox), each a single setting in `scenes/ui/guides.gd`.
+
+## 0.3.3
+- **Uncle Wei and Auntie Mei, round three.** Both faces are rebuilt as human heads: a cranium, cheekbones, a jaw angle and a rounded chin (his squarer, hers a softer V). They have almond eyes with an iris, pupil and catch-light, a lit nose bridge and nostrils, and real lips.
+  - Wei: a black jacket with satin lapels over a grey V-neck knit and a white open-collared shirt, a white pocket square, broad shoulders, and a side-parted, swept-back quiff with a glossy sheen and a forelock. Sharper jaw, confident half-smile.
+  - Mei: a red satin dress, a white silk scarf knotted at the throat, a gold and ruby brooch, pearl drop earrings and a gold bracelet. Long glossy hair with curtain bangs and a lock over one shoulder, full red lips with a Cupid's bow, a liner wing and a soft blush.
+
+## 0.3.2
+- **Uncle Wei and Auntie Mei redrawn.** New, more detailed pixel sprites, shaded pixel by pixel with rounded forms, proper eyes, lips and hands, and a clean outline.
+  - Wei: a navy suit with red piping, a burgundy waistcoat, a tie, a red pocket square and a styled black quiff.
+  - Mei: long dark hair, a black shirt under a cream waistcoat, red lips, gold earrings and a bracelet.
+  - Both stand a little larger in the tutorial bubbles, and their Casebook portraits are cropped head and shoulders.
+- **Sharper wheel numbers.** Wheel numbers are drawn at full resolution in a smooth bold face, sized to fit their plates, instead of the small pixel font scaled up.
+
+## 0.3.1
+- **New guides: Uncle Wei and Auntie Mei.** A married pair of high rollers replace Rosa everywhere: the tutorial, lessons, tips, quips, the Casebook and the Cage events. He always bets black, she always bets red, they never stop arguing about it, and between them one of them wins every spin. That's how they stay ahead.
+  - They're big animated pixel sprites (breathing, blinking, talking, pointing, a raised palm for "not yet"). They talk in comic speech bubbles whose tails point at what they're explaining, sometimes both at once.
+- **A new first run.**
+  - Wei and Mei introduce themselves, then show **Uncle Wei's highlight reel**: five late-game builds (All Reds, All Blacks, Column Tower, Dozen Block, Number Stack), each spinning a real score into the millions.
+  - Then the betting-chip lesson: you get a small, fixed stack each table (18 to start, 2 more per table cleared). It's for this table only.
+  - Your first bets have to go on the boxes: pick a side (red or black), then a dozen or column. Single numbers are refused until later.
+  - The first spin pays both boxes. Then come felt chips, playing out the table, and the Cage.
+- **Build aims.** After the reel you pick a style to aim for. Items in the Cage that fit it get a green PICK tag for the first nights. The reel is also in the Casebook under How to Play, "Builds that win".
+- **Hit callouts reworked.** The words on a hit (STRAIGHT UP!, STREAK, multipliers, NOT BAD, JACKPOT and the rest) now land one at a time on a steady beat. Each new word slams in on top, with the earlier ones stacked beneath it, and the whole stack leaves together once the count is done. They're always drawn above the wheel and the table, and duplicate words (NICE or BIG WIN under a title) are gone.
+- **The wheels, rebuilt.**
+  - Every wheel is now much more detailed:
+    - a bevelled rim and a polished ball track with eight diamond deflectors;
+    - number plates that turn with the wheel, and shaded pockets;
+    - raised metal frets, a grained cone with bevels, and a proper turret with knobbed arms and a domed cap.
+  - Each finish looks different:
+    - the default is a revamped mahogany and brass;
+    - Walnut has brass studs;
+    - Ebony has mother-of-pearl inlays;
+    - Rosewood has marquetry;
+    - Chrome is brushed steel;
+    - **Gilded** has engraved gold scrollwork, a laurel band, ruby and sapphire studs and an ornate turret.
+  - The wheel is drawn once into a cached image and turned, so it costs no more per frame than before.
+
 ## 0.3.0
 - **Elemental enchantments.** Every ball enchantment now belongs to one of eight elements, and an enchanted ball wears its element as a live pixel animation:
   - **Fire** (On Fire, Fever, Red Lacquer): flickering flames and rising embers.
