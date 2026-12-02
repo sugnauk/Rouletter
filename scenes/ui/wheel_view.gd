@@ -5,6 +5,8 @@
 signal spin_done
 signal fret(speed: float)          ## the ball clicked over a fret (speed 0..1, for the tick's pitch)
 signal bounce(n: int)               ## the ball bounced as it dropped into the pockets
+signal dropped                      ## the ball left the track and started down the cone
+signal hop(pocket: int, n: int)     ## the ball came down on `pocket` mid-skitter (n: which hop)
 
 const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
@@ -51,6 +53,12 @@ var _cache_key := ""
 const WheelArt := preload("res://scenes/ui/wheel_art.gd")
 ## Painted wheels shared by every WheelView (the table, menus, previews), by look and size.
 static var _painted := {}
+## The art's density (WheelArt.K): how many art pixels per canvas pixel, picked from how big the
+## screen really draws the wheel. A phone (about 3 screen pixels per canvas pixel) gets a finer
+## pixel grid and numbers baked in as crisp pixel digits; force_k overrides it (tools, tests).
+static var force_k := -1
+var _k := 1
+var _baked := false   ## the numbers are painted into the rotor (else drawn as text on top)
 
 
 func _ready() -> void:
@@ -74,6 +82,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_paint_pending()
+	_sim_step(delta)
 	if idle_spin and not animating:
 		wheel_rot += delta * 0.4
 		ball_angle -= delta * 0.9
@@ -144,6 +154,19 @@ func _ball_end(pocket: int, end_rot: float, from: float, laps: float) -> float:
 	return e
 
 
+## The pocket at angle `rel` on the wheel (measured like pocket_angle, without the wheel's turn).
+func pocket_on(rel: float) -> int:
+	var n: int = board.order.size()
+	var best := 0
+	var bd := INF
+	for i in range(n):
+		var d: float = absf(angle_difference(pocket_angle(i) - wheel_rot, rel))
+		if d < bd:
+			bd = d
+			best = i
+	return board.order[best]
+
+
 ## Where `pocket` sits on screen (global coordinates), for effects that start at the wheel.
 func pocket_global(pocket: int) -> Vector2:
 	var c := (size / 2.0).floor()
@@ -169,12 +192,16 @@ func split_to(pockets: Array, duration: float = 0.6) -> void:
 
 
 ## Spin, and land the ball in `pocket` (the result is already decided; this is only showing it).
-## `finish` stages the last moment:
+## The throw plays out like a real ball, solved backwards so it ends in the right pocket:
+##   - on the track it races against the turning wheel, slowing as friction takes hold;
+##   - too slow to hold the track, it drops and spirals down the cone, clipping a diamond deflector;
+##   - it skitters across the frets in a few shrinking hops (one may kick it back a pocket);
+##   - and settles, riding round with the wheel as the wheel slows to a stop.
+## `finish` adds a staged last moment on top (the cheesy suspense):
 ##   "teeter"    stops on the fret just short of its pocket, trembles a beat, then tips in
 ##   "rattle"    hops between the neighbouring pockets two or three times before it settles
 ##   "overshoot" rides one pocket past, hangs, and rolls back in
 func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99, finish: String = "") -> void:
-	var teeter: bool = finish == "teeter"
 	result = -99
 	result2 = -99
 	lit = []
@@ -183,55 +210,157 @@ func spin_to(pocket: int, duration: float = 1.9, pocket2: int = -99, finish: Str
 	_bounces = 0
 	_last_rk = 0.95
 	_rk_falling = false
-	var end_rot := wheel_rot + TAU * 1.5 + randf() * TAU
-	var exact := _ball_end(pocket, end_rot, ball_angle, 5.0)
-	var half: float = _seg(board.order.find(pocket)) * 0.5
-	var end_ball: float = exact + (half if teeter else 0.0)
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "wheel_rot", end_rot, duration).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "ball_angle", end_ball, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	ball_radius_k = 0.915
-	var drop := create_tween()
-	drop.tween_interval(duration * 0.6)
-	drop.tween_property(self, "ball_radius_k", 0.6,duration * 0.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	if pocket2 != -99:
-		twin = true
+	var D: float = maxf(0.4, duration)
+	var idx: int = board.order.find(pocket)
+	var seg: float = _seg(idx)
+	var t_rel: float = pocket_angle(idx) - wheel_rot   # the pocket's angle on the wheel
+	_sim = {"t": 0.0, "D": D, "rot0": wheel_rot, "rot_turn": TAU * 1.5 + randf() * TAU, "finish": finish,
+		"pocket": pocket, "pocket2": pocket2, "balls": []}
+	_sim.balls.append(_plan_ball(ball_angle, t_rel, seg, D, finish == "teeter", 0.0))
+	twin = pocket2 != -99
+	if twin:
+		var i2: int = board.order.find(pocket2)
 		ball2_angle = ball_angle + PI
-		var end2 := _ball_end(pocket2, end_rot, ball2_angle, 4.0)
-		tw.tween_property(self, "ball2_angle", end2, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		ball2_radius_k = 0.915
-		var drop2 := create_tween()
-		drop2.tween_interval(duration * 0.7)
-		drop2.tween_property(self, "ball2_radius_k", 0.6, duration * 0.22).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		_sim.balls.append(_plan_ball(ball2_angle, pocket_angle(i2) - wheel_rot, _seg(i2), D, false, 0.06))
+	ball_radius_k = 0.915
+	ball2_radius_k = 0.915
 	animating = true
-	if teeter:
-		# On the fret: a tremble, a breath, then over it goes.
-		tw.chain().tween_method(func(v: float):
-			wobble = v
-			queue_redraw(), 1.0, 0.0, 0.55)
-		tw.chain().tween_property(self, "ball_angle", exact, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	elif finish == "rattle":
-		# Hops: next door, back past, next door again, then home. Each lands with a clack.
-		var seg: float = _seg(board.order.find(pocket))
-		var hops: Array = [seg, -seg, seg * 0.6, 0.0] if randf() < 0.5 else [-seg, seg, 0.0]
-		for h in hops:
-			tw.chain().tween_property(self, "ball_angle", exact + h, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.chain().tween_callback(func():
-				_bounces += 1
-				bounce.emit(_bounces))
-	elif finish == "overshoot":
-		# Rides one pocket past, hangs on the far fret, and rolls back in.
-		var seg2: float = _seg(board.order.find(pocket))
-		tw.chain().tween_property(self, "ball_angle", exact - seg2 * 1.1, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tw.chain().tween_method(func(v: float):
-			wobble = v
-			queue_redraw(), 0.8, 0.0, 0.3)
-		tw.chain().tween_property(self, "ball_angle", exact, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_callback(func():
+
+
+var _sim: Dictionary = {}   ## the throw in progress (see spin_to), or {}
+
+
+## The wheel's angle at time t of the throw: it slows smoothly to a stop (an ease-out quart).
+func _rot_at(t: float) -> float:
+	var u: float = clampf(t / _sim.D, 0.0, 1.0)
+	return _sim.rot0 + _sim.rot_turn * (1.0 - pow(1.0 - u, 4.0))
+
+
+## Plan one ball's throw so it ends in the pocket at `t_rel` on the wheel. `lag` delays its drop a
+## little (a Twin Ball's second ball comes down just after the first).
+func _plan_ball(a0: float, t_rel: float, seg: float, D: float, on_fret: bool, lag: float) -> Dictionary:
+	var t_fall: float = D * (0.58 + lag)     # too slow to hold the track
+	var t_hit: float = D * (0.72 + lag)      # down the cone, into the pockets
+	var t_set: float = D * 0.93              # settled
+	# The hops across the frets, as offsets from the pocket (in pockets). The ball travels backwards
+	# against the wheel, so it arrives a pocket or two "ahead" and bounces its way home; sometimes a
+	# fret kicks it back past, and it rolls in.
+	var hops: Array = [2.2, 0.9, -0.35, 0.0] if randf() < 0.5 else ([1.5, 0.4, 0.0] if randf() < 0.6 else [2.6, 1.2, 0.3, -0.2, 0.0])
+	if on_fret:   # the teeter: it ends up on the fret, half a pocket short
+		hops[hops.size() - 1] = 0.5
+	var k: float = 2.4 / D                   # how hard friction bites on the track
+	var hit_abs: float = _rot_at_static(D, t_hit) + t_rel + hops[0] * seg
+	# How far it travels before the drop: whole laps, so it lands just where it must.
+	var laps: float = clampf(D * 2.4, 1.6, 5.0)
+	var w: float = fposmod(a0 - hit_abs, TAU) + TAU * floor(laps)
+	return {"a0": a0, "w": w, "k": k, "t_fall": t_fall, "t_hit": t_hit, "t_set": t_set, "t_rel": t_rel,
+		"seg": seg, "hops": hops, "deflect": randf() < 0.7, "dphase": randf()}
+
+
+## _rot_at before _sim's turn is known to the caller (same curve).
+func _rot_at_static(D: float, t: float) -> float:
+	var u: float = clampf(t / D, 0.0, 1.0)
+	return _sim.rot0 + _sim.rot_turn * (1.0 - pow(1.0 - u, 4.0))
+
+
+## Where a planned ball is at time t: [angle, radius as a fraction of the rim].
+func _ball_at(b: Dictionary, t: float) -> Array:
+	var rot: float = _rot_at(t)
+	if t < b.t_hit:
+		# Racing round the track, losing speed to friction (exponential decay).
+		var e: float = (1.0 - exp(-b.k * t)) / (1.0 - exp(-b.k * b.t_hit))
+		var a: float = b.a0 - b.w * e
+		var rr: float = 0.915 + 0.004 * sin(t * 47.0)   # a faint chatter on the track
+		if t > b.t_fall:
+			# Off the track: gravity takes it down the cone, faster and faster.
+			var s2: float = (t - b.t_fall) / (b.t_hit - b.t_fall)
+			rr = 0.915 - 0.21 * s2 * s2
+			if b.deflect and s2 > 0.35 and s2 < 0.6:   # it clips a diamond: a hop out and a jink
+				var dv: float = sin((s2 - 0.35) / 0.25 * PI)
+				rr += 0.045 * dv
+				a += 0.06 * dv * (1.0 if b.dphase < 0.5 else -1.0)
+		return [a, rr]
+	var hops: Array = b.hops
+	if t < b.t_set:
+		# Skittering over the frets: each hop shorter and lower than the last.
+		var n: int = hops.size() - 1
+		var f: float = (t - b.t_hit) / (b.t_set - b.t_hit) * n
+		var j: int = mini(int(f), n - 1)
+		var p: float = f - j
+		var from: float = hops[j]
+		var to: float = hops[j + 1]
+		var rel: float = b.t_rel + lerpf(from, to, sin(p * PI * 0.5)) * b.seg
+		var h: float = 0.11 / (j + 1.0)
+		var base: float = lerpf(0.705, 0.6, p) if j == 0 else 0.6
+		return [rot + rel, base + h * 4.0 * p * (1.0 - p)]
+	return [rot + b.t_rel + hops[hops.size() - 1] * b.seg, 0.6]
+
+
+## Advance the throw; when it's over, play the finish (if any) and report the landing.
+func _sim_step(delta: float) -> void:
+	if _sim.is_empty():
+		return
+	var t_was: float = _sim.t
+	_sim.t += delta
+	var t: float = minf(_sim.t, _sim.D)
+	var b: Dictionary = _sim.balls[0]
+	if t_was < b.t_fall and t >= b.t_fall:
+		dropped.emit()
+	if t > b.t_hit and t < b.t_set:   # each hop landing: which pocket it touched down on
+		var nh: int = b.hops.size() - 1
+		var j: int = int((t - b.t_hit) / (b.t_set - b.t_hit) * nh)
+		if j > int(_sim.get("hop_j", -1)):
+			_sim.hop_j = j
+			var land_rel: float = b.t_rel + float(b.hops[j]) * b.seg
+			hop.emit(pocket_on(land_rel), j + 1)
+	wheel_rot = _rot_at(t)
+	var b0: Array = _ball_at(_sim.balls[0], t)
+	ball_angle = b0[0]
+	ball_radius_k = b0[1]
+	if _sim.balls.size() > 1:
+		var b1: Array = _ball_at(_sim.balls[1], t)
+		ball2_angle = b1[0]
+		ball2_radius_k = b1[1]
+	queue_redraw()
+	if _sim.t >= _sim.D:
+		var sim: Dictionary = _sim
+		_sim = {}
+		_finish(sim)
+
+
+## The staged last moment (teeter, rattle, overshoot), then the landing.
+func _finish(sim: Dictionary) -> void:
+	var pocket: int = sim.pocket
+	var exact: float = wheel_rot + sim.balls[0].t_rel
+	var seg: float = sim.balls[0].seg
+	var tw := create_tween()
+	tw.tween_interval(0.01)
+	match sim.finish:
+		"teeter":   # on the fret: a tremble, a breath, then over it goes
+			tw.tween_method(func(v: float):
+				wobble = v
+				queue_redraw(), 1.0, 0.0, 0.55)
+			tw.tween_property(self, "ball_angle", exact, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		"rattle":   # hops: next door, back past, next door again, then home, each with a clack
+			var hops: Array = [seg, -seg, seg * 0.6, 0.0] if randf() < 0.5 else [-seg, seg, 0.0]
+			for h in hops:
+				tw.tween_property(self, "ball_angle", exact + h, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				tw.tween_callback(func():
+					_bounces += 1
+					bounce.emit(_bounces))
+		"overshoot":   # rides one pocket past, hangs on the far fret, and rolls back in
+			tw.tween_property(self, "ball_angle", exact - seg * 1.1, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_method(func(v: float):
+				wobble = v
+				queue_redraw(), 0.8, 0.0, 0.3)
+			tw.tween_property(self, "ball_angle", exact, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func():
 		animating = false
 		wobble = 0.0
+		ball_angle = exact
+		ball_radius_k = 0.6
 		result = pocket
-		result2 = pocket2
+		result2 = sim.pocket2
 		land = 1.0
 		queue_redraw()
 		spin_done.emit())
@@ -245,12 +374,12 @@ func _draw() -> void:
 	if r < 8.0:
 		return
 	_ensure_cache(r)
-	var ts: Vector2 = _tex_bowl.get_size()
+	var ts: Vector2 = _tex_bowl.get_size() / float(_k)   # a K-times finer texture, drawn at the same size
 	draw_circle(c + Vector2(1, 2), r + 3.0, Color(0, 0, 0, 0.4), true, -1.0, false)   # its shadow on the table
 	_lean(self, c, r)
-	draw_texture(_tex_bowl, c - ts / 2.0)
+	draw_texture_rect(_tex_bowl, Rect2(c - ts / 2.0, ts), false)
 	draw_set_transform_matrix(_lean_xf(c, r) * Transform2D(wheel_rot, c))
-	draw_texture(_tex_rotor, -ts / 2.0)
+	draw_texture_rect(_tex_rotor, Rect2(-ts / 2.0, ts), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -265,19 +394,74 @@ func _lean(ci: CanvasItem, c: Vector2, r: float) -> void:
 	ci.draw_set_transform_matrix(_lean_xf(c, r))
 
 
+## How many real screen pixels one canvas pixel of the wheel covers (the window's stretch times any
+## scaling of the play area): the art density is matched to it.
+func screen_scale() -> float:
+	if not is_inside_tree():
+		return 1.0
+	var vp := get_viewport()
+	return (vp.get_final_transform() * get_global_transform_with_canvas()).get_scale().x
+
+
 ## Re-paint the wheel when anything it shows changes (board, finish, size, crooked pockets).
 func _ensure_cache(r: float) -> void:
 	var look: Dictionary = P.finish_look(finish)
-	var key := "%s|%s|%s|%s|%d" % [board.def.get("name", ""), str(board.order), str(look), str(weights), int(r)]
+	var sc: float = screen_scale()
+	var k: int = force_k if force_k > 0 else clampi(roundi(sc), 1, 3)
+	var baked: bool = k >= 2 and r >= 30.0   # room on the plates for pixel digits
+	var base := "%s|%s|%s|%s|%d" % [board.def.get("name", ""), str(board.order), str(look), str(weights), int(r)]
+	var key := "%s|%d|%s" % [base, k, baked]
+	if not _painted.has(key) and k > 1:
+		# The fine wheel takes a while to paint (no threads on the web): show the classic one now
+		# and paint the fine one a few rows a frame, swapping it in when it's done.
+		if not _jobs.has(key):
+			var job = WheelArt.new()
+			job.begin(board, weights, look, r, baked, k)
+			_jobs[key] = job
+		_pending = key
+		key = "%s|1|false" % base
+		k = 1
+		baked = false
 	if key == _cache_key and _tex_bowl != null:
 		return
 	_cache_key = key
 	if not _painted.has(key):
 		if _painted.size() >= 12:
 			_painted.clear()
-		_painted[key] = WheelArt.paint(board, weights, look, r, false)
+		_painted[key] = WheelArt.paint(board, weights, look, r, baked, k)
 	_tex_bowl = _painted[key][0]
 	_tex_rotor = _painted[key][1]
+	_k = k
+	_baked = baked
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if k > 1 else CanvasItem.TEXTURE_FILTER_NEAREST   # fine art: smooth as it turns
+	nums.queue_redraw()
+
+
+## Fine wheels being painted, a few rows a frame (key -> WheelArt painter), and the one this view waits for.
+static var _jobs := {}
+var _pending := ""
+
+
+## Work on the fine wheel this view is waiting for: about 8 ms a frame, then swap it in.
+func _paint_pending() -> void:
+	if _pending == "":
+		return
+	var job = _jobs.get(_pending)
+	if job == null:
+		_pending = ""
+		return
+	var t0 := Time.get_ticks_usec()
+	var done := false
+	while not done and Time.get_ticks_usec() - t0 < 8000:
+		done = job.step(6)
+	if done:
+		if _painted.size() >= 12:
+			_painted.clear()
+		_painted[_pending] = job.result
+		_jobs.erase(_pending)
+		_pending = ""
+		_cache_key = ""
+		queue_redraw()
 
 
 
@@ -304,7 +488,7 @@ static func num_font() -> Font:
 ## The numbers round the plates, turning with the wheel and reading outwards. Sized to fit the
 ## narrowest plate: white, with a crisp shadow (no heavy outline).
 func _draw_nums() -> void:
-	if board == null:
+	if board == null or _baked:   # baked into the rotor as pixel digits
 		return
 	var c := (size / 2.0).floor()
 	var r: float = floor(min(size.x, size.y) / 2.0) - 2.0

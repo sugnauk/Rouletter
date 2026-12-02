@@ -21,9 +21,9 @@ const DIGITS_BIG := {
 	"5": [15, 8, 14, 1, 1, 14], "6": [6, 8, 14, 9, 9, 6], "7": [15, 1, 2, 2, 4, 4], "8": [6, 9, 6, 9, 9, 6], "9": [6, 9, 9, 7, 1, 6],
 }
 
-static var img: Image
-static var D := 0
-static var C := 0.0
+var img: Image
+var D := 0
+var C := 0.0
 
 
 ## Paint both layers: returns [bowl texture, rotor texture]. `r` is the wheel's outer radius in
@@ -31,25 +31,86 @@ static var C := 0.0
 ## `digits`: bake the pocket numbers into the rotor in pixels. WheelView draws them as
 ## high-definition text on top instead (sharp at the screen's own resolution, so they read on a
 ## phone), so it paints the plates bare.
-static var digits := true
+var digits := true
+## The art's density: K art pixels per screen-canvas pixel. 1 is the classic chunky wheel; 2 or 3
+## paint the same wheel on a finer pixel grid (still hard-edged, ramped and dithered), so on a
+## phone the frets, the numbers and the shine stay legible. Draw the textures at 1/K size.
+var K := 1
 
 
-static func paint(board, weights: Dictionary, look: Dictionary, r: float, with_digits: bool = true) -> Array:
-	D = int(ceil(r)) * 2 + 8
+static func paint(board, weights: Dictionary, look: Dictionary, r: float, with_digits: bool = true, k: int = 1) -> Array:
+	var w = load("res://scenes/ui/wheel_art.gd").new()
+	w.begin(board, weights, look, r, with_digits, k)
+	while not w.step(1 << 20):
+		pass
+	return w.result
+
+
+## A painter that works a few rows at a time (`step`), so a big, fine wheel can be painted over
+## several frames without a hitch (the web build has no threads). begin(), then step() each
+## frame until it returns true; `result` is then [bowl texture, rotor texture].
+var result: Array = []
+var _phase := 0      ## 0 the bowl's rows, 1 the rotor's rows, 2 done
+var _row := 0
+var _board
+var _weights: Dictionary
+var _look: Dictionary
+var _r := 0.0
+var _bowl_img: Image
+
+
+func begin(board, weights: Dictionary, look: Dictionary, r: float, with_digits: bool = true, k: int = 1) -> void:
+	K = maxi(1, k)
+	_r = r * K
+	D = int(ceil(_r)) * 2 + 8 * K
 	C = D / 2.0
 	digits = with_digits
-	return [ImageTexture.create_from_image(_bowl(look, r)), ImageTexture.create_from_image(_rotor(board, weights, look, r))]
+	_board = board
+	_weights = weights
+	_look = look
+	_phase = 0
+	_row = 0
+	_bowl_setup(look, _r)
+
+
+## Paint up to `rows` more rows. True once both layers are done (and `result` is set).
+func step(rows: int) -> bool:
+	while rows > 0 and _phase < 2:
+		var y1: int = mini(D, _row + rows)
+		if _phase == 0:
+			_bowl_rows(_row, y1)
+		else:
+			_rotor_rows(_row, y1)
+		rows -= y1 - _row
+		_row = y1
+		if _row >= D:
+			if _phase == 0:
+				_bowl_img = _bowl_finish()
+				_rotor_setup(_board, _weights, _look, _r)
+			else:
+				result = [ImageTexture.create_from_image(_bowl_img), ImageTexture.create_from_image(_rotor_finish())]
+			_phase += 1
+			_row = 0
+	return _phase >= 2
+
+
+## A decoration pixel: a K x K block at art offset (ox, oy) from (bx, by), so the small stamped
+## details (gems, knobs, studs) keep their size and chunky shape at any density.
+func _blk(bx: int, by: int, ox: int, oy: int, col: Color) -> void:
+	for yy in range(K):
+		for xx in range(K):
+			_put(bx + ox * K + xx, by + oy * K + yy, col)
 
 
 # --- Helpers ---------------------------------------------------------------------------------
 
-static func _new() -> Image:
+func _new() -> Image:
 	var im := Image.create(D, D, false, Image.FORMAT_RGBA8)
 	im.fill(Color(0, 0, 0, 0))
 	return im
 
 
-static func _put(x: int, y: int, col: Color) -> void:
+func _put(x: int, y: int, col: Color) -> void:
 	if x >= 0 and y >= 0 and x < D and y < D:
 		img.set_pixel(x, y, col)
 
@@ -80,13 +141,30 @@ static func _hash(a: int, b: int) -> float:
 
 # --- The bowl --------------------------------------------------------------------------------
 
-static func _bowl(L: Dictionary, r: float) -> Image:
+var _bw: Array
+var _bdark: Color
+var _bmetal: Array
+var _bstyle := ""
+var _bL: Dictionary
+
+
+func _bowl_setup(L: Dictionary, r: float) -> void:
 	img = _new()
-	var wood := _ramp(Color(L.wood))
-	var dark := Color(L.dark)
-	var metal := _ramp(Color(L.metal))
-	var style: String = L.style
-	for y in range(D):
+	_bL = L
+	_bw = _ramp(Color(L.wood))
+	_bdark = Color(L.dark)
+	_bmetal = _ramp(Color(L.metal))
+	_bstyle = L.style
+
+
+func _bowl_rows(y0: int, y1: int) -> void:
+	var L: Dictionary = _bL
+	var r: float = _r
+	var wood: Array = _bw
+	var dark: Color = _bdark
+	var metal: Array = _bmetal
+	var style: String = _bstyle
+	for y in range(y0, y1):
 		for x in range(D):
 			var dx: float = x + 0.5 - C
 			var dy: float = y + 0.5 - C
@@ -113,6 +191,12 @@ static func _bowl(L: Dictionary, r: float) -> Image:
 			else:
 				col = dark.darkened(0.35)                                    # under the rotor
 			_put(x, y, col)
+
+
+func _bowl_finish() -> Image:
+	var L: Dictionary = _bL
+	var r: float = _r
+	var style: String = _bstyle
 	# The eight diamond deflectors: little cut gems on the track.
 	for k in range(8):
 		var a: float = TAU * k / 8.0 + PI / 8.0
@@ -122,7 +206,7 @@ static func _bowl(L: Dictionary, r: float) -> Image:
 		if style == "gilded":
 			gem = _ramp(Color("#d0284a") if k % 2 == 0 else Color("#2a5ad8"))
 		for p in [[0, -2, 3], [-1, -1, 3], [0, -1, 4], [1, -1, 2], [-1, 0, 3], [0, 0, 2], [1, 0, 1], [-1, 1, 2], [0, 1, 1], [1, 1, 1], [0, 2, 0]]:
-			_put(px + p[0], py + p[1], gem[p[2]])
+			_blk(px, py, p[0], p[1], gem[p[2]])
 	return img
 
 
@@ -135,7 +219,10 @@ static func _scroll(a: float, v: float, count: int) -> bool:
 
 # --- The rotor -------------------------------------------------------------------------------
 
-static func _rotor(board, weights: Dictionary, L: Dictionary, r: float) -> Image:
+var _ro: Dictionary = {}
+
+
+func _rotor_setup(board, weights: Dictionary, L: Dictionary, r: float) -> void:
 	img = _new()
 	var order: Array = board.order
 	var n: int = order.size()
@@ -168,7 +255,47 @@ static func _rotor(board, weights: Dictionary, L: Dictionary, r: float) -> Image
 	var cw: float = 5.0 if big else 4.0   # a character's advance
 	var chh: float = 6.0 if big else 5.0  # and height
 	var dz: int = 2 if narrowest * t_mid >= widest * cw * 2.0 + 4.0 and r * 0.175 >= chh * 2.0 + 2.0 else 1
-	for y in range(D):
+	# On a fine wheel the digits are sized per pocket: one size for every ordinary number, so a
+	# lone "000" only shrinks itself. On the classic 1x wheel, one size for all.
+	var dzs := []
+	if K > 1:
+		var fits := func(len_: int, d: int, arc: float) -> bool:
+			return len_ * cw * d - d + 1.0 <= arc - 2.0 and chh * d + 2.0 <= r * 0.175
+		# One size for every ordinary number (two digits wide), as big as the tightest plate allows...
+		var base := 3
+		for i in range(n):
+			var arc: float = (starts[i + 1] - starts[i]) * t_mid
+			while base > 1 and not fits.call(2, base, arc):
+				base -= 1
+		# ...and a longer label ("00", "000") only as small as it has to be.
+		for i in range(n):
+			var arc2: float = (starts[i + 1] - starts[i]) * t_mid
+			var dzi: int = base
+			while dzi > 1 and not fits.call(labels[i].length(), dzi, arc2):
+				dzi -= 1
+			dzs.append(dzi)
+	else:
+		for i in range(n):
+			dzs.append(dz)
+	_ro = {"board": board, "L": L, "order": order, "starts": starts, "labels": labels, "wood": wood, "metal": metal,
+		"style": style, "text_col": text_col, "t_mid": t_mid, "big": big, "dz": dz, "dzs": dzs, "chh": chh}
+
+
+func _rotor_rows(y0: int, y1: int) -> void:
+	var board = _ro.board
+	var L: Dictionary = _ro.L
+	var r: float = _r
+	var order: Array = _ro.order
+	var starts: Array = _ro.starts
+	var labels: Array = _ro.labels
+	var wood: Array = _ro.wood
+	var metal: Array = _ro.metal
+	var style: String = _ro.style
+	var text_col: Color = _ro.text_col
+	var t_mid: float = _ro.t_mid
+	var big: bool = _ro.big
+	var chh: float = _ro.chh
+	for y in range(y0, y1):
 		for x in range(D):
 			var dx: float = x + 0.5 - C
 			var dy: float = y + 0.5 - C
@@ -195,6 +322,7 @@ static func _rotor(board, weights: Dictionary, L: Dictionary, r: float) -> Image
 						col = pc.lightened(0.2)                               # its lit top edge
 					# The number, read outwards: map this pixel into its text box.
 					var mid: float = (starts[i] + starts[i + 1]) / 2.0
+					var dz: int = _ro.dzs[i]
 					var u: float = (a - mid) * t_mid / dz
 					var v: float = ((t_mid + chh * 0.5 * dz) - d) / dz   # 0 at the top of the digits (outer side)
 					var o: float = 1.0 / dz
@@ -218,6 +346,13 @@ static func _rotor(board, weights: Dictionary, L: Dictionary, r: float) -> Image
 			else:
 				col = _cone(style, wood, metal, L, q, a, lt, x, y, r)
 			_put(x, y, col)
+
+
+func _rotor_finish() -> Image:
+	var L: Dictionary = _ro.L
+	var r: float = _r
+	var style: String = _ro.style
+	var metal: Array = _ro.metal
 	_cone_details(style, L, r)
 	_turret(metal, style, r)
 	return img
@@ -281,7 +416,7 @@ static func _cone(style: String, wood: Array, metal: Array, L: Dictionary, q: fl
 
 
 ## Stamped decorations on the cone, by finish.
-static func _cone_details(style: String, L: Dictionary, r: float) -> void:
+func _cone_details(style: String, L: Dictionary, r: float) -> void:
 	var metal := _ramp(Color(L.metal))
 	match style:
 		"walnut", "mahogany":   # brass studs (mahogany: a fine brass inlay ring instead)
@@ -290,10 +425,10 @@ static func _cone_details(style: String, L: Dictionary, r: float) -> void:
 					var a: float = TAU * k / 12.0
 					var px := int(round(C + cos(a) * r * 0.41))
 					var py := int(round(C + sin(a) * r * 0.41))
-					_put(px, py, metal[4])
-					_put(px + 1, py, metal[2])
-					_put(px, py + 1, metal[2])
-					_put(px + 1, py + 1, metal[0])
+					_blk(px, py, 0, 0, metal[4])
+					_blk(px, py, 1, 0, metal[2])
+					_blk(px, py, 0, 1, metal[2])
+					_blk(px, py, 1, 1, metal[0])
 			else:
 				_ring(r * 0.41, metal[3], metal[1])
 		"ebony":   # mother-of-pearl dots and a pearl ring
@@ -302,9 +437,9 @@ static func _cone_details(style: String, L: Dictionary, r: float) -> void:
 				var pearl := Color.from_hsv(fposmod(0.55 + k * 0.07, 1.0), 0.22, 1.0)
 				var px2 := int(round(C + cos(a2) * r * 0.41))
 				var py2 := int(round(C + sin(a2) * r * 0.41))
-				_put(px2, py2, pearl)
-				_put(px2 + 1, py2, pearl.darkened(0.15))
-				_put(px2, py2 + 1, pearl.darkened(0.25))
+				_blk(px2, py2, 0, 0, pearl)
+				_blk(px2, py2, 1, 0, pearl.darkened(0.15))
+				_blk(px2, py2, 0, 1, pearl.darkened(0.25))
 			_ring(r * 0.31, Color("#e8e4f4"), Color("#a8a4b4"))
 		"gilded":   # a laurel ring: pairs of leaves round the cone
 			var leaf := _ramp(Color(L.metal))
@@ -322,7 +457,7 @@ static func _cone_details(style: String, L: Dictionary, r: float) -> void:
 
 
 ## A one-pixel ring at radius rr: lit on the top left, shaded on the bottom right.
-static func _ring(rr: float, lit: Color, shade: Color) -> void:
+func _ring(rr: float, lit: Color, shade: Color) -> void:
 	var steps := int(TAU * rr * 1.5)
 	for k in range(steps):
 		var a: float = TAU * k / steps
@@ -332,10 +467,10 @@ static func _ring(rr: float, lit: Color, shade: Color) -> void:
 
 
 ## The turret: a cross of four arms with knobbed ends and a domed cap, in pixels.
-static func _turret(metal: Array, style: String, r: float) -> void:
+func _turret(metal: Array, style: String, r: float) -> void:
 	var arm: float = r * 0.3
 	# The collar: a dark disc under the cap.
-	var cr: float = maxf(3.0, r * 0.12)
+	var cr: float = maxf(3.0 * K, r * 0.12)
 	for y in range(int(C - cr) - 1, int(C + cr) + 2):
 		for x in range(int(C - cr) - 1, int(C + cr) + 2):
 			var dx: float = x + 0.5 - C
@@ -347,22 +482,22 @@ static func _turret(metal: Array, style: String, r: float) -> void:
 		var ux: float = cos(a)
 		var uy: float = sin(a)
 		var steps := int(arm)
-		for s in range(steps + 1):   # a 2px bar with a lit edge
+		for s in range(steps + 1):   # a 2-unit bar with a lit edge
 			var bx: float = C + ux * s
 			var by: float = C + uy * s
-			_put(int(floor(bx)), int(floor(by)), metal[2])
-			_put(int(floor(bx + 1)), int(floor(by)), metal[1])
-			_put(int(floor(bx)), int(floor(by - 1)), metal[3])
+			_blk(int(floor(bx)), int(floor(by)), 0, 0, metal[2])
+			_blk(int(floor(bx)), int(floor(by)), 1, 0, metal[1])
+			_blk(int(floor(bx)), int(floor(by)), 0, -1, metal[3])
 		var kx := int(floor(C + ux * arm))
 		var ky := int(floor(C + uy * arm))
 		if style == "gilded":   # diamond finials
 			for p in [[0, -2, 4], [-1, -1, 3], [0, -1, 3], [1, -1, 2], [-2, 0, 3], [-1, 0, 3], [0, 0, 2], [1, 0, 1], [2, 0, 1], [-1, 1, 2], [0, 1, 1], [1, 1, 0], [0, 2, 0]]:
-				_put(kx + p[0], ky + p[1], metal[p[2]])
+				_blk(kx, ky, p[0], p[1], metal[p[2]])
 		else:   # round knobs
 			for p in [[-1, -1, 4], [0, -1, 3], [1, -1, 2], [-1, 0, 3], [0, 0, 2], [1, 0, 1], [-1, 1, 2], [0, 1, 1], [1, 1, 0]]:
-				_put(kx + p[0], ky + p[1], metal[p[2]])
+				_blk(kx, ky, p[0], p[1], metal[p[2]])
 	# The domed cap: a shaded disc with a highlight; a ruby on the Gilded wheel.
-	var dr: float = maxf(2.5, r * 0.075)
+	var dr: float = maxf(2.5 * K, r * 0.075)
 	for y in range(int(C - dr) - 1, int(C + dr) + 2):
 		for x in range(int(C - dr) - 1, int(C + dr) + 2):
 			var dx: float = x + 0.5 - C

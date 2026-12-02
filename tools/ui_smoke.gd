@@ -25,6 +25,7 @@ var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: the guides' coach and the call-bet lesson
+var wheelfx := false    ## `-- wheelfx`: the table wheel at each art density (K 1..3), for comparing legibility
 var dragfx := false     ## `-- dragfx`: a real drag out of the free-pick box and out of a Cage window, mid-drag shots
 var menus := false      ## `-- menus`: the Casebook tabs, a How to Play page, Options and Credits
 var items := false      ## `-- items`: Mythic chips, upgrade swaps and levels, the rule swap, every icon
@@ -71,6 +72,9 @@ func _process(delta: float) -> void:
 		return
 	if dragfx:
 		_run_plan(_dragfx_plan())
+		return
+	if wheelfx:
+		_run_plan(_wheelfx_plan())
 		return
 	if features:
 		_run_plan(_features_plan())
@@ -2183,3 +2187,118 @@ func _dragfx_plan() -> Array:
 			print("SMOKE CHECK every upgrade drawn: PASS")
 			get_tree().quit()],
 	]
+
+
+var _lit_hops := [0, 0]   ## wheelfx spin: [hops, hops on a paying pocket]
+
+
+func _wheelfx_plan() -> Array:
+	var WV = load("res://scenes/ui/wheel_view.gd")
+	var WA = load("res://scenes/ui/wheel_art.gd")
+	var wv = func(): return main.screens.table.wheel_view
+	var set_k = func(k: int):
+		WV.force_k = k
+		wv.call()._cache_key = ""
+		wv.call().queue_redraw()
+	if "spin" in OS.get_cmdline_user_args():   # throw the ball, log its path, check where it lands
+		var log_path := []
+		var sp := [
+			[0.5, func():
+				if "tutorial_done" not in main.profile.seen_beats:
+					main.profile.seen_beats.append("tutorial_done")
+				_lessons_seen()
+				main.start_run("european")],
+			[2.0, func(): _close_dialogue()],
+		]
+		var tt := 2.5
+		for trial in range(3):
+			var target: int = [17, 0, 32][trial]
+			var fin: String = ["", "teeter", "rattle"][trial]
+			sp.append([tt, func():
+				var w = wv.call()
+				w.spin_to(target, 1.9, -99, fin)
+				w.spin_done.connect(func():
+					var rel: float = fposmod(w.ball_angle - w.wheel_rot + PI / 2.0, TAU)
+					var landed: int = w.board.order[int(rel / TAU * w.board.order.size())]
+					print("SMOKE CHECK ball lands in %d (%s): " % [target, fin if fin != "" else "plain"], "PASS" if landed == target and w.result == target else "FAIL got %d" % landed), CONNECT_ONE_SHOT)])
+			for f in range(8):
+				var at: float = tt + 0.05 + f * 0.27
+				sp.append([at, func():
+					var w = wv.call()
+					log_path.append("t=%.2f r=%.3f" % [at - tt, w.ball_radius_k])
+					if trial == 0:
+						shot("s_%d" % f)])
+			tt += 4.0
+		sp.append([tt, func():   # a real table spin: RED bet, so half the pockets pay
+			var ts = main.screens.table
+			main.run.inventory = []   # (the kit would want placing before a spin)
+			main.run.table_offer = []
+			main.run.place_bet("RED", 5)
+			ts.refresh()
+			ts._run_analysis(1 << 30)
+			ts.wheel_view.hop.connect(func(p, _n):
+				_lit_hops[0] += 1
+				if ts._hop_takes.get(p, 0.0) > 0.0:
+					_lit_hops[1] += 1)
+			ts.force_pocket = 1   # red: a win, so the landing punches
+			ts._on_spin()
+			wait_idle = true])
+		sp.append([tt + 0.1, func():
+			var ts = main.screens.table
+			print("SMOKE CHECK hops reported (%d, %d on paying pockets): " % [_lit_hops[0], _lit_hops[1]], "PASS" if _lit_hops[0] >= 2 and not ts._hop_takes.is_empty() else "FAIL")
+			print("SMOKE CHECK winning landing ratio %.3f: " % ts._land_ratio, "PASS" if ts._land_ratio > 0.0 else "FAIL")
+			print("SMOKE CHECK time scale restored: ", "PASS" if absf(Engine.time_scale - main.base_time_scale()) < 0.01 else "FAIL %.2f" % Engine.time_scale)])
+		sp.append([tt + 0.6, func():
+			print("PATH ", ", ".join(log_path.slice(0, 8)))
+			get_tree().quit()])
+		return sp
+	if "allwheels" in OS.get_cmdline_user_args():   # every wheel at this size, once the fine one is in
+		var Wh = load("res://core/wheels.gd")
+		var ap := []
+		var t2 := 0.5
+		for id in Wh.ORDER:
+			ap.append([t2, func():
+				if "tutorial_done" not in main.profile.seen_beats:
+					main.profile.seen_beats.append("tutorial_done")
+				_lessons_seen()
+				main.start_run(id)])
+			ap.append([t2 + 1.5, func(): _close_dialogue()])
+			ap.append([t2 + 11.0, func():
+				_close_dialogue()
+				shot("wa_%s" % id)
+				print("SMOKE CHECK %s fine wheel: " % id, "PASS" if wv.call()._k >= 2 else "FAIL k=%d" % wv.call()._k)])
+			t2 += 11.5
+		ap.append([t2, func(): get_tree().quit()])
+		return ap
+	var plan := [
+		[0.5, func():
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			_lessons_seen()
+			main.start_run("european")],
+		[2.0, func(): _close_dialogue()],
+		[2.05, func(): shot("w_first_frame")],   # the classic wheel shows at once...
+	]
+	var tt := 14.0
+	plan.append([tt - 0.1, func():
+		shot("w_auto")   # ...and the fine one has swapped in
+		print("SMOKE CHECK fine wheel swapped in: ", "PASS" if wv.call()._k >= 2 and wv.call()._baked else "FAIL k=%d" % wv.call()._k)])
+	for k in [1, 2, 3]:
+		plan.append([tt, set_k.bind(k)])
+		plan.append([tt + 8.0, func(): shot("w_k%d" % k)])
+		tt += 8.2
+	plan.append([tt, func():   # stopped at an angle
+		WV.force_k = -1
+		wv.call()._cache_key = ""
+		wv.call().wheel_rot = 0.37
+		wv.call().queue_redraw()])
+	plan.append([tt + 2.0, func():
+		shot("w_auto_rot")
+		print("SMOKE CHECK auto K=%d scale=%.2f" % [wv.call()._k, wv.call().screen_scale()])])
+	plan.append([tt + 2.2, func():
+		var b = main.run.felt.board
+		var t0 := Time.get_ticks_usec()
+		WA.paint(b, {}, P.finish_look(null), 71.0, true, 3)
+		print("SMOKE CHECK K=3 full paint (spread over frames in game): %d ms" % ((Time.get_ticks_usec() - t0) / 1000))
+		get_tree().quit()])
+	return plan

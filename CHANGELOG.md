@@ -3,6 +3,32 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.30
+- **Every spin builds now, not just the big ones.**
+  - As the ball skitters across the pockets, each pocket it bounces over that would pay you lights up on the wheel and the felt, with a bright, rising tick and a tap on phones. It's on your number!
+  - A pocket that would pay off the whole table gets a crowd "ooh" too.
+  - The ball leaving the track gets a soft whoosh.
+- **The landing punches by what it pays.** A winning pocket bursts gold and glints, and the wheel kicks a little, all before the count starts. A bigger win gets a bigger burst, a stronger kick and a heavier buzz. A blank lands with just the thud.
+- **Slow motion is kept for moments that matter:** a spin worth half the table's target slows as the ball comes down, a spin worth all of it gets the full moment (heartbeat, lean-in, spotlight and the rest), and the count slows for record-breaking spins. Ordinary spins stay brisk.
+
+## 0.3.29
+- **The ball moves like a real one.** Every throw now plays out in four phases:
+  - The ball races round the track against the turning wheel, slowing as friction bites, with a faint chatter.
+  - Too slow to hold the track, it drops and spirals down the cone, often clipping a diamond deflector with a hop and a jink.
+  - It skitters across the frets in a few shrinking hops. Sometimes a fret kicks it back a pocket and it rolls in.
+  - It settles in its pocket and rides round with the wheel as the wheel slows to a stop.
+  
+  It's worked out backwards from the result, so it always ends in the right pocket.
+- **All the suspense stays:** the teeter on the fret, the rattle between neighbours, the overshoot and roll-back, the lean-in, spotlight, freeze, wobble and slow-mo moments, the fret ticks and bounce clacks. Twin Ball's second ball comes down just after the first.
+
+## 0.3.28
+- **Wheel numbers sized evenly on phones.** Every ordinary number on a wheel now uses one size, the biggest the tightest pocket allows. A longer label like the Zero wheel's "000" shrinks on its own, instead of making every number tiny. The Zero and Crooked wheels now read as clearly as the rest.
+
+## 0.3.27
+- **Sharper wheels on phones.** The wheel is still pixel art, but on a high-resolution screen it's now painted on a 2–3x finer pixel grid, matched to the screen. Frets, the ball track, the shine and the turret come out crisp instead of turning to mush.
+- **Readable wheel numbers.** The numbers are painted onto the wheel in pixel digits on that finer grid, so they stay clear even when the wheel stops at an angle.
+- **No slowdown.** The fine wheel is painted a few milliseconds per frame. The classic wheel shows straight away and the sharp one replaces it moments later, once per wheel per session. Small screens and menu previews keep the classic wheel.
+
 ## 0.3.26
 - **The call bets are gone.** Voisins, Tiers and Orphelins have been removed: the Pawn Shop unlock, the extra strip on the felt, their lesson, and the Pinned Pocket upgrade, which only boosted them.
   - Anyone who bought the Call Bets unlock gets their 2 Markers back.
