@@ -39,8 +39,11 @@ var _proc: Array = []
 var wait_idle := false   ## the plan's clock holds while a spin is counting (set alongside a spin)
 
 
+var _busy := false   ## a scripted step is still working (the plan's clock holds)
+
+
 func _process(delta: float) -> void:
-	if wait_idle and main != null and main.screens.has("table") and main.screens.table.spinning:
+	if _busy or (wait_idle and main != null and main.screens.has("table") and main.screens.table.spinning):
 		return
 	wait_idle = false
 	t += delta
@@ -959,28 +962,25 @@ func _coach_plan() -> Array:
 			_close_dialogue()],
 		[3.0, func():
 			shot("c2_demo1_ready")
-			_close_dialogue()
-			tb.call()._on_spin()
-			wait_idle = true],
+			_demo_spin()],
 		[3.1, func():
 			shot("c2b_demo1_counted")
 			print("SMOKE CHECK demo spin 1 counted: ", "PASS" if main.in_demo() and main.run.table.take > 1000.0 and main.tutorial.want() == "talk" else "FAIL take=%s want=%s" % [main.run.table.take, main.tutorial.want()])
 			print("SMOKE CHECK demo isolated: ", "PASS" if main.profile.best_spin == 0.0 and main.demo_real != null and main.demo_real.table.take == 0.0 else "FAIL best=%s" % main.profile.best_spin)
 			_close_dialogue()],
-		[3.6, func():
-			_close_dialogue()
-			tb.call()._on_spin()
-			wait_idle = true],
+		[3.6, func(): _demo_spin()],
 		[3.7, func():
 			shot("c2c_demo2_counted")
 			_close_dialogue()],
 		[4.2, func():
-			_close_dialogue()
-			tb.call()._on_spin()
-			wait_idle = true],
+			var n0: int = main.run.felt.chips.size()
+			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)   # the demo felt can't be touched
+			print("SMOKE CHECK demo felt locked: ", "PASS" if main.run.felt.chips.size() == n0 else "FAIL")
+			_demo_spin()],
 		[4.3, func():
 			shot("c2d_demo3_counted")
-			print("SMOKE CHECK demo 3: ", "PASS" if main.demo_board == 2 and main.run.table.take > 1000.0 else "FAIL")
+			print("SMOKE CHECK demo 3 is LEGENDARY: ", "PASS" if main.demo_board == 2 and main.run.table.take >= 1.0e33 else "FAIL board=%d take=%s want=%s" % [main.demo_board, main.run.table.take, main.tutorial.want() if main.tutorial != null else "?"])
+			print("SMOKE CHECK demo throws a special ball: ", "PASS" if main.run.balls.size() > 0 and main.run.balls[0].kind == "glass" else "FAIL")
 			_close_dialogue()],
 		[4.9, func():
 			print("SMOKE CHECK back to the real run: ", "PASS" if not main.in_demo() and main.run.wheel_id == "french" and main.run.table.take == 0.0 else "FAIL")
@@ -1954,6 +1954,21 @@ func _finish_table() -> void:
 
 
 ## Move the open dialogue on by exactly one line (finishing its typing first).
+## The guided demo: talk through to the next demo step, SPIN, and hold the plan's clock until the
+## count is done.
+func _demo_spin() -> void:
+	_busy = true
+	var guard := 0
+	while guard < 600 and not (main.tutorial_on() and main.tutorial.want() == "demo" and not main.dialogue.is_open()):
+		_close_dialogue()
+		guard += 1
+		await get_tree().process_frame
+	main.screens.table._on_spin()
+	while main.screens.table.spinning:
+		await get_tree().process_frame
+	_busy = false
+
+
 func _next_line() -> void:
 	if not main.dialogue.is_open():
 		return

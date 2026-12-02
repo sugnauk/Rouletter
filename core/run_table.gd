@@ -30,6 +30,7 @@ var rng = GameRng.new()
 var wheel_id: String = "european"
 var felt = FeltState.new()
 var phase: int = Phase.TABLE
+var demo := false   ## a tutorial demo felt: its table never clears or ends, whatever the ball does
 var unlocked: Array = []
 var cash: int = 0
 var inventory: Array = []        ## unplaced permanent chips: {kind, value}
@@ -1069,7 +1070,9 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		var grow: float = Content.big_ceil(table.get("base_target", table.target) * Content.CLOCK_STEP)
 		table.target += grow
 		res.log.rules.append("The Timekeeper: the payment grows by %s" % Num.num(grow))
-	if table.take >= table.target:
+	if demo:
+		pass   # a demo felt only shows off: no clear, no bust
+	elif table.take >= table.target:
 		_clear_table()
 	elif table.spins_left <= 0:
 		_lose("Payment missed: %s of %s. Mr. Vance's men walk you out back." % [Num.num(table.take), Num.num(table.target)])

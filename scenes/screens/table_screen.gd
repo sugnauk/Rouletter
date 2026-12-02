@@ -459,6 +459,8 @@ func _has_bets() -> bool:
 
 
 func _on_undo() -> void:
+	if main.in_demo():   # the demo felts are look, don't touch
+		return
 	var run = main.run
 	if spinning or main.dialogue.is_open() or bet_history.is_empty():
 		return
@@ -470,6 +472,8 @@ func _on_undo() -> void:
 
 
 func _on_clear() -> void:
+	if main.in_demo():   # the demo felts are look, don't touch
+		return
 	var run = main.run
 	if spinning or main.dialogue.is_open():
 		return
@@ -1467,6 +1471,9 @@ func _unzoom() -> void:
 func _on_bet_clicked(key: String, button: int) -> void:
 	_dismiss_score()
 	var run = main.run
+	if main.in_demo():   # the demo felts are look, don't touch: just SPIN
+		_refuse(key, "Just watch this one. Press SPIN!")
+		return
 	if spinning:
 		_refuse(key, "Wait for the ball to land.")
 		return

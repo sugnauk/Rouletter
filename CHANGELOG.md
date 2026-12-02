@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.34
+- **New demo boards at the start of the tutorial.** You spin three late-game tables, each mixing many kinds of special chip and thrown with a special ball:
+  - **A colour build:** Number Chips plus Kingmaker, Spotlight, Keystone, Red Herring, True Colours, Crescendo, Even Stevens, Streak Rider and more, with a Gold ball.
+  - **A column build:** Crown, Box Office, Pillar, Tall Stack, Collector, Echo, Landlord and more, with a Comet ball.
+  - **An area build:** one block of numbers stacked with legendary and mythic chips (Lightning Rod, Ace, Conductor, Hall of Mirrors, Packed House, Corner Post, Street Sign...). It lands a LEGENDARY!!! hit with a Glass ball.
+- **Hands off the demo boards:** betting, taking back, Undo and Clear do nothing there. Just press SPIN.
+- **Wei and Mei say these are rigged:** "They're the only rigged spins you'll ever get. Well, those and your first ball." They remind you again after the last one.
+
 ## 0.3.33
 - **Quicker dialogue.** One tap shows the whole line at once. After 0.8 seconds the next tap moves on, the same for every line. The longer reading pauses are gone.
 - **The tutorial spells out the chip rule:** you never win more chips. Whatever a bet wins goes straight into your Take. A winning bet comes back to your stack, and a losing bet is kept by the house. Wei and Mei say it before your first bets, and again after your first spin.

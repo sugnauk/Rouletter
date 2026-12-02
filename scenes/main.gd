@@ -23,6 +23,7 @@ const Content := preload("res://core/content.gd")
 const Preview := preload("res://core/preview.gd")
 const RunState := preload("res://core/run_state.gd")
 const Showcase := preload("res://core/showcase.gd")
+const Balls := preload("res://core/balls.gd")
 const Wheels := preload("res://core/wheels.gd")
 const Profile := preload("res://core/profile.gd")
 const Feats := preload("res://core/feats.gd")
@@ -813,9 +814,14 @@ func start_demo(i: int) -> void:
 	d.start_run(4242 + i, "european", [], 1, 0, {})
 	d.inventory = []
 	d.table_offer = []
+	d.demo = true
 	d.felt = Showcase.build(r)
-	var take: float = Showcase.score(r).take
-	d.table.target = int(ceil(take * 1.6))
+	var take: float = Showcase.score(r).take * float(r.get("ball_x", 1.0))
+	d.table.target = ceil(take * 1.6)   # (a float: the area felt's target is far past any int)
+	if r.has("ball"):   # thrown with a special ball, to show those off too
+		d.balls = []
+		for bi in range(6):
+			d.balls.append(Balls.make(r.ball))
 	d.table.spins_left = 9
 	d.table.base_spins = 9
 	d.table.intro_seen = true

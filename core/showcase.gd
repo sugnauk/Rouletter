@@ -46,12 +46,37 @@ const REELS := [
 ]
 
 
-## The three felts the guided run lets a new player spin (one each), in order.
-const DEMO := ["all_red", "columns", "straights"]
+## The three felts the guided run lets a new player spin (one each), in order: a colour build and
+## a column build, each mixing many kinds of special chip, then an area build (a block of numbers)
+## stacked with legendary and mythic chips for a LEGENDARY hit. Each is thrown with a special
+## ball ("ball"; "ball_x" is roughly what it multiplies, for the demo table's target).
+const DEMO := ["demo_colours", "demo_column", "demo_area"]
+const DEMO_REELS := [
+	{"id": "demo_colours", "ball": "gold", "ball_x": 1.5, "pocket": 19, "scale": 30.0, "streak": 4, "red_streak": 4,
+	"chips": [["perm", "S19", 7], ["kingmaker", "S19", 5], ["spotlight", "S19", 4], ["keystone", "S19", 4],
+		["red_herring", "S1", 5], ["heart_of_gold", "S21", 5], ["golden_goose", "S23", 4], ["true_colours", "S12", 5],
+		["crescendo", "S25", 4], ["perm", "S3", 5], ["perm", "S5", 5], ["perm", "S7", 5], ["perm", "S9", 5],
+		["even_stevens", "RED", 6], ["streak_rider", "RED", 6], ["odds_maker", "RED", 5], ["amplifier", "RED", 3]],
+	"rules": [["red_streak", 3], ["crowd_pleaser", 3], ["satin_gloves", 2], ["colour_coded", 3]],
+	"upgrades": [["lucky_colour", "RED", 2], ["gilded", "S19", 2]], "bets": [["RED", 20], ["S19", 4]]},
+	{"id": "demo_column", "ball": "comet", "ball_x": 3.2, "pocket": 20, "scale": 30.0, "streak": 4,
+	"chips": [["perm", "S20", 7], ["kingmaker", "S20", 6], ["landlord", "S20", 4], ["pillar", "S5", 6], ["tall_stack", "S8", 5],
+		["collector", "S11", 5], ["echo", "S14", 4], ["block_captain", "S17", 4], ["perm", "S23", 6], ["perm", "S26", 6],
+		["perm", "S29", 6], ["whale", "S32", 4], ["crown", "COL2", 6], ["box_office", "COL2", 6], ["odds_maker", "COL2", 5], ["amplifier", "COL2", 3]],
+	"rules": [["high_society", 3], ["outside_connection", 3], ["high_rise", 2], ["momentum", 3]],
+	"upgrades": [["hot", "COL2", 2]], "bets": [["COL2", 20]]},
+	{"id": "demo_area", "ball": "glass", "ball_x": 3.0, "pocket": 17, "scale": 30.0, "streak": 8, "struck": [17, 4, 29],
+	"chips": [["perm", "S17", 12], ["lightning_rod", "S17", 30], ["ace", "S17", 30], ["kingmaker", "S17", 30], ["tower", "S17", 16],
+		["conductor", "S16", 16], ["hall_of_mirrors", "S14", 16], ["packed_house", "S18", 16], ["block_party", "S13", 16],
+		["fractal", "S15", 10], ["perm", "S14", 10], ["perm", "S16", 10], ["perm", "S18", 10], ["crescendo", "S13", 10], ["gallery", "S15", 10],
+		["corner_post", "CO13", 12], ["street_sign", "ST16", 12], ["hinge", "SP17_18", 12], ["six_shooter", "LN13", 12]],
+	"rules": [["high_rise", 3], ["momentum", 3], ["split_decision", 3]],
+	"upgrades": [["double_felt", "S17", 3], ["gilded", "S17", 3]], "bets": [["S17", 10], ["CO13", 10], ["ST16", 10], ["LN13", 10]]},
+]
 
 
 static func reel(id: String) -> Dictionary:
-	for r in REELS:
+	for r in REELS + DEMO_REELS:
 		if r.id == id:
 			return r
 	return {}
