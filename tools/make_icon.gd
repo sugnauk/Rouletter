@@ -27,13 +27,6 @@ func _init() -> void:
 			var band: float = floor(glow * 4.0 + (0.5 if (x + y) % 2 == 0 else 0.0)) / 4.0
 			c = c.lerp(Color("#5a2a1c"), band * 0.55)
 			img.set_pixel(x, y, c)
-	# A thin gold frame (inset, so the phone's rounded corners don't cut it).
-	var gold := Color("#d4a64a")
-	for i in range(N):
-		for k in [5, N - 6]:
-			if i >= 5 and i <= N - 6:
-				img.set_pixel(i, k, gold.darkened(0.25))
-				img.set_pixel(k, i, gold.darkened(0.25))
 	# The wheel, in the Gilded finish, numbers left off (too small to read at icon size).
 	var r := 52.0
 	var tex: Array = WheelArt.paint(Board.new("european"), {}, P.finish_look(Content.FINISHES.gold_rim), r, false)
