@@ -3,6 +3,26 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.8
+- **Casebook, Options and Credits go monochrome.** A near-black background in place of the warm room, grey panels and lines, white text and gold headings, with no brown anywhere. The Collection grid keeps its layout; its tiles and the detail panel beside it are grey now, and the detail panel's title gets a thin gold rule. Options cards and toggles match, with the lit choice in gold.
+- **How to Play, rewritten in full.** Fourteen up-to-date pages:
+  - The table
+  - Betting chips (18 a table, +2 per table, up to 50, and they don't carry over)
+  - Boxes first (Wei and Mei's trick)
+  - Felt chips and levels
+  - Builds that win (with Wei's reel)
+  - The Cage and rarity
+  - Felt upgrades and House Rules
+  - The Ball Bag and elemental enchantments
+  - Free chips, jobs and twists
+  - Enforcers
+  - Perks
+  - The goal and playing on
+  - Reading a hit
+  - Speed, controls and saving
+
+  The chip numbers come from the game's own settings, so they stay right.
+
 ## 0.3.7
 - **Fix: late-game drops to the Home Screen.** On a crowded late-game felt, the felt-preview cache (odds, "pays on" hovers, could-clear rings) could hold about 60 MB of full felt snapshots. It emptied and refilled in a saw-tooth, and on the web memory once grown is never handed back, so a long run kept ratcheting the page's memory up until iOS closed the Home Screen app.
   - The cache is now keyed by short hashes, capped at 192 entries (oldest first out), drops hover jobs once they're done, and is cleared at every Cage visit and new run.

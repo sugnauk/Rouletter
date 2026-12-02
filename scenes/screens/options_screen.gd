@@ -56,6 +56,8 @@ var _tall := false
 
 
 func setup() -> void:
+	theme = P.mono_theme()   # monochrome: near-black, grey lines, white text, gold headings
+	draw.connect(func(): P.mono_bg(self))
 	show_touch = DisplayServer.is_touchscreen_available()
 	P.place(P.label(self, "OPTIONS", P.FONT_BIG, P.GOLD), Vector2(16, 8))
 	col_a = _column()
@@ -64,7 +66,7 @@ func setup() -> void:
 	list_b = col_b.get_child(0)
 	for sec in SECTIONS:
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", P.cosy(Color(P.PANEL, 0.92), Color("#8a6a3a"), 5))
+		card.add_theme_stylebox_override("panel", P.box(P.MONO_PANEL, P.MONO_LINE, 1, 5))
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 2)
 		card.add_child(v)
@@ -73,17 +75,17 @@ func setup() -> void:
 		for d in sec[1]:
 			_row(v, d)
 		if sec[0] == "GAMEPLAY":
-			keys_lbl = P.label(v, KEYS_TEXT, P.FONT_SMALL, P.DIM)
+			keys_lbl = P.label(v, KEYS_TEXT, P.FONT_SMALL, P.MONO_DIM)
 			keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cards.append(card)
 	panel = Panel.new()
-	panel.add_theme_stylebox_override("panel", P.cosy(Color(P.PANEL, 0.92), Color("#8a6a3a"), 3))
+	panel.add_theme_stylebox_override("panel", P.box(P.MONO_PANEL, P.MONO_LINE, 1, 3))
 	add_child(panel)
 	var dscroll := ScrollContainer.new()
 	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	dscroll.name = "dscroll"
 	panel.add_child(dscroll)
-	detail = P.label(dscroll, "Tap or hover an option to see what it does.", P.FONT_SMALL, P.CREAM)
+	detail = P.label(dscroll, "Tap or hover an option to see what it does.", P.FONT_SMALL, P.MONO_TEXT)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	back_btn = P.button(self, "Back", func(): main.close_options(), Vector2(80, 22))
 	credits_btn = P.button(self, "Credits", func(): main.show_screen("credits"), Vector2(80, 22))
@@ -108,7 +110,7 @@ func _row(parent: Control, d: Array) -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.mouse_entered.connect(func(): _explain(d[2]))
 	parent.add_child(box)
-	var name_lbl := P.label(box, d[1], P.FONT, P.CREAM)
+	var name_lbl := P.label(box, d[1], P.FONT, P.MONO_TEXT)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -252,15 +254,15 @@ func _current(k: String, s: Dictionary) -> int:
 func _seg_style(b: Button, on: bool) -> void:
 	if on:
 		for st in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, P.box(Color("#3a2414"), P.GOLD, 1, 4))
+			b.add_theme_stylebox_override(st, P.box(P.MONO_PANEL_HI, P.GOLD, 1, 4))
 		b.add_theme_color_override("font_color", P.GOLD)
 		b.add_theme_color_override("font_hover_color", P.GOLD)
 	else:
 		for st in ["normal", "hover", "pressed"]:
 			b.remove_theme_stylebox_override(st)
-		b.add_theme_color_override("font_color", P.DIM)
+		b.add_theme_color_override("font_color", P.MONO_DIM)
 		b.remove_theme_color_override("font_hover_color")
-	b.set("accent", P.GOLD if on else P.DIM)
+	b.set("accent", P.GOLD if on else P.MONO_DIM)
 
 
 func _choose(key: String, i: int) -> void:

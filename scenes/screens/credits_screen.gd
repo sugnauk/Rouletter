@@ -23,6 +23,8 @@ var back_btn
 
 
 func setup() -> void:
+	theme = P.mono_theme()
+	draw.connect(func(): P.mono_bg(self))
 	P.place(P.label(self, "CREDITS", P.FONT_BIG, P.GOLD), Vector2(16, 8))
 	var y := 50
 	var lines: Array = LINES.duplicate()
@@ -31,12 +33,12 @@ func setup() -> void:
 	for l in lines:
 		var head := P.label(self, l[0], P.FONT, P.GOLD)
 		P.place(head, Vector2(32, y))
-		var b := P.label(self, l[1], P.FONT_SMALL, P.CREAM)
+		var b := P.label(self, l[1], P.FONT_SMALL, P.MONO_TEXT)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		P.place(b, Vector2(32, y + 13), Vector2(576, 20))
 		rows.append([head, b])
 		y += 36
-	ver_lbl = P.label(self, "Version " + Version.label(), P.FONT_SMALL, P.DIM)
+	ver_lbl = P.label(self, "Version " + Version.label(), P.FONT_SMALL, P.MONO_DIM)
 	P.place(ver_lbl, Vector2(32, y + 4))
 	back_btn = P.button(self, "Back", func(): main.show_screen("options"), Vector2(80, 22))
 	P.place(back_btn, Vector2(16, 326))

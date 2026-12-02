@@ -22,21 +22,23 @@ const Moments := preload("res://scenes/ui/moments.gd")
 const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["titles", "TITLES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
 const LIST_W := 372.0
 
-## How to Play pages: [title, text, story keys the guides can replay (TUTORIAL.<k> or TIPS.<k>)].
+## How to Play pages: [title, text, story keys the guides can replay (TUTORIAL.<k> or TIPS.<k>),
+## or "reel" for Wei's highlight reel]. {stack}, {per} and {max} are the betting-chip numbers.
 const GUIDE := [
-	["Builds that win", "Runs that win commit to a build. All Reds and All Blacks stack one colour; a Column Tower or Dozen Block stacks one box; a Number Stack piles chips on a few numbers for huge, rare hits. Start on the boxes, then buy what feeds your build. Uncle Wei's highlight reel shows each one at full strength.", ["reel"]],
-	["The table", "Each table asks for a payment, in Take, within its balls (usually 6). Click a square, a split, a corner or an outside box to bet from your stack. Winning bets pay their odds into your Take and come back to your stack; losing bets cost their chips off that spin's Take. Covering everything scores nothing: pick your shots.", ["tut_table"]],
-	["The Cage", "Between tables you visit the Cage. Each window sells something different for a different currency: the Cashier takes cash, the Pit Boss takes chips off your next stack, the Dealer takes spare Take, the Fence sells cheap flawed chips.", ["tut_shop"]],
-	["Chips and levels", "Permanent chips stay on the felt all run and score every time their spot hits. Put a chip on its twin and it levels up: a level 3 chip pays three times a level 1. Rare chips arrive at level 2, legendary at level 3.", ["level"]],
-	["Clusters and areas", "Area chips (Black Cat, Pillar, Odd Fellow and friends) pay per chip of yours in their part of the felt, so committing to a colour, column or set grows them. Cluster chips (Hinge, Street Sign, Corner Post, Six Shooter) sit on the lines between numbers and multiply the number chips under them; overlapping ones multiply each other.", []],
-	["Call bets", "Unlocked at the Pawn Shop: three bets on slices of the wheel, not the felt. Voisins du Zero is the 17 numbers around 0 on the wheel, Tiers du Cylindre the 12 opposite 0, Orphelins the 8 left over between them. Hover or hold one to see its numbers light up on the wheel.", []],
-	["The goal and playing on", "Every run chases a Take goal: 1,000,000 across all its tables (5,000,000 on the Floor Above's Act II), usually around night 10. Reach it and you've won. The run goes on until a table beats you, each table asking more than the last, and still counts as a win however it ends. With the perfect build the numbers never stop: quadrillions, decillions, and beyond.", []],
-	["Free chips", "Every table opens with a free special chip: pick one of three, each pointing your build a different way, or pass.", ["free_chip"]],
-	["Side jobs and conditions", "Tables can carry a side job (an optional goal that pays cash when you clear) and, from night 2, a condition: a twist like Tight Felt or Spread Out. Both show in the panel on the right of the table.", ["job", "condition"]],
-	["Cage events", "Before the Enforcer, someone in the Cage may offer a deal. Every table has a fixed number of balls; only purchases add more.", ["event"]],
-	["Enforcers and stashes", "The third table each night belongs to an Enforcer, who bends one rule. Beat them and raid their stash: their trophy (a House Rule sold nowhere else) or one of two rare chips.", []],
-	["Flaws, rarity and spare Take", "Fence chips are cheap because they're flawed: cracked, hot or sticky. Blue frames are rare, gold legendary. Take you score past a payment is spare Take, the Dealer's currency.", ["flaw", "rarity", "spare"]],
-	["Speed and controls", "The > button by MENU (or F) cycles Normal, Fast and Fastest. Right-click takes a bet back; Shift takes back one chip; Ctrl clears an area; Alt pins a bet so Clear keeps it. On a touch screen, hold a bet for the same options.", []],
+	["The table", "Each table asks for a payment, in Take, before its balls run out (usually 6). Bet, press SPIN, and the ball decides. Winning bets pay their odds into your Take, losing ones come off it. Reach the payment and the table is cleared.", ["tut_table"]],
+	["Betting chips", "You get {stack} betting chips at each table. They're for that table only: lost bets are gone and leftovers don't carry over. Clear a table and the next gives you {per} more, up to {max}. Your bets go back down each spin by themselves; Undo or Clear to change them, Alt (or hold) to pin one.", []],
+	["Boxes first", "Red or black, odd or even and high or low win about half the time; dozens and columns a third. A single number pays 35 to 1 but lands once in 37. Uncle Wei and Auntie Mei always bet against each other, so one of them wins every spin, but that only breaks even. The money is in what you put on top.", ["odds"]],
+	["Felt chips and levels", "Chips you buy stay on the felt all run and score every time their spot hits. Drop one on its twin and it levels up: a level 3 chip pays three times a level 1, and past level 3 every level multiplies again. Rare chips arrive at level 2, legendary at 3, mythic at 4.", ["level"]],
+	["Builds that win", "Runs that win commit to a build. All Reds and All Blacks stack one colour; a Column Tower or Dozen Block stacks one box; a Number Stack piles chips on a few numbers for rare, huge hits. Pick a style after Wei's reel and Auntie Mei tags the pieces that fit it in the Cage (PICK).", ["reel"]],
+	["The Cage", "Between tables you visit the Cage. Each window takes its own money: the Cashier cash, the Pit Boss chips off your next stack, the Dealer spare Take, the Fence cheap flawed goods. Frames show rarity: blue rare, gold legendary, prismatic mythic (from night 3). SELL hands back half.", ["tut_shop", "rarity", "flaw"]],
+	["Felt upgrades and House Rules", "Felt upgrades sit on a number or a box and change how it pays. Lay the same one again and it levels; lay a different one over it to swap (you get money back). House Rules change how every spin scores; buy one again to level it, and with your slots full you can swap one out.", []],
+	["The Ball Bag", "Your balls are thrown in order. The Ballmaker sells special balls (gold, glass, twins and more) and enchantments. Every enchantment belongs to an element (fire, frost, storm, shadow, gold, nature, water or arcane) and its ball wears it, animated, wherever it shows.", []],
+	["Free chips, jobs and twists", "Each night's first table offers a free chip: one of three, or pass. Tables can carry a side job (an optional goal that pays cash when you clear) and, from night 2, a condition that twists the rules. Both show over the felt.", ["free_chip", "job", "condition"]],
+	["Enforcers and stashes", "The third table each night belongs to an Enforcer, who bends one rule against you. Beat their payment anyway and raid their stash: a trophy House Rule sold nowhere else, or a rare chip.", []],
+	["Perks", "Perks are one-off services from the Cage that last the run: an extra reroll, a cheaper High Roller table, a bigger Cashier, cash for unused balls and more. They don't take a felt slot.", ["event"]],
+	["The goal and playing on", "Every run chases 1,000,000 Take (5,000,000 in Act II), usually around night 10. Reach it and you've won. The run goes on until a table beats you, each asking more than the last, and still counts as a win.", ["spare"]],
+	["Reading a hit", "When the ball lands, the words stack up on a steady beat: the pocket, streaks, each multiplier slamming in on top, then the titles as the score climbs (NOT BAD, JACKPOT, MONSTER and beyond). The list beside the wheel shows every line of the count.", []],
+	["Speed, controls and saving", "The > button by MENU (or F) cycles Normal, Fast and Fastest. Right-click takes a bet back, Shift takes one chip, Ctrl clears an area; on a phone, hold a bet. The run saves every spin, and if the app closes mid-run it picks straight back up next time.", []],
 ]
 
 var main
@@ -56,6 +58,8 @@ var _action: Callable
 
 
 func setup() -> void:
+	theme = P.mono_theme()   # monochrome: near-black, grey lines, white text, gold headings
+	draw.connect(func(): P.mono_bg(self))
 	P.place(P.label(self, "CASEBOOK", P.FONT_BIG, P.GOLD), Vector2(16, 6))
 	var x := 196.0
 	for t in TABS:
@@ -67,7 +71,7 @@ func setup() -> void:
 		P.place(b, Vector2(x, 6))
 		tab_btns[t[0]] = b
 		x += w + 4
-	summary_lbl = P.label(self, "", P.FONT_SMALL, P.CREAM)
+	summary_lbl = P.label(self, "", P.FONT_SMALL, P.MONO_TEXT)
 	P.place(summary_lbl, Vector2(16, 30))
 	scroll = ScrollContainer.new()
 	P.place(scroll, Vector2(16, 46), Vector2(list_w, 272))
@@ -80,6 +84,10 @@ func setup() -> void:
 	panel = Panel.new()
 	P.place(panel, Vector2(396, 46), Vector2(228, 272))
 	add_child(panel)
+	panel.draw.connect(func():
+		if detail_title.text != "":
+			var ty: float = detail_title.position.y + detail_title.get_line_height() * detail_title.get_line_count() + 2.0
+			panel.draw_rect(Rect2(8, ty, panel.size.x - 16, 1), Color(P.GOLD, 0.55)))
 	detail_title = P.label(panel, "", P.FONT, P.GOLD)
 	detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	P.place(detail_title, Vector2(8, 6), Vector2(212, 24))
@@ -87,7 +95,7 @@ func setup() -> void:
 	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	P.place(dscroll, Vector2(8, 30), Vector2(212, 206))
 	panel.add_child(dscroll)
-	detail = P.label(dscroll, "", P.FONT_SMALL, P.CREAM)
+	detail = P.label(dscroll, "", P.FONT_SMALL, P.MONO_TEXT)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.custom_minimum_size = Vector2(200, 0)
 	action_btn = P.button(panel, "", func():
@@ -152,7 +160,7 @@ func _show(title: String, body: String, action_text: String = "", action: Callab
 
 func refresh() -> void:
 	for k in tab_btns:
-		tab_btns[k].accent = P.GOLD if k == tab else P.LINE.darkened(0.4)
+		tab_btns[k].accent = P.GOLD if k == tab else P.MONO_LINE.darkened(0.4)
 		tab_btns[k].pulse = k == tab
 	for c in list.get_children():
 		c.queue_free()
@@ -175,8 +183,8 @@ func _header(title: String, count: String, k: float, col: Color = P.GOOD) -> voi
 	var head := Control.new()
 	head.custom_minimum_size = Vector2(list_w - 12, 16)
 	list.add_child(head)
-	P.place(P.label(head, title, P.FONT, P.GOLD if k >= 1.0 else P.CREAM), Vector2(0, 4))
-	var cnt := P.label(head, count, P.FONT_SMALL, P.GOOD if k >= 1.0 else P.DIM)
+	P.place(P.label(head, title, P.FONT, P.GOLD if k >= 1.0 else P.MONO_TEXT), Vector2(0, 4))
+	var cnt := P.label(head, count, P.FONT_SMALL, P.GOOD if k >= 1.0 else P.MONO_DIM)
 	cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	P.place(cnt, Vector2(list_w - 12 - 300, 5), Vector2(200, 10))
 	var bar := Control.new()
@@ -214,6 +222,7 @@ func _collection() -> void:
 			var used: bool = id in prof.used_items
 			var is_locked: bool = table[id].get("unlock", 0) > 0 and not prof.is_unlocked(id)
 			var tok = Token.new(table[id].get("icon", id) if known or used else "", Vector2(26, 26))
+			tok.mono = true
 			tok.rarity = Content.rarity_of(id)
 			tok.selected = used
 			tok.dim = not known and not used
@@ -297,14 +306,14 @@ func _faces() -> void:
 					cell.draw_rect(r, Color(0.04, 0.03, 0.03))
 					cell.draw_circle(r.get_center() + Vector2(0, -4), 9.0, Color(0.14, 0.11, 0.1))
 					cell.draw_rect(Rect2(r.position + Vector2(10, 30), Vector2(24, 14)), Color(0.14, 0.11, 0.1))
-				cell.draw_rect(r, P.GOLD if face[3] else P.LINE.darkened(0.3), false, 1.0)
+				cell.draw_rect(r, P.GOLD if face[3] else P.MONO_LINE.darkened(0.3), false, 1.0)
 				var nm: String = face[0] if face[3] else "? ? ?"
 				var fnt := P.font()
 				var w: float = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 				if w > 52.0:
 					nm = nm.split(" ")[nm.split(" ").size() - 1]
 					w = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-				Art.text(cell, fnt, Vector2(26 - w / 2.0, 56), nm, 8, P.CREAM if face[3] else P.DIM))
+				Art.text(cell, fnt, Vector2(26 - w / 2.0, 56), nm, 8, P.MONO_TEXT if face[3] else P.MONO_DIM))
 			cell.mouse_entered.connect(func():
 				if face[3]:
 					_show(face[0].to_upper(), "%s\n\n\"%s\"" % [face[1], face[2]])
@@ -340,9 +349,14 @@ func _guide() -> void:
 	_guide_page(GUIDE[0])
 
 
+## A page's text with the run's numbers filled in.
+static func guide_text(g: Array) -> String:
+	return str(g[1]).format({"stack": Content.START_STACK, "per": Content.STACK_PER_TABLE, "max": Content.MAX_STACK})
+
+
 func _guide_page(g: Array) -> void:
 	if "reel" in g[2]:   # the highlight reel, from any point (it can set the run's aim)
-		_show(g[0].to_upper(), g[1], "Watch Wei's highlight reel", func(): main.show_reel(false))
+		_show(g[0].to_upper(), guide_text(g), "Watch Wei's highlight reel", func(): main.show_reel(false))
 		return
 	var lines := []
 	for k in g[2]:
@@ -353,7 +367,7 @@ func _guide_page(g: Array) -> void:
 			sc = Story.TIPS.get(k, {})
 		if not sc.is_empty():
 			lines.append_array(sc.lines)
-	_show(g[0].to_upper(), g[1], "Hear it from Wei & Mei" if not lines.is_empty() else "", func(): _play(lines))
+	_show(g[0].to_upper(), guide_text(g), "Hear it from Wei & Mei" if not lines.is_empty() else "", func(): _play(lines))
 
 
 # --- RUNS ---------------------------------------------------------------------------------------
@@ -379,14 +393,14 @@ func _titles() -> void:
 		var from: String = "any win" if T[2] <= 0.0 else "from %s Take" % P.num(T[2])
 		row.draw.connect(func():
 			var r := Rect2(Vector2.ZERO, row.size)
-			Art.rbox(row, r, Color(0, 0, 0, 0.25), T[3].darkened(0.5) if reached else P.LINE.darkened(0.6), 3)
+			Art.rbox(row, r, Color(0, 0, 0, 0.25), T[3].darkened(0.5) if reached else P.MONO_LINE.darkened(0.6), 3)
 			var tf := P.title_font()
 			var txt: String = T[1] if reached else "? ? ?"
-			var col: Color = T[3] if reached else P.DIM.darkened(0.3)
+			var col: Color = T[3] if reached else P.MONO_DIM.darkened(0.3)
 			if reached and id == "legendary":
 				col = Color.from_hsv(fmod(Time.get_ticks_msec() / 1500.0, 1.0), 0.7, 1.0)
 			Art.text(row, tf, Vector2(8, 20), txt, 16, col)
-			Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(from, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 11), from, 8, P.DIM)
+			Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(from, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 11), from, 8, P.MONO_DIM)
 			if reached and got.has(id):
 				var best := "best +" + P.num(float(got[id].get("take", 0.0)))
 				Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(best, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 21), best, 8, P.GOLD))
@@ -416,7 +430,7 @@ func _runs() -> void:
 	var wins := h.filter(func(e): return e.won).size()
 	_header("RECENT RUNS", "%d won of %d" % [wins, h.size()], float(wins) / maxf(1.0, h.size()))
 	if h.is_empty():
-		P.label(list, "No runs yet. Your last 10 runs will be listed here.", P.FONT_SMALL, P.DIM)
+		P.label(list, "No runs yet. Your last 10 runs will be listed here.", P.FONT_SMALL, P.MONO_DIM)
 	for e in h:
 		var wname: String = Wheels.get_def(e.wheel).name if Wheels.WHEELS.has(e.wheel) else e.wheel
 		var mode: String = ["", "", " (Act II)", " (endless)"][clampi(int(e.get("acts", 1)), 0, 3)]
@@ -427,7 +441,7 @@ func _runs() -> void:
 		var txt := "%s  %s%s  -  %d night%s, Take %s" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", P.num(e.take)]
 		var b = P.button(list, txt, func(): pass, Vector2(list_w - 12, 18), P.FONT_SMALL)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.accent = P.GOOD if e.won else P.LINE.darkened(0.4)
+		b.accent = P.GOOD if e.won else P.MONO_LINE.darkened(0.4)
 		b.mouse_entered.connect(func():
 			var lines := ["%s on the %s%s." % ["Won" if e.won else "Lost", wname, mode],
 				"Nights cleared: %d.  Total Take: %s.  Best spin: +%s." % [e.nights, P.num(e.take), P.num(e.get("best_spin", 0))]]
@@ -495,7 +509,7 @@ func _draw_build() -> void:
 			mini_felt.draw_circle(r.get_center(), minf(4.5, 1.5 + on[n] * 0.6), P.GOLD, true, -1.0, false)
 	if outside > 0:
 		mini_felt.draw_string(P.font(), Vector2(cols * cw + 4, 20), "+%d" % outside, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.GOLD)
-		mini_felt.draw_string(P.font(), Vector2(cols * cw + 4, 30), "OUT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.DIM)
+		mini_felt.draw_string(P.font(), Vector2(cols * cw + 4, 30), "OUT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.MONO_DIM)
 
 
 func _play(lines: Array) -> void:

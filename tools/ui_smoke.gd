@@ -24,6 +24,7 @@ var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: the guides' coach and the call-bet lesson
+var menus := false      ## `-- menus`: the Casebook tabs, a How to Play page, Options and Credits
 var items := false      ## `-- items`: Mythic chips, upgrade swaps and levels, the rule swap, every icon
 var turn := false       ## `-- turn`: the orientation lock turning the game in a window held the other way
 var perf := false       ## `-- perf`: frame times on a crowded late-game table
@@ -71,6 +72,9 @@ func _process(delta: float) -> void:
 		return
 	if items:
 		_run_plan(_items_plan())
+		return
+	if menus:
+		_run_plan(_menus_plan())
 		return
 	if perf:
 		if _storm:
@@ -1317,6 +1321,30 @@ func _phoneux_plan() -> Array:
 ## The item pass (0.2.7): a Cage with a Mythic arriving, a Mythic's card, a felt upgrade being
 ## laid over another (gold: replace) and on its twin (green: level up), the swap-a-rule picker,
 ## Mythics on the felt with Lightning Rod's struck numbers, and a sheet of every item's icon.
+## The menu screens in their monochrome dress.
+func _menus_plan() -> Array:
+	var cb = func(t: String):
+		main.screens.casebook.tab = t
+		main.show_screen("casebook")
+		main.screens.casebook.refresh()
+	return [
+		[0.6, func(): cb.call("collection")],
+		[1.2, func(): shot("m1_collection")],
+		[1.3, func(): cb.call("faces")],
+		[1.8, func(): shot("m2_faces")],
+		[1.9, func():
+			cb.call("guide")
+			main.screens.casebook._guide_page(main.screens.casebook.GUIDE[1])],
+		[2.4, func(): shot("m3_how_to_play")],
+		[2.5, func(): main.open_options()],
+		[3.0, func(): shot("m4_options")],
+		[3.1, func(): main.show_screen("credits")],
+		[3.6, func():
+			shot("m5_credits")
+			get_tree().quit()],
+	]
+
+
 func _items_plan() -> Array:
 	var shop_with := func(stock: Array):
 		var r = main.run
