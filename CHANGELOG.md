@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.33
+- **Quicker dialogue.** One tap shows the whole line at once. After 0.8 seconds the next tap moves on, the same for every line. The longer reading pauses are gone.
+- **The tutorial spells out the chip rule:** you never win more chips. Whatever a bet wins goes straight into your Take. A winning bet comes back to your stack, and a losing bet is kept by the house. Wei and Mei say it before your first bets, and again after your first spin.
+
 ## 0.3.32
 - **The score counter goes wild on big spins.** The spin's running Take now climbs the same ladder as the win titles:
   - NICE ONE!: it glows and jitters.

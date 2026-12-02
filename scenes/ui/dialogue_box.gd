@@ -276,12 +276,13 @@ func is_key() -> bool:
 	return not lines.is_empty() and idx < lines.size() and bool(lines[idx].get("key", false))
 
 
-## How long a page must stay up, once typed, before a tap moves on: a moment for chatter, and
-## about a second per 25 characters (1.2 to 3 s) for a key line.
+## How long a page must stay up, once fully shown, before a tap moves on: 0.8 s for every line.
+## (One tap shows the whole line at once; the next, after that beat, goes on.)
+const READ_PAUSE := 0.8
+
+
 func read_need() -> float:
-	if not is_key():
-		return 0.35
-	return clampf(text_lbl.text.length() / 25.0, 1.2, 3.0)
+	return READ_PAUSE
 
 
 ## A player's tap or key: finish the typing, then move on only once the line has had its reading

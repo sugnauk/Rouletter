@@ -1969,7 +1969,7 @@ func test_dialogue_pacing() -> void:
 	check(dlg.idx == 2, "...and won't skip an unread key line")
 	for i in range(10):   # a burst of taps: the first finishes the typing, the rest wait out the pause
 		dlg._tap_advance()
-	check(dlg.idx == 2 and dlg.read_need() >= 1.2, "ten fast taps don't get past a key line before its reading pause")
+	check(dlg.idx == 2 and is_equal_approx(dlg.read_need(), 0.8), "ten fast taps don't get past a line before its 0.8 s pause")
 	dlg.read_t = dlg.read_need()
 	dlg._tap_advance()
 	check(dlg.idx == 3, "once read, a tap moves on")
