@@ -15,15 +15,6 @@ const NO_ZERO_ORDER := [32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30,
 	5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
 const MINI_ORDER := [0, 1, 4, 8, 7, 3, 10, 12, 5, 6, 11, 9, 2]
 
-## Classic French call bets (by number set; used on every 36-number wheel).
-const VOISINS_36 := [22, 18, 29, 7, 28, 12, 35, 3, 26, 0, 32, 15, 19, 4, 21, 2, 25]
-const TIERS_36 := [27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33]
-const ORPHELINS_36 := [1, 20, 14, 31, 9, 17, 34, 6]
-## Mini wheel call bets: arcs of its own wheel order.
-const VOISINS_12 := [9, 2, 0, 1, 4]
-const TIERS_12 := [10, 12, 5, 6]
-const ORPHELINS_12 := [8, 7, 3, 11]
-
 const WHEELS := {
 	"french": {
 		"felt": "#1d3f6e", "rail": "#5a3a1e", "trim": "#c9d1dc", "weave": "pinstripe",
@@ -35,7 +26,7 @@ const WHEELS := {
 	"european": {
 		"felt": "#0f5233", "rail": "#7a5a2a", "trim": "#f2c14e", "weave": "plain",
 		"name": "European Wheel", "numbers": 36, "zeros": [0], "order": EURO_ORDER, "red": RED_36,
-		"rules": [], "cash": 0, "kit": [{"kind": "box_office", "value": 1}, {"kind": "magnet", "value": 1}], "unlock": 0,
+		"rules": [], "cash": 0, "kit": [{"kind": "box_office", "value": 1}, {"kind": "magnet", "value": 1}], "unlock": 0, "unlock_runs": 2,
 		"style": "NUMBERS: a few straight-ups that hit hard",
 		"desc": "The classic single-zero wheel. A Box Office for a column or dozen and a Magnet: start steady, then pick your numbers.",
 	},
@@ -104,7 +95,3 @@ static func label(p: int) -> String:
 	return str(p) if p > 0 else "0".repeat(1 - p)
 
 
-static func sectors(def: Dictionary) -> Dictionary:
-	if def.numbers == 12:
-		return {"VOI": VOISINS_12, "TIE": TIERS_12, "ORP": ORPHELINS_12}
-	return {"VOI": VOISINS_36, "TIE": TIERS_36, "ORP": ORPHELINS_36}

@@ -46,6 +46,10 @@ const REELS := [
 ]
 
 
+## The three felts the guided run lets a new player spin (one each), in order.
+const DEMO := ["all_red", "columns", "straights"]
+
+
 static func reel(id: String) -> Dictionary:
 	for r in REELS:
 		if r.id == id:

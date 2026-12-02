@@ -1468,9 +1468,6 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 	if straight and up == "double_felt":
 		amount = _times(steps, amount, 2.0 + 0.5 * (w.sq_level(pocket) - 1), _lv("Double Felt", w.sq_level(pocket)), "double_felt")
 		res.log.upgrades.append("Double Felt: x2")
-	if b.type == "sector" and up == "pinned":
-		amount = _times(steps, amount, 2.0, "Pinned Pocket", "pinned")
-		res.log.upgrades.append("Pinned Pocket: call bet x2")
 	if w.has_rule("thirteen") and straight and B.numbers >= 13:
 		if pocket == 13:
 			res.log.rules.append("Thirteen: cursed, pays nothing")

@@ -28,11 +28,6 @@ const LESSONS := {
 	"ball_bag": {"covers": [], "lines": [
 		["The Ballmaker! Your bag holds one ball for each throw, shown up there beside your rack.", "balls", "W"],
 		["Drag a new ball onto the ball it should replace. Swap out a plain Ivory first.", "balls", "M"]]},
-	"call_bets": {"covers": [], "lines": [
-		["You've got the call bets: three bets on slices of the wheel, not of the felt. Hold one to see its numbers.", "felt:VOI", "W"],
-		["Voisins du Zero is the 17 numbers around 0 on the wheel.", "felt:VOI", "M"],
-		["Tiers du Cylindre is the 12 numbers opposite 0.", "felt:TIE", "W"],
-		["Orphelins, the orphans, are the 8 numbers left over between them. Each pays a little, but covers a whole slice.", "felt:ORP", "M"]]},
 	"paid_off": {"covers": [], "lines": [
 		["You made it: the run's Take goal is reached. You've won, and every table from here asks more.", "hud", "W"],
 		["Play on as long as your build keeps up: more levels, more multipliers. It still counts as a win.", "hud", "M"]]},

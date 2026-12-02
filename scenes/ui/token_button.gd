@@ -5,6 +5,7 @@ extends Button
 
 const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
+const DragGhost := preload("res://scenes/ui/drag_ghost.gd")
 
 var icon_id := ""
 var chip_value := 0          ## > 0: draw a denomination chip instead of an icon
@@ -23,6 +24,10 @@ var hover_exit: Callable      ## optional: called when the pointer leaves
 var long_pressed: Callable    ## optional: a touch held for half a second (instead of a press)
 var drag_data = null          ## optional: dragging this token hands this to a drop target (rack -> felt)
 var drag_started: Callable    ## optional: called when a drag begins
+var drag_home: Callable       ## optional: the box (a global Rect2) it's dragged out of: the drag builds as it nears the edge
+var drag_morph: Dictionary = {}   ## optional: what the dragged token turns into ({chip: kind} or {upgrade: id})
+var lifted := false           ## being dragged: an empty slot shows where it came from
+var bounce := 0.0             ## a squash-and-settle when it lands back in its slot
 var wobble := false           ## a gentle bob (Cage stock you can afford: "buy me")
 var art: Callable             ## optional: draws the token's picture instead of an icon (art.call(self, centre))
 var _hold := -1.0
@@ -47,6 +52,17 @@ func _init(id: String = "", sz: Vector2 = Vector2(24, 24)) -> void:
 
 
 func _draw() -> void:
+	if lifted:   # it's in your hand: just the empty slot, its outline marching
+		var tl := Time.get_ticks_msec() / 1000.0
+		Art.rbox(self, Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35), Color(0, 0, 0, 0), 3)
+		var per := 2.0 * (size.x + size.y)
+		for k in range(int(per / 6.0)):
+			var d: float = fmod(k * 6.0 + tl * 18.0, per)
+			draw_rect(Rect2(_on_frame(d) - Vector2(1, 1), Vector2(2, 2)), Color(P.LINE, 0.45))
+		return
+	if bounce > 0.0:
+		var bs: float = 1.0 + 0.18 * sin(bounce * 14.0) * bounce
+		draw_set_transform(size / 2.0 * (1.0 - bs), 0.0, Vector2(bs, bs))
 	var r := Rect2(Vector2.ZERO, size)
 	var hot := is_hovered() and not disabled
 	var bg: Color = (P.MONO_PANEL_HI if mono else P.PANEL_HI) if not selected else Color("#3b2a12")
@@ -186,22 +202,79 @@ func _on_frame(d: float) -> Vector2:
 	return Vector2(0, 2 * (size.x + size.y) - d)
 
 
+## A copy of this token's look (for the one you drag, and the one that flies home).
+func clone():
+	var c = get_script().new(icon_id, size)
+	for f in ["chip_value", "badge", "price", "rarity", "level", "art", "mono", "pick", "best", "selected", "dim"]:
+		c.set(f, get(f))
+	c.custom_minimum_size = size
+	c.size = size
+	return c
+
+
 func _get_drag_data(_at: Vector2):
 	if drag_data == null:
 		return null
 	_hold = -1.0
-	var pv := Control.new()
-	var id := icon_id
-	pv.draw.connect(func():
-		pv.draw_circle(Vector2.ZERO, 9.0, Color(0, 0, 0, 0.4), true, -1.0, false)
-		Art.icon(pv, id, Vector2.ZERO, 1))
-	set_drag_preview(pv)
+	var ghost = DragGhost.new()
+	ghost.setup(self)
+	set_drag_preview(ghost)
+	lifted = true
+	bounce = 0.0
+	queue_redraw()
+	_sfx("chip_remove", 1.3)
+	var main = get_tree().root.get_node_or_null("Main")
+	if main != null and main.has_method("buzz"):
+		main.buzz("tick")
 	if drag_started.is_valid():
 		drag_started.call()
 	return drag_data
 
 
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_DRAG_END or not lifted:
+		return
+	lifted = false
+	queue_redraw()
+	if get_viewport() != null and not get_viewport().gui_is_drag_successful() and is_visible_in_tree():
+		_fly_home()
+
+
+## Let go somewhere it can't go: it flies back to its slot and settles with a bounce.
+func _fly_home() -> void:
+	var fl = clone()
+	fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fl.top_level = true
+	fl.z_index = 100
+	add_child(fl)
+	var gt: Transform2D = get_global_transform()
+	var sc: Vector2 = gt.get_scale()
+	fl.rotation = gt.get_rotation()
+	fl.scale = sc * 1.15
+	fl.position = DragGhost.last_center - size * sc * 1.15 / 2.0
+	visible_body(false)
+	var tw: Tween = fl.create_tween().set_parallel(true)
+	tw.tween_property(fl, "position", gt.origin, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(fl, "scale", sc, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(func():
+		fl.queue_free()
+		visible_body(true)
+		bounce = 1.0
+		_sfx("chip_place", 0.9))
+
+
+## Hide the token's own drawing while its copy flies home (the slot outline shows instead).
+func visible_body(on: bool) -> void:
+	lifted = not on
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
+	if bounce > 0.0:
+		bounce = maxf(0.0, bounce - delta * 2.2)
+		queue_redraw()
+	if lifted:
+		queue_redraw()
 	if _hold >= 0.0:
 		_hold += delta
 		if _hold >= 0.5:
@@ -210,3 +283,10 @@ func _process(delta: float) -> void:
 				long_pressed.call()
 	if (rarity in ["rare", "legendary", "mythic"] or wobble or pick or best or Art.is_live_icon(icon_id)) and is_visible_in_tree():
 		queue_redraw()
+
+
+## The Sfx autoload, looked up at run time (so this script also loads where autoloads don't exist).
+func _sfx(cue: String, pitch: float = 1.0) -> void:
+	var sfx = get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play(cue, pitch)

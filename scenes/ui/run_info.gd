@@ -254,8 +254,6 @@ static func square_name(f, key: String) -> String:
 			return "DOZEN %s  (%s-%s)" % [key.substr(3), f.board.label(b.numbers[0]), f.board.label(b.numbers[-1])]
 		"column":
 			return "COLUMN %s" % key.substr(3)
-		"sector":
-			return "CALL BET  %s" % key
 	return key.replace("_", " ")
 
 

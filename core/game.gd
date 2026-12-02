@@ -34,6 +34,7 @@ func _ready() -> void:
 			driver.set("turn", "turn" in OS.get_cmdline_user_args())
 			driver.set("items", "items" in OS.get_cmdline_user_args())
 			driver.set("menus", "menus" in OS.get_cmdline_user_args())
+			driver.set("dragfx", "dragfx" in OS.get_cmdline_user_args())
 			add_child(driver)
 	profile.load_from()
 	if profile.was_reset:   # a profile from before 0.3.15 started over: its run goes too, once

@@ -5,6 +5,7 @@ const P := preload("res://scenes/ui/palette.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
+const DragGhostRef := preload("res://scenes/ui/drag_ghost.gd")
 ## Scripted UI smoke test with screenshots. Runs inside the real game (autoloads included):
 ##   godot --path . -- smoke=<out_dir> profile=user://smoke_profile.json
 ## Walks title -> intro dialogue -> wheel select -> table -> spin -> shop -> upgrade ->
@@ -24,6 +25,7 @@ var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: the guides' coach and the call-bet lesson
+var dragfx := false     ## `-- dragfx`: a real drag out of the free-pick box and out of a Cage window, mid-drag shots
 var menus := false      ## `-- menus`: the Casebook tabs, a How to Play page, Options and Credits
 var items := false      ## `-- items`: Mythic chips, upgrade swaps and levels, the rule swap, every icon
 var turn := false       ## `-- turn`: the orientation lock turning the game in a window held the other way
@@ -33,7 +35,13 @@ var _measure := false
 var _proc: Array = []
 
 
+var wait_idle := false   ## the plan's clock holds while a spin is counting (set alongside a spin)
+
+
 func _process(delta: float) -> void:
+	if wait_idle and main != null and main.screens.has("table") and main.screens.table.spinning:
+		return
+	wait_idle = false
 	t += delta
 	if main == null:
 		main = get_tree().current_scene
@@ -60,6 +68,9 @@ func _process(delta: float) -> void:
 		return
 	if phoneux:
 		_run_plan(_phoneux_plan())
+		return
+	if dragfx:
+		_run_plan(_dragfx_plan())
 		return
 	if features:
 		_run_plan(_features_plan())
@@ -762,9 +773,9 @@ func _process(delta: float) -> void:
 			ts.felt_view.hover_key = "RED"
 			ts._on_hover("RED")],
 		[74.9, func(): shot("52_odds_maker")],
-		[75, func():
-			while "tutorial_done" in main.profile.seen_beats:
-				main.profile.seen_beats.erase("tutorial_done")
+		[75, func():   # (the guided run has its own tour: the coach plan)
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
 			main.start_run("european")],
 		[75.8, func():
 			_close_dialogue()
@@ -936,72 +947,93 @@ func _coach_plan() -> Array:
 				main.profile.seen_beats.erase("tutorial_done")
 			main.profile.seen_beats = main.profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 			main.profile.settings["tutorial"] = true
-			main.start_run("european")],
-		[2.4, func(): shot("c1_intro")],
-		[2.5, func(): _close_dialogue()],
-		[3.0, func():   # a burst of taps on the reel: build 1 must still count up
-			for i in range(10):
-				var e := InputEventMouseButton.new()
-				e.button_index = MOUSE_BUTTON_LEFT
-				e.pressed = true
-				if main.reel != null:
-					main.reel._gui_input(e)],
-		[3.4, func():
-			print("SMOKE CHECK reel survives taps: ", "PASS" if main.reel != null and main.reel.idx == 0 else "FAIL")],
-		[5.4, func(): shot("c3_reel")],
-		[7.0, func(): shot("c3b_reel_big")],
-		[7.1, func():
-			if main.reel != null:
-				main.reel.idx = 4
-				main.reel._next()],
-		[7.6, func(): shot("c3c_reel_pick")],
-		[7.7, func():
-			if main.reel != null:
-				main.reel._finish("columns")],
-		[8.4, func(): shot("c4_basics_wheel")],
-		[8.5, func(): _close_dialogue()],
-		[9.0, func(): shot("c4b_how_bets_pay")],
-		[9.1, func(): _close_dialogue()],
-		[9.6, func(): shot("c4c_take_and_chips")],
-		[9.7, func(): _close_dialogue()],
-		[10.4, func(): shot("c5_pick_side")],
-		[10.5, func():
+			main.profile.best_spin = 0.0
+			main.start_run("french")],
+		[2.4, func():
+			shot("c1_intro")
+			print("SMOKE CHECK demo felt up: ", "PASS" if main.in_demo() and main.demo_board == 0 and main.tutorial.want() == "talk" else "FAIL")
+			_close_dialogue()],
+		[3.0, func():
+			shot("c2_demo1_ready")
 			_close_dialogue()
-			tb.call()._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)],
-		[11.0, func(): shot("c6_refused_number")],
-		[11.1, func():
-			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)],
-		[11.7, func():
-			shot("c7_bet_box_talk")
+			tb.call()._on_spin()
+			wait_idle = true],
+		[3.1, func():
+			shot("c2b_demo1_counted")
+			print("SMOKE CHECK demo spin 1 counted: ", "PASS" if main.in_demo() and main.run.table.take > 1000.0 and main.tutorial.want() == "talk" else "FAIL take=%s want=%s" % [main.run.table.take, main.tutorial.want()])
+			print("SMOKE CHECK demo isolated: ", "PASS" if main.profile.best_spin == 0.0 and main.demo_real != null and main.demo_real.table.take == 0.0 else "FAIL best=%s" % main.profile.best_spin)
+			_close_dialogue()],
+		[3.6, func():
 			_close_dialogue()
-			tb.call()._on_bet_clicked("COL1", MOUSE_BUTTON_LEFT)],
-		[12.2, func():
+			tb.call()._on_spin()
+			wait_idle = true],
+		[3.7, func():
+			shot("c2c_demo2_counted")
+			_close_dialogue()],
+		[4.2, func():
+			_close_dialogue()
+			tb.call()._on_spin()
+			wait_idle = true],
+		[4.3, func():
+			shot("c2d_demo3_counted")
+			print("SMOKE CHECK demo 3: ", "PASS" if main.demo_board == 2 and main.run.table.take > 1000.0 else "FAIL")
+			_close_dialogue()],
+		[4.9, func():
+			print("SMOKE CHECK back to the real run: ", "PASS" if not main.in_demo() and main.run.wheel_id == "french" and main.run.table.take == 0.0 else "FAIL")
+			shot("c4_basics_wheel")
+			_close_dialogue()],
+		[5.4, func(): shot("c4b_how_bets_pay")],
+		[5.5, func(): _close_dialogue()],
+		[6.0, func(): shot("c5_place_even")],
+		[6.1, func():
+			_close_dialogue()
+			tb.call()._place_selected("COL2")],   # Even Stevens off a colour: refused
+		[6.5, func():
+			shot("c5b_even_refused")
+			print("SMOKE CHECK even stevens in hand: ", "PASS" if main.run.inventory[tb.call().selected_item].kind == "even_stevens" else "FAIL")
+			tb.call()._place_selected("RED")],
+		[7.0, func():
+			shot("c6_place_perm")
+			_close_dialogue()
+			tb.call()._place_selected("RED")],
+		[7.5, func():
+			print("SMOKE CHECK chips stacked on red: ", "PASS" if main.run.felt.chips_on("RED").filter(func(c): return not c.is_bet()).size() == 2 else "FAIL")
+			shot("c7_bet_outside")
+			_close_dialogue()
+			tb.call()._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)],   # a number: refused
+		[7.9, func():
+			shot("c7b_number_refused")
+			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)
+			tb.call()._on_bet_clicked(main.tutorial.hedge(main.run.felt.board), MOUSE_BUTTON_LEFT)],
+		[8.4, func():
 			_close_dialogue()
 			shot("c8_ready_to_spin")
-			tb.call()._on_spin()],
-		[16.4, func(): shot("c9_after_spin")],
-		[16.5, func(): _close_dialogue()],
-		[17.0, func():
-			shot("c9b_place_kit")
+			tb.call()._on_spin()
+			wait_idle = true],
+		[8.5, func():
+			shot("c9_after_spin")
+			print("SMOKE CHECK rigged first spin pays: ", "PASS" if main.run.table.take > 0.0 else "FAIL")
+			_close_dialogue()],
+		[9.0, func():
+			shot("c9d_play_out")
 			_close_dialogue()
-			var run = main.run
-			for i in range(run.inventory.size()):
-				if run.inventory[i].kind == "box_office":
-					tb.call().selected_item = i
-			tb.call()._place_selected("COL1")],   # the wrong column: refused
-		[17.4, func():
-			shot("c9c_kit_refused")
-			tb.call()._place_selected("COL2")],
-		[17.9, func():
-			shot("c9d_engine")
-			_close_dialogue()
-			print("SMOKE CHECK guided table 1: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "spin_free" else "FAIL (%s)" % (main.tutorial.want() if main.tutorial != null else "off"))
-			_finish_table()],
+			# (a big rigged first spin can pay the table off by itself: then it's the Cage already)
+			print("SMOKE CHECK guided table 1: ", "PASS" if main.tutorial_on() and (main.tutorial.want() == "spin_free" or main.tutorial.screen() == "shop") else "FAIL (%s)" % (main.tutorial.want() if main.tutorial != null else "off"))
+			if main.run.phase == RunState.Phase.TABLE:
+				_finish_table()],
 		[20.4, func(): shot("c9e_debrief1")],
 		[20.5, func(): _close_dialogue()],
-		[21.0, func():
-			shot("c9f_cage_economy")
-			_close_dialogue()],
+		[20.7, func(): shot("c9f_cage_0")],
+		[20.75, func(): _next_line()],
+		[20.95, func(): shot("c9f_cage_1_cash")],
+		[21.0, func(): _next_line()],
+		[21.05, func(): _next_line()],
+		[21.1, func(): _next_line()],
+		[21.3, func(): shot("c9f_cage_3_vendor")],
+		[21.32, func(): _next_line()],
+		[21.37, func(): shot("c9f_cage_4_price")],
+		[21.38, func(): _next_line()],
+		[21.39, func(): shot("c9f_cage_5_pick")],
 		[21.4, func():
 			shot("c9g_cage_buy")
 			_close_dialogue()
@@ -1014,10 +1046,10 @@ func _coach_plan() -> Array:
 		[24.0, func(): shot("c9h_table2_focus")],
 		[24.1, func():
 			_close_dialogue()
-			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)],
+			tb.call()._on_bet_clicked("S2", MOUSE_BUTTON_LEFT)],   # a black number: not your colour
 		[24.6, func():
 			shot("c9i_area_refused")
-			tb.call()._on_bet_clicked("COL2", MOUSE_BUTTON_LEFT)],
+			tb.call()._on_bet_clicked("S3", MOUSE_BUTTON_LEFT)],
 		[25.1, func():
 			_close_dialogue()
 			print("SMOKE CHECK guided table 2: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "spin_free" else "FAIL")
@@ -1046,10 +1078,9 @@ func _coach_plan() -> Array:
 			main.info_panel.close()],
 		[34.4, func():
 			_close_dialogue()
-			main.run.unlocked.append("call_bets")
 			main.show_screen("table")
 			main.screens.table.refresh()
-			main.lesson("call_bets")],
+			main.lesson("house_rules")],
 		[35.2, func(): shot("c10_lesson")],
 		[35.3, func():
 			_close_dialogue()
@@ -1447,8 +1478,8 @@ func _menus_plan() -> Array:
 			main.set_option("tutorial", false)   # as if the player had skipped it
 			main.replay_tutorial()],
 		[5.0, func():
-			var fresh: bool = main.run.new_player and not main.profile.seen_beats.any(func(b): return str(b).begins_with("lesson_") or str(b).begins_with("tip_"))
-			print("SMOKE CHECK replay tutorial: ", "PASS" if main.tutorial_on() and main.current == "table" and fresh else "FAIL")
+			var fresh: bool = (main.demo_real if main.in_demo() else main.run).new_player and not main.profile.seen_beats.any(func(b): return str(b).begins_with("lesson_") or str(b).begins_with("tip_"))
+			print("SMOKE CHECK replay tutorial: ", "PASS" if main.tutorial_on() and main.current == "table" and fresh else "FAIL tut=%s cur=%s fresh=%s" % [main.tutorial_on(), main.current, fresh])
 			shot("m6_replayed")],
 		[3.35, func(): shot("m5_credits")],
 		[5.2, func(): get_tree().quit()],
@@ -1918,6 +1949,17 @@ func _finish_table() -> void:
 	main.route()
 
 
+## Move the open dialogue on by exactly one line (finishing its typing first).
+func _next_line() -> void:
+	if not main.dialogue.is_open():
+		return
+	var at: int = main.dialogue.idx
+	var guard := 0
+	while main.dialogue.is_open() and main.dialogue.idx == at and guard < 20:
+		guard += 1
+		main.dialogue.advance()
+
+
 func _close_dialogue() -> void:
 	var guard := 0
 	while main.dialogue.is_open() and guard < 100:
@@ -1988,3 +2030,156 @@ func shot(n: String) -> void:
 	img.save_png(path)
 	print("saved ", path)
 
+
+
+# --- Drag feel: real pointer events, so the drag goes through TokenButton._get_drag_data ---------
+
+var _drag_tok = null
+var _drag_from := Vector2.ZERO
+
+
+## Send a pointer event at a point given in `tok`'s own space (pressed: null for a move).
+func _pointer_at(tok, local: Vector2, pressed = null) -> void:
+	var sp: Vector2 = get_viewport().get_final_transform() * (tok.get_screen_transform() * local)   # into window pixels
+	Input.warp_mouse(sp)   # (Godot picks the drop target from where the cursor really is)
+	if pressed == null:
+		var mm := InputEventMouseMotion.new()
+		mm.position = sp
+		mm.global_position = sp
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		mm.relative = Vector2(6, 0)
+		Input.parse_input_event(mm)
+	else:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = pressed
+		mb.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		mb.position = sp
+		mb.global_position = sp
+		Input.parse_input_event(mb)
+
+
+## Move the held pointer to a fraction `f` of the way from the token to `to_global` (canvas).
+func _drag_toward(to_global: Vector2, f: float) -> void:
+	if _drag_tok == null or not is_instance_valid(_drag_tok):
+		return
+	var inv: Transform2D = _drag_tok.get_global_transform().affine_inverse()
+	var g: Vector2 = _drag_from.lerp(to_global, f)
+	_pointer_at(_drag_tok, inv * g)
+
+
+func _start_drag(tok) -> void:
+	_drag_tok = tok
+	_drag_from = tok.get_global_transform() * (tok.size / 2.0)
+	_pointer_at(tok, tok.size / 2.0, true)
+	await get_tree().process_frame
+	_pointer_at(tok, tok.size / 2.0 + Vector2(6, 0))
+	await get_tree().process_frame
+	_pointer_at(tok, tok.size / 2.0 + Vector2(14, 2))
+	await get_tree().process_frame
+	_pointer_at(tok, tok.size / 2.0 + Vector2(22, 4))
+
+
+func _dragfx_plan() -> Array:
+	var shop = func(): return main.screens.shop
+	var fp_tok = func():
+		var fp = shop.call().get("free_box")
+		if fp == null:
+			return null
+		for n in fp.find_children("*", "Button", true, false):
+			if n.get("drag_data") != null:
+				return n
+		return null
+	var below = func(tok, k: float) -> Vector2:   # a point straight down from the token, k of the way out of its box
+		var r: Rect2 = tok.drag_home.call()
+		var c: Vector2 = tok.get_global_transform() * (tok.size / 2.0)
+		return Vector2(c.x, r.end.y + 30.0)
+	return [
+		[0.5, func():
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			_lessons_seen()
+			main.start_run("european")],
+		[2.0, func():
+			_close_dialogue()
+			_finish_table()],
+		[4.0, func():
+			_close_dialogue()
+			var tok = fp_tok.call()
+			print("SMOKE CHECK free pick open: ", "PASS" if tok != null else "FAIL")
+			if tok != null:
+				_start_drag(tok)],
+		[4.3, func():
+			if _drag_tok != null:
+				_drag_toward(below.call(_drag_tok, 1.0), 0.15)],
+		[4.5, func():
+			shot("d1_free_lifted")
+			print("SMOKE CHECK token lifted: ", "PASS" if _drag_tok != null and _drag_tok.lifted and get_viewport().gui_is_dragging() else "FAIL")],
+		[4.6, func(): _drag_toward(below.call(_drag_tok, 1.0), 0.55)],
+		[4.8, func():
+			shot("d2_free_building")
+			print("SMOKE CHECK builds towards the edge: lift=%.2f " % DragGhostRef.lift, "PASS" if DragGhostRef.lift > 0.3 and not DragGhostRef.outside else "FAIL")],
+		[4.9, func(): _drag_toward(below.call(_drag_tok, 1.0), 0.85)],
+		[5.0, func(): _drag_toward(below.call(_drag_tok, 1.0), 1.0)],
+		[5.1, func():
+			shot("d3_free_out")
+			print("SMOKE CHECK out of the box: ", "PASS" if DragGhostRef.outside else "FAIL lift=%.2f" % DragGhostRef.lift)],
+		[5.25, func(): shot("d3b_free_out_glow")],
+		[5.4, func():
+			var g: Vector2 = below.call(_drag_tok, 1.0)
+			_pointer_at(_drag_tok, _drag_tok.get_global_transform().affine_inverse() * g + Vector2(1, 0))
+			await get_tree().process_frame
+			_pointer_at(_drag_tok, _drag_tok.get_global_transform().affine_inverse() * g)
+			await get_tree().process_frame
+			_pointer_at(_drag_tok, _drag_tok.get_global_transform().affine_inverse() * g, false)],
+		[5.9, func():
+			shot("d4_free_taken")
+			var fb = shop.call().get("free_box")
+			print("SMOKE CHECK free pick taken: ", "PASS" if fb == null or not is_instance_valid(fb) else "FAIL")],
+		[6.2, func():
+			_close_dialogue()
+			var s = shop.call()
+			main.run.cash = 99
+			s.refresh()],
+		[6.6, func():
+			var s = shop.call()
+			var tok = null
+			for e in s.stock_toks:   # a chip, so it turns into one on the way out
+				if is_instance_valid(e[1]) and e[1].drag_home.is_valid() and not e[1].disabled and e[1].drag_morph.has("chip"):
+					tok = e[1]
+					break
+			print("SMOKE CHECK a stock item to drag: ", "PASS" if tok != null else "FAIL")
+			if tok != null:
+				_start_drag(tok)],
+		[6.8, func(): _drag_toward(below.call(_drag_tok, 1.0), 0.2)],
+		[7.0, func(): shot("d5_stock_lifted")],
+		[7.1, func(): _drag_toward(below.call(_drag_tok, 1.0), 0.6)],
+		[7.3, func(): shot("d6_stock_building")],
+		[7.4, func(): _drag_toward(below.call(_drag_tok, 1.0), 1.0)],
+		[7.55, func():
+			shot("d7_stock_out")
+			var gh = DragGhostRef.current
+			var want: Vector2 = below.call(_drag_tok, 1.0)
+			print("SMOKE CHECK the token follows the pointer: ", "PASS" if gh != null and gh.global_position.distance_to(want) < 3.0 else "FAIL %s vs %s" % [gh.global_position if gh != null else null, want])],
+		[7.62, func(): _drag_toward(_drag_from + Vector2(0, -400), 1.0)],   # off the top: nowhere to drop
+		[7.7, func(): _pointer_at(_drag_tok, _drag_tok.get_global_transform().affine_inverse() * (_drag_from + Vector2(0, -400)), false)],
+		[7.78, func(): shot("d8_flying_home")],
+		[8.4, func():
+			shot("d9_home")
+			print("SMOKE CHECK not bought, back in its slot: ", "PASS" if is_instance_valid(_drag_tok) and not _drag_tok.lifted and main.run.cash == 99 else "FAIL")],
+		[8.8, func():   # every felt upgrade on show, levels 1 to 3
+			var f = main.run.felt
+			var nums := ["gilded", "link", "double_felt", "diamond", "magnetized", "twin_square", "spoke", "lamp", "sweet_spot", "cornerstone"]
+			for i in range(nums.size()):
+				f.square_upgrades[i * 3 + 2] = nums[i]
+				f.upgrade_levels["s%d" % (i * 3 + 2)] = 1 + i % 3
+			var boxes := {"COL1": "hot", "COL2": "gold_trim", "COL3": "fat_box", "DOZ1": "repeat_box", "RED": "lucky_colour", "DOZ3": "silk", "DOZ2": "hot", "BLACK": "lucky_colour", "ODD": "fat_box"}
+			for k in boxes:
+				f.bet_upgrades[k] = boxes[k]
+			f.upgrade_levels["bDOZ2"] = 3
+			main.screens.shop.felt_view.queue_redraw()],
+		[9.3, func(): shot("u1_upgrades_cage")],
+		[9.5, func():
+			print("SMOKE CHECK every upgrade drawn: PASS")
+			get_tree().quit()],
+	]

@@ -93,9 +93,16 @@ static func from_dict(d: Dictionary):
 		chip.flaw = c.flaw
 		chip.mod = c.get("mod", "")
 		chip.copies = int(c.get("copies", 1))
-		f.chips.append(chip)
+		if f.board.has_bet(chip.bet):   # (chips on the old call bets, removed in 0.3.26, are dropped)
+			f.chips.append(chip)
 	f.square_upgrades = d.square_upgrades.duplicate()
+	for n in f.square_upgrades.keys():   # the Pinned Pocket (call bets only) went with them
+		if f.square_upgrades[n] == "pinned":
+			f.square_upgrades.erase(n)
 	f.bet_upgrades = d.bet_upgrades.duplicate()
+	for k in f.bet_upgrades.keys():
+		if not f.board.has_bet(k):
+			f.bet_upgrades.erase(k)
 	f.upgrade_levels = d.get("upgrade_levels", {}).duplicate()
 	f.struck = d.get("struck", []).duplicate()
 	f.house_rules = d.house_rules.duplicate()

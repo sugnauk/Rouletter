@@ -3,6 +3,55 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.26
+- **The call bets are gone.** Voisins, Tiers and Orphelins have been removed: the Pawn Shop unlock, the extra strip on the felt, their lesson, and the Pinned Pocket upgrade, which only boosted them.
+  - Anyone who bought the Call Bets unlock gets their 2 Markers back.
+  - In a saved run, any chips or upgrades on the call bets are removed; the rest of the felt is untouched.
+
+## 0.3.25
+- **A shop item turns into what you're placing.** Drag a chip out of its window and the card fades into the chip itself, popping in with a round glow, so you see exactly what's going on the felt. A felt upgrade turns into a swatch of the cloth it will lay. Chips dragged off your rack are chips straight away.
+- **Felt upgrades re-cloth their box.** Every upgrade now weaves its own pattern into the box it sits on, with an edge and a little life, instead of a thin stripe:
+  - Hot: flames with rising embers.
+  - Gold Trim: a gold inlay with filigree corners and a running shine.
+  - Fat Box: quilted and padded.
+  - Repeat Box: marching chevrons.
+  - Lucky Colour: twinkling clovers.
+  - Silk: a satin sheen that sweeps across.
+  - Gilded: shimmering gold leaf.
+  - Double Felt: double stitching.
+  - Neighbour Link: a chain.
+  - Pinned: pinstripes and a pin.
+  - Diamond: a sparkling argyle lattice.
+  - Magnetized: poles and a pulsing field.
+  - Twin Square: a mirror line.
+  - Spoke: turning spokes.
+  - Lucky Lamp: a flickering pool of light.
+  - Sweet Spot: a target.
+  - Cornerstone: dressed stone corners.
+  
+  Higher levels weave richer, with a gold pip per level. The small badge stays in the corner.
+
+## 0.3.24
+- **Dragging feels physical.**
+  - You now drag the whole item, frame, price and all. It lifts off its slot with a pop and a shadow, and tips as you swing it.
+  - An empty outline marks the spot it came from.
+  - Let go somewhere it can't go and it flies back to its slot and settles with a bounce. Nothing is bought.
+- **Pulling an item out builds up.** Drag something out of a Cage window, or out of the free-pick box:
+  - The border brightens and thickens, its pulse quickens, and sparks race round it faster the closer you get to the edge.
+  - The item itself grows and glows, and ticks climb in pitch.
+  - The moment it's out there's a burst, a whoosh and a buzz, the border flashes, and the free-pick box says **LET GO TO TAKE IT!**
+
+## 0.3.23
+- **The guided first night is rebuilt around doing, not watching.**
+  - **You spin three late-game felts yourself first.** A felt covered in red chips, a column tower and a stack of a few numbers, each counted exactly like a real spin, with the callouts and the climbing score. One spin each, then your own run starts. (These demo spins are never saved and set no records, titles or Feats.)
+  - **Your first chips:** Even Stevens is already in your hand and goes on RED or BLACK. Then your Number Chip stacks on the same colour, so that box pays twice.
+  - **Your first bets are outside bets, with a hedge:** your colour, plus the column holding the most numbers of the other colour. Between them most numbers win, which keeps you alive while your felt grows. Single numbers are refused until table 2.
+  - **Table 2 brings in inside bets:** a few single numbers of your colour, now that you've got chips that stay.
+  - The guided first spin pays, but no longer pays off the whole table in one go.
+- **The Cage lesson lights up what it's talking about**: the shop, your money, interest, a seller's window, a price, the PICK/BEST item, your rack and the reroll, one short line each.
+- **Plain English throughout.** Each line is short. Game words (Take, felt chip, Cage, interest, reroll) are only said where they're first explained.
+- **Beginners start on the French wheel** (Even Stevens and a Number Chip x2, with La Partage). The European wheel unlocks after your second game. Profiles that already have two games played keep it.
+
 ## 0.3.22
 - **Free things come up in a centred box.** The Enforcer's stash, the "balls to spare" bonus and the night's free chip each open one at a time in a box in the middle of the screen. Tap one to read it; drag one **out of the box** and let go to take it. Dropping it back inside does nothing. The side TAKE boxes are gone.
 - **Free chips are only given in the Cage, never mid-round.** The night's free chip (one of three) now comes in the Cage after the night's first table, not at the start of the table. During the guided first night, the starter kit stands in for it.

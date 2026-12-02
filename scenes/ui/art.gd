@@ -339,7 +339,7 @@ const MINI := {
 ## A small pixel icon (12x12 at scale 1). `tiny` = draw a 6x6 glyph for inside chips.
 ## Items icon() draws by hand (the rest come from SPRITES). Every item needs one or the other.
 const DRAWN := [
-	"bet", "call_bets", "cash", "loan", "reroll", "spin", "stack"
+	"bet", "cash", "loan", "reroll", "spin", "stack"
 ]
 
 
@@ -387,9 +387,6 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 			R.call(2, 4, 8, 4, P.GOOD.darkened(0.1))
 			R.call(4, 5, 4, 2, P.WOOD_DARK)
 			R.call(1, 9, 10, 1, P.CYAN)
-		"call_bets":
-			ci.draw_arc(c, 5 * s, -PI, 0, 10, P.GOLD, 2.0 * s, false)
-			R.call(5, 5, 2, 6, P.GOLD)
 		"reroll":
 			# Refresh symbol: an open circular arrow, arrowhead at the top right.
 			ci.draw_arc(c, 4 * s, -PI * 0.1, PI * 1.5, 16, P.CREAM, 2.0 * s, false)

@@ -4,25 +4,30 @@ extends RefCounted
 ## Cage after each. Pure logic (no UI): the table and Cage screens ask `allows()` before acting,
 ## report actions with `did()`, and read `step()` / `lines()` for what to light up and say.
 ##
-## What it teaches, table by table:
-##   Table 1  betting chips are a small handful per table that vanish; felt chips stay and are the
-##            engine. First bets go on boxes (it insists), the first spin is rigged so both pay.
-##   Cage 1   the economy: cash, interest, PICK tags, rerolls.
-##   Table 2  focus: put your bets on top of your felt chips, on your build's area.
-##   Cage 2   levels (stack twins) and multipliers, the late-game key.
-##   Table 3  the Enforcer: read the rule, adapt.
-##   Cage 3   graduation: the four rules, the BUILD checklist, and the coach from here on.
-## Lines follow the build picked in Wei's reel: {build}, {box} (its column or dozen, as a felt key),
-## {box_name}, {area} fill in from it.
+## What it teaches:
+##   The demo  three late-game felts (core/showcase.gd), one spin each, counted for real: what a
+##             build full of combos does. Steps with a "board" keep that demo felt on the table.
+##   Table 1   roulette in plain words; Even Stevens on RED or BLACK, the Number Chip stacked on
+##             it, then outside bets with a hedge (your colour + the column full of the other
+##             colour). The first spin is rigged so all of it pays.
+##   Cage 1    the shop, one area at a time: money, interest, sellers, prices, tags, the rack, rerolls.
+##   Table 2   with felt chips down, the first inside bets: single numbers of your colour.
+##   Cage 2    making chips stronger (twins, Polish) and x2 chips.
+##   Table 3   the Enforcer.
+##   Cage 3    graduation: four rules.
+## Game words (Take, felt chip, Cage, interest, reroll) are said once, where they're explained;
+## after that the guides use plain ones. Lines fill in {stack} {left} {next} {colour} {hedge}
+## {hedge_name} {build} {area}.
 
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Builds := preload("res://core/builds.gd")
 const Coach := preload("res://core/coach.gd")
+const Showcase := preload("res://core/showcase.gd")
 
 const DONE_ID := "tutorial_done"
 
-## Box bets the tutorial accepts on table 1 (single numbers and inside bets wait till later).
+## Outside bets: the only bets table 1 takes.
 const BOXES := ["RED", "BLACK", "ODD", "EVEN", "LOW", "HIGH", "DOZ1", "DOZ2", "DOZ3", "COL1", "COL2", "COL3"]
 
 ## The build's area in words.
@@ -32,108 +37,115 @@ const AREA_TEXT := {"columns": "the middle column", "dozens": "the middle dozen"
 
 ## Each step: which screen it happens on, what finishes it, the status line while it waits, where
 ## the pointer sits, and the guides' lines ({who, text, target, mood, other: the listener's mood}).
-##   want: talk | reel | bet_even | bet_box | spin | place_kit | spin_free | buy | leave | bet_area
-## Text and targets may use {stack} {per} {next} {left} {build} {box} {box_name} {area}.
+##   want: talk | demo | place_even | place_perm | bet_outside | spin | spin_free | buy | leave | bet_area
+##   board: a demo felt (Showcase.DEMO index) kept on the table for this step
 const STEPS := [
-	# --- Table 1, the Floor: the highlight reel, roulette from zero, then the game's twist -------------
-	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Uncle Wei", "text": "Welcome to the Gilded Ace! I'm Uncle Wei. Before the boring bits, watch what a good night looks like.", "target": "", "mood": "smile"}]},
-	{"screen": "table", "want": "reel", "point": "", "say": []},
+	# --- The demo: three big felts, one spin each ------------------------------------------------
+	{"screen": "table", "want": "talk", "point": "", "board": 0, "say": [
+		{"who": "Uncle Wei", "text": "Welcome to the Gilded Ace! I'm Uncle Wei. First, feel a big night.", "target": "", "mood": "smile"},
+		{"who": "Auntie Mei", "text": "I'm Auntie Mei. This table is covered in our chips. Watch them pay.", "target": "felt", "mood": "point"}]},
+	{"screen": "table", "want": "demo", "point": "spin", "board": 0, "status": "Press SPIN.", "say": [
+		{"who": "Auntie Mei", "text": "Chips on every red number. Press SPIN!", "target": "spin", "mood": "point"}]},
+	{"screen": "table", "want": "talk", "point": "", "board": 0, "say": [
+		{"who": "Auntie Mei", "text": "Red came up, so every red chip paid at once. That's a combo.", "target": "felt", "mood": "smile", "key": true}]},
+	{"screen": "table", "want": "demo", "point": "spin", "board": 1, "status": "Press SPIN.", "say": [
+		{"who": "Uncle Wei", "text": "My way: everything piled on one column. Spin it!", "target": "spin", "mood": "point"}]},
+	{"screen": "table", "want": "talk", "point": "", "board": 1, "say": [
+		{"who": "Uncle Wei", "text": "One column hit and the whole pile paid.", "target": "felt", "mood": "smile", "key": true}]},
+	{"screen": "table", "want": "demo", "point": "spin", "board": 2, "status": "Press SPIN.", "say": [
+		{"who": "Auntie Mei", "text": "Last one: a few numbers stacked very high. Spin!", "target": "spin", "mood": "point"}]},
+	{"screen": "table", "want": "talk", "point": "", "board": 2, "say": [
+		{"who": "Auntie Mei", "text": "One number, a huge score. Rare, but worth it.", "target": "felt", "mood": "surprised", "key": true},
+		{"who": "Uncle Wei", "text": "That's where a good run ends up. Now let's start yours.", "target": "", "mood": "wink"}]},
+	# --- Table 1: roulette in plain words, then your first chips and bets -------------------------
 	{"screen": "table", "want": "talk", "point": "wheel", "say": [
-		{"who": "Auntie Mei", "text": "And I'm Auntie Mei, his wife. Never played roulette? Easy. This is the wheel.", "target": "wheel", "mood": "smile"},
-		{"who": "Auntie Mei", "text": "It has 37 pockets: the numbers 1 to 36, each red or black, and one green 0.", "target": "wheel", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "We throw a ball. It lands in one pocket, and that's the winning number.", "target": "wheel", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "This table is the felt. It has the same numbers. You put chips where you think the ball will land.", "target": "felt", "mood": "point", "key": true}]},
+		{"who": "Auntie Mei", "text": "Roulette in a minute. The wheel has 37 pockets: 1 to 36 and a green 0.", "target": "wheel", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Each number is red or black. The ball lands in one pocket: that number wins.", "target": "wheel", "mood": "talk", "key": true},
+		{"who": "Auntie Mei", "text": "The felt has the same numbers. Put chips where you think it'll land.", "target": "felt", "mood": "point", "key": true}]},
 	{"screen": "table", "want": "talk", "point": "felt:RED", "say": [
-		{"who": "Uncle Wei", "text": "Bet on one number and it rarely wins, but it pays 35 times your chip.", "target": "felt:S17", "mood": "point", "key": true},
-		{"who": "Auntie Mei", "text": "The big boxes round the edge are outside bets. RED is half the numbers: it wins often, pays 1 for 1.", "target": "felt:RED", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Safer bets pay less, long shots pay more. That's all of roulette.", "target": "felt", "mood": "smile"}]},
-	{"screen": "table", "want": "talk", "point": "hud", "say": [
-		{"who": "Auntie Mei", "text": "Every win adds to your score, the Take. Up here: the Take this table wants from you.", "target": "hud", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "You get a few balls per table. Reach that Take before they run out and you move on.", "target": "balls", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "You get {stack} chips to bet with here. Lost bets are gone, and leftovers don't come with you.", "target": "stack", "mood": "no", "key": true},
-		{"who": "Uncle Wei", "text": "So spend them! I saved mine for the next table once. Never again.", "target": "stack", "mood": "surprised", "other": "wink"}]},
-	{"screen": "table", "want": "bet_even", "point": "felt:RED", "status": "Tap RED or BLACK to bet on it.", "say": [
-		{"who": "Auntie Mei", "text": "Start safe, on the outside. Tap RED, like me: half the numbers win for you.", "target": "felt:RED", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Or BLACK, like a sensible person. Pick a side!", "target": "felt:BLACK", "mood": "point", "other": "no"}]},
-	{"screen": "table", "want": "bet_box", "point": "felt:{box}", "status": "Now bet on a dozen or a column.", "say": [
-		{"who": "Auntie Mei", "text": "Another outside bet. A dozen is 12 numbers in a row: 1 to 12, 13 to 24 or 25 to 36.", "target": "felt:DOZ2", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "A column is one line of 12 across the felt. Dozens and columns pay 2 for 1.", "target": "felt:{box}", "mood": "point", "key": true},
-		{"who": "Wei & Mei", "text": "Covering lots of numbers is how you start. Put a chip on one!", "target": "felt:{box}", "mood": "wink"}]},
+		{"who": "Uncle Wei", "text": "The big boxes round the edge are outside bets. They win often, pay less.", "target": "felt:RED", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "One number is an inside bet. It rarely wins, but pays 35 to 1.", "target": "felt:S17", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Your score here is the Take. Hit this target before your balls run out.", "target": "hud", "mood": "talk", "key": true},
+		{"who": "Auntie Mei", "text": "You get {stack} chips to bet with each table. They don't carry over, so use them.", "target": "stack", "mood": "no", "key": true}]},
+	{"screen": "table", "want": "place_even", "point": "rack", "status": "Put Even Stevens on RED or BLACK.", "say": [
+		{"who": "Uncle Wei", "text": "These two are felt chips. They stay all run and pay for free.", "target": "rack", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "Even Stevens pays when its colour wins. Put it on RED or BLACK.", "target": "felt:RED", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "BLACK, obviously.", "target": "felt:BLACK", "mood": "wink", "other": "no"}]},
+	{"screen": "table", "want": "place_perm", "point": "felt:{colour}", "status": "Stack your Number Chip on {colour} too.", "say": [
+		{"who": "Auntie Mei", "text": "Now stack your Number Chip on {colour} too. That box pays twice.", "target": "felt:{colour}", "mood": "point", "key": true}]},
+	{"screen": "table", "want": "bet_outside", "point": "felt:{hedge}", "status": "Bet on {colour} and the lit column.", "say": [
+		{"who": "Uncle Wei", "text": "Now bet. Early on, outside bets keep you alive.", "target": "stack", "mood": "talk", "key": true},
+		{"who": "Auntie Mei", "text": "Bet on {colour}, and on {hedge_name}: it's full of the other colour.", "target": "felt:{hedge}", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Between them most numbers win. That's a hedge.", "target": "felt:{hedge}", "mood": "smile"}]},
 	{"screen": "table", "want": "spin", "point": "spin", "status": "Press SPIN.", "say": [
-		{"who": "Uncle Wei", "text": "Two bets down, lots of numbers covered. Press SPIN and watch the ball.", "target": "spin", "mood": "point"}]},
+		{"who": "Uncle Wei", "text": "Good spread. Press SPIN.", "target": "spin", "mood": "point"}]},
 	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Wei & Mei", "text": "Both bets won!", "target": "hud", "mood": "surprised"},
-		{"who": "Auntie Mei", "text": "The ball landed on your colour and in your dozen or column. Both wins went into your Take.", "target": "hud", "mood": "smile", "key": true},
-		{"who": "Uncle Wei", "text": "Your bets stay down for the next ball. {left} chips left to bet with.", "target": "stack", "mood": "talk"}]},
-	{"screen": "table", "want": "place_kit", "point": "rack", "status": "Put your Box Office on {box_name} (the lit box).", "say": [
-		{"who": "Uncle Wei", "text": "Now what real roulette doesn't have: felt chips. These two in your rack.", "target": "rack", "mood": "point", "key": true},
-		{"who": "Auntie Mei", "text": "A felt chip stays on the table all run and pays every time its spot wins, with no bet needed.", "target": "rack", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "Tap the Box Office, then tap {box_name}. It pays whenever that box wins.", "target": "felt:{box}", "mood": "point"},
-		{"who": "Uncle Wei", "text": "And put the Magnet on one of your numbers. It pulls near misses in.", "target": "rack", "mood": "wink"}]},
-	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "That chip pays all night for free. Building up felt chips is the whole game.", "target": "felt:{box}", "mood": "smile", "key": true},
-		{"who": "Uncle Wei", "text": "Now play the table out. Bet on {area} too, so your bets and your felt chip win together.", "target": "spin", "mood": "wink"}]},
+		{"who": "Auntie Mei", "text": "{colour} came up! Both felt chips paid, and your {colour} bet.", "target": "hud", "mood": "surprised", "key": true},
+		{"who": "Uncle Wei", "text": "Spread your bets and something nearly always pays. Play it out.", "target": "spin", "mood": "wink"}]},
 	{"screen": "table", "want": "spin_free", "point": "", "say": []},
-	# --- Cage 1: the shop and money ------------------------------------------------------------------
+	# --- Cage 1: the shop, one area at a time ------------------------------------------------------
 	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Table paid! This is the Cage, the shop. Your cash buys felt chips and things that last all run.", "target": "counter", "mood": "smile", "key": true},
-		{"who": "Uncle Wei", "text": "Cash you keep earns interest: +$1 for every $5 you hold when you clear a table, up to $5.", "target": "", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "My green PICK tags fit your {build}. The gold BEST tag is the one I'd buy.", "target": "counter", "mood": "point"}]},
-	{"screen": "shop", "want": "buy", "point": "counter", "status": "Drag an item into your RACK (or onto the felt) to buy it.", "say": [
-		{"who": "Uncle Wei", "text": "To buy, drag it into your RACK, or straight onto the felt. Tapping only shows what it does.", "target": "rack", "mood": "point", "key": true}]},
+		{"who": "Auntie Mei", "text": "Table paid! This is the Cage: the shop between tables.", "target": "counter", "mood": "smile", "key": true},
+		{"who": "Uncle Wei", "text": "This is your money. Whatever you don't spend, you keep.", "target": "cash", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "Every $5 you keep earns $1 after each table, up to $5. That's interest.", "target": "cash", "mood": "talk", "key": true},
+		{"who": "Uncle Wei", "text": "Each window is a different seller. Some want cash, some want chips.", "target": "vendor", "mood": "point"},
+		{"who": "Auntie Mei", "text": "The price is under each item.", "target": "price", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "Green PICK suits your colour. Gold BEST is the one I'd buy.", "target": "pick", "mood": "smile", "key": true},
+		{"who": "Uncle Wei", "text": "To buy, drag it into your rack. A tap just shows what it does.", "target": "rack", "mood": "point", "key": true}]},
+	{"screen": "shop", "want": "buy", "point": "pick", "status": "Drag an item into your RACK to buy it.", "say": []},
 	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Don't spend down to nothing: a cushion earns interest.", "target": "", "mood": "no"},
-		{"who": "Uncle Wei", "text": "Nothing good? Reroll for new stock. It costs a bit more each time.", "target": "counter", "mood": "wink"}]},
+		{"who": "Uncle Wei", "text": "Nothing you like? Reroll for new items. It costs more each time.", "target": "reroll", "mood": "wink"},
+		{"who": "Auntie Mei", "text": "Keep a little money back: it grows.", "target": "cash", "mood": "no"}]},
 	{"screen": "shop", "want": "leave", "point": "next", "status": "Press NEXT TABLE when you're ready.", "say": [
-		{"who": "Auntie Mei", "text": "Next table you get a fresh {next} chips to bet with. Off you go.", "target": "next", "mood": "smile"}]},
-	# --- Table 2, the High Roller: one area, so everything wins together ------------------------------------
+		{"who": "Auntie Mei", "text": "Ready? You get {next} fresh chips to bet with next table.", "target": "next", "mood": "smile"}]},
+	# --- Table 2: the first inside bets ------------------------------------------------------------
 	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Uncle Wei", "text": "The High Roller table wants a bigger Take. Bets scattered everywhere won't get you there.", "target": "hud", "mood": "talk"},
-		{"who": "Auntie Mei", "text": "The trick: pick one area and put everything there. Felt chips, bets, the lot.", "target": "felt:{box}", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Then one ball pays all of them at once, and chips that pay for each other start adding up.", "target": "felt:{box}", "mood": "smile", "key": true},
-		{"who": "Auntie Mei", "text": "Your {build} lives on {area}. I've lit it up. Bet there.", "target": "felt:{box}", "mood": "smile", "other": "no"}]},
-	{"screen": "table", "want": "bet_area", "point": "felt:{box}", "status": "Bet on your build's area (the lit spots).", "say": []},
+		{"who": "Uncle Wei", "text": "This table wants a bigger score. Spread-out bets won't get there.", "target": "hud", "mood": "talk"},
+		{"who": "Auntie Mei", "text": "You've got chips that stay now. Bet on a few {area} too.", "target": "felt", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Then one ball pays your box, your chips and your numbers together.", "target": "felt", "mood": "smile", "key": true}]},
+	{"screen": "table", "want": "bet_area", "point": "felt", "status": "Bet on a few {area} (the lit spots).", "say": []},
 	{"screen": "table", "want": "spin_free", "point": "", "say": [
-		{"who": "Uncle Wei", "text": "Good. Play it out. And if she's wrong about red, you heard it here.", "target": "spin", "mood": "wink", "other": "no"}]},
-	# --- Cage 2: levels and multipliers ---------------------------------------------------------------
+		{"who": "Uncle Wei", "text": "Good. Play it out.", "target": "spin", "mood": "wink", "other": "no"}]},
+	# --- Cage 2: making chips stronger --------------------------------------------------------------
 	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "How runs get huge, part one: buy a chip you already have and drop it on its twin. It levels up.", "target": "counter", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "A level 2 chip pays double, level 3 triple. Same spot, more money.", "target": "rack", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "No twin? A Chip Polish puts one level on any chip of yours.", "target": "counter", "mood": "wink"},
-		{"who": "Uncle Wei", "text": "Part two: multipliers. x2 doubles the whole spin's Take. Stack a few and it explodes.", "target": "counter", "mood": "smile", "key": true},
-		{"who": "Auntie Mei", "text": "Upgrades for the felt too: a Hot column pays 3 for 1 forever. Keep it all on your area.", "target": "counter", "mood": "wink"}]},
-	{"screen": "shop", "want": "buy", "point": "counter", "status": "Buy something for your build (a twin, an upgrade, a PICK).", "say": []},
+		{"who": "Auntie Mei", "text": "Buy a chip you already own and drop it on its twin. It levels up.", "target": "rack", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Level 2 pays double, level 3 triple. Same spot, more money.", "target": "rack", "mood": "talk", "key": true},
+		{"who": "Auntie Mei", "text": "A Chip Polish makes any chip one level stronger.", "target": "counter", "mood": "wink"},
+		{"who": "Uncle Wei", "text": "x2 chips double a whole spin. Collect a few and it explodes.", "target": "counter", "mood": "smile", "key": true},
+		{"who": "Auntie Mei", "text": "House Rules change the table in your favour, all run.", "target": "rules", "mood": "point"}]},
+	{"screen": "shop", "want": "buy", "point": "pick", "status": "Buy something for your build (a twin, a PICK).", "say": []},
 	{"screen": "shop", "want": "leave", "point": "next", "status": "Press NEXT TABLE when you're ready.", "say": [
 		{"who": "Uncle Wei", "text": "Next is the Enforcer's table. Don't look at me like that.", "target": "next", "mood": "surprised"}]},
-	# --- Table 3, the Enforcer: adapting -------------------------------------------------------------
+	# --- Table 3: the Enforcer ---------------------------------------------------------------------
 	{"screen": "table", "want": "talk", "point": "boss", "say": [
-		{"who": "Auntie Mei", "text": "Every third table belongs to an Enforcer. Each one changes a rule against you.", "target": "boss", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Read this panel, then play around it. Beat them and you raid their stash.", "target": "boss", "mood": "talk"}]},
+		{"who": "Auntie Mei", "text": "Every third table has an Enforcer. Each one bends a rule against you.", "target": "boss", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Read this, then play around it. Win, and you raid their stash.", "target": "boss", "mood": "talk"}]},
 	{"screen": "table", "want": "spin_free", "point": "", "say": []},
-	# --- Cage 3: graduation -------------------------------------------------------------------------
+	# --- Cage 3: graduation ------------------------------------------------------------------------
 	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Wei & Mei", "text": "Night one, done! Here's all of it in four rules.", "target": "", "mood": "surprised"},
-		{"who": "Auntie Mei", "text": "One: chips to bet with are for this table. Felt chips stay all run. Build the felt.", "target": "rack", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Two: one area. Put your chips and bets on your {build} so one ball pays them all.", "target": "", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "Three: level your chips up, then find multipliers. That's where the millions are.", "target": "counter", "mood": "smile", "key": true},
-		{"who": "Uncle Wei", "text": "Four: keep a cushion for interest, and buy what your build needs, not what's shiny.", "target": "", "mood": "wink", "key": true},
-		{"who": "Auntie Mei", "text": "Your BUILD checklist is in the run info (i). We'll keep tagging the best buys. Go win.", "target": "", "mood": "smile", "other": "wink"}]},
+		{"who": "Wei & Mei", "text": "Night one, done! Four rules to remember.", "target": "", "mood": "surprised"},
+		{"who": "Auntie Mei", "text": "One: chips that stay are what win. Buy them and put them down.", "target": "rack", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Two: keep them together, so one ball pays them all.", "target": "felt", "mood": "talk", "key": true},
+		{"who": "Auntie Mei", "text": "Three: make them stronger, then find x2 chips.", "target": "counter", "mood": "smile", "key": true},
+		{"who": "Uncle Wei", "text": "Four: keep a little money back. It grows.", "target": "cash", "mood": "wink", "key": true},
+		{"who": "Auntie Mei", "text": "We'll keep tagging the best buys. Go win.", "target": "", "mood": "smile", "other": "wink"}]},
 ]
 
-const REFUSE_INSIDE := "Not yet! Start on the outside bets: RED, BLACK, a dozen or a column. Numbers come later."
-const REFUSE_AREA := "Not there! Your {build} lives on {area}. Bet on the lit spots so it all wins together."
-const NUDGE_LOW := "Running low! When your betting chips are gone, only your felt chips can score."
+const REFUSE_INSIDE := "Outside bets first! Single numbers come once your felt is stronger."
+const REFUSE_EVEN := "Even Stevens goes on RED or BLACK."
+const REFUSE_PERM := "Stack the Number Chip on {colour}, with Even Stevens."
+const REFUSE_AREA := "Not there! Bet on {area}, the lit spots, so it all pays together."
+const NUDGE_LOW := "Running low! When your bets are gone, only your felt chips can score."
 const NUDGE_WHO := "Auntie Mei"
 
 var idx := 0
 var active := true
 var run_seed := -1       ## the run this tutorial guides (main.tutorial_on checks it still matches)
 var wheel_id := ""
-var aim := "columns"     ## the build picked in the reel (lines and the lit area follow it)
-var colour_key := ""     ## the colour box the player bet on (RED / BLACK)
-var box_key := ""        ## the dozen or column they bet on
-var col_key := ""        ## where the Box Office went
+var aim := "all_red"     ## follows the colour Even Stevens went on (lines and the lit area follow it)
+var colour_key := ""     ## RED / BLACK: where Even Stevens (and the Number Chip) went
+var box_key := ""        ## the column, dozen or other outside box bet on (the first spin lands in it)
+var bet_keys: Array = [] ## the outside boxes bet on at the bet_outside step
 var nudged := false      ## the low-stack nudge has been given (once per table)
 
 
@@ -150,6 +162,11 @@ func screen() -> String:
 	return step().get("screen", "table")
 
 
+## The demo felt this step keeps on the table (a Showcase.DEMO index), or -1.
+func demo_board() -> int:
+	return int(step().get("board", -1))
+
+
 func finish() -> void:
 	active = false
 
@@ -162,9 +179,32 @@ func back_to(w: String) -> void:
 			return
 
 
-## The build's column or dozen on this board (where the Box Office goes).
+## The colour the felt chips went on (RED until one is placed).
+func colour() -> String:
+	return colour_key if colour_key != "" else "RED"
+
+
+## The hedge: the column holding the most numbers of the other colour.
+func hedge(board) -> String:
+	if board == null:
+		return "COL2"
+	var want_red: bool = colour() == "BLACK"
+	var best := "COL2"
+	var most := -1
+	for c in range(3):
+		var n := 0
+		for x in range(1, board.numbers + 1):
+			if Board.grid_row(x) == c and board.is_red(x) == want_red:
+				n += 1
+		if n > most:
+			most = n
+			best = "COL%d" % (c + 1)
+	return best
+
+
+## Kept for the coach and older callers: the box the build leans on.
 func box(board) -> String:
-	return Coach.best_box(aim, board) if board != null else "COL2"
+	return hedge(board)
 
 
 static func box_name(key: String) -> String:
@@ -178,9 +218,10 @@ static func box_name(key: String) -> String:
 ## Fill a line's placeholders.
 func fill(text: String, board, stack: int = Content.START_STACK, left: int = Content.START_STACK) -> String:
 	var per: int = Content.STACK_PER_TABLE
-	var bx: String = box(board)
+	var hk: String = hedge(board)
 	return text.format({"stack": stack, "per": per, "next": mini(Content.MAX_STACK, stack + per), "left": left,
-		"build": Builds.name_of(aim), "box": bx, "box_name": box_name(bx), "area": AREA_TEXT.get(aim, "your numbers")})
+		"build": Builds.name_of(aim), "colour": colour(), "hedge": hk, "hedge_name": box_name(hk), "box": hk,
+		"box_name": box_name(hk), "area": AREA_TEXT.get(aim, "your numbers")})
 
 
 ## The guides' lines for this step, with the run's numbers and build filled in.
@@ -217,19 +258,18 @@ func allows(action: String, key: String = "", kind: String = "", board = null) -
 	match want():
 		"":
 			return true
-		"talk", "reel":
+		"talk":
 			return false
-		"bet_even":
-			return action == "bet" and key in ["RED", "BLACK"]
-		"bet_box":
-			return action == "take_back" or (action == "bet" and (key.begins_with("DOZ") or key.begins_with("COL") or key in ["RED", "BLACK"]))
-		"spin":
-			return action == "spin" or action == "take_back" or (action == "bet" and is_box(key))
-		"place_kit":
-			return (action == "place" and kind == "box_office" and key == box(board)) or (action == "place" and kind == "magnet" and Board.is_straight(key)) \
-				or (action == "bet" and is_box(key)) or action == "take_back"
+		"demo":
+			return action == "spin"
+		"place_even":
+			return action == "place" and kind == "even_stevens" and key in ["RED", "BLACK"]
+		"place_perm":
+			return action == "place" and kind == "perm" and key == colour()
+		"bet_outside", "spin":
+			return action == "take_back" or (action == "bet" and is_box(key)) or (action == "spin" and want() == "spin")
 		"bet_area":
-			return action == "take_back" or action == "place" or (action == "bet" and board != null and Coach.in_area(aim, board, key))
+			return action == "take_back" or action == "place" or (action == "bet" and board != null and (Coach.in_area(aim, board, key) or is_box(key)))
 		"spin_free", "buy", "leave":
 			return action in ["place", "bet", "spin", "take_back"]
 	return true
@@ -237,44 +277,60 @@ func allows(action: String, key: String = "", kind: String = "", board = null) -
 
 ## Why a move was refused (Auntie Mei says it).
 func refusal(action: String, key: String = "", board = null) -> String:
-	if action == "bet" and want() in ["bet_even", "bet_box", "spin", "place_kit"] and not is_box(key):
-		return REFUSE_INSIDE
-	if action == "bet" and want() == "bet_area":
-		return fill(REFUSE_AREA, board)
+	match want():
+		"place_even":
+			return REFUSE_EVEN
+		"place_perm":
+			return fill(REFUSE_PERM, board)
+		"bet_outside", "spin":
+			if action == "bet" and not is_box(key):
+				return REFUSE_INSIDE
+		"bet_area":
+			if action == "bet":
+				return fill(REFUSE_AREA, board)
 	return status(board)
 
 
 ## The player did something: move on if it was what this step wanted. Returns true on a new step.
-##   action: talk | reel | bet | spin | place | shop | buy | leave
+##   action: talk | demo | bet | spin | place | shop | buy | leave
 func did(action: String, key: String = "", board = null) -> bool:
 	var hit := false
 	match want():
 		"talk":
 			hit = action == "talk"
-		"reel":
-			hit = action == "reel"
-		"bet_even":
-			hit = action == "bet" and key in ["RED", "BLACK"]
+		"demo":
+			hit = action == "demo"
+		"place_even":
+			hit = action == "place" and key in ["RED", "BLACK"]
 			if hit:
 				colour_key = key
-		"bet_box":
-			hit = action == "bet" and (key.begins_with("DOZ") or key.begins_with("COL"))
-			if hit:
-				box_key = key
+				aim = "all_red" if key == "RED" else "all_black"
+		"place_perm":
+			hit = action == "place" and key == colour()
+		"bet_outside":
+			if action == "bet" and is_box(key):
+				if key not in bet_keys:
+					bet_keys.append(key)
+				if box_key == "" and key not in ["RED", "BLACK"]:
+					box_key = key
+			hit = bet_keys.size() >= 2 and box_key != ""
 		"spin":
 			hit = action == "spin"
-		"place_kit":
-			hit = action == "place" and (key.begins_with("COL") or key.begins_with("DOZ"))
-			if hit:
-				col_key = key
 		"bet_area":
-			hit = action == "bet" and board != null and Coach.in_area(aim, board, key)
+			hit = action == "bet" and board != null and Coach.in_area(aim, board, key) and not is_box(key)
 		"spin_free":
 			hit = action == "shop"   # reaching the Cage ends the table part
 		"buy":
 			hit = action == "buy"
 		"leave":
 			hit = action == "leave"
+	if not hit and action == "shop" and screen() == "table" and want() != "demo":
+		# The table paid off early (a big first spin): skip what's left of it, on to the Cage.
+		while idx < STEPS.size() and STEPS[idx].screen == "table":
+			idx += 1
+		if idx >= STEPS.size():
+			active = false
+		return true
 	if not hit:
 		return false
 	idx += 1
@@ -284,30 +340,47 @@ func did(action: String, key: String = "", board = null) -> bool:
 	return true
 
 
-## The rigged first spin: a number of the chosen colour inside the chosen dozen or column, so both
-## box bets pay. -99 if there's no such number (then the wheel spins fair).
+## The rigged first spin: a number of the felt chips' colour that also wins the outside box bet
+## on, so everything pays. -99 if there's no such number (then the wheel spins fair). On a demo
+## step: the demo felt's big pocket.
 func rigged_pocket(board) -> int:
-	var want_red: bool = colour_key != "BLACK"
+	var ps: Array = rigged_pockets(board)
+	return ps[0] if not ps.is_empty() else -99
+
+
+## Every pocket the rigged spin may use, best first: the colour and the box bet both win, then
+## the colour alone. (The table picks the first that doesn't pay the whole table off in one go.)
+func rigged_pockets(board) -> Array:
+	if want() == "demo" and demo_board() >= 0:
+		return [int(Showcase.reel(Showcase.DEMO[demo_board()]).pocket)]
+	var want_red: bool = colour() != "BLACK"
+	var both := []
+	var colour_only := []
 	for n in range(1, board.numbers + 1):
 		if board.is_red(n) != want_red:
 			continue
+		var in_box := true
 		if box_key.begins_with("DOZ") and int((n - 1) / 12) != int(box_key.substr(3)) - 1:
-			continue
+			in_box = false
 		if box_key.begins_with("COL") and Board.grid_row(n) != int(box_key.substr(3)) - 1:
-			continue
-		return n
-	return -99
+			in_box = false
+		if box_key in ["ODD", "EVEN"] and (n % 2 == 1) != (box_key == "ODD"):
+			in_box = false
+		if box_key in ["LOW", "HIGH"] and (n <= board.numbers / 2) != (box_key == "LOW"):
+			in_box = false
+		(both if in_box else colour_only).append(n)
+	return both + colour_only
 
 
 ## Felt spots to light for this step (the same lit/dim look as placing a chip).
 func lit_keys(board) -> Array:
 	match want():
-		"bet_even":
+		"place_even":
 			return ["RED", "BLACK"]
-		"bet_box":
-			return ["DOZ1", "DOZ2", "DOZ3", "COL1", "COL2", "COL3"]
-		"place_kit":
-			return [box(board)]
+		"place_perm":
+			return [colour()]
+		"bet_outside", "spin":
+			return [colour(), hedge(board)] if want() == "bet_outside" else []
 		"bet_area":
 			return Coach.area_keys(aim, board) if board != null else []
 	return []

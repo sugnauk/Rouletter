@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless balancing sim:  godot --headless --path . --script res://tools/sim.gd [-- runs=200 all act=2]
-##   all    -> also every Pawn Shop extra (call bets, the Fence, kits); chips, rules and balls are always in the pool
+##   all    -> also every Pawn Shop extra (the Fence, kits); chips, rules and balls are always in the pool
 ##   act=2  -> Act II runs (8 nights, ending at the Owner)
 ##   grade=N -> marker grade N (1-9, difficulty ladder)
 ##   bot=smart -> a bot that builds a team: levels chips it owns, prefers chips that play off

@@ -13,6 +13,7 @@ const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const WheelArt := preload("res://scenes/ui/wheel_art.gd")
+const UpgradeCloth := preload("res://scenes/ui/upgrade_cloth.gd")
 
 const GRID_W := 288.0
 const ROW_H := 22.0
@@ -139,7 +140,7 @@ func layout() -> void:
 		# built on its side, so its long axis is the box's height.
 		var box: Vector2 = Vector2(fit.y, fit.x) if vertical else fit
 		var bw: float = zero_w + grid_len + col_w
-		var bh: float = row_h * 3.0 + strip_h * (3.0 if run.has_feature("call_bets") else 2.0)
+		var bh: float = row_h * 3.0 + strip_h * 2.0
 		var sx: float = box.x / bw
 		var sy: float = minf(box.y / bh, sx * 1.4)   # squares can grow taller, but not into slivers
 		grid_len = floor(grid_len * sx)
@@ -167,12 +168,8 @@ func layout() -> void:
 	var ne: int = evens.size()
 	for i in range(ne):
 		rects[evens[i]] = Rect2(zero_w + i * grid_w / ne, y2 + strip_h, grid_w / ne, strip_h)
-	if run.has_feature("call_bets"):
-		var calls := ["VOI", "TIE", "ORP"]
-		for i in range(3):
-			rects[calls[i]] = Rect2(zero_w + i * grid_w / 3.0, y2 + strip_h * 2.0, grid_w / 3.0, strip_h)
 	_layout_lines(B, cell_w)
-	var h: float = y2 + strip_h * (3.0 if run.has_feature("call_bets") else 2.0)
+	var h: float = y2 + strip_h * 2.0
 	custom_minimum_size = Vector2(zero_w + grid_w + col_w, h).ceil()
 	if vertical:
 		_turn(h)
@@ -383,13 +380,16 @@ func _build_index() -> void:
 			_index[c.bet].append(c)
 
 
+var _has_upgrade_art := false   ## an upgrade's cloth is on show (it moves: keep redrawing)
+
+
 func _process(delta: float) -> void:
 	# Ambient shimmer (glowing legal spots, fresh chips, gold rings, legendary chips) only needs
 	# about 20 redraws a second; a busy felt is costly to draw every frame.
 	_ambient_t -= delta
 	if _ambient_t <= 0.0:
 		_ambient_t = 0.05
-		if (ghost != "" and hover_key != "") or not legal.is_empty() or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
+		if (ghost != "" and hover_key != "") or not legal.is_empty() or _has_upgrade_art or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
 			queue_redraw()
 		elif run != null and not ring_keys.is_empty():
 			# Only a slow shimmer: every other tick, so a crowded felt isn't redrawn 20 times a second.
@@ -485,6 +485,7 @@ func key_at(pos: Vector2) -> String:
 
 
 func _draw() -> void:
+	_has_upgrade_art = false
 	if run == null or rects.is_empty():
 		return
 	_build_index()
@@ -566,6 +567,17 @@ func _draw_felt() -> void:
 			var wr := inner.grow(-m)
 			if wr.size.x > 2 and wr.size.y > 2:
 				draw_texture_rect(_weave_tile(weave), wr, true, Color(bg.lightened(0.5), 0.22))
+		# A felt upgrade re-cloths its box: its own woven pattern, edge and a little life.
+		var up := ""
+		if Board.is_straight(k):
+			up = run.felt.square_upgrades.get(Board.straight_number(k), "")
+		else:
+			up = run.felt.bet_upgrades.get(k, "")
+		if up != "" and up != "polish":
+			var lk: String = ("s%d" % Board.straight_number(k)) if Board.is_straight(k) else "b" + k
+			var m2: float = 1.0 + (CORNER_R if round_corners.has(k) else 0.0)
+			UpgradeCloth.paint(self, inner.grow(-m2), up, bg, int(run.felt.upgrade_levels.get(lk, 1)), Time.get_ticks_msec() / 1000.0)
+			_has_upgrade_art = true
 		_cell(r, k, Color(0, 0, 0, 0), Color(trim_col, 0.78))
 		if win_glow.has(k):
 			var wa: float = clampf(win_glow[k] / 0.6, 0.0, 1.0)
@@ -576,15 +588,8 @@ func _draw_felt() -> void:
 			var m := (r.position + Vector2(3, r.size.y - 4)).floor()
 			draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.CREAM)
 			draw_rect(Rect2(m + Vector2(0, 1), Vector2(3, 1)), P.CREAM)
-		# Upgrade markers.
-		var up := ""
-		if Board.is_straight(k):
-			up = run.felt.square_upgrades.get(Board.straight_number(k), "")
-		else:
-			up = run.felt.bet_upgrades.get(k, "")
+		# The upgrade's badge: its own picture on a dark tile, in a corner clear of the label.
 		if up != "":
-			draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(r.size.x - 2, 2)), _upgrade_color(up))
-			# Its badge: the upgrade's own picture on a dark tile, in a corner clear of the label.
 			var bp: Vector2 = r.position + Vector2(1, 3) if Board.is_straight(k) else Vector2(r.end.x - 8, r.position.y + 3)
 			draw_rect(Rect2(bp.floor(), Vector2(7, 7)), Color(P.BLACK, 0.85))
 			draw_rect(Rect2(bp.floor(), Vector2(7, 7)), _upgrade_color(up), false, 1.0)
@@ -1138,12 +1143,6 @@ func _outside_name(k: String) -> String:
 			return "1-%d" % (B.numbers / 2)
 		"HIGH":
 			return "%d-%d" % [B.numbers / 2 + 1, B.numbers]
-		"VOI":
-			return "Voisins"
-		"TIE":
-			return "Tiers"
-		"ORP":
-			return "Orphelins"
 	if B.has_bet(k) and B.is_line_bet(k):
 		var names := []
 		for n in B.bet(k).numbers:
@@ -1193,14 +1192,6 @@ func describe(k: String) -> String:
 			(" (%d stacked)" % c.copies) if c.copies > 1 else ""]
 	if not Board.is_straight(k) and not B.is_line_bet(k) and not run.can_bet_on(k):
 		s += "  (closed)"
-	if CALL_BETS.has(k):
-		s += "  -  " + CALL_BETS[k] % b.numbers.size()
 	return s
 
 
-## Call bets cover slices of the wheel, not of the felt: what each one is, in plain words.
-const CALL_BETS := {
-	"VOI": "Voisins du Zero: the %d numbers around 0 on the wheel",
-	"TIE": "Tiers du Cylindre: the %d numbers opposite 0 on the wheel",
-	"ORP": "Orphelins: the %d numbers left over between those two",
-}

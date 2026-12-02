@@ -59,9 +59,21 @@ static func default_unlocks() -> Array:
 	var out := []
 	for table in [Wheels.WHEELS, Content.FEATURES, Content.VENDORS]:
 		for id in table:
-			if table[id].get("unlock", 0) == 0:
+			if table[id].get("unlock", 0) == 0 and table[id].get("unlock_runs", 0) == 0:
 				out.append(id)
 	return out + content_ids()
+
+
+## Wheels that unlock by playing (a number of finished games) rather than with Markers: the
+## European waits for a beginner's second game. Returns the ones newly unlocked.
+func unlock_by_runs() -> Array:
+	var got := []
+	for id in Wheels.WHEELS:
+		var need: int = Wheels.WHEELS[id].get("unlock_runs", 0)
+		if need > 0 and runs >= need and id not in unlocked:
+			unlocked.append(id)
+			got.append(id)
+	return got
 
 
 ## Every chip, felt upgrade, House Rule and ball.
@@ -259,7 +271,7 @@ func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1
 	if won:
 		wins += 1
 	best_night = maxi(best_night, nights_cleared)
-	return {"paid": paid, "markers": earned}
+	return {"paid": paid, "markers": earned, "wheels": unlock_by_runs()}
 
 
 const PROFILE_VERSION := 4   ## profile save format (see migrate())
@@ -370,6 +382,10 @@ func from_dict(d_in: Dictionary) -> void:
 	# Older profiles had a Fast spins toggle; it became the fastest speed.
 	if not saved.has("speed") and bool(saved.get("fast_spins", false)):
 		settings.speed = 2
+	unlock_by_runs()   # a profile with two games played owns the European wheel
+	if "call_bets" in unlocked:   # the call bets were removed (0.3.26): their 2 Markers come back
+		unlocked.erase("call_bets")
+		markers += 2
 
 
 func save(path: String = "") -> bool:

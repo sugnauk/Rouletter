@@ -14,6 +14,7 @@ const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const WheelView := preload("res://scenes/ui/wheel_view.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
+const Tutorial := preload("res://core/tutorial.gd")
 const TableCount := preload("res://scenes/screens/table_count.gd")
 const TableOverlays := preload("res://scenes/screens/table_overlays.gd")
 const Preview := preload("res://core/preview.gd")
@@ -482,13 +483,6 @@ func _on_clear() -> void:
 ##  - a square with your permanent chips: cyan on the pockets those chips pay on
 func _on_hover(k: String) -> void:
 	felt_view.preview = {}
-	# A call bet covers a slice of the wheel: light it there and on the felt.
-	var sector: bool = k != "" and main.run.felt.board.has_bet(k) and main.run.felt.board.bet(k).type == "sector"
-	wheel_view.highlight = main.run.felt.board.bet(k).numbers.duplicate() if sector else []
-	wheel_view.queue_redraw()
-	if sector:
-		for n in main.run.felt.board.bet(k).numbers:
-			felt_view.preview[Board.straight_key(n)] = P.CYAN
 	# Chips you own on this spot: show what they do.
 	var perms: Array = Placing.perms_on(main.run, k) if k != "" and main.run.felt.board.has_bet(k) else []
 	if perms.is_empty() or spinning or selected_item >= 0:
@@ -744,13 +738,13 @@ func refresh() -> void:
 	if run.phase != RunState.Phase.TABLE and not spinning:
 		return
 	felt_view.marks = main.profile.settings.cb_marks
-	var bid: String = run.wheel_id + str(run.has_feature("call_bets"))
+	var bid: String = run.wheel_id
 	if board_id != bid or felt_view.run != run:
 		felt_view.run = run
 		felt_view.layout()
 		wheel_view.board = run.felt.board
 		board_id = bid
-		relayout(portrait)   # the felt's size (wheel, call bets) moves what sits around it
+		relayout(portrait)   # the felt's size moves what sits around it
 	var tk := "%d-%s-%d-%d" % [run.run_seed, run.wheel_id, run.night, run.table_idx]
 	if tk != table_key:
 		table_key = tk
@@ -762,14 +756,20 @@ func refresh() -> void:
 		log_box.clear()
 		log_box.append_text("[color=#f2c14e]%s[/color]\n" % run.message)
 	felt_view.targets = []
-	# Guided run: if a box bet came off before the first spin, go back to the step that placed it.
+	# Guided run: if the bets came off before the first spin, go back to the step that placed them.
 	if main.tutorial_on() and main.tutorial.want() == "spin" and not spinning:
-		var has_col: bool = ["RED", "BLACK"].any(func(k): return run.felt.chips_on(k).any(func(c): return c.is_bet()))
-		var has_box: bool = ["DOZ1", "DOZ2", "DOZ3", "COL1", "COL2", "COL3"].any(func(k): return run.felt.chips_on(k).any(func(c): return c.is_bet()))
-		if not has_col:
-			main.tutorial.back_to("bet_even")
-		elif not has_box:
-			main.tutorial.back_to("bet_box")
+		var bets: Array = Tutorial.BOXES.filter(func(k): return run.felt.chips_on(k).any(func(c): return c.is_bet()))
+		if bets.size() < 2 or bets.all(func(k): return k in ["RED", "BLACK"]):
+			main.tutorial.bet_keys = bets
+			main.tutorial.box_key = ""
+			main.tutorial.back_to("bet_outside")
+	# Guided run: the chip this step wants placed is already in your hand.
+	if main.tutorial_on() and main.tutorial.want() in ["place_even", "place_perm"] and not spinning:
+		var want_kind: String = "even_stevens" if main.tutorial.want() == "place_even" else "perm"
+		for i in range(run.inventory.size()):
+			if run.inventory[i].kind == want_kind:
+				selected_item = i
+				break
 	if main.tutorial_on() and not spinning and not run.table.is_empty():   # the stack nearly spent: a word from Mei
 		main.tutorial_says(main.tutorial.nudge(int(run.table.get("stack", 99))))
 	_sync_wheel(run)
@@ -862,6 +862,7 @@ func _refresh_tokens() -> void:
 		tok.selected = i == selected_item
 		tok.hover_text = "%s: %s" % [Content.CHIPS[item.kind].name, Content.CHIPS[item.kind].desc]
 		tok.drag_data = {"rack": i}
+		tok.drag_morph = {"chip": item.kind}
 		tok.drag_started = func():
 			selected_item = i
 			Placing.mark(felt_view, run, i)
@@ -1476,7 +1477,17 @@ func _on_spin() -> void:
 		_status(main.tutorial.status(run.felt.board))
 		Sfx.play("click")
 		return
-	var rigged: int = main.tutorial.rigged_pocket(run.felt.board) if main.tutorial_on() and main.tutorial.want() == "spin" else -99
+	var rigged := -99
+	if main.tutorial_on() and main.tutorial.want() in ["spin", "demo"]:
+		# The guided spin pays, but (outside the demo) not the whole table at once: there's a
+		# table to play out yet.
+		var ps: Array = main.tutorial.rigged_pockets(run.felt.board)
+		for q in ps:
+			if main.tutorial.want() == "demo" or not run.would_clear(q):
+				rigged = q
+				break
+		if rigged == -99 and not ps.is_empty():
+			rigged = ps[0]
 	main.tutorial_did("spin")
 	spinning = true
 	main.hide_card(true)
@@ -1581,6 +1592,10 @@ func _on_spin() -> void:
 		main.route()
 	else:
 		spinning = false
+		if main.in_demo():   # a demo felt: one spin each, then the guides move on
+			refresh()
+			main.tutorial_did("demo")
+			return
 		if run.rebet() > 0:
 			Sfx.play("chip_place")
 		main.save_run()
