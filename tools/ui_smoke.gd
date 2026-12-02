@@ -5,6 +5,7 @@ const P := preload("res://scenes/ui/palette.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
+const DragGhostRef := preload("res://scenes/ui/drag_ghost.gd")
 ## Scripted UI smoke test with screenshots. Runs inside the real game (autoloads included):
 ##   godot --path . -- smoke=<out_dir> profile=user://smoke_profile.json
 ## Walks title -> intro dialogue -> wheel select -> table -> spin -> shop -> upgrade ->
@@ -24,6 +25,7 @@ var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
 var coach := false      ## `-- coach`: the guides' coach and the call-bet lesson
+var dragfx := false     ## `-- dragfx`: a real drag out of the free-pick box and out of a Cage window, mid-drag shots
 var menus := false      ## `-- menus`: the Casebook tabs, a How to Play page, Options and Credits
 var items := false      ## `-- items`: Mythic chips, upgrade swaps and levels, the rule swap, every icon
 var turn := false       ## `-- turn`: the orientation lock turning the game in a window held the other way
@@ -66,6 +68,9 @@ func _process(delta: float) -> void:
 		return
 	if phoneux:
 		_run_plan(_phoneux_plan())
+		return
+	if dragfx:
+		_run_plan(_dragfx_plan())
 		return
 	if features:
 		_run_plan(_features_plan())
@@ -2026,3 +2031,142 @@ func shot(n: String) -> void:
 	img.save_png(path)
 	print("saved ", path)
 
+
+
+# --- Drag feel: real pointer events, so the drag goes through TokenButton._get_drag_data ---------
+
+var _drag_tok = null
+var _drag_from := Vector2.ZERO
+
+
+## Send a pointer event at a point given in `tok`'s own space (pressed: null for a move).
+func _pointer_at(tok, local: Vector2, pressed = null) -> void:
+	var sp: Vector2 = get_viewport().get_final_transform() * (tok.get_screen_transform() * local)   # into window pixels
+	Input.warp_mouse(sp)   # (Godot picks the drop target from where the cursor really is)
+	if pressed == null:
+		var mm := InputEventMouseMotion.new()
+		mm.position = sp
+		mm.global_position = sp
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		mm.relative = Vector2(6, 0)
+		Input.parse_input_event(mm)
+	else:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = pressed
+		mb.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		mb.position = sp
+		mb.global_position = sp
+		Input.parse_input_event(mb)
+
+
+## Move the held pointer to a fraction `f` of the way from the token to `to_global` (canvas).
+func _drag_toward(to_global: Vector2, f: float) -> void:
+	if _drag_tok == null or not is_instance_valid(_drag_tok):
+		return
+	var inv: Transform2D = _drag_tok.get_global_transform().affine_inverse()
+	var g: Vector2 = _drag_from.lerp(to_global, f)
+	_pointer_at(_drag_tok, inv * g)
+
+
+func _start_drag(tok) -> void:
+	_drag_tok = tok
+	_drag_from = tok.get_global_transform() * (tok.size / 2.0)
+	_pointer_at(tok, tok.size / 2.0, true)
+	await get_tree().process_frame
+	_pointer_at(tok, tok.size / 2.0 + Vector2(6, 0))
+	await get_tree().process_frame
+	_pointer_at(tok, tok.size / 2.0 + Vector2(14, 2))
+	await get_tree().process_frame
+	_pointer_at(tok, tok.size / 2.0 + Vector2(22, 4))
+
+
+func _dragfx_plan() -> Array:
+	var shop = func(): return main.screens.shop
+	var fp_tok = func():
+		var fp = shop.call().get("free_box")
+		if fp == null:
+			return null
+		for n in fp.find_children("*", "Button", true, false):
+			if n.get("drag_data") != null:
+				return n
+		return null
+	var below = func(tok, k: float) -> Vector2:   # a point straight down from the token, k of the way out of its box
+		var r: Rect2 = tok.drag_home.call()
+		var c: Vector2 = tok.get_global_transform() * (tok.size / 2.0)
+		return Vector2(c.x, r.end.y + 30.0)
+	return [
+		[0.5, func():
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			_lessons_seen()
+			main.start_run("european")],
+		[2.0, func():
+			_close_dialogue()
+			_finish_table()],
+		[4.0, func():
+			_close_dialogue()
+			var tok = fp_tok.call()
+			print("SMOKE CHECK free pick open: ", "PASS" if tok != null else "FAIL")
+			if tok != null:
+				_start_drag(tok)],
+		[4.3, func():
+			if _drag_tok != null:
+				_drag_toward(below.call(_drag_tok, 1.0), 0.15)],
+		[4.5, func():
+			shot("d1_free_lifted")
+			print("SMOKE CHECK token lifted: ", "PASS" if _drag_tok != null and _drag_tok.lifted and get_viewport().gui_is_dragging() else "FAIL")],
+		[4.6, func(): _drag_toward(below.call(_drag_tok, 1.0), 0.55)],
+		[4.8, func():
+			shot("d2_free_building")
+			print("SMOKE CHECK builds towards the edge: lift=%.2f " % DragGhostRef.lift, "PASS" if DragGhostRef.lift > 0.3 and not DragGhostRef.outside else "FAIL")],
+		[4.9, func(): _drag_toward(below.call(_drag_tok, 1.0), 0.85)],
+		[5.0, func(): _drag_toward(below.call(_drag_tok, 1.0), 1.0)],
+		[5.1, func():
+			shot("d3_free_out")
+			print("SMOKE CHECK out of the box: ", "PASS" if DragGhostRef.outside else "FAIL lift=%.2f" % DragGhostRef.lift)],
+		[5.25, func(): shot("d3b_free_out_glow")],
+		[5.4, func():
+			var g: Vector2 = below.call(_drag_tok, 1.0)
+			_pointer_at(_drag_tok, _drag_tok.get_global_transform().affine_inverse() * g + Vector2(1, 0))
+			await get_tree().process_frame
+			_pointer_at(_drag_tok, _drag_tok.get_global_transform().affine_inverse() * g)
+			await get_tree().process_frame
+			_pointer_at(_drag_tok, _drag_tok.get_global_transform().affine_inverse() * g, false)],
+		[5.9, func():
+			shot("d4_free_taken")
+			var fb = shop.call().get("free_box")
+			print("SMOKE CHECK free pick taken: ", "PASS" if fb == null or not is_instance_valid(fb) else "FAIL")],
+		[6.2, func():
+			_close_dialogue()
+			var s = shop.call()
+			main.run.cash = 99
+			s.refresh()],
+		[6.6, func():
+			var s = shop.call()
+			var tok = null
+			for e in s.stock_toks:
+				if is_instance_valid(e[1]) and e[1].drag_home.is_valid() and not e[1].disabled:
+					tok = e[1]
+					break
+			print("SMOKE CHECK a stock item to drag: ", "PASS" if tok != null else "FAIL")
+			if tok != null:
+				_start_drag(tok)],
+		[6.8, func(): _drag_toward(below.call(_drag_tok, 1.0), 0.2)],
+		[7.0, func(): shot("d5_stock_lifted")],
+		[7.1, func(): _drag_toward(below.call(_drag_tok, 1.0), 0.6)],
+		[7.3, func(): shot("d6_stock_building")],
+		[7.4, func(): _drag_toward(below.call(_drag_tok, 1.0), 1.0)],
+		[7.55, func():
+			shot("d7_stock_out")
+			var gh = DragGhostRef.current
+			var want: Vector2 = below.call(_drag_tok, 1.0)
+			print("SMOKE CHECK the token follows the pointer: ", "PASS" if gh != null and gh.global_position.distance_to(want) < 3.0 else "FAIL %s vs %s" % [gh.global_position if gh != null else null, want])],
+		[7.62, func(): _drag_toward(_drag_from + Vector2(0, -400), 1.0)],   # off the top: nowhere to drop
+		[7.7, func(): _pointer_at(_drag_tok, _drag_tok.get_global_transform().affine_inverse() * (_drag_from + Vector2(0, -400)), false)],
+		[7.78, func(): shot("d8_flying_home")],
+		[8.4, func():
+			shot("d9_home")
+			print("SMOKE CHECK not bought, back in its slot: ", "PASS" if is_instance_valid(_drag_tok) and not _drag_tok.lifted and main.run.cash == 99 else "FAIL")],
+		[8.8, func(): get_tree().quit()],
+	]

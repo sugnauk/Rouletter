@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.24
+- **Dragging feels physical.**
+  - You now drag the whole item, frame, price and all. It lifts off its slot with a pop and a shadow, and tips as you swing it.
+  - An empty outline marks the spot it came from.
+  - Let go somewhere it can't go and it flies back to its slot and settles with a bounce. Nothing is bought.
+- **Pulling an item out builds up.** Drag something out of a Cage window, or out of the free-pick box:
+  - The border brightens and thickens, its pulse quickens, and sparks race round it faster the closer you get to the edge.
+  - The item itself grows and glows, and ticks climb in pitch.
+  - The moment it's out there's a burst, a whoosh and a buzz, the border flashes, and the free-pick box says **LET GO TO TAKE IT!**
+
 ## 0.3.23
 - **The guided first night is rebuilt around doing, not watching.**
   - **You spin three late-game felts yourself first.** A felt covered in red chips, a column tower and a stack of a few numbers, each counted exactly like a real spin, with the callouts and the climbing score. One spin each, then your own run starts. (These demo spins are never saved and set no records, titles or Feats.)

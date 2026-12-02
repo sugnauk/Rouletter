@@ -19,6 +19,7 @@ const Portraits := preload("res://scenes/ui/portraits.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Placing := preload("res://scenes/ui/placing.gd")
 const Balls := preload("res://core/balls.gd")
+const DragGhost := preload("res://scenes/ui/drag_ghost.gd")
 
 var CAGE := Rect2(8, 28, 470, 100)   ## the vendor windows: a counter across the top
 var CHOICE := Rect2(8, 28, 470, 150)  ## the pick-one panel (bonus, refine, events) over the counter
@@ -561,6 +562,47 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	var counter_r := Rect2(w.position.x + 5, w.position.y + 31, w.size.x - 10, w.size.y - 36)
 	Art.rbox(c, counter_r, Color("#33191a"), Color(accent, 0.3), 4)
 	c.draw_rect(Rect2(counter_r.position.x + 4, counter_r.position.y + 1, counter_r.size.x - 8, 1), Color(1, 1, 1, 0.06))
+	if drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and main.run.shop.stock[drag_stock].vendor == vendor:
+		_draw_pull(c, w, accent)
+
+
+## The window an item is being dragged out of builds with it: the border brightens and thickens,
+## its pulse quickens and sparks race round it faster the nearer the item gets to the edge; the
+## moment it's out the border flashes and a ring breaks outwards.
+func _draw_pull(c: Control, w: Rect2, accent: Color) -> void:
+	var L: float = DragGhost.lift
+	var out: bool = DragGhost.outside
+	var pulse: float = 0.5 + 0.5 * sin(t * (4.0 + 16.0 * L))
+	var col: Color = accent.lerp(Color.WHITE, 0.15 + 0.45 * L)
+	if out:
+		col = P.GOOD.lerp(P.GOLD, 0.35)
+	var a: float = 1.0 if out else 0.25 + 0.75 * L * (0.6 + 0.4 * pulse)
+	Art.rbox(c, w.grow(1.0 + 2.0 * L), Color(0, 0, 0, 0), Color(col, a), 6, 1 + int(round(2.0 * L)))
+	# Sparks chasing round the border: more of them, and faster, as it nears the edge.
+	var per: float = 2.0 * (w.size.x + w.size.y)
+	var n: int = 3 + int(13.0 * L)
+	for k in range(n):
+		var d: float = fmod(k * per / n + t * (30.0 + 220.0 * L), per)
+		var p: Vector2 = _perimeter(w.grow(1.0 + 2.0 * L), d)
+		var ss: float = 1.0 + 2.0 * L
+		c.draw_rect(Rect2(p - Vector2(ss, ss) / 2.0, Vector2(ss, ss)), Color(P.CREAM, 0.5 + 0.5 * L))
+	if out and DragGhost.out_t < 0.5:   # the break-out flash: a ring that grows and fades
+		var f: float = DragGhost.out_t / 0.5
+		Art.rbox(c, w.grow(3.0 + 14.0 * f), Color(0, 0, 0, 0), Color(col, 1.0 - f), 8, 2)
+		c.draw_rect(w, Color(1, 1, 1, 0.18 * (1.0 - f)))
+
+
+## A point `d` pixels round the border of `r`, clockwise from the top left.
+static func _perimeter(r: Rect2, d: float) -> Vector2:
+	if d < r.size.x:
+		return r.position + Vector2(d, 0)
+	d -= r.size.x
+	if d < r.size.y:
+		return r.position + Vector2(r.size.x, d)
+	d -= r.size.y
+	if d < r.size.x:
+		return r.end - Vector2(d, 0)
+	return r.position + Vector2(0, r.size.y - (d - r.size.x))
 
 
 ## The bag in a line: "Gold Ball, Ivory x5".
@@ -1300,6 +1342,8 @@ func _build_windows(run) -> void:
 			if run.buy_block(i) == "":
 				tok.drag_data = {"stock": i}
 				tok.drag_started = _start_stock_drag.bind(i)
+				var wr: Rect2 = r
+				tok.drag_home = func(): return cage_view.get_global_transform() * wr   # drag it out of its window
 			if i == run.shop.get("reserved", -1) and not item.sold:
 				tok.badge = "HOLD"
 			tok.selected = i == picked or (i == run.shop.get("reserved", -1) and not item.sold)

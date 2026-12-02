@@ -8,6 +8,7 @@ extends Control
 const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
+const DragGhost := preload("res://scenes/ui/drag_ghost.gd")
 
 var main
 var key := ""                 ## what this box offers (the screen reopens it only when this changes)
@@ -67,6 +68,7 @@ func _build(title: String, options: Array) -> void:
 		tok.rarity = str(o.get("rarity", "common"))
 		tok.drag_data = {"free": i}
 		tok.drag_started = func(): held = true
+		tok.drag_home = func(): return box.get_global_transform() * Rect2(Vector2.ZERO, box.size)   # drag it out of the box
 		var card: Dictionary = o.get("card", {})
 		tok.hover_target = func(_s):
 			if not card.is_empty():
@@ -130,8 +132,35 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2(-400, -400), Vector2(P.W + 800, P.H + 800)), Color(0.02, 0.01, 0.03, 0.62))
-	if held:   # holding one: the box's edge glows, and the room says where to let go
-		var glow: float = 0.55 + 0.45 * sin(t * 7.0)
-		var r := box_rect().grow(3.0)
-		Art.rbox(self, r, Color(0, 0, 0, 0), Color(P.GOOD, glow), 6, 2)
-		Art.text(self, P.font(), Vector2(P.W / 2.0, r.end.y + 16), "LET GO OUTSIDE THE BOX TO TAKE IT", 8, Color(P.GOOD, 0.6 + 0.4 * glow), true)
+	if held:   # holding one: the box's edge builds as it nears the edge, and flashes once it's out
+		var L: float = DragGhost.lift
+		var out: bool = DragGhost.outside
+		var glow: float = 1.0 if out else 0.35 + 0.65 * L * (0.6 + 0.4 * sin(t * (5.0 + 16.0 * L)))
+		var r := box_rect().grow(3.0 + 3.0 * L)
+		var col: Color = P.GOOD.lerp(P.GOLD, 0.35) if out else P.GOOD.lerp(Color.WHITE, 0.4 * L)
+		Art.rbox(self, r, Color(0, 0, 0, 0), Color(col, glow), 6, 2 + int(round(2.0 * L)))
+		var per: float = 2.0 * (r.size.x + r.size.y)
+		var n: int = 4 + int(16.0 * L)
+		for k in range(n):   # sparks racing round the border, faster towards the edge
+			var d: float = fmod(k * per / n + t * (40.0 + 260.0 * L), per)
+			var p: Vector2 = _perimeter(r, d)
+			var ss: float = 1.5 + 2.0 * L
+			draw_rect(Rect2(p - Vector2(ss, ss) / 2.0, Vector2(ss, ss)), Color(P.CREAM, 0.5 + 0.5 * L))
+		if out and DragGhost.out_t < 0.5:
+			var f: float = DragGhost.out_t / 0.5
+			Art.rbox(self, r.grow(4.0 + 18.0 * f), Color(0, 0, 0, 0), Color(col, 1.0 - f), 8, 2)
+		var msg: String = "LET GO TO TAKE IT!" if out else "DRAG IT OUT OF THE BOX TO TAKE IT"
+		Art.text(self, P.font(), Vector2(P.W / 2.0, r.end.y + 16), msg, 8 if not out else 10, Color(col if out else P.GOOD, 0.6 + 0.4 * glow), true)
+
+
+## A point `d` pixels round the border of `r`, clockwise from the top left.
+static func _perimeter(r: Rect2, d: float) -> Vector2:
+	if d < r.size.x:
+		return r.position + Vector2(d, 0)
+	d -= r.size.x
+	if d < r.size.y:
+		return r.position + Vector2(r.size.x, d)
+	d -= r.size.y
+	if d < r.size.x:
+		return r.end - Vector2(d, 0)
+	return r.position + Vector2(0, r.size.y - (d - r.size.x))
