@@ -393,17 +393,24 @@ func _paint_rotor(ci: CanvasItem, c: Vector2, r: float, rot: float) -> void:
 		ci.draw_line(c + d * r * 0.58, c + d * r * 0.72, Color(metal_l, 0.8), maxf(0.6, r * 0.005), true)
 	ci.draw_arc(c, r * 0.72, 0.0, TAU, 64, Color(metal, 0.55), maxf(0.6, r * 0.006), true)   # the line between plates and pockets
 	# The numbers, round the plates, reading outwards.
-	if r >= 36.0:
-		var font := P.font()
-		var fs := P.FONT_SMALL
+	# The numbers: drawn at full resolution (not the 8px pixel font scaled up) in a smooth bold
+	# face, sized to fit their plates and squeezed a touch, reading round the wheel.
+	if r >= 30.0:
+		var k: float = _paint_xf.get_scale().x
+		var fs_l: float = minf(r * 0.105, r * 0.78 * TAU / maxf(1.0, float(n)) * 0.62)
+		var fs: int = maxi(6, int(round(fs_l * k)))
+		var font: Font = _num_font()
 		for i in range(n):
 			var a: float = pocket_angle(i) - wheel_rot + rot
 			var txt: String = board.label(board.order[i])
-			var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			var mid: Vector2 = c + Vector2(cos(a), sin(a)) * r * 0.78
-			ci.draw_set_transform_matrix(_paint_xf * Transform2D(a + PI / 2.0, mid))
-			ci.draw_string(font, Vector2(-w / 2.0, 3.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.CREAM)
-			ci.draw_set_transform_matrix(_paint_xf)
+			var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var mid: Vector2 = c + Vector2(cos(a), sin(a)) * r * 0.785
+			var origin: Vector2 = _paint_xf * mid
+			ci.draw_set_transform_matrix(Transform2D(_paint_xf.get_rotation() + a + PI / 2.0, Vector2(0.86, 1.0), 0.0, origin))
+			var at := Vector2(-w / 2.0, fs * 0.36)
+			ci.draw_string(font, at + Vector2(0, maxf(1.0, fs * 0.06)), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.55))
+			ci.draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#fbf3e2"))
+		ci.draw_set_transform_matrix(_paint_xf)
 	# The rotor's inner metal ring, then the cone.
 	_ring(ci, c, r * 0.54, r * 0.57, metal.darkened(0.15))
 	ci.draw_arc(c, r * 0.565, PI * 1.0, PI * 1.6, 16, Color(metal_l, 0.6), 1.0, true)
@@ -504,7 +511,18 @@ func _laurel(ci: CanvasItem, c: Vector2, rr: float, count: int, leaf: Color, lit
 		ci.draw_line(p, p + t, lit, maxf(0.4, rr * 0.012), true)
 
 
-var _paint_xf := Transform2D.IDENTITY   ## the transform the wheel is being painted under (numbers turn inside it)
+var _paint_xf := Transform2D.IDENTITY
+static var _numfont: Font = null
+
+
+## A smooth bold face for the wheel's numbers (the engine's own font, emboldened).
+static func _num_font() -> Font:
+	if _numfont == null:
+		var fv := FontVariation.new()
+		fv.base_font = ThemeDB.fallback_font
+		fv.variation_embolden = 0.9
+		_numfont = fv
+	return _numfont   ## the transform the wheel is being painted under (numbers turn inside it)
 
 
 func _wedge_on(ci: CanvasItem, c: Vector2, r0: float, r1: float, a0: float, a1: float, col: Color) -> void:
