@@ -21,16 +21,15 @@ const EYE_W := Color("#f4f1ec")
 
 ## Each guide's palette.
 const LOOKS := {
-	"Uncle Wei": {"skin": "#e6b98e", "skin_l": "#f6d4ae", "skin_d": "#c08c5e", "skin_dd": "#8f6040",
-		"hair": "#1e1a1e", "hair_l": "#4a4450", "hair_d": "#0c0a0c", "brow": "#181214", "iris": "#2a1c16",
-		"coat": "#1f2a48", "coat_l": "#36477a", "coat_d": "#10172a", "shirt": "#f1efe9", "shirt_l": "#ffffff",
-		"vest": "#7a1e2c", "vest_l": "#a8323e", "vest_d": "#4e1019", "tie": "#22305a", "pipe": "#c0303e",
-		"trim": "#f2c14e", "chip": "#202026", "chip_edge": "#f4ead5", "lip": "#a8665a", "tag": "#f2c14e"},
-	"Auntie Mei": {"skin": "#efc6a2", "skin_l": "#fbdfc4", "skin_d": "#c99670", "skin_dd": "#9c6a48",
-		"hair": "#1e1416", "hair_l": "#4e3a3e", "hair_d": "#0c0608", "brow": "#20161a", "iris": "#2a1a14",
-		"coat": "#1a181e", "coat_l": "#34303a", "coat_d": "#0c0b0f", "shirt": "#1a181e", "shirt_l": "#34303a",
-		"vest": "#e9e2d4", "vest_l": "#fbf8f0", "vest_d": "#b8ae9c",
-		"trim": "#f2c14e", "chip": "#c0392b", "chip_edge": "#f4ead5", "lip": "#c8283a", "tag": "#4fbf8f"},
+	"Uncle Wei": {"skin": "#e4b68c", "skin_l": "#f5d3ad", "skin_d": "#c18d60", "skin_dd": "#8f6042",
+		"hair": "#18151a", "hair_l": "#4a4452", "hair_d": "#09080a", "brow": "#141014", "iris": "#2c1d16",
+		"coat": "#141418", "coat_l": "#2e2e38", "coat_d": "#070709", "shirt": "#f2f0ea", "shirt_l": "#ffffff",
+		"knit": "#8a8a92", "knit_l": "#aaaab2", "knit_d": "#5c5c64",
+		"trim": "#d8dde4", "chip": "#202026", "chip_edge": "#f4ead5", "lip": "#a46658", "tag": "#f2c14e"},
+	"Auntie Mei": {"skin": "#f0c9a6", "skin_l": "#fde3c9", "skin_d": "#cc9a74", "skin_dd": "#9e6c4a",
+		"hair": "#1c1214", "hair_l": "#56404a", "hair_d": "#0a0507", "brow": "#2a1c1e", "iris": "#2e1c14",
+		"coat": "#b8202e", "coat_l": "#e2485a", "coat_d": "#6e0e18", "scarf": "#f6f3ee", "scarf_d": "#cfc8c0", "scarf_l": "#ffffff",
+		"trim": "#f2c14e", "chip": "#c0392b", "chip_edge": "#f4ead5", "lip": "#c4202f", "tag": "#4fbf8f"},
 }
 
 static var _cache := {}
@@ -141,114 +140,184 @@ static func _outline() -> void:
 
 # --- The shared figure ---------------------------------------------------------------------------
 
-## Shoulders and torso in a jacket: rounded shoulders, lit from the top left, a fold or two.
-static func _torso() -> void:
+## Shoulders and torso: rounded shoulders, lit from the top left, a fold or two.
+static func _torso(top: int = 43) -> void:
 	var tones := [col("coat_d"), col("coat"), col("coat").darkened(0.18), col("coat_l")]
-	_blob(28, 74, 27, 30, tones, 0.3, 43, 72)
+	_blob(28, 74 - (43 - top), 27, 30 + (43 - top), tones, 0.3, top, 72)
 	for y in range(52, 72):   # folds
 		if y % 7 < 4:
 			_put(13 + (y - 52) / 6, y, col("coat_d"))
 			_put(42 - (y - 52) / 6, y, col("coat_d"))
 
 
+## A neck that meets the collar: a little taper, the shadow the jaw casts, the neck muscles.
 static func _neck() -> void:
-	_rect(23, 35, 10, 10, col("skin_d"))
-	_rect(24, 35, 7, 9, col("skin"))
-	_rect(23, 35, 10, 2, col("skin_dd"))   # the shadow under the jaw
+	for y in range(33, 46):
+		var hw: float = 4.6 + (y - 33) * 0.08
+		for x in range(int(28 - hw), int(28 + hw) + 1):
+			var nx: float = (x + 0.5 - 28.0) / hw
+			_put(x, y, col("skin_d") if nx > 0.45 else col("skin"))
+	for x in range(23, 34):   # the jaw's shadow
+		_put(x, 36, col("skin_dd"))
+		_put(x, 37, col("skin_d"))
+	for y in range(39, 45):
+		_put(25, y, col("skin_d"))
+		_put(31, y, col("skin_d"))
 
 
-static func _head() -> void:
+## The face's half-width at each row, from the crown to the chin: a real head (temples,
+## cheekbones, a jaw angle, a rounded chin), squarer for him, a softer V for her.
+const HEAD_WEI := [[7, 0.0], [8, 5.0], [9, 7.5], [11, 9.2], [14, 10.0], [24, 10.6], [29, 10.0], [32, 8.8], [34, 7.0], [35.6, 4.8], [36.6, 2.6], [37.2, 0.0]]
+const HEAD_MEI := [[7, 0.0], [8, 5.0], [9, 7.5], [11, 9.0], [14, 9.8], [23, 10.1], [27, 9.4], [30, 7.8], [32.5, 5.6], [34.6, 3.4], [35.8, 1.6], [36.3, 0.0]]
+
+
+static func _hw(shape: Array, y: float) -> float:
+	for i in range(1, shape.size()):
+		if y <= shape[i][0]:
+			var a: Array = shape[i - 1]
+			var b: Array = shape[i]
+			var k: float = (y - a[0]) / maxf(0.001, b[0] - a[0])
+			return lerpf(a[1], b[1], clampf(k, 0.0, 1.0))
+	return 0.0
+
+
+static func _head(shape: Array) -> void:
 	var tones := [col("skin_dd"), col("skin"), col("skin_d"), col("skin_l")]
-	# A face: an oval that narrows to the chin.
-	for y in range(9, 40):
-		var ny: float = (y + 0.5 - 24.0) / 14.5
-		if absf(ny) > 1.0:
-			continue
-		var rx: float = 10.5 * sqrt(1.0 - ny * ny) * (1.0 - (0.22 * ny * ny if ny > 0.0 else 0.0))
-		for x in range(int(28 - rx) - 1, int(28 + rx) + 2):
-			var nx: float = (x + 0.5 - 28.0) / maxf(1.0, rx)
-			if absf(nx) > 1.0:
-				continue
-			_put(x, y, _tone(tones, -0.5 * nx - 0.4 * ny + 0.42))
-	# Ears.
+	# Ears first, at eye-to-nose height.
 	for side in [-1, 1]:
 		var ex: int = 28 + side * 11
-		_blob(ex, 25, 2.2, 3.6, tones, 0.2 * -side)
+		_blob(ex, 25.5, 2.0, 3.4, tones, 0.25 * -side)
 		_put(ex, 25, col("skin_dd"))
+		_put(ex, 26, col("skin_d"))
+	var top: float = shape[0][0]
+	var bot: float = shape[shape.size() - 1][0]
+	for y in range(int(top), int(ceil(bot)) + 1):
+		var hw: float = _hw(shape, y + 0.5)
+		if hw <= 0.3:
+			continue
+		var ny: float = (y + 0.5 - 22.0) / 15.0
+		for x in range(int(floor(28 - hw)), int(ceil(28 + hw))):
+			var nx: float = (x + 0.5 - 28.0) / hw
+			if absf(nx) > 1.0:
+				continue
+			var light: float = -0.5 * nx - 0.3 * ny + 0.42
+			if y >= 26 and y <= 31 and absf(nx) > 0.68:
+				light -= 0.35   # the hollow under the cheekbone
+			_put(x, y, _tone(tones, light))
+	# Cheekbone and chin catch the light.
+	_put(19, 26, col("skin_l"))
+	_put(20, 26, col("skin_l"))
+	_put(20, 27, col("skin_l"))
+	_put(28, int(bot) - 1, col("skin_l"))
+	_put(27, int(bot) - 1, col("skin_l").lerp(col("skin"), 0.5))
 
 
-## Eyes, brows, nose and mouth for a mood.
-static func _face(mood: String, blink: bool, open: bool, brow_col: Color, thick: bool, lip: Color, teeth: bool) -> void:
+## Mirror a left-side x to the right side of the face.
+static func _mx(x: int, side: int) -> int:
+	return x if side < 0 else 55 - x
+
+
+## Eyes, brows, nose and mouth for a mood. `pretty` adds her lashes, liner, crease and blush.
+static func _face(mood: String, blink: bool, open: bool, pretty: bool) -> void:
 	var wide: bool = mood == "surprised"
-	# Brows.
+	var brow: Color = col("brow")
+	var lip: Color = col("lip")
+	# Brows: his straight, thick and low; hers fine with a soft arch.
 	for side in [-1, 1]:
-		var bx: int = 28 + side * 5 - 2
-		var by: int = 19 - (1 if wide else 0)
-		for i in range(5):
-			var yy: int = by
-			if mood == "no":   # knitted: inner ends down
-				yy += 1 if (side == -1 and i >= 3) or (side == 1 and i <= 1) else 0
-			elif i == 0 or i == 4:
-				yy += 1   # a gentle arch
-			_put(bx + i, yy, brow_col)
-			if thick:
-				_put(bx + i, yy + 1, brow_col.darkened(0.15))
-	# Eyes: a lash line, the white, the iris with a glint, and a soft lower lid.
+		for i in range(6):
+			var x: int = _mx(19 + i, side)
+			var y: int = 19 - (1 if wide else 0)
+			if pretty:
+				y -= 1 if i in [2, 3] else 0
+				if i == 0 or i == 5:
+					y += 1
+			else:
+				y += 1 if i == 0 else 0
+			if mood == "no" and i >= 4:
+				y += 1   # knitted
+			if pretty and i == 5 and mood != "no":
+				continue
+			_put(x, y, brow)
+			if not pretty:
+				_put(x, y + 1, brow.lightened(0.08))
+	# Eyes: almond-shaped, a heavier outer lash line, an iris with a pupil and a catch-light.
 	for side in [-1, 1]:
-		var ex: int = 28 + side * 5 - 2
-		var ey: int = 23
 		var closed: bool = blink or (mood == "wink" and side == 1)
 		if closed:
 			for i in range(5):
-				_put(ex + i, ey + 1 + (1 if i in [0, 4] else 0) * (-1 if mood == "wink" and side == 1 else 0), INK)
+				var yy: int = 23 + (0 if i in [1, 2, 3] else 1)
+				if mood == "wink" and side == 1:
+					yy = 24 - (1 if i in [1, 2, 3] else 0)
+				_put(_mx(20 + i, side), yy, INK)
+			if pretty:
+				_put(_mx(19, side), 23, INK)
 			continue
-		for i in range(5):
-			_put(ex + i, ey - (1 if wide else 0), INK)                       # lash line
+		var t0: int = 22 - (1 if wide else 0)
+		for i in range(5):   # the upper lash line, arching
+			_put(_mx(20 + i, side), t0 + (1 if i == 4 else 0), INK)
+		_put(_mx(20, side), t0 + 1, INK)   # the outer corner, heavier
+		if pretty:
+			_put(_mx(19, side), t0, INK)      # a little liner wing
+		# The white, the iris (2 wide), the pupil and the glint.
 		for i in range(1, 4):
-			_put(ex + i, ey + 1, EYE_W)
-			_put(ex + i, ey + 2, EYE_W)
+			_put(_mx(20 + i, side), t0 + 1, EYE_W)
 			if wide:
-				_put(ex + i, ey, EYE_W)
-		var ix: int = ex + (2 if side == -1 else 1)                       # the iris, 2x2, looking a touch inward
-		_rect(ix, ey + 1, 2, 2, col("iris"))
-		_put(ix, ey + 1, Color(1, 1, 1, 0.95))                              # the glint
-		_put(ex, ey + 1, col("skin_d"))
-		_put(ex + 4, ey + 1, col("skin_d"))
-		for i in range(1, 4):
-			_put(ex + i, ey + 3, col("skin_d"))                                # the lower lid's shadow
-	# Nose: a shaded side, a lit tip, two nostrils.
-	for y in range(24, 30):
-		_put(29, y, col("skin_d"))
-	_put(28, 29, col("skin_l"))
-	_put(27, 30, col("skin_dd"))
-	_put(30, 30, col("skin_dd"))
-	_put(28, 30, col("skin_d"))
-	# Mouth.
-	var my := 33
+				_put(_mx(20 + i, side), t0 + 2, EYE_W)
+		var ix: int = 22
+		_put(_mx(ix, side), t0 + 1, col("iris"))
+		_put(_mx(ix + 1, side), t0 + 1, col("iris").darkened(0.35))
+		_put(_mx(ix, side), t0 + 2 + (1 if wide else 0), col("iris").lightened(0.12))
+		_put(_mx(ix + 1, side), t0 + 2 + (1 if wide else 0), col("iris"))
+		_put(_mx(ix + 1, side), t0 + 1, Color(1, 1, 1, 0.95))   # the catch-light
+		_put(_mx(24, side), t0 + 2 + (1 if wide else 0), EYE_W.darkened(0.1))
+		for i in range(1, 5):   # the lower lid
+			_put(_mx(20 + i, side), t0 + 3 + (1 if wide else 0), col("skin_d"))
+	# Nose: a lit bridge, a shaded side, the tip and the nostrils, a philtrum.
+	for y in range(22, 28):
+		_put(27, y, col("skin_l").lerp(col("skin"), 0.4))
+		_put(29, y + 1, col("skin_d"))
+	_put(27, 28, col("skin_l"))
+	_put(28, 28, col("skin"))
+	_put(29, 28, col("skin_d"))
+	_put(26, 29, col("skin_dd"))
+	_put(30, 29, col("skin_dd"))
+	_put(27, 29, col("skin_d"))
+	_put(28, 29, col("skin_d"))
+	_put(29, 29, col("skin_d"))
+	_put(28, 30, col("skin_d").lerp(col("skin"), 0.5))
+	# The mouth.
+	var my := 32
 	if wide:
-		_rect(26, my - 1, 4, 4, INK)
-		_rect(27, my, 2, 2, Color("#7a2a2a"))
+		_rect(27, my - 1, 3, 3, INK)
+		_put(28, my, Color("#7a2a2a"))
 	elif open:
-		_rect(24, my, 8, 3, INK)
-		_rect(25, my + 1, 6, 2, Color("#7a2a2a"))
-		if teeth:
-			_rect(25, my, 6, 1, EYE_W)
-		_rect(25, my - 1, 6, 1, lip)
-		_rect(25, my + 3, 6, 1, lip.lightened(0.15))
-	elif mood == "no":
-		_rect(24, my, 8, 1, lip.darkened(0.25))
-		_rect(25, my + 1, 6, 1, lip)
-	else:   # a smile, corners up
-		_put(23, my - 1, lip.darkened(0.3))
-		_rect(24, my, 8, 1, lip.darkened(0.3))
-		_put(32, my - 1, lip.darkened(0.3))
-		if teeth:
-			_rect(25, my + 1, 6, 1, EYE_W)
-		_rect(25, my + 1 + (1 if teeth else 0), 6, 1, lip)
-	# Cheeks: a warm flush.
-	for side in [-1, 1]:
-		_put(28 + side * 7, 29, col("skin").lerp(Color("#e07a6a"), 0.35))
-		_put(28 + side * 7 - side, 29, col("skin").lerp(Color("#e07a6a"), 0.2))
+		_rect(25, my, 7, 3, INK)
+		_rect(26, my + 1, 5, 2, Color("#7a2a2a"))
+		_rect(26, my, 5, 1, EYE_W)
+		_rect(25, my - 1, 7, 1, lip if pretty else lip.darkened(0.15))
+		_rect(26, my + 3, 5, 1, lip.lightened(0.1) if pretty else col("skin_d"))
+	elif pretty:   # full red lips with a Cupid's bow and a gloss
+		_put(26, my - 1, lip.darkened(0.1))
+		_put(27, my - 1, lip)
+		_put(29, my - 1, lip)
+		_put(30, my - 1, lip.darkened(0.1))
+		_rect(25, my, 7, 1, lip.darkened(0.35) if mood == "no" else lip.darkened(0.25))
+		_rect(26, my + 1, 5, 1, lip)
+		_put(28, my + 1, lip.lightened(0.35))
+		if mood != "no":
+			_put(24, my - 1, lip.darkened(0.4))   # the corners turn up
+			_put(32, my - 1, lip.darkened(0.4))
+	else:   # his: a confident half-smile, one corner higher
+		_rect(25, my, 7, 1, lip.darkened(0.3))
+		if mood != "no":
+			_put(32, my - 1, lip.darkened(0.3))
+			_put(31, my - 1, lip.darkened(0.1))
+		_rect(26, my + 1, 5, 1, col("skin_d"))
+	if pretty:   # a soft blush on the cheekbones
+		for side in [-1, 1]:
+			for x in [21, 22]:
+				_put(_mx(x, side), 27, col("skin").lerp(Color("#ec7a80"), 0.4))
+			_put(_mx(23, side), 28, col("skin").lerp(Color("#ec7a80"), 0.2))
 
 
 ## The right arm (screen right) for a mood: at the side, pointing out, or a palm held up.
@@ -282,131 +351,173 @@ static func _chips(y0: int) -> void:
 	_blob(8, y0 + 4, 4.5, 3, [col("skin_dd"), col("skin"), col("skin_d"), col("skin_l")], 0.2)   # the hand under them
 
 
-# --- Uncle Wei: a navy suit with red piping, a burgundy waistcoat, a tie, a styled black quiff ---
+# --- Uncle Wei: a black jacket, a grey knit, a white shirt, a side-parted swept-back cut ---------
 
 static func _wei(mood: String, blink: bool, open: bool) -> void:
 	var sleeve := [col("coat_d"), col("coat"), col("coat").darkened(0.15), col("coat_l")]
-	_torso()
-	# Between the lapels: the burgundy waistcoat, the white shirt and collar, a navy tie.
-	for y in range(43, 72):
-		var hw: int = 4 + (y - 43) / 6
+	_torso(40)   # broad, high shoulders: a shorter neck
+	# Between the lapels: a grey V-neck knit over a white open-collared shirt.
+	for y in range(41, 72):
+		var hw: int = 5 + (y - 41) / 5
 		for x in range(28 - hw, 28 + hw):
 			var vx: float = (x + 0.5 - 28.0) / maxf(1.0, hw)
-			_put(x, y, col("vest_l") if vx < -0.45 else (col("vest_d") if vx > 0.45 else col("vest")))
-	for y in range(43, 56):   # the shirt front in the waistcoat's V
-		var sw: int = maxi(0, 4 - (y - 43) / 3)
+			var kc: Color = col("knit_l") if vx < -0.4 else (col("knit_d") if vx > 0.5 else col("knit"))
+			if (x + y) % 3 == 0:
+				kc = kc.darkened(0.08)   # the knit's rib
+			_put(x, y, kc)
+	for y in range(41, 53):   # the knit's V, the shirt inside it
+		var sw: int = maxi(0, 4 - (y - 41) / 3)
 		_rect(28 - sw, y, sw * 2, 1, col("shirt"))
-	for y in range(44, 58):   # the tie
-		var tw: int = 1 if y < 46 else 2
-		_rect(28 - tw, y, tw * 2, 1, col("tie") if y % 4 else col("tie").lightened(0.2))
-	_rect(26, 43, 5, 2, col("tie").darkened(0.2))   # the knot
+		if sw > 0:
+			_put(28 - sw - 1, y, col("knit_d"))
+			_put(28 + sw, y, col("knit_d"))
+	for y in range(43, 47):   # the open collar shows the throat
+		var tw: int = 2 - (y - 43) / 2
+		if tw > 0:
+			_rect(28 - tw, y, tw * 2, 1, col("skin_d"))
 	for k in [[21, 42], [22, 43], [23, 44], [34, 42], [33, 43], [32, 44]]:   # collar points
 		_put(k[0], k[1], col("shirt_l"))
-	for y in [50, 54, 58, 62]:   # waistcoat buttons
-		_put(27, y, col("trim").darkened(0.2))
-	for y in range(43, 72):   # lapels with red piping
-		var hw2: int = 4 + (y - 43) / 6
-		_put(28 - hw2 - 1, y, col("pipe"))
+	for y in range(41, 72):   # black lapels with a satin sheen on the edge
+		var hw2: int = 5 + (y - 41) / 5
+		_put(28 - hw2 - 1, y, col("coat_l").lightened(0.12))
 		_put(28 - hw2 - 2, y, col("coat_l"))
-		_put(28 + hw2, y, col("pipe").darkened(0.25))
+		_put(28 + hw2, y, col("coat_l").darkened(0.2))
 		_put(28 + hw2 + 1, y, col("coat_d"))
-	_rect(37, 55, 4, 2, col("pipe"))   # a red pocket square
-	_put(38, 54, col("pipe").lightened(0.2))
-	_rect(17, 52, 2, 2, col("trim"))  # a gold lapel pin
+	_rect(37, 55, 4, 2, col("shirt_l"))   # a white pocket square
+	_put(38, 54, col("shirt_l"))
 	_neck()
-	_head()
-	# A styled black quiff: swept up and back at the front, short at the sides, a glossy highlight.
+	_head(HEAD_WEI)
+	# A side-parted, swept-back cut: a clean part on his left, the volume swept up and over to the
+	# right with a gloss following the sweep, tapered short at the sides.
 	var ht := [col("hair_d"), col("hair"), col("hair").lightened(0.05), col("hair_l")]
-	for y in range(3, 21):
+	for y in range(3, 22):
 		for x in range(15, 42):
-			var nx: float = (x + 0.5 - 28.5) / 13.0
-			var ny: float = (y + 0.5 - 17.0) / 12.5
-			var quiff: bool = y < 9 and x >= 19 and x <= 33 and (x - 19) * 0.55 + (9 - y) * 1.0 < 9.0
-			if nx * nx + ny * ny > 1.0 and not quiff:
+			var dx: float = x + 0.5 - 28.5
+			var lift: float = 2.0 * exp(-pow((x - 27.0) / 10.0, 2.0))   # the volume at the front, broad
+			var nx: float = dx / 12.0
+			var ny: float = (y + 0.5 - (15.0 - lift * 0.6)) / (11.0 + lift)
+			if nx * nx + ny * ny > 1.0:
 				continue
-			if y > 12 and absf(nx) < 0.7 - (y - 12) * 0.03:   # the hairline
+			var hl: float = 12.5 + absf(dx) * 0.28   # the hairline, higher at the temples
+			if y >= hl and absf(dx) < 9.2:
 				continue
-			var c2: Color = _tone(ht, -0.55 * nx - 0.7 * ny)
-			if (x - 2 * y) % 5 == 0 and y < 14:
-				c2 = c2.lightened(0.14)   # combed strands sweeping back
+			if absf(dx) >= 9.2 and y > 21:
+				continue
+			var c2: Color = _tone(ht, -0.45 * nx - 0.65 * ny)
+			if absf(dx) >= 8.6 and y > 15:
+				c2 = col("hair").lerp(col("skin_d"), clampf((y - 15) / 8.0, 0.0, 0.6))   # the faded sides
+			elif (x * 2 - y * 3) % 7 == 0:
+				c2 = c2.lightened(0.12)   # strands sweeping right
 			_put(x, y, c2)
-	for x in range(20, 30):   # the gloss along the quiff
-		_put(x, 6 + absi(x - 24) / 3, col("hair_l").lightened(0.2))
-	for side in [-1, 1]:   # neat short sides
-		_rect(28 + side * 10 - (1 if side < 0 else 0), 15, 2, 6, col("hair").lightened(0.06))
-	_face(mood, blink, open, col("brow"), true, col("lip"), true)
+	# The sheen: a curved band following the sweep from the part, up over the quiff and back down.
+	for i in range(17):
+		var hx: int = 20 + i
+		var hy: int = 9 - int(round(3.2 * sin(PI * float(i) / 16.0)))
+		_put(hx, hy, col("hair_l").lightened(0.25))
+		if i > 2 and i < 14:
+			_put(hx, hy + 1, col("hair_l"))
+		_put(hx, hy + 3, col("hair_d"))   # the groove under the sweep
+	for y in range(6, 12):   # the side part, a clean line
+		_put(20, y, col("hair_d"))
+		_put(21, y, col("hair").lightened(0.1))
+	for k in [[31, 11], [32, 11], [33, 12], [32, 12], [34, 13]]:   # a forelock falling to the right
+		_put(k[0], k[1], col("hair"))
+	_put(33, 13, col("hair_l"))
+	# A sharper jaw and cheekbones: a shadow line under the cheekbone and along the jaw, his right side.
+	for y in range(28, 36):
+		var jx: int = int(28 + _hw(HEAD_WEI, y + 0.5)) - 2
+		_put(jx, y, col("skin_dd"))
+	for y in range(27, 31):
+		_put(18 + (y - 27) / 2, y, col("skin_d"))
+	# A standing shirt collar that frames the neck.
+	for y in range(37, 42):   # (hugging the neck, down onto the shoulders)
+		var spread: int = (y - 37) / 2
+		_rect(22 - spread, y, 2, 1, col("shirt_l"))
+		_rect(33 + spread, y, 2, 1, col("shirt").darkened(0.06))
+	_face(mood, blink, open, false)
 	_arm(mood, sleeve)
 	_chips(62)
-	_rect(4, 60, 9, 1, Color("#d8dde4"))   # a steel watch at his wrist
+	_rect(4, 60, 9, 1, col("trim"))   # a steel watch at his wrist
 	_put(12, 60, Color("#ffffff"))
 
 
-# --- Auntie Mei: long straight dark hair, a black shirt, a cream waistcoat, red lips -----------
+# --- Auntie Mei: a red dress, a white silk scarf, gold and pearls --------------------------------
 
 static func _mei(mood: String, blink: bool, open: bool) -> void:
-	var sleeve := [col("coat_d"), col("coat"), col("coat").darkened(0.1), col("coat_l")]
+	var dress := [col("coat_d"), col("coat"), col("coat").darkened(0.12), col("coat_l")]
 	var ht := [col("hair_d"), col("hair"), col("hair").lightened(0.05), col("hair_l")]
-	# Long straight hair, down past her shoulders (behind everything else).
-	for y in range(5, 66):
-		var spread: float = 15.0 + minf(3.0, maxf(0.0, (y - 30) * 0.2))
+	# Long glossy straight hair, behind everything else.
+	for y in range(5, 64):
+		var spread: float = 14.5 + minf(3.0, maxf(0.0, (y - 30) * 0.2))
 		for x in range(int(28 - spread - 1), int(28 + spread + 2)):
-			var nx: float = (x + 0.5 - 28.0) / spread
+			var nx: float = (x + 0.5 - 27.0) / spread
 			if absf(nx) > 1.0:
 				continue
 			if y < 20:
 				var ny: float = (y + 0.5 - 20.0) / 15.0
 				if nx * nx + ny * ny > 1.0:
 					continue
-			if y > 44 and absf(nx) < 0.62:
+			if y > 42 and absf(nx) < 0.6:
 				continue
 			var c3: Color = _tone(ht, -0.5 * nx - 0.3)
 			if (x * 5 + y / 6) % 11 == 0:
-				c3 = c3.lightened(0.08)   # long straight strands
+				c3 = c3.lightened(0.08)
 			_put(x, y, c3)
-	_torso()
-	# A black collared shirt under a cream waistcoat, two buttons.
-	for y in range(43, 72):
-		var vw: int = maxi(1, 4 - (y - 43) / 4)
-		for x in range(2, 54):
-			var nx2: float = (x + 0.5 - 28.0) / 26.0
-			var ny2: float = (y + 0.5 - 74.0) / 30.0
-			if nx2 * nx2 + ny2 * ny2 > 1.0:
-				continue
-			if absf(x + 0.5 - 28.0) < vw:
-				continue   # the shirt shows down the middle
-			if absf(x + 0.5 - 28.0) > 12.0 + (y - 43) * 0.12:
-				continue   # the shoulders and sleeves stay black
-			var vest := [col("vest_d"), col("vest"), col("vest").darkened(0.08), col("vest_l")]
-			_put(x, y, _tone(vest, -0.55 * nx2 - 0.4 * ny2 + 0.3))
-	for k in [[22, 43], [23, 44], [24, 45], [33, 43], [32, 44], [31, 45]]:   # the shirt's collar points
-		_put(k[0], k[1], col("shirt_l"))
-	for y in [58, 64]:
-		_put(28 - (3 + (y - 43) / 2) - 2, y, col("vest_d"))   # buttons
+	# A red dress, with a satin sheen.
+	_blob(28, 74, 27, 30, dress, 0.3, 43, 72)
+	for y in range(50, 72):
+		if y % 5 == 0:
+			_put(16 + (y - 50) / 5, y, col("coat_l"))   # a sheen line down the satin
 	_neck()
-	_head()
-	# A side-swept fringe and hair framing the face.
-	for y in range(8, 18):
-		for x in range(17, 40):
-			var nx: float = (x + 0.5 - 25.0) / 12.5
-			var ny: float = (y + 0.5 - 8.0) / 9.5
-			if nx * nx + ny * ny > 1.0 or (x > 31 and y > 12):
+	# A white silk scarf round her neck, loosely knotted, one end falling down her front.
+	for y in range(40, 48):
+		var sw: float = 7.5 + (y - 40) * 0.4
+		for x in range(int(28 - sw), int(28 + sw) + 1):
+			var fold: bool = (x - y * 2) % 7 == 0
+			_put(x, y, col("scarf").lerp(col("scarf_d"), 0.6) if fold else (col("scarf_l") if x < 26 else col("scarf")))
+	_blob(23, 48, 3.2, 2.6, [col("scarf_d"), col("scarf"), col("scarf_d"), col("scarf_l")], 0.3)   # the knot
+	for y in range(49, 64):   # the end of the scarf
+		var x0: int = 21 + (y - 49) / 6
+		_rect(x0, y, 4, 1, col("scarf"))
+		_put(x0 + 3, y, col("scarf_d"))
+		_put(x0, y, col("scarf_l"))
+	_rect(35, 53, 3, 3, col("trim"))   # a gold brooch with a ruby
+	_put(36, 54, Color("#e0283c"))
+	_head(HEAD_MEI)
+	# Curtain bangs parted a little left of centre, a sheen across the crown, hair framing her face.
+	for y in range(7, 20):
+		for x in range(16, 41):
+			var nx: float = (x + 0.5 - 27.0) / 12.5
+			var ny: float = (y + 0.5 - 8.5) / 9.5
+			if nx * nx + ny * ny > 1.0:
+				continue
+			var edge: float = 11.0 + absf(x + 0.5 - 25.5) * 0.55   # the bangs part and sweep outwards
+			if y > edge:
 				continue
 			var c4: Color = _tone(ht, -0.5 * nx - 0.4 * ny)
-			if (x + 2 * y) % 5 == 0:
-				c4 = c4.lightened(0.14)
+			if (x * 3 + y) % 7 == 0:
+				c4 = c4.lightened(0.1)
 			_put(x, y, c4)
-	for side in [-1, 1]:
-		for y in range(16, 40):
-			_rect(28 + side * 11 - (2 if side < 0 else 0), y, 3, 1, col("hair") if y % 6 else col("hair_l"))
-	_face(mood, blink, open, col("brow"), false, col("lip"), false)
-	if not blink:   # eyeliner: a little wing at the outer corners
-		_put(19, 22, INK)
-		if mood != "wink":
-			_put(37, 22, INK)
-	for ex in [17, 39]:   # small gold earrings
+	for x in range(18, 37):   # the crown's sheen
+		_put(x, 8 + int(pow(absf(x - 27.0) / 4.0, 2.0) * 0.5), col("hair_l").lightened(0.15))
+	_put(25, 9, col("skin_d"))   # the part
+	_put(25, 10, col("skin_d"))
+	for side in [-1, 1]:   # hair falling past her cheeks
+		for y in range(15, 36):
+			var x0: int = 28 + side * (11 if y < 28 else 12) - (2 if side < 0 else 0)
+			_rect(x0, y, 3, 1, col("hair"))
+			_put(x0 + (2 if side < 0 else 0), y, col("hair_l"))
+	# One long lock over her right shoulder, in front.
+	for y in range(34, 62):
+		var x1: int = 38 + (y - 34) / 9
+		_rect(x1, y, 4 - (1 if y > 54 else 0), 1, col("hair"))
+		_put(x1 + 1, y, col("hair_l"))   # its sheen
+	_face(mood, blink, open, true)
+	for ex in [17, 39]:   # pearl drop earrings on gold
 		_put(ex, 28, col("trim"))
-		_put(ex, 29, col("trim").lightened(0.3))
-	_arm(mood, sleeve)
+		_put(ex, 29, Color("#f8f4ec"))
+		_put(ex, 30, Color("#d8d2c6"))
+	_arm(mood, dress)
 	_chips(62)
 	_rect(4, 60, 9, 1, col("trim"))   # a gold bracelet
 	_put(6, 60, col("trim").lightened(0.5))

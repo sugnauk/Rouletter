@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.3
+- **Uncle Wei and Auntie Mei, round three.** Both faces are rebuilt as human heads: a cranium, cheekbones, a jaw angle and a rounded chin (his squarer, hers a softer V). They have almond eyes with an iris, pupil and catch-light, a lit nose bridge and nostrils, and real lips.
+  - Wei: a black jacket with satin lapels over a grey V-neck knit and a white open-collared shirt, a white pocket square, broad shoulders, and a side-parted, swept-back quiff with a glossy sheen and a forelock. Sharper jaw, confident half-smile.
+  - Mei: a red satin dress, a white silk scarf knotted at the throat, a gold and ruby brooch, pearl drop earrings and a gold bracelet. Long glossy hair with curtain bangs and a lock over one shoulder, full red lips with a Cupid's bow, a liner wing and a soft blush.
+
 ## 0.3.2
 - **Uncle Wei and Auntie Mei redrawn.** New, more detailed pixel sprites, shaded pixel by pixel with rounded forms, proper eyes, lips and hands, and a clean outline.
   - Wei: a navy suit with red piping, a burgundy waistcoat, a tie, a red pocket square and a styled black quiff.
