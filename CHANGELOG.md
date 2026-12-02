@@ -3,6 +3,51 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.13
+- **Back to the felt and wheel on their own.** The casino table added in 0.3.12 is gone: the wheel and the felt float in the room again, with the felt's own wood rail, cloth and lamp light from 0.3.11. SPIN and the balls row are back where they were, and the portrait felt is back to full size.
+
+## 0.3.11
+- **The wheels, redrawn as crisp pixel art.** Every wheel is now painted pixel by pixel at its real size and drawn with sharp pixels, in place of the smooth, slightly soft drawing. Wood, brass and steel are shaded in hand-picked tones lit from the top left, with checker-dithered highlights instead of blurry glows.
+  - The numbers are a little 3x5 pixel font mapped round the plates, with a drop shadow. The Mini wheel's wide plates get them at double size.
+  - Each finish has its own pixel details:
+    - House mahogany: radial grain and a brass inlay ring.
+    - Walnut: brass studs.
+    - Ebony: mother-of-pearl dots and a pearl ring.
+    - Rosewood: marquetry sectors.
+    - Chrome: turned steel bands.
+    - Gilded: engraved scrollwork on the rim and track, a laurel ring, ruby and sapphire diamonds, and a ruby on the turret.
+  - Painted wheels are shared between screens, so each look is drawn only once.
+- **A felt to match.**
+  - A wooden rail now frames the felt's cut-out shape, in the equipped wheel finish's own wood and brass, with a lit and a shaded bevel like the wheel's rim.
+  - The cloth has a fine pixel nap, and a lamp's pool of light falls over the middle of the table.
+  - Every square is engraved: brighter printed gold lines, a groove and bevel inside each square, and numbers in the wheel's own pixel numerals.
+
+## 0.3.10
+- **Fix: replaying the tutorial.** Casebook > How to Play > PLAY THE GUIDED FIRST RUN AGAIN now starts the guided run straight away on the European wheel, with Wei and Mei. Before, it only cleared a flag, so it did nothing if you'd ever pressed SKIP TUTORIAL (which turns lessons off), started on another wheel, or continued a saved run. It switches lessons back on, and if a run is in progress it asks before replacing it.
+
+## 0.3.9
+- **One clean reading font.** All reading text (the Casebook, How to Play, Options, item cards, Wei and Mei's bubbles, hints) now uses Silkscreen, the thin, clean face of the small labels: 8px at Small, 12px at Medium (the default) and 16px at Large. Big titles keep the chunky Press Start 2P.
+
+## 0.3.8
+- **Casebook, Options and Credits go monochrome.** A near-black background in place of the warm room, grey panels and lines, white text and gold headings, with no brown anywhere. The Collection grid keeps its layout; its tiles and the detail panel beside it are grey now, and the detail panel's title gets a thin gold rule. Options cards and toggles match, with the lit choice in gold.
+- **How to Play, rewritten in full.** Fourteen up-to-date pages:
+  - The table
+  - Betting chips (18 a table, +2 per table, up to 50, and they don't carry over)
+  - Boxes first (Wei and Mei's trick)
+  - Felt chips and levels
+  - Builds that win (with Wei's reel)
+  - The Cage and rarity
+  - Felt upgrades and House Rules
+  - The Ball Bag and elemental enchantments
+  - Free chips, jobs and twists
+  - Enforcers
+  - Perks
+  - The goal and playing on
+  - Reading a hit
+  - Speed, controls and saving
+
+  The chip numbers come from the game's own settings, so they stay right.
+
 ## 0.3.7
 - **Fix: late-game drops to the Home Screen.** On a crowded late-game felt, the felt-preview cache (odds, "pays on" hovers, could-clear rings) could hold about 60 MB of full felt snapshots. It emptied and refilled in a saw-tooth, and on the web memory once grown is never handed back, so a long run kept ratcheting the page's memory up until iOS closed the Home Screen app.
   - The cache is now keyed by short hashes, capped at 192 entries (oldest first out), drops hover jobs once they're done, and is cleared at every Cage visit and new run.

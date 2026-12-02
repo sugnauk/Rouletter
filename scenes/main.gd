@@ -555,8 +555,8 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	# A brand-new player's first run on the European wheel is guided, one step at a time.
 	tutorial = null
 	_tut_said = -1
-	if Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "european" and opts.get("challenge", "") == "" \
-			and opts.get("weekly", "") == "" and opts.get("starter", "") == "":
+	if opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "european" and opts.get("challenge", "") == "" \
+			and opts.get("weekly", "") == "" and opts.get("starter", "") == ""):
 		tutorial = Tutorial.new()
 		tutorial.run_seed = run.run_seed
 		tutorial.wheel_id = run.wheel_id
@@ -848,6 +848,17 @@ func lesson(id: String) -> bool:
 	dialogue.on_skip = skip_lessons
 	dialogue.say(lines, func(): dialogue.on_skip = Callable())
 	return true
+
+
+## Casebook > How to Play: the guided first run again, now. Lessons back on, the guided run
+## marked unseen, and a fresh European run started with Wei and Mei at the table. (A run in
+## progress is replaced: the button says so on its page.)
+func replay_tutorial() -> void:
+	while Tutorial.DONE_ID in profile.seen_beats:
+		profile.seen_beats.erase(Tutorial.DONE_ID)
+	set_option("tutorial", true)
+	save_profile()
+	start_run("european", 1, 0, {"guided": true})
 
 
 ## SKIP TUTORIAL: turn every lesson (and the guided run) off.

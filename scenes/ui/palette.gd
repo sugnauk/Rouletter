@@ -90,14 +90,26 @@ static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's
 static var decor: Array = []            ## Content.DECOR ids out on the home table (up to DECOR_MAX)
 
 
-## MEDIUM is the title font (Press Start 2P) at 8px: pixel-exact, with capitals about 7px tall,
-## between SMALL's 5 and LARGE's 10. (Silkscreen at 12px, off its 8px grid, drew thin strokes.)
+## A wheel finish's look (the equipped one, or `f`), with the house mahogany and brass filling the
+## gaps. The wheel and the felt's rail both read it, so they always match.
+static func finish_look(f = null) -> Dictionary:
+	var src: Dictionary = f if f != null else finish
+	var d := {"style": "mahogany", "wood": "#5c2618", "dark": "#2a0f08", "metal": "#d4a64a", "metal_l": "#fff0b8", "accent": "#e0b45a"}
+	for k in src:
+		d[k] = src[k]
+	if not src.has("metal") and src.has("turret"):
+		d.metal = src.turret
+	return d
+
+
+## Reading text is Silkscreen at every size: the thin, clean face of the small labels, at 8px
+## (SMALL), 12px (MEDIUM, the default) or 16px (LARGE). Titles keep Press Start 2P.
 static func read_size() -> int:
-	return [FONT, FONT, 16][clampi(text_level, 0, 2)]
+	return [FONT, 12, 16][clampi(text_level, 0, 2)]
 
 
 static func read_font() -> Font:
-	return title_font() if text_level == 1 else font()
+	return font()
 
 
 ## Give a Label or Button the reading text's font and size.
@@ -205,6 +217,55 @@ static func make_theme() -> Theme:
 	t.set_stylebox("background", "ProgressBar", box(BLACK, LINE.darkened(0.4)))
 	t.set_stylebox("fill", "ProgressBar", box(GOLD, GOLD, 0, 0))
 	return t
+
+
+## The menu screens (Casebook, Options, Credits): monochrome, near-black with grey lines, white
+## text and gold headings. A screen sets `theme = P.mono_theme()` and draws `P.mono_bg()`
+## behind itself; anything the theme doesn't name falls back to the game's own theme.
+const MONO_BG := Color("#0b0b0d")
+const MONO_PANEL := Color("#141418")
+const MONO_PANEL_HI := Color("#1e1e24")
+const MONO_LINE := Color("#3a3a44")
+const MONO_TEXT := Color("#f4f4f0")
+const MONO_DIM := Color("#8c8c96")
+static var _mono: Theme = null
+
+
+static func mono_theme() -> Theme:
+	if _mono != null:
+		return _mono
+	var t := Theme.new()
+	t.set_stylebox("normal", "Button", box(MONO_PANEL_HI, MONO_LINE, 1, 4))
+	t.set_stylebox("hover", "Button", box(Color("#26262e"), GOLD.darkened(0.25), 1, 4))
+	t.set_stylebox("pressed", "Button", box(Color("#2e2e36"), GOLD, 1, 4))
+	t.set_stylebox("disabled", "Button", box(MONO_BG, Color("#24242a"), 1, 4))
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_color("font_color", "Button", MONO_TEXT)
+	t.set_color("font_hover_color", "Button", GOLD)
+	t.set_color("font_pressed_color", "Button", GOLD.lightened(0.3))
+	t.set_color("font_disabled_color", "Button", MONO_DIM.darkened(0.3))
+	t.set_color("font_color", "Label", MONO_TEXT)
+	t.set_stylebox("panel", "PanelContainer", box(MONO_PANEL, MONO_LINE))
+	t.set_stylebox("panel", "Panel", box(MONO_PANEL, MONO_LINE))
+	t.set_color("default_color", "RichTextLabel", MONO_TEXT)
+	var grab := box(MONO_LINE, MONO_LINE, 0, 0, 2)
+	t.set_stylebox("scroll", "VScrollBar", box(Color(0, 0, 0, 0.25), Color(0, 0, 0, 0), 0, 0, 2))
+	t.set_stylebox("grabber", "VScrollBar", grab)
+	t.set_stylebox("grabber_highlight", "VScrollBar", box(MONO_DIM, MONO_DIM, 0, 0, 2))
+	t.set_stylebox("grabber_pressed", "VScrollBar", box(GOLD.darkened(0.2), GOLD.darkened(0.2), 0, 0, 2))
+	_mono = t
+	return t
+
+
+## The menu screens' background: near-black, a faint lift at the top and a soft vignette. It
+## covers the room behind (sized past the 640x360 frame for wide and tall windows).
+static func mono_bg(ci: CanvasItem) -> void:
+	ci.draw_rect(Rect2(-4000, -4000, 8640, 8360), MONO_BG)
+	for i in range(6):
+		ci.draw_rect(Rect2(-4000, i * 10.0, 8640, 10), Color(1, 1, 1, 0.012 * (6 - i)))
+	for i in range(5):
+		var g: float = 8.0 + i * 8.0
+		ci.draw_rect(Rect2(-4000, H - g, 8640, g), Color(0, 0, 0, 0.06))
 
 
 static func label(parent: Node, text: String, size: int = FONT, col: Color = CREAM) -> Label:

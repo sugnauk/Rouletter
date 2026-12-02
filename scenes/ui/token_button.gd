@@ -15,6 +15,7 @@ var selected := false
 var dim := false
 var rarity := "common"       ## "rare" (cyan frame) / "legendary" (shimmering gold frame) / "mythic" (prismatic)
 var pick := false            ## Auntie Mei's pick: it fits the build the guides are steering you towards
+var mono := false            ## on a monochrome menu screen (the Casebook): grey, not warm, behind the icon
 var level := 0               ## > 1: a "LV n" tag on the token
 var hover_target: Callable
 var hover_exit: Callable      ## optional: called when the pointer leaves
@@ -47,10 +48,11 @@ func _init(id: String = "", sz: Vector2 = Vector2(24, 24)) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var hot := is_hovered() and not disabled
-	var bg: Color = P.PANEL_HI if not selected else Color("#3b2a12")
+	var bg: Color = (P.MONO_PANEL_HI if mono else P.PANEL_HI) if not selected else Color("#3b2a12")
 	if hot:
 		bg = bg.lightened(0.1)
-	var border: Color = P.GOLD if selected else (P.LINE if hot else P.LINE.darkened(0.55))
+	var line: Color = P.MONO_LINE if mono else P.LINE
+	var border: Color = P.GOLD if selected else (line if hot else line.darkened(0.3 if mono else 0.55))
 	var t := Time.get_ticks_msec() / 1000.0
 	if rarity == "legendary" or rarity == "mythic":   # a soft halo just outside the token, breathing
 		var hp: float = 0.5 + 0.5 * sin(t * 2.5)
