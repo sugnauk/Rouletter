@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_coach", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
 	]:
@@ -1791,20 +1791,23 @@ func test_tutorial() -> void:
 	var T = load("res://core/tutorial.gd")
 	var tu = T.new()
 	var b = Board.new("european")
-	# Talk first (the guides introduce themselves), then the highlight reel, then the stack lesson.
-	check(tu.want() == "talk" and not tu.allows("bet", "RED") and not tu.allows("spin"), "tutorial starts with the guides talking")
+	# Table 1. Talk first (the guides introduce themselves), then the highlight reel, then the two kinds of chip.
+	check(tu.screen() == "table" and tu.want() == "talk" and not tu.allows("bet", "RED") and not tu.allows("spin"), "tutorial starts at the table with the guides talking")
 	check(tu.did("talk") and tu.want() == "reel", "then the highlight reel")
-	check(tu.did("reel") and tu.want() == "talk", "then the betting-stack lesson")
-	var lines: Array = tu.lines(Content.START_STACK, Content.START_STACK)
-	check(lines.any(func(l): return str(l.text).contains(str(Content.START_STACK))), "the stack lesson quotes this table's chips")
-	check(lines.any(func(l): return str(l.text).contains(str(Content.STACK_PER_TABLE))), "...and how many more each table adds")
-	check(lines.any(func(l): return str(l.text).contains("only")), "...and that they're for this table only")
+	tu.aim = "columns"
+	check(tu.did("reel") and tu.want() == "talk", "then the chips lesson")
+	var lines: Array = tu.lines(Content.START_STACK, Content.START_STACK, b)
+	check(lines.any(func(l): return str(l.text).contains(str(Content.START_STACK))), "the chips lesson quotes this table's betting chips")
+	check(lines.any(func(l): return str(l.text).contains("Column Tower")), "...and names the build picked in the reel")
+	check(lines.any(func(l): return str(l.text).contains("felt chips")), "...and says felt chips are the ones that stay")
+	check(not lines.any(func(l): return str(l.text).contains("{")), "...with every placeholder filled")
 	tu.did("talk")
 	# First bets: a colour box, then a dozen or column. Numbers are refused.
 	check(tu.want() == "bet_even" and tu.lit_keys(b) == ["RED", "BLACK"], "then pick a side: red or black")
 	check(not tu.allows("bet", "S5") and not tu.allows("bet", "S1-2") and tu.refusal("bet", "S5") == T.REFUSE_INSIDE, "...single numbers and inside bets are refused")
 	check(tu.allows("bet", "BLACK") and tu.did("bet", "BLACK"), "...black is fine")
 	check(tu.want() == "bet_box" and not tu.allows("bet", "S9") and tu.allows("bet", "COL1") and tu.allows("bet", "DOZ3"), "then a dozen or a column")
+	check(tu.point(b) == "felt:COL2", "...pointing at the build's own column")
 	check(not tu.did("bet", "BLACK") and tu.did("bet", "DOZ2"), "...more on black doesn't move on; a dozen does")
 	check(tu.want() == "spin" and tu.allows("spin") and tu.allows("bet", "RED") and not tu.allows("bet", "S3"), "then SPIN (more boxes allowed, numbers not)")
 	var p: int = tu.rigged_pocket(b)
@@ -1814,21 +1817,60 @@ func test_tutorial() -> void:
 	tu.did("spin")
 	check(tu.want() == "talk", "after the spin: the guides crow about it")
 	tu.did("talk")
-	check(tu.want() == "place_col" and tu.allows("place", "COL2", "box_office") and not tu.allows("place", "DOZ1", "box_office") and tu.allows("place", "S7", "magnet"), "then the Box Office on a column (and the Magnet on a number)")
+	check(tu.want() == "place_kit" and tu.lit_keys(b) == ["COL2"], "then the Box Office, lit on the build's column")
+	check(tu.allows("place", "COL2", "box_office", b) and not tu.allows("place", "COL1", "box_office", b) and tu.allows("place", "S8", "magnet", b), "...only on that column (the Magnet on any number)")
 	tu.did("place", "COL2")
+	check(tu.want() == "talk", "then why felt chips are the engine")
+	tu.did("talk")
 	check(tu.want() == "spin_free" and tu.allows("bet", "S3") and tu.allows("spin"), "then the table is free play")
 	check(tu.nudge(9) == "" and tu.nudge(4) != "" and tu.nudge(2) == "", "one nudge when the stack runs low")
+	# Cage 1: the economy. NEXT TABLE waits for the lesson.
 	tu.did("shop")
-	check(tu.want() == "buy", "in the Cage: buy something")
+	check(tu.screen() == "shop" and tu.want() == "talk" and not tu.allows("leave"), "in the Cage: the economy lesson first, NEXT TABLE waits")
+	check(T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("interest")), "...and it explains interest")
+	tu.did("talk")
+	check(tu.want() == "buy" and tu.allows("buy") and not tu.allows("leave"), "then buy something")
+	tu.did("buy")
+	tu.did("talk")
+	check(tu.want() == "leave" and tu.allows("leave"), "then NEXT TABLE")
+	tu.did("leave")
+	# Table 2: focus. Bets off the build's area are refused.
+	check(tu.screen() == "table" and tu.want() == "talk", "table 2: the focus lesson")
+	tu.did("talk")
+	check(tu.want() == "bet_area" and not tu.allows("spin"), "then a bet on the build's area before spinning")
+	check(tu.allows("bet", "COL2", "", b) and tu.allows("bet", "S8", "", b) and not tu.allows("bet", "RED", "", b) and not tu.allows("bet", "S7", "", b), "...the middle column and its numbers, nothing else")
+	check(tu.refusal("bet", "RED", b).contains("Column Tower"), "...a refusal names the build")
+	check(not tu.did("bet", "RED", b) and tu.did("bet", "S11", b), "...a number in the column moves on")
+	check(tu.want() == "spin_free" and tu.nudge(3) != "", "then free play (the low-stack nudge is back for this table)")
+	# Cage 2: levels and multipliers.
+	tu.did("shop")
+	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("multipl")), "Cage 2: levels and multipliers")
+	tu.did("talk")
 	tu.did("buy")
 	tu.did("leave")
-	check(not tu.active and tu.allows("bet", "S1"), "then it's over and everything is allowed")
-	# Every line has a speaker (Wei, Mei or both), a mood and a target slot.
+	# Table 3: the Enforcer, then free play; Cage 3: graduation.
+	check(tu.want() == "talk" and tu.point(b) == "boss", "table 3: the Enforcer's panel")
+	tu.did("talk")
+	check(tu.want() == "spin_free", "then free play")
+	tu.did("shop")
+	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.size() >= 5, "Cage 3: the four rules")
+	tu.did("talk")
+	check(not tu.active and tu.allows("bet", "S1") and tu.allows("leave"), "then it's over and everything is allowed")
+	# Every line has a speaker (Wei, Mei or both), a mood and a target slot, and fits a bubble once filled.
 	var who_ok := true
-	for st in T.STEPS:
-		for l in st.say:
-			who_ok = who_ok and l.who in ["Uncle Wei", "Auntie Mei", "Wei & Mei"] and l.has("mood") and l.has("target") and str(l.text).length() <= 120
-	check(who_ok, "every tutorial line has a guide, a mood and a target, and fits a bubble")
+	var t3 = T.new()
+	for aim in ["columns", "dozens", "all_red", "all_black", "straights"]:
+		t3.aim = aim
+		for st in T.STEPS:
+			for l in st.say:
+				var txt: String = t3.fill(str(l.text), b)
+				who_ok = who_ok and l.who in ["Uncle Wei", "Auntie Mei", "Wei & Mei"] and l.has("mood") and l.has("target") and txt.length() <= 120 and not txt.contains("{")
+	check(who_ok, "every tutorial line has a guide, a mood and a target, and fits a bubble for every build")
+	# Every build's Box Office column holds some of its numbers.
+	var Co = load("res://core/coach.gd")
+	for aim in ["columns", "dozens", "all_red", "all_black", "straights"]:
+		t3.aim = aim
+		check(Co.in_area(aim, b, t3.box(b)) or b.bet(t3.box(b)).numbers.any(func(n): return n in Co.area_nums(aim, b)), "%s: its Box Office box %s overlaps its numbers" % [aim, t3.box(b)])
 	# A column bet with red: the rigged pocket is red and in that column.
 	var t2 = T.new()
 	t2.colour_key = "RED"
@@ -1838,6 +1880,51 @@ func test_tutorial() -> void:
 	var sk = T.new()
 	sk.finish()
 	check(not sk.active and sk.want() == "", "skipping ends it straight away")
+
+
+func test_coach() -> void:
+	var Co = load("res://core/coach.gd")
+	var b = Board.new("european")
+	check(Co.area_nums("columns", b).size() == 12 and Co.area_nums("columns", b).all(func(n): return n % 3 == 2), "Column Tower: the middle column's 12 numbers")
+	check(Co.area_nums("dozens", b) == range(13, 25), "Dozen Block: 13 to 24")
+	check(Co.in_area("all_red", b, "RED") and Co.in_area("all_red", b, "S1") and not Co.in_area("all_red", b, "S2"), "All Reds: red and the red numbers")
+	check(Co.in_area("columns", b, "SP5_8") and not Co.in_area("columns", b, "SP4_5"), "a split counts when both numbers are the build's")
+	check(Co.best_box("all_red", b) == "COL3", "All Reds: the column with the most reds")
+	var run = new_run()
+	run.aim = "columns"
+	run.aim_until = 99
+	run.phase = RunState.Phase.SHOP
+	run.cash = 20
+	run.felt.add_chip("pillar", "COL2", 1)
+	run.shop.stock = [
+		{"type": "chip", "id": "black_cat", "vendor": "cashier", "currency": "cash", "price": 4, "sold": false},
+		{"type": "chip", "id": "crown", "vendor": "cashier", "currency": "cash", "price": 6, "sold": false},
+		{"type": "chip", "id": "pillar", "vendor": "cashier", "currency": "cash", "price": 6, "sold": false}]
+	check(Co.best_index(run) == 2, "a twin of a chip you own ranks first (it levels up)")
+	var adv: Array = Co.cage_advice(run)
+	check(not adv.is_empty() and str(adv[0].text).contains("level"), "...and the advice says it levels up")
+	run.shop.stock[2].sold = true
+	check(Co.best_index(run) == 1, "then a core piece of the build")
+	run.shop.stock[1].sold = true
+	check(Co.best_index(run) == -1 and str(Co.cage_advice(run)[0].text).contains("Nothing here"), "nothing for the build: save it")
+	# Spread thin: most felt chips off the area.
+	run.inventory = []
+	run.felt.add_chip("black_cat", "S1", 1)
+	run.felt.add_chip("red_herring", "S3", 1)
+	check(Co.warning(run).contains("spread thin"), "two of three chips off the area: spread thin")
+	# The checklist.
+	var rows: Array = Co.checklist(run)
+	check(rows.size() == 6 and rows.all(func(r): return r.has("done") and r.has("label") and r.has("note")), "the checklist has its six rows")
+	check(not rows[2].done and rows[1].label.contains("1/3"), "...focus 1 of 3, no level 3 chip yet")
+	check(Co.progress(run).contains("/6"), "...and a short progress tag")
+	# The debrief names the top scorer, a chip that never paid, and one fix.
+	var info := {"take": 52.0, "scored": {"pillar": 34.0, "bet": 18.0}, "mult_peak": 1.0, "aim_bets": [1, 6]}
+	var d: Array = Co.debrief(run, info)
+	check(d.size() >= 2 and str(d[0].text).contains("Pillar") and str(d[0].text).contains("34"), "debrief: the top scorer and its share")
+	check(d.any(func(l): return str(l.text).contains("never paid")), "...a chip that never paid")
+	check(str(d[-1].text).contains("missed"), "...and the fix: most bets missed the build")
+	run.aim = ""
+	check(Co.checklist(run).is_empty() and str(Co.cage_advice(run)[0].text).contains("Pick a build"), "no build yet: the coach asks you to pick one")
 
 
 func test_showcase_and_builds() -> void:

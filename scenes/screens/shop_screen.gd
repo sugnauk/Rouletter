@@ -8,6 +8,7 @@ const Art := preload("res://scenes/ui/art.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Builds := preload("res://core/builds.gd")
+const Coach := preload("res://core/coach.gd")
 const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const Preview := preload("res://core/preview.gd")
@@ -104,7 +105,7 @@ func setup() -> void:
 				selling_rules = true   # SELL mode: pick a rule to sell
 				refresh()
 			else:
-				main.open_info("rules"))
+				main.open_info("build" if main.run.aim != "" else "rules"))
 	shop_rules.mouse_entered.connect(func(): _describe("YOUR RUN", "Tap for every House Rule, every chip on the felt and your bag of balls (Tab)."))
 	P.place(desc_body, Vector2(6, 18), Vector2(276, 62))
 	next_lbl = P.label(self, "", P.FONT_SMALL, P.CREAM)
@@ -472,8 +473,8 @@ func _hint() -> String:
 			if not "cashier" in main.run.shop.get("vendors", []):
 				return "The Cashier handles trade-ins, and the Cashier isn't on."
 			return "Click one of your chips: the Cashier swaps it for a related chip ($%d), same square, same level." % Content.CONVERT_PRICE
-	if main.tutorial_on() and main.tutorial.step().get("status", "") != "":
-		return main.tutorial.step().status
+	if main.tutorial_on() and main.tutorial.screen() == "shop" and main.tutorial.status(main.run.felt.board) != "":
+		return main.tutorial.status(main.run.felt.board)
 	if main.run.inventory.is_empty():
 		return "Drag an item off the counter onto the felt or your rack to buy it (or click it, then BUY)."
 	return "Click a chip in your rack, then a lit spot on the felt (or drag it there). Right-click puts it down."
@@ -500,6 +501,10 @@ func _set_mode(m: String) -> void:
 
 
 func _next() -> void:
+	if main.tutorial_on() and not main.tutorial.allows("leave"):
+		status_lbl.text = main.tutorial.status(main.run.felt.board) if main.tutorial.status(main.run.felt.board) != "" else "Hear Wei and Mei out first."
+		Sfx.play("click")
+		return
 	if main.run.has_unplaced_chips():
 		status_lbl.text = "Place the chips in your rack before you leave."
 		Sfx.play("click")
@@ -572,6 +577,8 @@ func refresh() -> void:
 	for r in run.felt.house_rules:
 		rl.append(Content.HOUSE_RULES[r].name)
 	rules.text = "HOUSE RULES %d/%d  [+ MORE]\n%s" % [rl.size(), run.relic_slots(), ", ".join(rl) if not rl.is_empty() else "none yet"]
+	if run.aim != "":   # the build checklist at a glance (tap: the BUILD tab)
+		rules.text = "BUILD %s %s\n" % [Builds.name_of(run.aim).to_upper(), Coach.progress(run)] + rules.text
 	if run.balls.any(func(b): return not Balls.is_plain(b)):
 		rules.text += "\nBAG: " + _bag_text(run)
 	if not run.vouchers.is_empty() or not run.favours.is_empty():
@@ -604,10 +611,28 @@ func refresh() -> void:
 	_lessons.call_deferred(run)
 
 
+var _coached := ""   ## the Cage visit (and reroll) the coach last spoke for
+
+
+## The build coach (core/coach.gd): once a visit, and again after a reroll, Wei or Mei name the
+## best buy for your build and why, and one thing to watch. Never blocks: a quip in the corner.
+func _coach(run) -> void:
+	if not main.tutorial_enabled() or main.dialogue.is_open() or not main.pending_lines.is_empty():
+		return
+	var key := "%d|%d|%d|%d" % [run.run_seed, run.night, run.table_idx, int(run.shop.get("reroll", 0))]
+	if key == _coached:
+		return
+	_coached = key
+	var lines: Array = Coach.cage_advice(run)
+	for i in range(lines.size()):
+		main.quip(lines[i].who, lines[i].text, 0.6 + i * 3.2)
+
+
 ## The guides' lessons for the Cage, the first time each turns up.
 func _lessons(run) -> void:
 	if not visible or main.tutorial_on():
 		return
+	_coach(run)
 	if run.goal_reached() and main.lesson("paid_off"):
 		return
 	if "ballmaker" in run.shop.get("vendors", []) and main.lesson("ball_bag"):
@@ -898,6 +923,7 @@ func _build_windows(run) -> void:
 	windows = []
 	var arrivals := []   # rare and legendary stock, to greet when the counter is new
 	var groups := {}
+	var best_i: int = Coach.best_index(run)
 	for v in run.shop.vendors:
 		groups[v] = []
 	for i in range(run.shop.stock.size()):
@@ -948,6 +974,7 @@ func _build_windows(run) -> void:
 			if item.type in ["chip", "upgrade", "rule"]:
 				tok.rarity = Content.rarity_of(item.id)
 				tok.pick = run.aim_active() and Builds.wants(run.aim, item.id) and not item.sold
+				tok.best = run.aim_active() and i == best_i and not item.sold
 			if item.get("level_up", false):
 				tok.badge = "LV%d" % (int(run.felt.rule_levels.get(item.id, 1)) + 1)
 			elif item.type == "rule" and run.can_swap_rule(item.id):

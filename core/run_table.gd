@@ -13,6 +13,7 @@ signal table_cleared(info: Dictionary)
 signal run_ended(won: bool)
 
 const Board := preload("res://core/board.gd")
+const Coach := preload("res://core/coach.gd")
 const Content := preload("res://core/content.gd")
 const Wheels := preload("res://core/wheels.gd")
 const FeltState := preload("res://core/felt_state.gd")
@@ -1023,10 +1024,24 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	if res.take > best_spin:
 		best_spin_info = spin_breakdown(res)
 	best_spin = maxf(best_spin, res.take)
+	# The table's own record, for the coach's debrief: what scored, how hard the spin multiplied,
+	# and how many of the betting chips went on the build's area.
+	var scored: Dictionary = table.get("scored", {})
+	var mult := 1.0
 	for e in res.events:
 		if e.kind in ["win", "bonus"] and e.get("chip", "") != "":
 			var ck: String = e.chip if e.chip != "ball" else str(res.get("ball", {}).get("kind", "ivory"))
 			contrib[ck] = contrib.get(ck, 0.0) + e.amount
+			scored[ck] = scored.get(ck, 0.0) + e.amount
+		elif e.kind == "mult":
+			mult *= float(e.amount)
+	table.scored = scored
+	table.mult_peak = maxf(float(table.get("mult_peak", 1.0)), mult)
+	if aim != "":
+		var ab: Array = table.get("aim_bets", [0, 0])
+		for k in keys:
+			ab = [ab[0] + (1 if Coach.in_area(aim, felt.board, k) else 0), ab[1] + 1]
+		table.aim_bets = ab
 	table.stack += res.stack
 	if felt.boss_is("drain") and table.stack > 0:
 		var d: int = mini(Content.DRAIN_PER_SPIN, table.stack)
@@ -1175,7 +1190,8 @@ func _clear_table() -> void:
 	felt.frozen_id = -1
 	var info := {"night": night, "table": table_idx, "take": t, "target": table.target,
 		"reward": reward, "spins_left": table.spins_left, "spins_used": table.spins_used, "comps": comps, "boss": table.boss, "bonus_pick": pick, "extras": extras,
-		"enforcer": table.enforcer}
+		"enforcer": table.enforcer, "scored": table.get("scored", {}), "mult_peak": table.get("mult_peak", 1.0),
+		"aim_bets": table.get("aim_bets", [0, 0])}
 	if table.boss:
 		beaten.append(table.enforcer)
 	if not goal_reached() and total_take >= goal_total():

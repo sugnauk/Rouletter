@@ -13,7 +13,9 @@ const Content := preload("res://core/content.gd")
 const Board := preload("res://core/board.gd")
 const Balls := preload("res://core/balls.gd")
 
-const TABS := [["night", "NIGHT"], ["rules", "RULES"], ["felt", "FELT"], ["bag", "BAG"], ["spin", "LAST SPIN"]]
+const Coach := preload("res://core/coach.gd")
+const Builds := preload("res://core/builds.gd")
+const TABS := [["night", "NIGHT"], ["build", "BUILD"], ["rules", "RULES"], ["felt", "FELT"], ["bag", "BAG"], ["spin", "LAST SPIN"]]
 
 var main
 var tab := "night"
@@ -67,9 +69,9 @@ func relayout() -> void:
 	var x := 10.0 if P.portrait else 140.0
 	var y := 28.0 if P.portrait else 8.0
 	for t in TABS:
-		var bw: float = 60.0 if P.portrait else 66.0
+		var bw: float = 51.0 if P.portrait else 58.0
 		P.place(tab_btns[t[0]], Vector2(x, y), Vector2(bw, 18))
-		x += bw + 4.0
+		x += bw + (3.0 if P.portrait else 4.0)
 	P.place(close_btn, Vector2(sz.x - 80, 6.0 if P.portrait else y), Vector2(70, 18))
 	var top: float = y + 26.0
 	P.place(scroll, Vector2(10, top), Vector2(sz.x - 20, sz.y - top - 8))
@@ -103,6 +105,8 @@ func refresh() -> void:
 	match tab:
 		"night":
 			_night(run)
+		"build":
+			_build(run)
 		"rules":
 			_rules(run)
 		"felt":
@@ -117,6 +121,8 @@ func rows_for(run, which: String) -> Array:
 	match which:
 		"night":
 			return night_rows(run)
+		"build":
+			return build_rows(run)
 		"rules":
 			return rules_rows(run)
 		"felt":
@@ -127,6 +133,14 @@ func rows_for(run, which: String) -> Array:
 
 
 # --- Rows (pure data, so tests can read them) -----------------------------------------------
+
+## The build checklist (core/coach.gd), as rows: a tick or a cross, what it is, and the next step.
+static func build_rows(run) -> Array:
+	var out := []
+	for c in Coach.checklist(run):
+		out.append({"title": ("[OK]  " if c.done else "[  ]  ") + c.label, "body": c.note, "col": P.GOOD if c.done else P.GOLD})
+	return out
+
 
 static func night_rows(run) -> Array:
 	var out := []
@@ -267,6 +281,19 @@ static func _key_rank(f, key: String) -> float:
 func _night(run) -> void:
 	_note("NIGHT %d: three tables, each asking more, the boss last. %s of %s Take to win." % [run.night + 1, P.num(run.goal_progress()), P.num(run.goal_total())])
 	for r in night_rows(run):
+		_row(r)
+
+
+func _build(run) -> void:
+	if run.aim == "":
+		_note("No build picked yet. Watch Uncle Wei's reel and pick one to aim for: Auntie Mei will tag the pieces it needs in the Cage.")
+		var b := P.button(list, "WATCH WEI'S REEL", func():
+			close()
+			main.show_reel(false, func(): open("build")), Vector2(160, 18), P.FONT_SMALL)
+		return
+	var B: Dictionary = Builds.BUILDS.get(run.aim, {})
+	_note("%s: %s  (%s done)" % [Builds.name_of(run.aim).to_upper(), B.get("pitch", ""), Coach.progress(run)])
+	for r in build_rows(run):
 		_row(r)
 
 
