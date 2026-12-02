@@ -1155,7 +1155,7 @@ func _features_plan() -> Array:
 			r._open_shop()
 			r.shop.vendors = ["cashier", "ballmaker"]
 			r.shop.stock = r.shop.stock.filter(func(it): return it.vendor == "cashier")
-			for e in [["gold", "infinity"], ["comet", "fever"], ["glass", "golden_touch"]]:
+			for e in [["gold", "infinity"], ["ivory", "on_fire"], ["glass", "golden_touch"]]:
 				r.shop.stock.append({"type": "ball", "id": e[0], "eng": e[1], "icon": "ball:%s:%s" % e, "price": Content.BALLS[e[0]].price + int(Content.ENCHANTS[e[1]].price),
 					"vendor": "ballmaker", "currency": "cash", "sold": false})
 			main.show_screen("shop")],

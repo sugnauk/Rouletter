@@ -4,3 +4,4 @@
 
 # Local builds
 /build/
+__pycache__/

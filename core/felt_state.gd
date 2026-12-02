@@ -30,6 +30,8 @@ var second_wind_used := false          ## Second Wind already paid out at this t
 var ovation_used := false              ## Standing Ovation already paid out at this table
 var arc_start: int = -1                ## Carousel: index into the wheel order where the hot arc begins (-1 = none)
 var purse: int = 0                     ## the run's cash as the ball is thrown (War Chest)
+var hoard: int = 0                     ## the run's betting-chip stack as the ball is thrown (Chip Leader, Whale)
+var bought: int = 0                    ## items bought in the Cage this run (Shopaholic)
 var flat_scale := 1.0                  ## flat Take bonuses scale with the night's payments (1.0 on night 1)
 var ball: Dictionary = {}              ## the ball about to be thrown (run.next_ball()); {} = a plain ball
 
@@ -66,6 +68,8 @@ func copy():
 	f.ovation_used = ovation_used
 	f.ball = ball.duplicate()
 	f.purse = purse
+	f.hoard = hoard
+	f.bought = bought
 	f.flat_scale = flat_scale
 	return f
 

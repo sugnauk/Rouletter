@@ -66,3 +66,28 @@ How often the bot bought each item when it was on the counter:
 godot --headless --path . --script res://tools/sim.gd -- runs=300 all report
 ```
 Use `act=2` for Act II, and `grade=N` for a harder marker.
+
+---
+
+# Death risk and pacing study (v0.2.7)
+
+3,528 bot runs: the smart (synergy) bot on all eight wheels (40 runs each, 48 on the European wheel), plus the greedy bot and nine single-theme build bots (columns, dozens, all red, all black, even money, straights, areas, zero, wheel slice) on every wheel, 40 runs each. Reproduce with:
+
+    godot --headless --path . -s tools/sim.gd -- study runs=40 bots=smart wheels=european seed0=10000 dump=out.json
+    python3 tools/study_report.py report.md out.json [more dumps...]
+
+**Smart bot, European wheel: death % per table (runs that reached it in brackets), and runs still alive after each night**
+
+| Night | Floor | High Roller | Enforcer | Alive after |
+|---|---|---|---|---|
+| 1 | 2% (48) | 2% (47) | 7% (46) | 90% |
+| 2 | 7% (43) | 8% (40) | 3% (37) | 75% |
+| 3 | 6% (36) | 12% (34) | 13% (30) | 54% |
+| 4 | 23% (26) | 10% (20) | 19% (16) | 31% |
+| 5 | 8% (13) | 36% (11) | 29% (7) | 13% |
+
+Findings:
+- No single cliff: risk climbs from about 5% a table (nights 1–2) to 10–25% (nights 3–4) to 30–50% (night 5+). The earlier "night 4 High Roller 44%" was small-sample noise.
+- Smart-bot win rate by wheel: Mini 12%, European, Twin, Carousel and No Zero 10%, French 5%, American and Crooked 0%. American loses 40% of runs on night 1; Crooked collapses on nights 3–4.
+- Pacing: nights 1–2 are cleared in 1–3 of 6 balls at 1.6–2x the payment (little tension); from night 3 tables run to 4–5 balls and half of deaths reach 65%+ of the payment.
+- Single-theme builds never won (0 of 3,200 runs): the box themes (red, columns, black) clear about 1.3 nights; number themes (straights, areas, zero) die on night 1–2 even when they play safe early.

@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
 	]:
@@ -234,7 +234,8 @@ func test_red_streak() -> void:
 	f.house_rules.append("red_streak")
 	var r1 := Resolver.resolve_spin(f, 1)
 	var r2 := Resolver.resolve_spin(r1.felt_after, 3)
-	check(r1.take == 10.0 and is_equal_approx(r2.take, 11.0), "streak bonus")
+	var cf: float = pow(Content.LEVEL_COMPOUND, 10 - Content.COMPOUND_FROM)   # a level-10 box chip compounds too
+	check(is_equal_approx(r1.take, 10.0 * cf) and is_equal_approx(r2.take, 11.0 * cf), "streak bonus")
 	check(Resolver.resolve_spin(r2.felt_after, 2).red_streak == 0, "black resets")
 
 
@@ -349,6 +350,7 @@ func test_pit_boss() -> void:
 	run.spin(17)
 	check(run.phase == RunState.Phase.SHOP, "in the Cage")
 	run.shop.vendors = ["cashier", "pit_boss"]
+	run.stack_size = 40   # (a grown stack: the Pit Boss takes betting chips)
 	run._restock()
 	var rules := []
 	for i in range(run.shop.stock.size()):
@@ -420,14 +422,14 @@ func test_inside_content() -> void:
 	var cs = felt("european", [["perm", "ST1", 1], ["perm", "S2", 1]])
 	cs.square_upgrades[2] = "cornerstone"
 	near(Resolver.resolve_spin(cs, 2).take, 22.0 + 35.0, "Cornerstone doubles inside bets on it, not the straight")
-	var m = felt("european", [["perm", "RED", 4]])
+	var m = felt("european", [["perm", "RED", 3]])   # (level 3: below box chips' compounding)
 	m.house_rules.append("momentum")
 	var r1 := Resolver.resolve_spin(m, 1)
 	var r2 := Resolver.resolve_spin(r1.felt_after, 3)
 	var r3 := Resolver.resolve_spin(r2.felt_after, 3)
-	near(r1.take, 4.0, "Momentum: first scoring spin plain")
-	near(r2.take, 5.0, "Momentum: second x1.25")
-	near(r3.take, 6.0, "Momentum: third x1.5")
+	near(r1.take, 3.0, "Momentum: first scoring spin plain")
+	near(r2.take, 3.75, "Momentum: second x1.25")
+	near(r3.take, 4.5, "Momentum: third x1.5")
 	check(Resolver.resolve_spin(r3.felt_after, 2).felt_after.hit_streak == 0, "a blank spin resets Momentum")
 	var run = new_run()
 	run.inventory.append({"kind": "bridge", "value": 1})
@@ -660,9 +662,9 @@ func test_rarity_and_levels() -> void:
 	sv.house_rules.append("sevens")
 	near(Resolver.resolve_spin(sv, 17).take, 70.0, "Lucky Sevens doubles 17")
 	near(Resolver.resolve_spin(sv, 16).take, 35.0, "...not 16")
-	var sg = felt("european", [["perm", "RED", 4]])
+	var sg = felt("european", [["perm", "RED", 3]])
 	sg.house_rules.append("satin_gloves")
-	near(Resolver.resolve_spin(sg, 1).take, 6.0, "Satin Gloves: red pays 1.5:1")
+	near(Resolver.resolve_spin(sg, 1).take, 4.5, "Satin Gloves: red pays 1.5:1")
 
 
 func test_version() -> void:
@@ -760,7 +762,7 @@ func test_content_batch() -> void:
 	var sn = felt("european", [["snowball", "S9", 1]])
 	check(Resolver.resolve_spin(sn, 9).felt_after.chips[0].value == 2, "Snowball grows a level on a hit")
 	var se = felt("european", [["sentinel", "S0", 1]])
-	near(Resolver.resolve_spin(se, 0).take, 35.0 + 18.0, "Sentinel: its zero pays plus 18")
+	near(Resolver.resolve_spin(se, 0).take, (35.0 + 18.0) * 2.0, "Sentinel: its zero pays plus 18, then x2")
 	var cr = felt("european", [["crown", "COL1", 1], ["perm", "S1", 1]])
 	near(Resolver.resolve_spin(cr, 1).take, (2.0 + 35.0) * 1.25, "Column Crown x1.25 on its column")
 	near(Resolver.resolve_spin(cr, 2).take, 0.0, "...and nothing off it")
@@ -836,7 +838,7 @@ func test_big_content_batch() -> void:
 	var hg3 = felt("european", [["hedge", "RED", 3]])
 	near(Resolver.resolve_spin(hg3, 1).take, 0.0, "Hedge: pays nothing when its box hits")
 	var ws = felt("european", [["wheel_spoke", "S32", 1]])
-	near(Resolver.resolve_spin(ws, 19).take, 4.0, "Wheel Spoke: two pockets away")
+	near(Resolver.resolve_spin(ws, 19).take, 8.0, "Wheel Spoke: two pockets away")
 	near(Resolver.resolve_spin(ws, 4).take, 0.0, "...three is too far")
 	var ec = felt("european", [["echo", "S5", 1], ["perm", "S8", 1], ["magnet", "S30", 2]])
 	var er := Resolver.resolve_spin(ec, 5)
@@ -897,7 +899,7 @@ const TRIGGER_CASES := [
 	["prime_time", "S1", 7, 1.0, 0, 9], ["square_deal", "S2", 16, 2.0, 0, 15],
 	["teen_idol", "S1", 14, 2.0, 0, 20], ["fibonacci", "S4", 13, 1.0, 0, 14],
 	["nickel", "S1", 25, 2.0, 0, 26], ["seventh_heaven", "S1", 27, 6.0, 0, 28],
-	["last_digit", "S3", 23, 2.0, 0, 24], ["far_side", "S0", 5, 10.0, 0, 2],
+	["last_digit", "S3", 23, 2.0, 0, 24], ["far_side", "S0", 5, 20.0, 0, 2],
 	["golden_goose", "S9", 9, 35.0, 5, -99], ["heart_of_gold", "S9", 9, 45.0, 0, -99],
 	["spare_key", "S1", 0, 0.0, 4, 2],
 ]
@@ -1707,7 +1709,7 @@ func test_novel_wheels() -> void:
 func test_run_arc() -> void:
 	# Early: Odds Maker shortens the odds on its box, for your betting chips too.
 	var om = felt("european", [["odds_maker", "RED", 4], ["bet", "RED", 2]])
-	near(Resolver.resolve_spin(om, 1).take, 4.0 * 3.0 + 2.0 * 3.0, "Odds Maker L4: red pays 3:1 to it and the bet")
+	near(Resolver.resolve_spin(om, 1).take, 4.0 * 3.0 * 1.1 + 2.0 * 3.0, "Odds Maker L4: red pays 3:1 to it (its level 4 compounds) and the bet")
 	check(Resolver.resolve_spin(om, 2).lost == 2, "...a losing bet still costs its stake")
 	var plain = felt("european", [["bet", "RED", 2]])
 	var boosted = felt("european", [["bet", "RED", 2], ["odds_maker", "BLACK", 4]])
@@ -2193,6 +2195,40 @@ func test_mythics() -> void:
 			check(seen == 0, "no Mythic before night 3")
 		else:
 			check(seen > 0, "Mythics turn up from night 3")
+
+
+## Chips that scale with what you hold, and the betting stack: 15 to start, +2 a table, 50 at most.
+func test_hoard_chips() -> void:
+	var f = felt("european", [["deep_pockets", "S17", 2]])
+	f.purse = 30
+	near(Resolver.resolve_spin(f, 17).take, 2.0 * 35.0 + 10.0 * 2.0, "Deep Pockets: $30 is +10 per level")
+	var g = felt("european", [["chip_leader", "S17", 1]])
+	g.hoard = 20
+	near(Resolver.resolve_spin(g, 17).take, 35.0 + 20.0, "Chip Leader: +1 per betting chip")
+	var h = felt("european", [["perm", "S17", 1], ["whale", "S30", 1]])
+	var h0: float = Resolver.resolve_spin(h, 17).take
+	h.hoard = 25
+	near(Resolver.resolve_spin(h, 17).take, h0 * 1.5, "Whale: 25 chips is x1.5")
+	var k = felt("european", [["full_felt", "S17", 1], ["perm", "S5", 1], ["perm", "S9", 1]])
+	near(Resolver.resolve_spin(k, 17).take, 35.0 + 2.0 * 3.0, "Full Felt: +2 per felt chip")
+	var gl = felt("european", [["perm", "S17", 1], ["gallery", "S30", 1], ["perm", "S5", 1], ["perm", "S9", 1]])
+	near(Resolver.resolve_spin(gl, 17).take, 35.0 * (1.0 + 0.05 * 4.0), "Gallery: +5% per felt chip")
+	var sh = felt("european", [["shopaholic", "S30", 2]])
+	sh.bought = 7
+	near(Resolver.resolve_spin(sh, 5).take, 14.0, "Shopaholic: 7 buys at level 2 is +14 every spin")
+	# The betting stack.
+	var run = new_run()
+	check(run.stack_size == Content.START_STACK and Content.START_STACK == 18, "a run starts with 18 betting chips")
+	var s0: int = run.stack_size
+	run.table.take = run.table.target
+	run._clear_table()
+	check(run.stack_size == s0 + Content.STACK_PER_TABLE, "+2 betting chips for clearing a table")
+	run.stack_size = Content.MAX_STACK - 1
+	run._clear_table()
+	check(run.stack_size == Content.MAX_STACK, "the stack stops at 50")
+	run.phase = RunState.Phase.SHOP
+	run.cash = 99
+	check(not run.buy_stack() and run.stack_size == Content.MAX_STACK, "no stack upgrade past 50")
 
 
 func test_story_beats() -> void:
@@ -2930,19 +2966,19 @@ func test_chip_descriptions() -> void:
 	var jr := Resolver.resolve_spin(jf, 17)
 	d.jar = G.call([["jar", "S17", 1]], 18, "jar") == 1 and jr.take == 105.0 and _grew(jr, jf, "jar") == -2
 	d.hedge = T.call([["hedge", "RED", 1]], 2) == 6.0 and T.call([["hedge", "RED", 1]], 1) == 0.0
-	d.wheel_spoke = T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 2)) == 4.0 and T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 3)) == 0.0
+	d.wheel_spoke = T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 2)) == 8.0 and T.call([["wheel_spoke", "S17", 1]], _wheel(B, 17, 3)) == 0.0
 	d.echo = G.call([["echo", "S17", 1], ["perm", "S5", 1]], 17, "perm") == 1 and G.call([["echo", "S17", 1], ["perm", "S6", 1]], 17, "perm") == 0
 	d.ace = T.call([["ace", "S2", 1]], 2) == 70.0
 	d.tip_jar = C.call([["tip_jar", "S17", 1], ["bet", "S5", 3]], 6) == 3 and C.call([["tip_jar", "S17", 1], ["bet", "S5", 9]], 6) == 5
 	d.green_thumb = G.call([["green_thumb", "S0", 1]], 0, "green_thumb") == 1
 	d.signpost = C.call([["signpost", "SP1_2", 1]], 1) == 3
-	d.sentinel = T.call([["sentinel", "S0", 1]], 0) == 35.0 + 18.0
+	d.sentinel = T.call([["sentinel", "S0", 1]], 0) == (35.0 + 18.0) * 2.0
 	d.crown = is_equal_approx(T.call([["crown", "COL1", 1]], 1), 2.0 * 1.25)
 	d.even_stevens = T.call([["even_stevens", "RED", 1]], 1) == 1.0 + 1.0 and T.call([["even_stevens", "RED", 1], ["perm", "S3", 1]], 1) == 1.0 + 2.0
 	d.box_office = T.call([["box_office", "DOZ1", 1]], 1) == 2.0 + 2.0 and T.call([["box_office", "DOZ1", 1], ["perm", "S5", 1]], 1) == 2.0 + 4.0
 	d.coin_purse = C.call([["coin_purse", "RED", 1]], 1) == 1 and C.call([["coin_purse", "RED", 1]], 2) == 0
 	d.streak_rider = G.call([["streak_rider", "RED", 1]], 1, "streak_rider") == 1
-	d.odds_maker = T.call([["odds_maker", "RED", 4], ["bet", "RED", 1]], 1) == 4.0 * 3.0 + 1.0 * 3.0
+	d.odds_maker = is_equal_approx(T.call([["odds_maker", "RED", 4], ["bet", "RED", 1]], 1), 4.0 * 3.0 * 1.1 + 1.0 * 3.0)
 	d.keystone = T.call([["keystone", "S17", 1]], 17) == 35.0 + 4.0
 	d.tall_stack = T.call([["tall_stack", "S17", 1], ["perm", "S5", 3]], 20) == 2.0 and T.call([["tall_stack", "S17", 1], ["perm", "S6", 3]], 20) == 1.0
 	d.wind_up = G.call([["respin", "S17", 1], ["wind_up", "S5", 1]], 17, "wind_up") == 1
@@ -2964,7 +3000,7 @@ func test_chip_descriptions() -> void:
 	d.nickel = T.call([["nickel", "S5", 1]], 10) == 2.0
 	d.seventh_heaven = T.call([["seventh_heaven", "S7", 1]], 27) == 6.0
 	d.last_digit = T.call([["last_digit", "S17", 1]], 7) == 2.0 and T.call([["last_digit", "S17", 1]], 27) == 2.0 and T.call([["last_digit", "S17", 1]], 17) == 35.0
-	d.far_side = T.call([["far_side", "S17", 1]], _wheel(B, 17, B.order.size() / 2)) == 10.0
+	d.far_side = T.call([["far_side", "S17", 1]], _wheel(B, 17, B.order.size() / 2)) == 20.0
 	d.seedling = G.call([["seedling", "S17", 1]], 5, "seedling") == 1 and G.call([["seedling", "S17", 20]], 5, "seedling") == 0
 	d.golden_goose = C.call([["golden_goose", "S17", 1]], 17) == 5
 	d.heart_of_gold = T.call([["heart_of_gold", "S17", 1]], 17) == 35.0 + 10.0
@@ -2996,6 +3032,8 @@ func test_chip_descriptions() -> void:
 	d.street_sign = is_equal_approx(T.call([["street_sign", "ST16", 1], ["perm", "S17", 1]], 17), 11.0 + 35.0 * 1.75)
 	d.corner_post = is_equal_approx(T.call([["corner_post", "CO16", 1], ["perm", "S17", 1]], 17), 8.0 + 35.0 * 1.5)
 	d.six_shooter = is_equal_approx(T.call([["six_shooter", "LN16", 1], ["perm", "S17", 1]], 17), 5.0 + 35.0 * 1.25)
+	for mk in ["deep_pockets", "chip_leader", "whale", "full_felt", "gallery", "shopaholic"]:
+		d[mk] = true   # (test_hoard_chips)
 	for mk in ["lightning_rod", "gravity_well", "philosophers_stone", "hall_of_mirrors", "doppelganger", "open_house"]:
 		d[mk] = true   # (the Mythics have their own checks in test_mythics)
 	var missing := Content.CHIPS.keys().filter(func(k): return not d.has(k))
@@ -3584,6 +3622,27 @@ func test_enchants() -> void:
 	var jc2 = ball_run("ivory", "jackpot_charm")
 	jc2.place_bet("S5", 1)
 	check(jc2.spin(5).take == 350.0, "Jackpot Charm: x10 when your straight bet hits")
+	var Art := preload("res://scenes/ui/art.gd")
+	for k in Content.ENCHANTS:
+		check(Art.ELEMENT.has(k) and Art.ELEMENT_COL.has(Art.ELEMENT[k]), "enchant %s has an animated element" % k)
+	# On Fire: x2, +0.5 per hit at this table; a miss puts it out.
+	var of = ball_run("ivory", "on_fire")
+	of.place_bet("RED", 2)
+	check(of.spin(1).take == 4.0, "On Fire: x2 while lit")
+	check(int(of.table.once.get("fire0", 0)) == 1, "On Fire: a hit heats it up")
+	var of2 = ball_run("ivory", "on_fire")
+	of2.table.once["fire0"] = 2
+	of2._ready_ball()
+	of2.place_bet("RED", 2)
+	check(of2.spin(1).take == 6.0, "On Fire: x3 after two hits")
+	var of3 = ball_run("ivory", "on_fire")
+	of3.place_bet("RED", 2)
+	of3.spin(2)
+	check(of3.table.once.get("fire0_out", false), "On Fire: a miss puts it out")
+	of3.table.once["fire0_out"] = true
+	of3._ready_ball()
+	of3.place_bet("RED", 2)
+	check(of3.spin(1).take == 2.0, "On Fire: once out, no bonus for the rest of the table")
 	# Compound and Infinity grow with every win this ball scores.
 	var cp = ball_run("ivory", "compound")
 	cp.balls[0].wins = 5
