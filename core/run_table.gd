@@ -311,6 +311,7 @@ func from_dict(d_in: Dictionary) -> bool:
 	if shop is Dictionary and shop.has("vendors"):
 		shop.vendors = shop.vendors.filter(func(v): return Content.VENDORS.has(v))
 	felt = FeltState.from_dict(d.felt)
+	table_offer = []   # free chips are given in the Cage now (0.3.22), never at a table
 	if balls.is_empty():
 		for i in range(Content.BAG_SIZE):
 			balls.append(Balls.ivory())

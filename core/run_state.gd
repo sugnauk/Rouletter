@@ -21,6 +21,9 @@ func _open_shop(info: Dictionary = {}) -> void:
 		shop.event = rng.pick(Content.ENFORCER_EVENTS)
 	elif table_idx != 2 and feature_on("event") and rng.chance(Content.TABLE_EVENT_CHANCE):
 		shop.event = rng.pick(Content.TABLE_EVENTS)   # before the other tables, now and then
+	# The night's free chip: one of three, in the Cage after the night's first table (never mid-round).
+	if int(info.get("table", -1)) == 0 and challenge != "fence_run":
+		shop.offer = _opening_offer(true)
 	# Cleared with balls to spare: choose a bonus.
 	if info.get("boss", false) and phase == Phase.SHOP:
 		shop.stash = _enforcer_stash(info.enforcer)
@@ -144,6 +147,8 @@ func take_offer(i: int) -> bool:
 			return false
 	else:
 		inventory.append({"kind": item.id, "value": Content.arrival_level(item.id)})
+	note("Free chip: took %s (offered %s)" % [Content.CHIPS.get(item.id, Content.HOUSE_RULES.get(item.id, {})).get("name", item.id),
+		", ".join(shop.offer.map(func(o): return Content.CHIPS.get(o.id, Content.HOUSE_RULES.get(o.id, {})).get("name", o.id)))])
 	shop.offer = []
 	changed.emit()
 	return true

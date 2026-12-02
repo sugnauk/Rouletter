@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.22
+- **Free things come up in a centred box.** The Enforcer's stash, the "balls to spare" bonus and the night's free chip each open one at a time in a box in the middle of the screen. Tap one to read it; drag one **out of the box** and let go to take it. Dropping it back inside does nothing. The side TAKE boxes are gone.
+- **Free chips are only given in the Cage, never mid-round.** The night's free chip (one of three) now comes in the Cage after the night's first table, not at the start of the table. During the guided first night, the starter kit stands in for it.
+- The Cage's normal buying is unchanged: drag into your rack or onto the felt.
+
 ## 0.3.21
 - **Buying is drag-only, so no more accidental purchases.**
   - Tapping or clicking an item in the Cage only shows its card.

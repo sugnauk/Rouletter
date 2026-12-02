@@ -214,15 +214,28 @@ func _process(delta: float) -> void:
 				run.shop.bonus = [{"type": "cash", "amount": 5}, {"type": "favour", "id": "fat_stack"}, {"type": "reroll", "amount": 2}]
 			main.screens.shop.refresh()],
 		[10.2, func(): shot("06g_shop_bonus")],
-		[10.3, func():   # the bonus: tapping does nothing; dropping the cash into TAKE pays it
+		[10.3, func():   # the bonus: a centred box; a drop outside it takes the cash, inside is refused
 			var sh = main.screens.shop
 			var cash0: int = run.cash
-			var tb = sh.choice.get_node_or_null("TakeBox")
-			var key: String = sh.free_picks.keys()[0] if not sh.free_picks.is_empty() else ""
-			print("SMOKE CHECK bonus has a TAKE box: ", "PASS" if tb != null and key != "" else "FAIL")
-			if key != "":
-				sh.free_picks[key].call()   # what a drop into the TAKE box does
-			print("SMOKE CHECK bonus taken by drop: ", "PASS" if run.cash > cash0 and run.shop.bonus.is_empty() else "FAIL")],
+			var fb = sh.free_box
+			print("SMOKE CHECK bonus in a centred box: ", "PASS" if fb != null and is_instance_valid(fb) and absf(fb.box_rect().get_center().x - P.W / 2.0) < 2.0 else "FAIL")
+			if fb != null and is_instance_valid(fb):
+				var inside: Vector2 = fb.box_rect().get_center()
+				print("SMOKE CHECK drop inside the box refused: ", "PASS" if not fb._can_drop_data(inside, {"free": 0}) and fb._can_drop_data(Vector2(4, 4), {"free": 0}) else "FAIL")
+				fb._drop_data(Vector2(4, 4), {"free": 0})
+			print("SMOKE CHECK bonus taken by dragging it out: ", "PASS" if run.cash > cash0 and run.shop.bonus.is_empty() else "FAIL")],
+		[10.4, func():
+			run.shop.offer = run._opening_offer(true)
+			main.screens.shop.refresh()],
+		[10.55, func(): shot("06h_free_chip_box")],
+		[10.6, func():
+			var fb = main.screens.shop.free_box
+			var n0: int = run.inventory.size()
+			if fb != null and is_instance_valid(fb):
+				fb._drop_data(Vector2(4, 4), {"free": 1})
+			print("SMOKE CHECK free chip dragged out lands in the rack: ", "PASS" if run.inventory.size() == n0 + 1 and run.shop.offer.is_empty() else "FAIL")
+			run.inventory = []
+			main.screens.shop.refresh()],
 		[10.75, func(): _staff(["cashier"])],
 		[10.85, func(): shot("06e_shop_cashier_only")],
 		[10.9, func():

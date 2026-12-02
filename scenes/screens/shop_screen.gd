@@ -9,6 +9,7 @@ const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Builds := preload("res://core/builds.gd")
 const Coach := preload("res://core/coach.gd")
+const FreePick := preload("res://scenes/ui/free_pick.gd")
 const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const Preview := preload("res://core/preview.gd")
@@ -754,6 +755,8 @@ func _lessons(run) -> void:
 	if not visible or main.tutorial_on():
 		return
 	_coach(run)
+	if not run.shop.get("offer", []).is_empty() and main.lesson("free_chip"):
+		return
 	if run.goal_reached() and main.lesson("paid_off"):
 		return
 	if "ballmaker" in run.shop.get("vendors", []) and main.lesson("ball_bag"):
@@ -795,6 +798,86 @@ func _first_time_tips(run) -> void:
 
 
 ## The pick-one panels over the Cage: the opening build pick, and the early-clear bonus.
+var free_box = null   ## the centred free-pick box (scenes/ui/free_pick.gd), while one is up
+
+
+func _close_free_pick() -> void:
+	if free_box != null and is_instance_valid(free_box):
+		free_box.close()
+	free_box = null
+
+
+## The next free extra, in the centred box. Taking one plays its effect and refreshes, which brings
+## up the next (if any).
+func _open_free_pick(run, stash: Array, bonus: Array, offer: Array) -> void:
+	var title := ""
+	var opts := []
+	var take: Callable
+	var skip := Callable()
+	var key := ""
+	if not stash.is_empty():
+		key = "stash|" + str(stash)
+		title = "THE ENFORCER'S STASH: TAKE ONE"
+		for it in stash:
+			var is_rule: bool = it.type == "rule"
+			var spec: Dictionary = Content.HOUSE_RULES[it.id] if is_rule else Content.CHIPS[it.id]
+			opts.append({"icon": it.id, "head": "TROPHY" if is_rule else Content.rarity_of(it.id).to_upper(), "name": spec.name,
+				"line": "A House Rule, sold nowhere else." if is_rule else "A chip for your felt.", "rarity": Content.rarity_of(it.id),
+				"card": InfoCard.for_rule(it.id) if is_rule else InfoCard.for_offer(it.id, "ENFORCER'S STASH", "Free. Drag it out of the box to take it.")})
+		take = func(i: int):
+			var it: Dictionary = stash[i]
+			if run.take_stash(i):
+				main.profile.note_used(it.id)
+				Sfx.play("sting" if it.type == "rule" else "buy")
+				if it.type != "rule":
+					selected_item = run.inventory.size() - 1
+					mode = "place"
+			else:
+				_describe("No room", "Your House Rule slots are full. Take a chip instead.")
+			refresh()
+	elif not bonus.is_empty():
+		key = "bonus|" + str(bonus)
+		title = "PAID WITH BALLS TO SPARE: PICK A BONUS"
+		for b in bonus:
+			var icon: String = {"cash": "cash", "reroll": "reroll"}.get(b.type, "")
+			if b.type == "favour":
+				icon = Content.FAVOURS[b.id].icon
+			var nm: String = "+$%d" % b.amount if b.type == "cash" else (Content.FAVOURS[b.id].name if b.type == "favour" else "%d free" % b.amount)
+			var head: String = {"cash": "CASH", "favour": "FAVOUR", "reroll": "REROLLS"}[b.type]
+			opts.append({"icon": icon, "head": head, "name": nm, "line": "", "card": InfoCard.for_text(nm, head, run.bonus_text(b), icon)})
+		take = func(i: int):
+			var b: Dictionary = bonus[i]
+			if run.take_bonus(i):
+				Sfx.play("cash" if b.type == "cash" else "buy")
+			refresh()
+	else:
+		key = "offer|" + str(offer)
+		title = "ON THE HOUSE: A FREE CHIP"
+		for o in offer:
+			var spec2: Dictionary = Content.CHIPS[o.id] if o.type == "chip" else Content.HOUSE_RULES[o.id]
+			opts.append({"icon": o.id, "head": Content.DIRECTIONS[o.dir].to_upper(), "name": spec2.name, "line": "", "rarity": Content.rarity_of(o.id),
+				"card": InfoCard.for_rule(o.id) if o.type == "rule" else InfoCard.for_offer(o.id, "ON THE HOUSE", "Free. Drag it out of the box to take it.")})
+		take = func(i: int):
+			var o: Dictionary = offer[i]
+			if run.take_offer(i):
+				main.profile.note_used(o.id)
+				Sfx.play("buy")
+				if o.type == "chip":
+					selected_item = run.inventory.size() - 1
+					mode = "place"
+			refresh()
+			if o.type == "chip":
+				status_lbl.text = "%s is in your rack: now put it on the felt." % Content.CHIPS[o.id].name
+		skip = func():
+			run.skip_offer()
+			Sfx.play("click")
+			refresh()
+	if free_box != null and is_instance_valid(free_box) and free_box.key == key:
+		return
+	_close_free_pick()
+	free_box = FreePick.open(self, main, key, title, opts, take, skip)
+
+
 func _refresh_choice(run) -> void:
 	free_picks = {}
 	if choice != null:
@@ -811,6 +894,13 @@ func _refresh_choice(run) -> void:
 	var pr: String = run.shop.get("pending_rule", "")
 	if pr == "" and not run.felt.house_rules.has(sell_rule_pick):
 		sell_rule_pick = ""
+	# Free extras (the Enforcer's stash, the "balls to spare" bonus, the night's free chip) come up
+	# one at a time in a centred box: drag one out of it to take it.
+	if pr == "" and not selling_rules and pb.is_empty() and refine_id < 0 and routes.is_empty() \
+			and (not stash.is_empty() or not bonus.is_empty() or not offer.is_empty()):
+		_open_free_pick(run, stash, bonus, offer)
+		return
+	_close_free_pick()
 	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty() and pb.is_empty() \
 			and pr == "" and not selling_rules:
 		return

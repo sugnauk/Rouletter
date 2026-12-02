@@ -908,7 +908,7 @@ const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each v
 ## costs more than levelling the ones you have.
 const NIGHT_PRICE_STEP := 2             ## +$ on everything sold for cash, per night after the first
 const CHIP_CROWD := 3                   ## +$1 on chips for every this many permanent chips you own
-const FREE_PICK_TABLES := [0]           ## which tables of a night open with a free pick of 3 chips
+const FREE_PICK_TABLES := []            ## (retired: the night's free chip is offered in the Cage after its first table)
 const PERM_CHANCE := 0.15               ## chance a shop chip slot is a plain Permanent
 
 ## Named challenges: handcrafted runs with their own Feat (Act I, base goal).

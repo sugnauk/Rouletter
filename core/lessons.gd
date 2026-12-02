@@ -8,8 +8,8 @@ extends RefCounted
 
 const LESSONS := {
 	"free_chip": {"covers": ["free_chip"], "lines": [
-		["A free felt chip, every night's first table. Three to choose from: take the one that fits your build.", "offer", "W"],
-		["Felt chips are the engine. A chip on your build's area beats a shiny one on its own. Tap once to read.", "offer", "M"]]},
+		["On the house! Every night, after the first table, the Cage gives you a free felt chip. Pick one of three.", "", "W"],
+		["Tap one to read it, then drag it out of the box to take it. Pick the one that fits your build.", "", "M"]]},
 	"enforcer": {"covers": [], "lines": [
 		["The third table of every night belongs to an Enforcer. Each one bends a rule against you.", "boss", "W"],
 		["Read this panel and play around it. Beat them and you raid their stash: a trophy no one else sells.", "boss", "M"]]},
