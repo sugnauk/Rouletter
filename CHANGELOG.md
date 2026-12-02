@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.18
+- **Back to the smooth wheel numbers.** The wheel's numbers are the bold, smooth, high-definition face from 0.3.16 again, with its faint shadow (0.3.17's pixel digits are gone).
+
 ## 0.3.16
 - **High-definition wheel numbers.** The pocket numbers are no longer baked into the pixel-art wheel. They're drawn as sharp text at your screen's own resolution, turning with the wheel, in a bold clean face with a faint shadow. On a phone they're crisp instead of a smudge of pixels. The wheel itself stays pixel art.
 
