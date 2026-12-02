@@ -108,6 +108,9 @@ const SCORE_ROW_H := 12.0
 var spin_score := 0.0
 var spin_score_vis := false
 var score_pop := 0.0
+var score_slam := 0.0      ## the counter just rolled over to another digit on a big win (1 -> 0)
+var _score_digits := 0     ## digits the counter shows (a new one slams in)
+var _score_spark := 0.0    ## time to the counter's next shower of sparks
 var hits := 0                    ## scoring events this spin (the combo counter)
 var shown_cash := -1.0           ## HUD cash, counted up toward run.cash
 var zoom_bg: ColorRect            ## dims the table while the felt is zoomed for touch betting
@@ -653,7 +656,11 @@ func _process(delta: float) -> void:
 		shown_score = move_toward(shown_score, spin_score, maxf(2.0, gap * (9.0 if gap > 12.0 else 4.0)) * delta)
 		if floor(shown_score) != was and spin_score > shown_score:
 			score_pop = maxf(score_pop, 0.32)
+		_score_escalate(delta)
 		score_view.queue_redraw()
+	elif spin_score_vis and Moments.win_tier(shown_score) >= 1:
+		score_view.queue_redraw()   # a big number keeps dancing while it's up
+	score_slam = maxf(0.0, score_slam - delta * 3.0)
 	var cash: int = main.run.cash
 	if shown_cash < 0.0:
 		shown_cash = cash
@@ -1215,6 +1222,85 @@ func _draw_tray(c: Control) -> void:
 		Art.rbox(c, b, Color(0, 0, 0, 0), edge, 3)
 
 
+## As the counter climbs into big numbers: every new digit slams in (a flash, a clack, a shake),
+## and from MONSTER up it sheds sparks as it counts.
+func _score_escalate(delta: float) -> void:
+	var tier: int = Moments.win_tier(shown_score)
+	var digits: int = str(int(round(shown_score))).length()
+	if digits > _score_digits:
+		if tier >= 3 and _score_digits > 0:
+			score_slam = 1.0
+			Sfx.play("mult", 0.9 + 0.08 * digits)
+			main.shake(1.0 + 0.4 * tier, 0.1)
+			main.buzz("tick")
+			main.fx.burst(main.fx.local(score_view.get_global_transform() * score_num_at()), 10 + 4 * tier, [P.GOLD, P.CREAM, Moments.TITLES[tier][3]], 90.0 + 12.0 * tier)
+		_score_digits = digits
+	if tier >= 6:
+		_score_spark -= delta
+		if _score_spark <= 0.0:
+			_score_spark = 0.12
+			main.fx.burst(main.fx.local(score_view.get_global_transform() * score_num_at()), 6, [Moments.TITLES[tier][3], P.GOLD, P.CREAM], 120.0)
+
+
+## Roughly where the big number sits in the score panel (for sparks).
+func score_num_at() -> Vector2:
+	var x := 22.0 + (34.0 if last_pocket != -99 else 0.0) + (34.0 if last_pocket2 != -99 else 0.0)
+	return Vector2(x + 40.0, 24.0)
+
+
+## The counter, wild: drawn letter by letter. By title tier (Moments.TITLES):
+##   1+ (NICE ONE)    a warm glow and a jitter
+##   2+ (ON FIRE)     each digit waves and burns gold to orange
+##   3+ (JACKPOT)     bigger, and each new digit slams in with a flash
+##   5+ (HIGH ROLLER) rainbow digits and an afterimage trail
+##   6+ (MONSTER)     sparks pour off it, the shake grows
+## Returns its width.
+func _draw_wild_score(c: Control, font: Font, pos: Vector2, s: String, sz: int, tier: int) -> float:
+	var t := Time.get_ticks_msec() / 1000.0
+	var slam: float = score_slam
+	var scale: float = 1.0 + 0.45 * slam * slam
+	var total: float = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var tcol: Color = Moments.TITLES[tier][3]
+	# A glow behind it, pulsing faster up the ladder (bloom: the word drawn soft, several times over).
+	var pulse: float = 0.5 + 0.5 * sin(t * (4.0 + tier * 1.5))
+	for k in range(1 + mini(tier, 4)):
+		var g: float = 1.0 + k
+		var gc := Color(tcol, (0.10 + 0.05 * pulse) * (1.0 - k * 0.18))
+		for d in [Vector2(-g, 0), Vector2(g, 0), Vector2(0, -g), Vector2(0, g)]:
+			c.draw_string(font, pos + d, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, gc)
+	var x: float = pos.x
+	var n := s.length()
+	for i in range(n):
+		var ch := s[i]
+		var w: float = font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+		var off := Vector2.ZERO
+		# The jitter: every digit shakes on its own, harder up the ladder.
+		var j: float = 0.4 + 0.35 * tier
+		off += Vector2(sin(t * 37.0 + i * 2.1), cos(t * 41.0 + i * 1.7)) * j * 0.5
+		if tier >= 2:   # the wave rolling through the digits
+			off.y += sin(t * 9.0 - i * 0.7) * (1.0 + 0.4 * tier)
+		var col: Color = P.GOLD
+		if tier >= 2:
+			col = P.GOLD.lerp(Color("#ff8a2a"), 0.5 + 0.5 * sin(t * 6.0 - i * 0.9))
+		if tier >= 5:
+			col = Color.from_hsv(fposmod(t * 0.6 + i * 0.08, 1.0), 0.55, 1.0)
+		if slam > 0.0:   # the slam: it flashes white and punches out from the middle
+			col = col.lerp(Color.WHITE, slam)
+			off += Vector2(x + w / 2.0 - (pos.x + total / 2.0), 0) * (scale - 1.0)
+		var at: Vector2 = Vector2(x, pos.y) + off
+		if tier >= 5:   # the afterimage: two fading copies trailing behind the wave
+			for a in range(1, 3):
+				var ghost: Vector2 = Vector2(x - a * 2.0, pos.y + sin(t * 9.0 - i * 0.7 - a * 0.5) * (1.0 + 0.4 * tier))
+				c.draw_string(font, ghost, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(col, 0.25 / a))
+		c.draw_set_transform(at + Vector2(w / 2.0, -sz * 0.35), 0.0, Vector2(scale, scale))
+		var o := Vector2(-w / 2.0, sz * 0.35)
+		c.draw_string(font, o + Vector2(1, 1), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(0, 0, 0, 0.8))
+		c.draw_string(font, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		x += w
+	return total
+
+
 ## The spin's result, over the tray while it counts: the pocket, the Take it made (big), and a
 ## pill for every bet and chip that paid. Fades back to the tray a few seconds after the spin.
 func _draw_score(c: Control) -> void:
@@ -1235,11 +1321,19 @@ func _draw_score(c: Control) -> void:
 		c.draw_circle(Vector2(x, 24), 13, col, true, -1.0, false)
 		Art.text(c, tfont, Vector2(x, 29), B.label(pk), 8, P.CREAM, true)
 		x += 34.0
-	# The Take, big, popping as it grows: digits rolling up like a casino counter.
+	# The Take, big, popping as it grows: digits rolling up like a casino counter, and going wild
+	# as the win climbs the title ladder.
 	var big := "+" + P.num(round(shown_score))
 	var sz := 24 if score_pop > 0.3 else 16
-	Art.text(c, tfont, Vector2(x + 4, 33 if sz == 24 else 29), big, sz, P.GOLD if spin_score > 0 else P.DIM)
-	var bw := tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var tier: int = Moments.win_tier(shown_score) if spin_score > 0 else 0
+	if tier >= 3:
+		sz = 24
+	var bw: float
+	if tier >= 1:
+		bw = _draw_wild_score(c, tfont, Vector2(x + 4, 33 if sz == 24 else 29), big, sz, tier)
+	else:
+		Art.text(c, tfont, Vector2(x + 4, 33 if sz == 24 else 29), big, sz, P.GOLD if spin_score > 0 else P.DIM)
+		bw = tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 	if hits >= 2:
 		var hue := fmod(Time.get_ticks_msec() / 900.0, 1.0)
 		var cc := Color.from_hsv(hue, 0.45, 1.0) if hits >= 4 else P.CYAN
@@ -1502,6 +1596,8 @@ func _on_spin() -> void:
 	score_follow = true
 	spin_score = 0.0
 	shown_score = 0.0
+	_score_digits = 0
+	score_slam = 0.0
 	spin_score_vis = false
 	receipt = ""
 	var pocket: int = rigged if rigged != -99 else (force_pocket if force_pocket != -99 else run._draw_pocket())

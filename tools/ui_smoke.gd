@@ -2252,6 +2252,30 @@ func _wheelfx_plan() -> Array:
 			print("PATH ", ", ".join(log_path.slice(0, 8)))
 			get_tree().quit()])
 		return sp
+	if "score" in OS.get_cmdline_user_args():   # the counter at each rung of the ladder
+		var sc := [
+			[0.5, func():
+				if "tutorial_done" not in main.profile.seen_beats:
+					main.profile.seen_beats.append("tutorial_done")
+				_lessons_seen()
+				main.start_run("european")],
+			[2.0, func(): _close_dialogue()],
+		]
+		var tt2 := 2.5
+		for v in [12.0, 80.0, 300.0, 7000.0, 90000.0, 3.0e6, 4.0e10]:
+			sc.append([tt2, func():
+				var ts = main.screens.table
+				ts.spin_score_vis = true
+				ts.score_view.visible = true
+				ts.score_hold = 30.0
+				ts.last_pocket = 17
+				ts.spin_score = v
+				ts.shown_score = v * 0.9
+				ts._score_digits = 0])
+			sc.append([tt2 + 0.25, func(): shot("sc_%d" % int(log(v) / log(10.0)))])
+			tt2 += 0.6
+		sc.append([tt2, func(): get_tree().quit()])
+		return sc
 	if "allwheels" in OS.get_cmdline_user_args():   # every wheel at this size, once the fine one is in
 		var Wh = load("res://core/wheels.gd")
 		var ap := []

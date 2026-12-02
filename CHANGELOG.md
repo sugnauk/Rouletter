@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.32
+- **The score counter goes wild on big spins.** The spin's running Take now climbs the same ladder as the win titles:
+  - NICE ONE!: it glows and jitters.
+  - ON FIRE!: the digits wave and burn gold to orange.
+  - JACKPOT!: it grows, and every extra digit slams in with a white flash, a clack, a shake and a burst.
+  - HIGH ROLLER!: rainbow digits with afterimages trailing the wave.
+  - MONSTER! and beyond: sparks pour off the number as it counts, and everything shakes harder.
+
 ## 0.3.31
 - **The classic chunky pixel wheel is back**, on every screen (the table and the wheel picker) and every wheel. Its numbers are the white text with a crisp shadow, as before. The ball physics, hop lights and landing punch from 0.3.29–0.3.30 stay.
 
