@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.13
+- **Back to the felt and wheel on their own.** The casino table added in 0.3.12 is gone: the wheel and the felt float in the room again, with the felt's own wood rail, cloth and lamp light from 0.3.11. SPIN and the balls row are back where they were, and the portrait felt is back to full size.
+
 ## 0.3.11
 - **The wheels, redrawn as crisp pixel art.** Every wheel is now painted pixel by pixel at its real size and drawn with sharp pixels, in place of the smooth, slightly soft drawing. Wood, brass and steel are shaded in hand-picked tones lit from the top left, with checker-dithered highlights instead of blurry glows.
   - The numbers are a little 3x5 pixel font mapped round the plates, with a drop shadow. The Mini wheel's wide plates get them at double size.
