@@ -434,8 +434,8 @@ func _tutorial_light(run) -> void:
 
 
 func _hint() -> String:
-	if main.tutorial_on() and main.tutorial.step().get("status", "") != "":
-		return main.tutorial.step().status
+	if main.tutorial_on() and main.tutorial.screen() == "table" and main.tutorial.status(main.run.felt.board) != "":
+		return main.tutorial.status(main.run.felt.board)
 	if selected_item >= 0 and selected_item < main.run.inventory.size():
 		var kind: String = main.run.inventory[selected_item].kind
 		return "Holding %s. %s" % [Content.CHIPS[kind].name, Content.place_hint(kind)]
@@ -949,9 +949,9 @@ func _place_selected(key: String) -> void:
 		return
 	var kind: String = run.inventory[selected_item].kind
 	var twin: bool = run.felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind)
-	if main.tutorial_on() and not main.tutorial.allows("place", key, kind):
-		_refuse(key, main.tutorial.step().get("status", ""))
-		main.tutorial_says(main.tutorial.refusal("place", key))
+	if main.tutorial_on() and not main.tutorial.allows("place", key, kind, run.felt.board):
+		_refuse(key, main.tutorial.status(run.felt.board))
+		main.tutorial_says(main.tutorial.refusal("place", key, run.felt.board))
 		return
 	if run.place_chip(selected_item, key):
 		main.tutorial_did("place", key)
@@ -1409,9 +1409,9 @@ func _on_bet_clicked(key: String, button: int) -> void:
 	if selected_item >= 0:
 		_place_selected(key)
 		return
-	if main.tutorial_on() and not main.tutorial.allows("bet", key):
-		_refuse(key, main.tutorial.refusal("bet", key))
-		main.tutorial_says(main.tutorial.refusal("bet", key))
+	if main.tutorial_on() and not main.tutorial.allows("bet", key, "", main.run.felt.board):
+		_refuse(key, main.tutorial.refusal("bet", key, main.run.felt.board))
+		main.tutorial_says(main.tutorial.refusal("bet", key, main.run.felt.board))
 		return
 	var amt: int = mini(bet_size, run.table.stack)
 	if run.place_bet(key, amt):
@@ -1470,7 +1470,7 @@ func _on_spin() -> void:
 			_refresh_tokens()
 		return
 	if main.tutorial_on() and not main.tutorial.allows("spin"):
-		_status(main.tutorial.step().status)
+		_status(main.tutorial.status(run.felt.board))
 		Sfx.play("click")
 		return
 	var rigged: int = main.tutorial.rigged_pocket(run.felt.board) if main.tutorial_on() and main.tutorial.want() == "spin" else -99

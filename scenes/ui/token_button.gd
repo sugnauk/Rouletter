@@ -15,6 +15,7 @@ var selected := false
 var dim := false
 var rarity := "common"       ## "rare" (cyan frame) / "legendary" (shimmering gold frame) / "mythic" (prismatic)
 var pick := false            ## Auntie Mei's pick: it fits the build the guides are steering you towards
+var best := false            ## the coach's top buy for your build this visit (a gold BEST tag)
 var mono := false            ## on a monochrome menu screen (the Casebook): grey, not warm, behind the icon
 var level := 0               ## > 1: a "LV n" tag on the token
 var hover_target: Callable
@@ -99,14 +100,16 @@ func _draw() -> void:
 		_draw_legendary(r, t)
 	if rib != "":
 		_draw_ribbon(rib, P.rarity_col(rarity))
-	if pick:   # a jade tag along the bottom edge, gently pulsing
+	if pick or best:   # a jade PICK tag along the bottom edge, gently pulsing; gold for the BEST buy
 		var pp: float = 0.5 + 0.5 * sin(t * 4.0)
-		Art.rbox(self, r.grow(1.0 + pp), Color(0, 0, 0, 0), Color(Color("#4fbf8f"), 0.5 + 0.5 * pp), 4)
+		var tc: Color = P.GOLD if best else Color("#4fbf8f")
+		var word: String = "BEST" if best else "PICK"
+		Art.rbox(self, r.grow(1.0 + pp), Color(0, 0, 0, 0), Color(tc, 0.5 + 0.5 * pp), 4)
 		var font := P.font()
-		var tw: float = font.get_string_size("PICK", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6
+		var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6
 		var tr := Rect2(floor((size.x - tw) / 2.0), size.y - (19 if price != "" else 9), tw, 9)
-		Art.rbox(self, tr, Color("#4fbf8f"), Color("#bff0da"), 2)
-		draw_string(font, tr.position + Vector2(3, 7), "PICK", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0c2a1c"))
+		Art.rbox(self, tr, tc, tc.lightened(0.6), 2)
+		draw_string(font, tr.position + Vector2(3, 7), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0c2a1c") if not best else Color("#2a1a04"))
 	if disabled or dim:
 		Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 2)
 
@@ -205,5 +208,5 @@ func _process(delta: float) -> void:
 			_hold = -1.0
 			if long_pressed.is_valid():
 				long_pressed.call()
-	if (rarity in ["rare", "legendary", "mythic"] or wobble or pick or Art.is_live_icon(icon_id)) and is_visible_in_tree():
+	if (rarity in ["rare", "legendary", "mythic"] or wobble or pick or best or Art.is_live_icon(icon_id)) and is_visible_in_tree():
 		queue_redraw()

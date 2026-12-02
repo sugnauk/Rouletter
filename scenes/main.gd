@@ -4,6 +4,7 @@
 
 const P := preload("res://scenes/ui/palette.gd")
 const Tutorial := preload("res://core/tutorial.gd")
+const Coach := preload("res://core/coach.gd")
 const BuildReel := preload("res://scenes/ui/build_reel.gd")
 const DialogueBox := preload("res://scenes/ui/dialogue_box.gd")
 const Backdrop := preload("res://scenes/ui/backdrop.gd")
@@ -462,7 +463,7 @@ func _flush_lines() -> void:
 	if not pending_lines.is_empty():
 		var lines := pending_lines
 		pending_lines = []
-		say(lines)
+		say(lines, func(): tutorial_prompt.call_deferred())   # the guides' next step waits for these
 
 
 ## The card shown before a table: night and table name, or the Enforcer's name and rule.
@@ -494,6 +495,7 @@ func route() -> void:
 				to_table.call()
 		RunState.Phase.SHOP:
 			var names := []
+			_queue_debrief()
 			if tutorial_on():
 				tutorial_did("shop")
 			elif Story.TUTORIAL.shop.id not in profile.seen_beats:
@@ -523,6 +525,8 @@ func route() -> void:
 			else:
 				go("shop", "THE CAGE", " and ".join(names) + (" is open" if names.size() == 1 else " are open"), P.GOLD)
 		_:
+			if tutorial_on():   # the guided night ends with the run
+				end_tutorial()
 			if run.phase == RunState.Phase.VICTORY:
 				go("end", "THE OWNER FALLS" if run.acts == 2 else "YOU MADE IT", "The Floor Above is yours, for tonight" if run.acts == 2 else "Mr. Vance almost smiles", P.GOOD)
 			elif run.goal_reached():
@@ -546,7 +550,7 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 		seed_v = (int(Time.get_unix_time_from_system()) ^ randi()) % 1000000000
 	var g: int = grade if opts.get("weekly", "") != "" or opts.get("challenge", "") != "" else mini(grade, profile.max_grade())
 	opts = opts.duplicate()
-	opts.new_player = profile.best_night == 0 and profile.wins == 0
+	opts.new_player = opts.get("new_player", false) or (profile.best_night == 0 and profile.wins == 0)
 	Preview.clear()
 	run.start_run(seed_v, wheel, profile.unlocked, acts, g, opts)
 	run_feats = []
@@ -724,32 +728,51 @@ func _drop_tutorial() -> void:
 ## The guides explain the current step (once), with a Skip button on every line. A talk-only step
 ## moves on when they've finished; the reel step plays the highlight reel.
 func tutorial_prompt() -> void:
-	if not tutorial_on() or dialogue.is_open() or _tut_said == tutorial.idx or reel != null:
+	if not tutorial_on() or dialogue.is_open() or _tut_said == tutorial.idx or reel != null or not pending_lines.is_empty():
 		return
 	if current == "table" and screens.table.spinning:   # wait for the count to finish
 		return
+	if current != tutorial.screen() or not screens.has(current) or not screens[current].visible:
+		return   # this step happens on the other screen: wait till we get there
 	_tut_said = tutorial.idx
 	var st: Dictionary = tutorial.step()
+	var B = run.felt.board
 	if st.want == "reel":
 		pointer.target = Callable()
 		pointer.hint = ""
 		show_reel(true, func(): tutorial_did("reel"))
 		return
 	var stack: int = run.table.get("stack", Content.START_STACK) if run != null and not run.table.is_empty() else Content.START_STACK
-	var said: Array = tutorial.lines(run.stack_size if run != null else Content.START_STACK, stack)
+	var said: Array = tutorial.lines(run.stack_size if run != null else Content.START_STACK, stack, B)
 	var lines := []
 	for l in said:
 		lines.append({"speaker": l.who, "text": l.text, "target": coach_rect.bind(l.get("target", "")), "mood": l.get("mood", "talk"),
 			"other": l.get("other", "smile"), "step": tutorial.idx, "steps": Tutorial.STEPS.size()})
-	var pt: String = st.get("point", "")
+	var pt: String = tutorial.point(B)
 	pointer.target = coach_rect.bind(pt) if pt != "" else Callable()
-	pointer.hint = st.get("status", "")
-	dialogue.on_skip = end_tutorial
-	dialogue.say(lines, func():
+	pointer.hint = tutorial.status(B)
+	# A buy step with nothing affordable in the Cage moves straight on (no dead end).
+	var nothing_to_buy: bool = st.want == "buy" and not run.shop.get("stock", []).any(func(it): return not it.get("sold", false) and int(it.get("price", 0)) <= run.cash)
+	var after := func():
 		dialogue.on_skip = Callable()
-		if tutorial_on() and tutorial.want() == "talk":
-			tutorial_did("talk")
-		_refresh_current())
+		if tutorial_on() and (tutorial.want() == "talk" or nothing_to_buy):
+			tutorial_did("talk" if tutorial.want() == "talk" else "buy")
+		_refresh_current()
+	if lines.is_empty():
+		after.call_deferred()
+		return
+	dialogue.on_skip = end_tutorial
+	dialogue.say(lines, after)
+
+
+## The coach's debrief of the table just cleared (core/coach.gd): what scored, what didn't, one
+## fix. Plays before the Cage while the tutorial setting is on, once per table.
+func _queue_debrief() -> void:
+	if not tutorial_enabled() or last_clear.is_empty() or last_clear.get("debriefed", false) or not last_clear.has("scored"):
+		return
+	last_clear.debriefed = true
+	for l in Coach.debrief(run, last_clear):
+		pending_lines.append({"speaker": l.who, "text": l.text, "target": coach_rect.bind(l.get("target", "")), "mood": "talk"})
 
 
 ## Auntie Mei puts her foot down (a refused move in the guided run), or nudges you.
@@ -768,9 +791,13 @@ func show_reel(guided: bool, done: Callable = Callable()) -> void:
 	reel.z_index = 45   # under the callouts (fx is 50), so the words land on top of it
 	frame.add_child(reel)
 	reel.play(guided, func(aim: String):
+		if guided and aim == "" and run != null:
+			aim = "columns"   # the guided night needs a build to talk about: Wei's own
 		if aim != "" and run != null:
 			run.aim = aim
-			run.aim_until = 3 if guided else 99
+			run.aim_until = 99
+			if tutorial_on():
+				tutorial.aim = aim
 		reel.queue_free()
 		reel = null
 		if done.is_valid():
@@ -781,7 +808,7 @@ func show_reel(guided: bool, done: Callable = Callable()) -> void:
 func tutorial_did(action: String, key: String = "") -> void:
 	if not tutorial_on():
 		return
-	if tutorial.did(action, key):
+	if tutorial.did(action, key, run.felt.board if run != null else null):
 		if not tutorial.active:
 			end_tutorial()
 		else:
@@ -791,14 +818,19 @@ func tutorial_did(action: String, key: String = "") -> void:
 func end_tutorial() -> void:
 	pointer.target = Callable()
 	pointer.hint = ""
+	var graduated: bool = tutorial != null and tutorial.idx >= Tutorial.STEPS.size()
 	if tutorial != null:
 		tutorial.finish()
 	tutorial = null
 	dialogue.on_skip = Callable()
 	if Tutorial.DONE_ID not in profile.seen_beats:
 		profile.seen_beats.append(Tutorial.DONE_ID)
-		# The tutorial covered these: don't repeat them as first-time tips.
-		for id in [Story.TUTORIAL.table.id, Story.TUTORIAL.shop.id]:
+		# The tutorial covered these: don't repeat them as first-time tips (the Enforcer and levels
+		# only if the whole night was played through).
+		var covered: Array = [Story.TUTORIAL.table.id, Story.TUTORIAL.shop.id]
+		if graduated:
+			covered += [Lessons.id_of("enforcer"), Lessons.id_of("levels")]
+		for id in covered:
 			if id not in profile.seen_beats:
 				profile.seen_beats.append(id)
 		save_profile()
@@ -854,11 +886,14 @@ func lesson(id: String) -> bool:
 ## marked unseen, and a fresh European run started with Wei and Mei at the table. (A run in
 ## progress is replaced: the button says so on its page.)
 func replay_tutorial() -> void:
-	while Tutorial.DONE_ID in profile.seen_beats:
-		profile.seen_beats.erase(Tutorial.DONE_ID)
+	# The whole first-time experience again: the guided night, every lesson and every first-time tip.
+	var first_time := [Tutorial.DONE_ID, Story.TUTORIAL.table.id, Story.TUTORIAL.shop.id]
+	for k in Story.TIPS:
+		first_time.append(Story.TIPS[k].id)
+	profile.seen_beats = profile.seen_beats.filter(func(b): return not (str(b) in first_time or str(b).begins_with("lesson_")))
 	set_option("tutorial", true)
 	save_profile()
-	start_run("european", 1, 0, {"guided": true})
+	start_run("european", 1, 0, {"guided": true, "new_player": true})
 
 
 ## SKIP TUTORIAL: turn every lesson (and the guided run) off.

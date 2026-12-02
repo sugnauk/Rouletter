@@ -909,7 +909,7 @@ func _coach_plan() -> Array:
 				main.dialogue.advance()],
 		[3.2, func(): shot("c2_hud")],
 		[3.3, func():
-			for i in range(4):
+			for i in range(6):
 				main.dialogue.advance()],
 		[5.4, func(): shot("c3_reel")],
 		[7.0, func(): shot("c3b_reel_big")],
@@ -941,19 +941,83 @@ func _coach_plan() -> Array:
 			shot("c8_ready_to_spin")
 			tb.call()._on_spin()],
 		[15.0, func(): shot("c9_after_spin")],
-		[15.1, func():
+		[15.1, func(): _close_dialogue()],
+		[15.6, func():
+			shot("c9b_place_kit")
 			_close_dialogue()
-			main.end_tutorial()
+			var run = main.run
+			for i in range(run.inventory.size()):
+				if run.inventory[i].kind == "box_office":
+					tb.call().selected_item = i
+			tb.call()._place_selected("COL1")],   # the wrong column: refused
+		[16.0, func():
+			shot("c9c_kit_refused")
+			tb.call()._place_selected("COL2")],
+		[16.5, func():
+			shot("c9d_engine")
+			_close_dialogue()
+			print("SMOKE CHECK guided table 1: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "spin_free" else "FAIL (%s)" % (main.tutorial.want() if main.tutorial != null else "off"))
+			_finish_table()],
+		[19.0, func(): shot("c9e_debrief1")],
+		[19.1, func(): _close_dialogue()],
+		[19.6, func():
+			shot("c9f_cage_economy")
+			_close_dialogue()],
+		[20.0, func():
+			shot("c9g_cage_buy")
+			_close_dialogue()
+			main.tutorial_did("buy")],
+		[20.4, func():
+			_close_dialogue()
+			while not main.run.inventory.is_empty():   # the kit's Magnet onto a number in the column
+				main.run.place_chip(0, "S11")
+			main.screens.shop._next()],
+		[22.6, func(): shot("c9h_table2_focus")],
+		[22.7, func():
+			_close_dialogue()
+			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)],
+		[23.2, func():
+			shot("c9i_area_refused")
+			tb.call()._on_bet_clicked("COL2", MOUSE_BUTTON_LEFT)],
+		[23.7, func():
+			_close_dialogue()
+			print("SMOKE CHECK guided table 2: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "spin_free" else "FAIL")
+			_finish_table()],
+		[26.0, func(): shot("c9j_debrief2")],
+		[26.1, func(): _close_dialogue()],
+		[26.6, func():
+			shot("c9k_cage_levels")
+			_close_dialogue()
+			main.tutorial_did("buy")],
+		[27.0, func():
+			_close_dialogue()
+			main.screens.shop._next()],
+		[29.2, func(): shot("c9l_enforcer")],
+		[29.3, func():
+			_close_dialogue()
+			_finish_table()],
+		[31.6, func(): _close_dialogue()],
+		[32.1, func(): shot("c9m_graduation")],
+		[32.2, func():
+			_close_dialogue()
+			print("SMOKE CHECK guided night done: ", "PASS" if not main.tutorial_on() and "tutorial_done" in main.profile.seen_beats else "FAIL")
+			main.open_info("build")],
+		[32.8, func():
+			shot("c9n_build_tab")
+			main.info_panel.close()],
+		[33.0, func():
+			_close_dialogue()
 			main.run.unlocked.append("call_bets")
+			main.show_screen("table")
 			main.screens.table.refresh()
 			main.lesson("call_bets")],
-		[15.8, func(): shot("c10_lesson")],
-		[15.9, func():
+		[33.8, func(): shot("c10_lesson")],
+		[33.9, func():
 			_close_dialogue()
 			main.profile.seen_beats.append("met_sweeper")
 			main.screens.casebook.tab = "faces"
 			main.show_screen("casebook")],
-		[16.6, func():
+		[34.6, func():
 			shot("c11_faces")
 			get_tree().quit()],
 	]
@@ -1344,7 +1408,8 @@ func _menus_plan() -> Array:
 			main.set_option("tutorial", false)   # as if the player had skipped it
 			main.replay_tutorial()],
 		[5.0, func():
-			print("SMOKE CHECK replay tutorial: ", "PASS" if main.tutorial_on() and main.current == "table" else "FAIL")
+			var fresh: bool = main.run.new_player and not main.profile.seen_beats.any(func(b): return str(b).begins_with("lesson_") or str(b).begins_with("tip_"))
+			print("SMOKE CHECK replay tutorial: ", "PASS" if main.tutorial_on() and main.current == "table" and fresh else "FAIL")
 			shot("m6_replayed")],
 		[3.35, func(): shot("m5_credits")],
 		[5.2, func(): get_tree().quit()],
@@ -1804,6 +1869,14 @@ func _staff(vendors: Array) -> void:
 	run.shop.vendors = vendors
 	run._restock()
 	main.screens.shop.refresh()
+
+
+## Clear the current table on the spot (the guided-night smoke skips playing it out).
+func _finish_table() -> void:
+	main.run.table.take = main.run.table.target
+	main.run.table.spins_left = 0   # no balls to spare (no bonus pick to answer)
+	main.run._clear_table()
+	main.route()
 
 
 func _close_dialogue() -> void:

@@ -3,6 +3,34 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.14
+- **The tutorial, rebuilt: a guided first night.** Uncle Wei and Auntie Mei now walk you through all three tables of night 1, and the Cage after each, teaching the four things that win runs:
+  - **Table 1:** betting chips (a small handful per table, gone when it ends) vs felt chips (they stay all run, they're the engine). You make box bets on a rigged first spin, then put your Box Office on your build's own column or dozen.
+  - **Cage 1, the economy:** cash, interest (+$1 per $5 held at a clear), PICK and BEST tags, rerolls.
+  - **Table 2, focus:** bet on your build's area (it's lit; bets elsewhere are refused with a reason).
+  - **Cage 2:** levels (stack twins) and multipliers, the late-game key.
+  - **Table 3:** the Enforcer and how to play around them.
+  - **Graduation:** the four rules in four lines.
+
+  Every line follows the build you pick in Wei's highlight reel.
+- **A build coach in the Cage.** Each visit (and after a reroll), Wei or Mei name the one buy that most helps your build and why. In order, that's:
+  - a twin that levels up a chip you own;
+  - a multiplier or upgrade;
+  - a core piece;
+  - or "save it".
+
+  They also warn when you're spread thin or have chips sitting on the rack. The top buy gets a gold **BEST** tag.
+- **A debrief after every table:** what scored most (and how much of the Take), a felt chip that never paid, and the one thing to fix, from your own numbers. Examples: bets that missed your area, no multiplier yet, a chip ready to level.
+- **The BUILD checklist:** a new tab in the run info, and a BUILD line in the Cage you can tap. It covers:
+  - core pieces owned;
+  - focus (how many felt chips are on your area);
+  - a level 3 chip;
+  - a multiplier;
+  - a House Rule;
+  - an interest cushion.
+- **Replaying the tutorial now replays everything:** the whole guided night, every lesson and every first-time tip, with the Cage and table features unlocking night by night as on your first run.
+- The later lessons were rewritten to repeat the same four rules, and How to Play has a new page, "Building for the late game".
+
 ## 0.3.13
 - **Back to the felt and wheel on their own.** The casino table added in 0.3.12 is gone: the wheel and the felt float in the room again, with the felt's own wood rail, cloth and lamp light from 0.3.11. SPIN and the balls row are back where they were, and the portrait felt is back to full size.
 
