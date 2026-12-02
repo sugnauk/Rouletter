@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.12
+- **A casino table under it all.** On the table screen, the wheel and the felt now sit on one table instead of floating in the room:
+  - one cloth top in the equipped cloth, with its fine nap and the lamp's pool of light running across the whole table;
+  - a wood edge in the wheel finish's tones, with a brass line inside it;
+  - a padded leather armrest with stitching along your side;
+  - a recessed wooden well for the wheel.
+
+  The betting layout is printed straight onto the table's cloth, so the lamp light runs on unbroken into the squares. Elsewhere (Wei's highlight reel) the felt keeps its own rail. Works in landscape and portrait.
+
 ## 0.3.11
 - **The wheels, redrawn as crisp pixel art.** Every wheel is now painted pixel by pixel at its real size and drawn with sharp pixels, in place of the smooth, slightly soft drawing. Wood, brass and steel are shaded in hand-picked tones lit from the top left, with checker-dithered highlights instead of blurry glows.
   - The numbers are a little 3x5 pixel font mapped round the plates, with a drop shadow. The Mini wheel's wide plates get them at double size.
