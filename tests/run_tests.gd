@@ -963,7 +963,7 @@ func test_cage_decisions() -> void:
 	var run = new_run()
 	run.place_bet("S17", 1)
 	run.spin(17)
-	check(run.phase == RunState.Phase.SHOP and run.shop.get("offer", []).is_empty(), "the Cage no longer has its own opening pick")
+	check(run.phase == RunState.Phase.SHOP and run.shop.get("offer", []).size() == 3, "the night's free chip waits in the Cage after its first table")
 	# Early clear: cleared on the first ball with spins to spare.
 	check(run.shop.bonus.size() == 3, "early clear offers a bonus choice")
 	var c0: int = run.cash
@@ -1232,31 +1232,34 @@ func test_stacking_twins() -> void:
 func test_free_chips() -> void:
 	var run = RunState.new()
 	run.start_run(11, "european", Profile.default_unlocks())
-	check(run.table_offer.size() == 3, "the first table opens with a free pick of three chips")
+	check(run.table_offer.is_empty(), "no free pick at the table: free chips come in the Cage, never mid-round")
+	run.inventory = []
+	run.place_bet("S17", 1)
+	run.table.take = run.table.target
+	run.spin(17)
+	check(run.phase == RunState.Phase.SHOP and run.shop.offer.size() == 3, "the Cage after the night's first table offers a free chip of three")
 	var dirs := {}
-	for o in run.table_offer:
+	for o in run.shop.offer:
 		dirs[o.dir] = true
 		check(o.type == "chip" and o.id != "perm", "free picks are special chips (%s)" % o.id)
 	check(dirs.size() == 3, "...from three different build directions")
 	var d: Dictionary = run.to_dict()
 	var back = RunState.new()
-	check(back.from_dict(d) and back.table_offer.size() == 3, "the offer survives a save")
-	d.erase("table_offer")
-	check(RunState.new().from_dict(d), "old saves without it still load")
+	check(back.from_dict(d) and back.shop.offer.size() == 3, "the offer survives a save")
+	var old_d: Dictionary = run.to_dict()
+	old_d.table_offer = [{"type": "chip", "id": "magnet", "dir": "numbers"}]
+	var old_r = RunState.new()
+	check(old_r.from_dict(old_d) and old_r.table_offer.is_empty(), "an older save's pending table pick is dropped")
 	var inv: int = run.inventory.size()
-	var picked: String = run.table_offer[1].id
-	check(run.take_table_offer(1) and run.table_offer.is_empty() and run.inventory.back().kind == picked and run.inventory.size() == inv + 1, "taking one puts it in the rack")
-	check(not run.take_table_offer(0), "only one pick per table")
+	var picked: String = run.shop.offer[1].id
+	check(run.take_offer(1) and run.shop.offer.is_empty() and run.inventory.back().kind == picked and run.inventory.size() == inv + 1, "taking one puts it in the rack")
+	check(not run.take_offer(0), "only one pick a night")
 	run.inventory = []
+	run.leave_shop()
 	run.place_bet("S17", 1)
 	run.table.take = run.table.target
 	run.spin(17)
-	run.leave_shop()
-	check(run.table_offer.is_empty(), "the High Roller table has no free pick (one a night)")
-	run.table_offer = run._opening_offer(true)
-	run.place_bet("S17", 1)
-	run.spin(5)
-	check(run.table_offer.is_empty(), "spinning passes on the pick")
+	check(run.phase == RunState.Phase.SHOP and run.shop.offer.is_empty(), "the Cage after the High Roller has no free chip (one a night)")
 	# The Cage gets dearer: +$1 a night, and chips +$1 per 5 permanent chips you own.
 	var pr = new_run()
 	var item := {"type": "chip", "id": "magnet", "price": 6, "currency": "cash", "vendor": "cashier"}
@@ -1277,10 +1280,16 @@ func test_free_chips() -> void:
 	check(pr.price_of({"type": "upgrade", "id": "gilded", "price": 6, "currency": "cash"}) == 6 + night_up, "crowding only marks up chips")
 	var nz = RunState.new()
 	nz.start_run(3, "no_zero", Profile.default_unlocks())
-	check(not nz.table_offer.any(func(o): return Content.CHIPS[o.id].get("zero_only", false)), "no zero chips on a wheel without a zero")
+	nz.place_bet("S17", 1)
+	nz.table.take = nz.table.target
+	nz.spin(17)
+	check(not nz.shop.get("offer", []).any(func(o): return Content.CHIPS[o.id].get("zero_only", false)), "no zero chips on a wheel without a zero")
 	var fr = RunState.new()
 	fr.start_run(3, "european", Profile.default_unlocks(), 1, 0, {"challenge": "fence_run"})
-	check(fr.table_offer.is_empty(), "no free picks in the Fence's Run")
+	fr.place_bet("S17", 1)
+	fr.table.take = fr.table.target
+	fr.spin(17)
+	check(fr.table_offer.is_empty() and fr.shop.get("offer", []).is_empty(), "no free picks in the Fence's Run")
 	# The Cage: three chips at the Cashier, plain Permanents now rare.
 	var perms := 0
 	var total := 0
@@ -1535,12 +1544,13 @@ func test_goal_groups() -> void:
 func test_run_report() -> void:
 	var run = RunState.new()
 	run.start_run(31, "european", Profile.default_unlocks())
-	run.take_table_offer(0)
 	run.inventory = []
 	run.place_bet("S17", 2)
 	run.place_bet("RED", 1)
 	run.table.take = run.table.target
 	run.spin(17)
+	run.take_offer(0)   # the night's free chip, in the Cage
+	run.inventory = []
 	run.cash = 50
 	for i in range(run.shop.stock.size()):
 		if run.shop.stock[i].type == "chip" and run.buy(i):
@@ -2946,9 +2956,19 @@ func test_ballmaker() -> void:
 	run.cash = 99
 	var i: int = run.shop.stock.find(bm[0])
 	check(run.buy(i), "buy a ball")
-	check(not run.pending_ball().is_empty() and run.pending_ball_slots().size() == Content.BAG_SIZE + 1, "it waits for a slot: replace one of six, or join")
+	check(not run.pending_ball().is_empty() and run.pending_ball_slots().size() == Content.BAG_SIZE, "it waits for a slot: one of your six balls to replace")
 	check(run.buy_block(run.shop.stock.find(bm[1])) != "" and not run.leave_shop(), "nothing else until it's in the bag")
-	check(run.apply_ball(Content.BAG_SIZE) and run.balls.size() == Content.BAG_SIZE + 1 and run.balls[-1].kind == bm[0].id, "it joins the bag")
+	check(run.apply_ball(2) and run.balls.size() == Content.BAG_SIZE and run.balls[2].kind == bm[0].id, "it replaces the ball in that slot; the bag stays at six")
+	check(not run.apply_ball(Content.BAG_SIZE), "there's no slot past the six")
+	# Drag-to-buy: straight onto a slot in one go.
+	var j: int = run.shop.stock.find(bm[1])
+	check(run.buy_ball_onto(j, 4) and run.balls[4].kind == bm[1].id and run.balls.size() == Content.BAG_SIZE and run.pending_ball().is_empty(), "dropped on slot 5, it replaces that ball")
+	check(not run.buy_ball_onto(j, 0), "a sold ball can't be dropped again")
+	# An older save with eight balls keeps them, and can't add.
+	var old = new_run()
+	for k in range(2):
+		old.balls.append(Balls.ivory())
+	check(old.bag_slots("ball").size() == 8, "an older 8-ball bag keeps its eight slots to replace, and no more")
 	# Enchanted balls: some arrive enchanted, more (and rarer) later; they cost more and keep it.
 	var seen := {"common": 0, "rare": 0, "legendary": 0}
 	var ench_early := 0

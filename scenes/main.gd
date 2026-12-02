@@ -495,6 +495,8 @@ func route() -> void:
 				to_table.call()
 		RunState.Phase.SHOP:
 			var names := []
+			if tutorial_on():   # the guided night's kit stands in for the night's free chip
+				run.shop.offer = []
 			_queue_debrief()
 			if tutorial_on():
 				tutorial_did("shop")

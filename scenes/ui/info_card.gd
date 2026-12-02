@@ -372,7 +372,7 @@ static func for_stock(run, i: int) -> Dictionary:
 			var ench: String = item.get("eng", "")
 			if ench != "":
 				sub += "  -  %s ENCHANT" % Content.ENCHANTS[ench].rarity.to_upper()
-			detail = "Goes in your bag: it replaces a ball, or joins (up to %d)." % Content.BAG_MAX
+			detail = "Your bag holds a ball for each throw. Drag this onto the ball it should replace."
 			if ench != "":
 				detail = "Arrived enchanted: the enchant stays on this ball for good.\n" + detail
 		"engraving":
@@ -394,11 +394,11 @@ static func for_stock(run, i: int) -> Dictionary:
 		foot = block
 		fcol = P.DANGER if block != "Sold." else P.DIM
 	elif item.type == "chip" or item.type == "upgrade":
-		foot = "%s  Drag it onto the felt to buy and place." % run.price_text(item)
+		foot = "%s  Drag it into your RACK (or onto the felt) to buy." % run.price_text(item)
 	elif item.type in ["ball", "engraving"]:
-		foot = "%s  Buy it, then pick its ball in your bag." % run.price_text(item)
+		foot = "%s  Drag it onto the ball in your BAG it should %s." % [run.price_text(item), "replace" if item.type == "ball" else "go on"]
 	else:
-		foot = "%s  Drag it to your rack to buy." % run.price_text(item)
+		foot = "%s  Drag it into your RACK to buy." % run.price_text(item)
 	return {"icon": icon, "title": run.item_name(item), "sub": sub.strip_edges(), "body": run.item_desc(item),
 		"col": _rar_col(item.id) if item.type in ["chip", "rule", "upgrade"] else (P.CYAN if item.type in ["ball", "engraving"] else P.VIOLET),
 		"detail": detail, "foot": foot, "foot_col": fcol,

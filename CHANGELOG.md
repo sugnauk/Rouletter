@@ -3,6 +3,25 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.22
+- **Free things come up in a centred box.** The Enforcer's stash, the "balls to spare" bonus and the night's free chip each open one at a time in a box in the middle of the screen. Tap one to read it; drag one **out of the box** and let go to take it. Dropping it back inside does nothing. The side TAKE boxes are gone.
+- **Free chips are only given in the Cage, never mid-round.** The night's free chip (one of three) now comes in the Cage after the night's first table, not at the start of the table. During the guided first night, the starter kit stands in for it.
+- The Cage's normal buying is unchanged: drag into your rack or onto the felt.
+
+## 0.3.21
+- **Buying is drag-only, so no more accidental purchases.**
+  - Tapping or clicking an item in the Cage only shows its card.
+  - To buy, drag it into your RACK, or straight onto a lit spot on the felt. The BUY button is gone.
+  - Reroll and Buy Stack are still buttons.
+- **Your rack and your bag sit right beside the shop counter**, framed and labelled, so every purchase is a short drag. The House Rules summary moved under the felt, and the Cage's felt is bigger.
+- **The Ball Bag, simplified: one ball per throw.**
+  - Your bag is six balls, all plain Ivory to start.
+  - Drag a new ball (or an enchantment) from the Ballmaker onto the ball it should replace, and it's bought and in place in one go. There's no "add or swap" step any more.
+  - The bag is always on show in the Cage, and on the table's balls row. Older saves with more than six balls keep them.
+- **Free things are dragged too.** The table's free chip, the Cage's "balls to spare" bonus, the Enforcer's stash and on-the-house offers now show a green TAKE box: drag one in to take it. A tap only reads it.
+- **New sprites** for the gold coin, the reroll arrow, the chip stack and the Extra Spin and Head Start perks: detailed 24×24 pixel art where they show big, with proper 12×12 versions for small sizes.
+- **The wheel leans in on every throw:** it grows a little above the felt while the ball spins, holds a beat after the landing, then settles back. It's off with Screen shake OFF.
+
 ## 0.3.20
 - **The highlight reel comes first.** Uncle Wei's late-game reel now opens the tutorial, right after one welcome line, before any explaining.
   - Taps can no longer skip a build before its score has counted up, so the habit of tapping through dialogue can't blow past it. The first build can't be skipped at all.

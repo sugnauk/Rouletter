@@ -21,6 +21,9 @@ func _open_shop(info: Dictionary = {}) -> void:
 		shop.event = rng.pick(Content.ENFORCER_EVENTS)
 	elif table_idx != 2 and feature_on("event") and rng.chance(Content.TABLE_EVENT_CHANCE):
 		shop.event = rng.pick(Content.TABLE_EVENTS)   # before the other tables, now and then
+	# The night's free chip: one of three, in the Cage after the night's first table (never mid-round).
+	if int(info.get("table", -1)) == 0 and challenge != "fence_run":
+		shop.offer = _opening_offer(true)
 	# Cleared with balls to spare: choose a bonus.
 	if info.get("boss", false) and phase == Phase.SHOP:
 		shop.stash = _enforcer_stash(info.enforcer)
@@ -144,6 +147,8 @@ func take_offer(i: int) -> bool:
 			return false
 	else:
 		inventory.append({"kind": item.id, "value": Content.arrival_level(item.id)})
+	note("Free chip: took %s (offered %s)" % [Content.CHIPS.get(item.id, Content.HOUSE_RULES.get(item.id, {})).get("name", item.id),
+		", ".join(shop.offer.map(func(o): return Content.CHIPS.get(o.id, Content.HOUSE_RULES.get(o.id, {})).get("name", o.id)))])
 	shop.offer = []
 	changed.emit()
 	return true
@@ -731,6 +736,19 @@ func buy(i: int) -> bool:
 			shop.pending_ball = {"type": item.type, "id": item.id, "num": int(item.get("num", -1)), "eng": str(item.get("eng", ""))}
 	changed.emit()
 	return true
+
+
+## Drag-to-buy for the Ballmaker: buy counter item `i` (a ball or an engraving) straight onto bag
+## slot `slot`, replacing (or engraving) the ball there. False if either can't happen.
+func buy_ball_onto(i: int, slot: int) -> bool:
+	if i < 0 or i >= shop.stock.size() or buy_block(i) != "":
+		return false
+	var it: Dictionary = shop.stock[i]
+	if not it.type in ["ball", "engraving"] or slot not in bag_slots(it.type):
+		return false
+	if not buy(i):
+		return false
+	return apply_ball(slot)
 
 
 ## The ball or engraving just bought, waiting for its place in the bag ({} = none).

@@ -9,6 +9,7 @@ const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Builds := preload("res://core/builds.gd")
 const Coach := preload("res://core/coach.gd")
+const FreePick := preload("res://scenes/ui/free_pick.gd")
 const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const Preview := preload("res://core/preview.gd")
@@ -62,7 +63,9 @@ var buy_btn             ## BUY in the description panel (a marquee button)
 var choice: Panel = null   ## the pick-one overlay (opening pick / early-clear bonus / refine)
 var refine_id := -1        ## the chip waiting for a Refine path
 var drag_stock := -1       ## the counter item being dragged (drag to buy), or -1
-var buy_zones: Array = []  ## "DROP TO BUY" targets over the rack and the House Rules, shown while dragging
+var buy_zones: Array = []
+var rack_box: Control    ## the framed rack, beside the counter: drag purchases in here
+var bag_box: Control     ## your six balls, beside the rack: drag a new ball onto the one it replaces
 
 
 func setup() -> void:
@@ -162,6 +165,19 @@ func setup() -> void:
 		var b := P.button(mode_box, m[1], _set_mode.bind(m[0]), Vector2(62, 16), P.FONT_SMALL)
 		b.toggle_mode = true
 		b.set_meta("mode", m[0])
+	# The rack and the bag sit beside the counter: framed boxes you drag purchases into.
+	rack_box = Control.new()
+	rack_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rack_box.draw.connect(_draw_rack_box)
+	add_child(rack_box)
+	bag_box = Control.new()
+	bag_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	bag_box.draw.connect(_draw_bag_box)
+	bag_box.set_drag_forwarding(Callable(), func(at, data): return _bag_can_drop(at, data),
+		func(at, data): _bag_drop(at, data))
+	bag_box.gui_input.connect(_bag_input)
+	bag_box.mouse_exited.connect(func(): main.hide_card())
+	add_child(bag_box)
 	rack_lbl = P.label(self, "RACK", P.FONT_SMALL, P.DIM)
 	P.place(rack_lbl, Vector2(304, 188))
 	rack = HFlowContainer.new()
@@ -197,7 +213,7 @@ func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
 	# The felt is the star here too: it fills the width under the counter.
-	felt_view.fit = Vector2(352, 330) if tall else Vector2(624, 152)
+	felt_view.fit = Vector2(352, 330) if tall else Vector2(624, 170)
 	# No description panel any more: an item's tooltip card says what it is and does.
 	dp.visible = false
 	if felt_view.run != null:
@@ -210,7 +226,9 @@ func relayout(tall: bool) -> void:
 		CAGE = Rect2(8, 28, 470, 100)
 		CHOICE = Rect2(8, 28, 470, 150)
 		P.place(service_box, Vector2(488, 30))
-		P.place(shop_rules, Vector2(488, 78), Vector2(146, 50))
+		# Beside the counter: your bag of balls, then your rack. Purchases are a short drag away.
+		P.place(bag_box, Vector2(488, 76), Vector2(146, 18))
+		P.place(rack_box, Vector2(488, 96), Vector2(146, 34))
 		P.place(dp, Vector2(8, 132), Vector2(624, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
@@ -230,15 +248,17 @@ func relayout(tall: bool) -> void:
 		status_lbl.clip_text = false
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = -1
-		P.place(rack_lbl, Vector2(346, by))
-		P.place(rack, Vector2(346, by + 10), Vector2(288, 0))
-		P.place(buy_zones[0], Vector2(342, by - 2), Vector2(294, 358 - by))
-		P.place(buy_zones[1], Vector2(484, 26), Vector2(152, 104))
+		rack_lbl.visible = false
+		P.place(rack, Vector2(522, 100), Vector2(110, 0))
+		P.place(shop_rules, Vector2(346, by), Vector2(288, 356 - by))
+		P.place(buy_zones[0], Vector2(488, 96), Vector2(146, 34))
+		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294, 358 - by))
 	else:
 		CAGE = Rect2(8, 28, 344, 100)
 		CHOICE = Rect2(8, 28, 344, 150)
 		P.place(service_box, Vector2(8, 134))
-		P.place(shop_rules, Vector2(98, 134), Vector2(254, 44))
+		P.place(bag_box, Vector2(98, 134), Vector2(254, 18))
+		P.place(rack_box, Vector2(98, 154), Vector2(254, 28))
 		P.place(dp, Vector2(8, 182), Vector2(344, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(232, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(232, 10))
@@ -248,8 +268,9 @@ func relayout(tall: bool) -> void:
 		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), 184))
 		var by: float = 184 + fs.y + 4
 		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
-		P.place(rack_lbl, Vector2(8, by))
-		P.place(rack, Vector2(8, by + 10), Vector2(344, 0))
+		rack_lbl.visible = false
+		P.place(rack, Vector2(132, 156), Vector2(218, 0))
+		P.place(shop_rules, Vector2(8, by), Vector2(344, 540 - by))
 		P.place(status_lbl, Vector2(8, 542), Vector2(344, 40))
 		P.read_style(status_lbl)   # the reading size fits here on a phone
 		status_lbl.clip_text = false
@@ -259,15 +280,102 @@ func relayout(tall: bool) -> void:
 		P.place(next_lbl, Vector2(54, 584), Vector2(154, 18))
 		P.place(mode_box, Vector2(8, 610), Vector2(200, 0))
 		P.place(nb, Vector2(272, 606), Vector2(84, 28))
-		P.place(buy_zones[0], Vector2(4, by - 2), Vector2(352, 542 - by))
+		P.place(buy_zones[0], Vector2(98, 154), Vector2(254, 28))
 		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
 		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
-		P.place(buy_zones[1], Vector2(4, 132), Vector2(352, 48))
+		P.place(buy_zones[1], Vector2(4, by - 2), Vector2(352, 542 - by))
 	if main != null and main.run != null and main.run.phase == RunState.Phase.SHOP:
 		refresh()
 
 
 ## The glowing "DROP TO BUY" target shown while an item is dragged off the counter.
+## The rack: a framed box beside the counter. Empty, it says what it's for.
+func _draw_rack_box() -> void:
+	var c := rack_box
+	var r := Rect2(Vector2.ZERO, c.size)
+	var held: bool = drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and not main.run.shop.stock[drag_stock].type in ["ball", "engraving"]
+	var glow: float = 0.55 + 0.45 * sin(t * 7.0) if held else 0.0
+	Art.rbox(c, r, Color(0.05, 0.04, 0.03, 0.85), P.GOLD.lerp(P.CREAM, glow * 0.4) if held else Color(P.GOLD, 0.55), 4, 1)
+	Art.text(c, P.font(), Vector2(6, 9), "RACK", 8, P.GOLD, false)
+	if main.run.inventory.is_empty():
+		Art.text(c, P.font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 7), "DRAG HERE TO BUY", 8, Color(P.CREAM, 0.55), true)
+
+
+## The bag: one slot per throw, each showing its ball. While a ball or an engraving is dragged
+## from the Ballmaker, the slots glow: drop it on the ball it should replace (or engrave).
+func _draw_bag_box() -> void:
+	var c := bag_box
+	var r := Rect2(Vector2.ZERO, c.size)
+	var run = main.run
+	var held: bool = drag_stock >= 0 and drag_stock < run.shop.stock.size() and run.shop.stock[drag_stock].type in ["ball", "engraving"]
+	var glow: float = 0.55 + 0.45 * sin(t * 7.0)
+	Art.rbox(c, r, Color(0.05, 0.04, 0.03, 0.85), Color(P.GOLD, glow) if held else Color(P.GOLD, 0.55), 4, 1)
+	Art.text(c, P.font(), Vector2(6, 9), "BAG", 8, P.GOLD, false)
+	for k in range(run.balls.size()):
+		var sr: Rect2 = _bag_slot_rect(k)
+		if held:
+			c.draw_rect(sr.grow(-1), Color(P.GOLD, 0.12 + 0.12 * glow))
+		var b: Dictionary = run.balls[k]
+		Art.ball(c, sr.get_center(), minf(sr.size.x, sr.size.y) * 0.32, b.get("kind", "ivory"), b.get("eng", ""), t)
+
+
+func _bag_slot_rect(k: int) -> Rect2:
+	var n: int = maxi(1, main.run.balls.size())
+	var x0: float = 30.0
+	var w: float = (bag_box.size.x - x0 - 4.0) / n
+	return Rect2(x0 + k * w, 2.0, w, bag_box.size.y - 4.0)
+
+
+func _bag_slot_at(at: Vector2) -> int:
+	for k in range(main.run.balls.size()):
+		if _bag_slot_rect(k).has_point(at):
+			return k
+	return -1
+
+
+func _bag_can_drop(at: Vector2, data) -> bool:
+	if not (data is Dictionary and data.has("stock")):
+		return false
+	var i: int = int(data.stock)
+	var run = main.run
+	return i >= 0 and i < run.shop.stock.size() and run.shop.stock[i].type in ["ball", "engraving"] and _bag_slot_at(at) >= 0
+
+
+## A ball (or engraving) dropped on a bag slot: bought and put there in one go.
+func _bag_drop(at: Vector2, data) -> void:
+	var run = main.run
+	var i: int = int(data.stock)
+	var slot: int = _bag_slot_at(at)
+	var item: Dictionary = run.shop.stock[i]
+	var block: String = run.buy_block(i)
+	var ok: bool = run.buy_ball_onto(i, slot)
+	_end_stock_drag()
+	if not ok:
+		Sfx.play("click")
+		status_lbl.text = block if block != "" else "That can't go there."
+		refresh()
+		return
+	main.profile.note_used(item.id)
+	main.tutorial_did("buy")
+	Sfx.play("buy")
+	var at_g: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
+	main.fx.burst(at_g, 22, [P.GOLD, P.CREAM], 110.0)
+	main.fx.pop_text(at_g - Vector2(0, 14), "IN THE BAG!", P.GOLD)
+	refresh()
+
+
+## Tap a ball in the bag: its card.
+func _bag_input(e: InputEvent) -> void:
+	var slot := -1
+	if e is InputEventMouseMotion or (e is InputEventMouseButton and e.pressed):
+		slot = _bag_slot_at(e.position)
+	if slot < 0:
+		return
+	var b: Dictionary = main.run.balls[slot]
+	var icon: String = "ball:" + str(b.get("kind", "ivory")) + ((":" + str(b.eng)) if str(b.get("eng", "")) != "" else "")
+	main.card_near(bag_box, InfoCard.for_text(Balls.ball_name(b), "IN YOUR BAG  -  THROW %d OF %d" % [slot + 1, main.run.balls.size()], Balls.ball_desc(b), icon))
+
+
 func _draw_buy_zone(z: Control) -> void:
 	var r := Rect2(Vector2.ZERO, z.size)
 	var glow := 0.55 + 0.45 * sin(t * 7.0)
@@ -302,6 +410,8 @@ func _end_stock_drag() -> void:
 	drag_stock = -1
 	for z in buy_zones:
 		z.visible = false
+	if bag_box != null:
+		bag_box.queue_redraw()
 	if main.run.phase == RunState.Phase.SHOP:
 		_mark_felt()
 
@@ -336,9 +446,14 @@ func _start_stock_drag(i: int) -> void:
 		"upgrade":
 			Placing.mark_keys(felt_view, run._targets_for(item.id))
 			status_lbl.text = "Drop %s on a lit spot to buy and lay it. %s" % [Content.UPGRADES[item.id].name, Content.place_hint(item.id)]
+		"ball", "engraving":
+			Placing.clear(felt_view)
+			status_lbl.text = "Drop it on the ball in your BAG it should %s." % ("replace" if item.type == "ball" else "go on")
+			bag_box.queue_redraw()
+			return   # balls go in the bag, not the rack
 		_:
 			Placing.clear(felt_view)
-			status_lbl.text = "Drop it on the glowing box to buy it."
+			status_lbl.text = "Drop it in your RACK to buy it."
 	for z in buy_zones:
 		z.visible = true
 		z.queue_redraw()
@@ -350,6 +465,10 @@ func _on_stock_dropped(i: int, key: String) -> void:
 	if run.phase != RunState.Phase.SHOP or i < 0 or i >= run.shop.stock.size():
 		return
 	var item: Dictionary = run.shop.stock[i]
+	if item.type in ["ball", "engraving"]:   # balls only go onto a ball in the bag
+		_end_stock_drag()
+		status_lbl.text = "Drop it on the ball in your BAG it should %s." % ("replace" if item.type == "ball" else "go on")
+		return
 	var block: String = run.buy_block(i)
 	var tp := _token_pos(i)
 	var owned_twin: bool = item.type == "chip" and run.felt.perm_chips().any(func(c): return c.kind == item.id and c.flaw == item.get("flaw", ""))
@@ -397,6 +516,9 @@ func _process(delta: float) -> void:
 		t += delta
 		cage_view.queue_redraw()
 		night_track.queue_redraw()   # the next table's ring pulses
+		if drag_stock >= 0 or main.run.balls.any(func(b): return str(b.get("eng", "")) != ""):
+			rack_box.queue_redraw()   # the boxes pulse while you drag (and enchanted balls move)
+			bag_box.queue_redraw()
 		# The hovered square's chips: how often they pay, worked out a few pockets a frame.
 		if not _jobs.is_empty():
 			if felt_view.hover_key != _jobs_key:
@@ -476,7 +598,7 @@ func _hint() -> String:
 	if main.tutorial_on() and main.tutorial.screen() == "shop" and main.tutorial.status(main.run.felt.board) != "":
 		return main.tutorial.status(main.run.felt.board)
 	if main.run.inventory.is_empty():
-		return "Drag an item off the counter onto the felt or your rack to buy it (or click it, then BUY)."
+		return "Drag an item into your RACK to buy it, or onto a lit spot on the felt. Balls go on a ball in your BAG."
 	return "Click a chip in your rack, then a lit spot on the felt (or drag it there). Right-click puts it down."
 
 
@@ -633,6 +755,8 @@ func _lessons(run) -> void:
 	if not visible or main.tutorial_on():
 		return
 	_coach(run)
+	if not run.shop.get("offer", []).is_empty() and main.lesson("free_chip"):
+		return
 	if run.goal_reached() and main.lesson("paid_off"):
 		return
 	if "ballmaker" in run.shop.get("vendors", []) and main.lesson("ball_bag"):
@@ -674,7 +798,88 @@ func _first_time_tips(run) -> void:
 
 
 ## The pick-one panels over the Cage: the opening build pick, and the early-clear bonus.
+var free_box = null   ## the centred free-pick box (scenes/ui/free_pick.gd), while one is up
+
+
+func _close_free_pick() -> void:
+	if free_box != null and is_instance_valid(free_box):
+		free_box.close()
+	free_box = null
+
+
+## The next free extra, in the centred box. Taking one plays its effect and refreshes, which brings
+## up the next (if any).
+func _open_free_pick(run, stash: Array, bonus: Array, offer: Array) -> void:
+	var title := ""
+	var opts := []
+	var take: Callable
+	var skip := Callable()
+	var key := ""
+	if not stash.is_empty():
+		key = "stash|" + str(stash)
+		title = "THE ENFORCER'S STASH: TAKE ONE"
+		for it in stash:
+			var is_rule: bool = it.type == "rule"
+			var spec: Dictionary = Content.HOUSE_RULES[it.id] if is_rule else Content.CHIPS[it.id]
+			opts.append({"icon": it.id, "head": "TROPHY" if is_rule else Content.rarity_of(it.id).to_upper(), "name": spec.name,
+				"line": "A House Rule, sold nowhere else." if is_rule else "A chip for your felt.", "rarity": Content.rarity_of(it.id),
+				"card": InfoCard.for_rule(it.id) if is_rule else InfoCard.for_offer(it.id, "ENFORCER'S STASH", "Free. Drag it out of the box to take it.")})
+		take = func(i: int):
+			var it: Dictionary = stash[i]
+			if run.take_stash(i):
+				main.profile.note_used(it.id)
+				Sfx.play("sting" if it.type == "rule" else "buy")
+				if it.type != "rule":
+					selected_item = run.inventory.size() - 1
+					mode = "place"
+			else:
+				_describe("No room", "Your House Rule slots are full. Take a chip instead.")
+			refresh()
+	elif not bonus.is_empty():
+		key = "bonus|" + str(bonus)
+		title = "PAID WITH BALLS TO SPARE: PICK A BONUS"
+		for b in bonus:
+			var icon: String = {"cash": "cash", "reroll": "reroll"}.get(b.type, "")
+			if b.type == "favour":
+				icon = Content.FAVOURS[b.id].icon
+			var nm: String = "+$%d" % b.amount if b.type == "cash" else (Content.FAVOURS[b.id].name if b.type == "favour" else "%d free" % b.amount)
+			var head: String = {"cash": "CASH", "favour": "FAVOUR", "reroll": "REROLLS"}[b.type]
+			opts.append({"icon": icon, "head": head, "name": nm, "line": "", "card": InfoCard.for_text(nm, head, run.bonus_text(b), icon)})
+		take = func(i: int):
+			var b: Dictionary = bonus[i]
+			if run.take_bonus(i):
+				Sfx.play("cash" if b.type == "cash" else "buy")
+			refresh()
+	else:
+		key = "offer|" + str(offer)
+		title = "ON THE HOUSE: A FREE CHIP"
+		for o in offer:
+			var spec2: Dictionary = Content.CHIPS[o.id] if o.type == "chip" else Content.HOUSE_RULES[o.id]
+			opts.append({"icon": o.id, "head": Content.DIRECTIONS[o.dir].to_upper(), "name": spec2.name, "line": "", "rarity": Content.rarity_of(o.id),
+				"card": InfoCard.for_rule(o.id) if o.type == "rule" else InfoCard.for_offer(o.id, "ON THE HOUSE", "Free. Drag it out of the box to take it.")})
+		take = func(i: int):
+			var o: Dictionary = offer[i]
+			if run.take_offer(i):
+				main.profile.note_used(o.id)
+				Sfx.play("buy")
+				if o.type == "chip":
+					selected_item = run.inventory.size() - 1
+					mode = "place"
+			refresh()
+			if o.type == "chip":
+				status_lbl.text = "%s is in your rack: now put it on the felt." % Content.CHIPS[o.id].name
+		skip = func():
+			run.skip_offer()
+			Sfx.play("click")
+			refresh()
+	if free_box != null and is_instance_valid(free_box) and free_box.key == key:
+		return
+	_close_free_pick()
+	free_box = FreePick.open(self, main, key, title, opts, take, skip)
+
+
 func _refresh_choice(run) -> void:
+	free_picks = {}
 	if choice != null:
 		choice.queue_free()
 		choice = null
@@ -689,6 +894,13 @@ func _refresh_choice(run) -> void:
 	var pr: String = run.shop.get("pending_rule", "")
 	if pr == "" and not run.felt.house_rules.has(sell_rule_pick):
 		sell_rule_pick = ""
+	# Free extras (the Enforcer's stash, the "balls to spare" bonus, the night's free chip) come up
+	# one at a time in a centred box: drag one out of it to take it.
+	if pr == "" and not selling_rules and pb.is_empty() and refine_id < 0 and routes.is_empty() \
+			and (not stash.is_empty() or not bonus.is_empty() or not offer.is_empty()):
+		_open_free_pick(run, stash, bonus, offer)
+		return
+	_close_free_pick()
 	if offer.is_empty() and bonus.is_empty() and refine_id < 0 and event == "" and routes.is_empty() and stash.is_empty() and pb.is_empty() \
 			and pr == "" and not selling_rules:
 		return
@@ -793,7 +1005,7 @@ func _refresh_choice(run) -> void:
 					refresh()
 				else:
 					_describe("No room", "Your House Rule slots are full. Take a chip instead."),
-				InfoCard.for_rule(it.id) if is_rule else InfoCard.for_offer(it.id, "ENFORCER'S STASH", "Free. Place it on the felt."), 82.0, it.id)
+				InfoCard.for_rule(it.id) if is_rule else InfoCard.for_offer(it.id, "ENFORCER'S STASH", "Free. Drag it into the TAKE box."), 82.0, it.id, true)
 	elif not offer.is_empty():
 		title.text = "ON THE HOUSE: PICK ONE"
 		for i in range(offer.size()):
@@ -809,7 +1021,7 @@ func _refresh_choice(run) -> void:
 						selected_item = run.inventory.size() - 1
 						mode = "place"
 					refresh(),
-				InfoCard.for_rule(o.id) if o.type == "rule" else InfoCard.for_offer(o.id, "ON THE HOUSE", "Free. Place it on the felt."), 82.0, o.id)
+				InfoCard.for_rule(o.id) if o.type == "rule" else InfoCard.for_offer(o.id, "ON THE HOUSE", "Free. Drag it into the TAKE box."), 82.0, o.id, true)
 		var sk := P.button(choice, "No thanks", func():
 			run.skip_offer()
 			refresh(), Vector2(70, 16), P.FONT_SMALL)
@@ -867,11 +1079,46 @@ func _refresh_choice(run) -> void:
 				if run.take_bonus(i):
 					Sfx.play("cash" if b.type == "cash" else "buy")
 					main.fx.burst(CHOICE.get_center(), 24, [P.GOLD, P.CREAM], 120.0)
-					refresh())
+					refresh(), {}, 82.0, "", true)
 
 
 ## `rar_id`: the item whose rarity frames the token ("" = no rarity; a favour may borrow a rule's picture).
-func _choice_option(row: Control, icon: String, head: String, name: String, body: String, pick: Callable, card: Dictionary = {}, wide: float = 82.0, rar_id: String = "") -> void:
+## Free picks (the bonus, the stash, an on-the-house offer) are taken by dragging one into the
+## panel's TAKE box: a tap only shows its card, so nothing is taken by accident.
+var free_picks := {}
+
+
+func _take_box() -> void:
+	if choice.has_node("TakeBox"):
+		return
+	var tb := Control.new()
+	tb.name = "TakeBox"
+	if portrait:
+		P.place(tb, Vector2(8, CHOICE.size.y - 38), Vector2(CHOICE.size.x - 96, 32))
+	else:
+		P.place(tb, Vector2(CHOICE.size.x - 104, 30), Vector2(94, CHOICE.size.y - 62))
+	tb.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, tb.size)
+		var glow: float = 0.55 + 0.45 * sin(t * 6.0)
+		Art.rbox(tb, r, Color(0.05, 0.04, 0.03, 0.85), Color(P.GOOD, glow), 4, 1)
+		var lines := ["DRAG ONE", "HERE TO", "TAKE IT"] if not portrait else ["DRAG ONE HERE TO TAKE IT"]
+		for k in range(lines.size()):
+			Art.text(tb, P.font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 4 + (k - (lines.size() - 1) / 2.0) * 11), lines[k], 8, P.GOOD.lerp(P.CREAM, 0.4), true))
+	tb.set_drag_forwarding(Callable(), func(_at, data): return data is Dictionary and data.has("free") and free_picks.has(data.free),
+		func(_at, data):
+			var cb: Callable = free_picks.get(data.free, Callable())
+			main.hide_card()
+			if cb.is_valid():
+				cb.call())
+	choice.add_child(tb)
+	var tick := Timer.new()   # the box pulses
+	tick.wait_time = 1.0 / 15.0
+	tick.autostart = true
+	tick.timeout.connect(tb.queue_redraw)
+	tb.add_child(tick)
+
+
+func _choice_option(row: Control, icon: String, head: String, name: String, body: String, pick: Callable, card: Dictionary = {}, wide: float = 82.0, rar_id: String = "", drag_take: bool = false) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	col.custom_minimum_size = Vector2(wide, 0)
@@ -888,11 +1135,18 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 		_describe(name, body)
 		main.card_near(tok, cd)
 	tok.hover_exit = main.hide_card
-	tok.pressed.connect(func():
-		if not main.confirm_pick("%s|%s|%s" % [head, name, icon], func(): tok.hover_target.call(tok)):
-			return
-		main.hide_card()
-		pick.call())
+	if drag_take:   # free: drag it into the TAKE box; a tap shows its card
+		var key := "%s|%s|%s" % [head, name, icon]
+		free_picks[key] = pick
+		tok.drag_data = {"free": key}
+		tok.pressed.connect(func(): tok.hover_target.call(tok))
+		_take_box()
+	else:
+		tok.pressed.connect(func():
+			if not main.confirm_pick("%s|%s|%s" % [head, name, icon], func(): tok.hover_target.call(tok)):
+				return
+			main.hide_card()
+			pick.call())
 	col.add_child(tok)
 	var n := P.label(col, name, P.FONT_SMALL, P.CREAM)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -906,13 +1160,13 @@ func coach_target(name: String):
 		"counter":
 			return cage_view
 		"rack":
-			return rack
+			return rack_box
 		"next":
 			return nb
 		"rules":
 			return shop_rules
 		"balls":
-			return cage_view
+			return bag_box
 	return null
 
 
@@ -1106,8 +1360,8 @@ func _pick(i: int) -> void:
 	var run = main.run
 	if i < 0 or i >= run.shop.stock.size() or run.shop.stock[i].sold:
 		return
-	if picked == i:
-		_buy(i)
+	if picked == i:   # a second tap only shows the card again: buying is by dragging
+		_describe_stock(i)
 		return
 	picked = i
 	picked_ref = run.shop.stock[i]
@@ -1118,7 +1372,7 @@ func _pick(i: int) -> void:
 
 func _update_buy_btn() -> void:
 	var run = main.run
-	var ok: bool = picked >= 0 and picked < run.shop.stock.size() and not run.shop.stock[picked].sold
+	var ok: bool = false   # no BUY button any more: drag an item into the rack (or onto the felt) to buy it
 	buy_btn.visible = ok
 	if ok:
 		var item: Dictionary = run.shop.stock[picked]
@@ -1146,11 +1400,11 @@ func _refresh_rack() -> void:
 	rack_lbl.text = "RACK"
 	if selected_item >= inv.size():
 		selected_item = -1
-	if inv.is_empty():
-		P.label(rack, "(nothing to place)", P.FONT_SMALL, P.DIM)
+	rack_box.queue_redraw()
+	bag_box.queue_redraw()
 	for i in range(inv.size()):
 		var item: Dictionary = inv[i]
-		var ts: float = 30.0 if portrait else 25.0
+		var ts: float = 24.0   # small, to fit the rack box beside the counter
 		var tok = Token.new(item.kind, Vector2(ts, ts))
 		tok.rarity = Content.rarity_of(item.kind)
 		tok.badge = "x%d" % item.value if item.value > 1 else ""

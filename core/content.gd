@@ -207,7 +207,7 @@ const BALLS := {
 		"desc": "Both wheel neighbours pay half; losing bets lose double."},
 }
 const BAG_SIZE := 6                     ## balls in a new bag (all Ivory)
-const BAG_MAX := 8                      ## a bag holds up to this many
+const BAG_MAX := 6                      ## one ball per throw: a new ball replaces one (older saves may hold more)
 const BALL_RARITY_WEIGHT := {"common": 6, "rare": 3, "legendary": 1}
 const GLASS_HITS := 3
 const GLASS_SHARDS := 5
@@ -908,7 +908,7 @@ const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each v
 ## costs more than levelling the ones you have.
 const NIGHT_PRICE_STEP := 2             ## +$ on everything sold for cash, per night after the first
 const CHIP_CROWD := 3                   ## +$1 on chips for every this many permanent chips you own
-const FREE_PICK_TABLES := [0]           ## which tables of a night open with a free pick of 3 chips
+const FREE_PICK_TABLES := []            ## (retired: the night's free chip is offered in the Cage after its first table)
 const PERM_CHANCE := 0.15               ## chance a shop chip slot is a plain Permanent
 
 ## Named challenges: handcrafted runs with their own Feat (Act I, base goal).

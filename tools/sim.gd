@@ -547,6 +547,7 @@ func bot_bag_slot(run) -> int:
 ## Cash items first (chips, upgrades), Dealer perks with spare Take, then House Rules only if
 ## the Pit Boss's price leaves a healthy stack; never borrow.
 func bot_shop(run) -> void:
+	_take_free_chip(run)
 	var order := []
 	for t in ["chip", "upgrade", "ball", "engraving", "voucher", "favour", "rule"]:
 		for i in range(run.shop.stock.size()):
@@ -742,18 +743,25 @@ func _build_snapshot(run) -> Dictionary:
 
 
 func _pick_offer(run) -> int:
+	var offer: Array = run.table_offer if not run.table_offer.is_empty() else run.shop.get("offer", [])
 	if _bot in BUILDS:
 		var want: Array = BUILDS[_bot].want
-		for i in range(run.table_offer.size()):
-			if run.table_offer[i].id in want:
+		for i in range(offer.size()):
+			if offer[i].id in want:
 				return i
 		return 0
 	var best := 0
 	if smart:
-		for i in range(run.table_offer.size()):
-			if synergy_score(run, run.table_offer[i].id) > synergy_score(run, run.table_offer[best].id):
+		for i in range(offer.size()):
+			if synergy_score(run, offer[i].id) > synergy_score(run, offer[best].id):
 				best = i
 	return best
+
+
+## The night's free chip, in the Cage (0.3.22): every bot takes its pick of the three.
+func _take_free_chip(run) -> void:
+	if run.phase == RunState.Phase.SHOP and not run.shop.get("offer", []).is_empty():
+		run.take_offer(_pick_offer(run))
 
 
 ## The numbers a build plays on this wheel (its chips go here; "nums2" bets on the first two).
@@ -871,6 +879,7 @@ func _build_place(run) -> void:
 
 ## A build buys only what its plan wants (in that order), and a bigger stack when it has spare cash.
 func _build_shop(run) -> void:
+	_take_free_chip(run)
 	var want: Array = BUILDS[_bot].want
 	for pass_i in range(2):
 		var order := []
