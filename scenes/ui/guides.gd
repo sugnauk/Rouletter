@@ -23,8 +23,8 @@ const EYE_W := Color("#f4f1ec")
 const LOOKS := {
 	"Uncle Wei": {"skin": "#e4b68c", "skin_l": "#f5d3ad", "skin_d": "#c18d60", "skin_dd": "#8f6042",
 		"hair": "#18151a", "hair_l": "#4a4452", "hair_d": "#09080a", "brow": "#141014", "iris": "#2c1d16",
-		"coat": "#1c4a3b", "coat_l": "#2f7058", "coat_d": "#0c2820", "shirt": "#16141a", "shirt_l": "#2e2a34",
-		"lapel": "#0c0b0e", "lapel_l": "#3a3842",
+		"coat": "#141418", "coat_l": "#30303a", "coat_d": "#07070a", "shirt": "#f2f0ea", "shirt_l": "#ffffff",
+		"lapel": "#09090c", "lapel_l": "#40404c",
 		"trim": "#f2c14e", "chip": "#202026", "chip_edge": "#f4ead5", "lip": "#a46658", "tag": "#f2c14e"},
 	"Auntie Mei": {"skin": "#f0c9a6", "skin_l": "#fde3c9", "skin_d": "#cc9a74", "skin_dd": "#9e6c4a",
 		"hair": "#1c1214", "hair_l": "#56404a", "hair_d": "#0a0507", "brow": "#2a1c1e", "iris": "#2e1c14",
@@ -359,31 +359,28 @@ static func _chips(y0: int) -> void:
 static func _wei(mood: String, blink: bool, open: bool) -> void:
 	var sleeve := [col("coat_d"), col("coat"), col("coat").darkened(0.15), col("coat_l")]
 	_torso(40)   # broad, high shoulders: a shorter neck
-	# Velvet: a soft nap that catches the light in flecks.
-	for y in range(40, 72):
-		for x in range(0, 56):
-			var pc: Color = _pix(x, y)
-			if pc.a > 0.5 and (x * 3 + y * 5) % 11 == 0:
-				_put(x, y, pc.lerp(col("coat_l"), 0.45))
-	# A black shirt open at the collar, a gold chain at the throat.
+	# A white polo between the lapels: a soft knit, a short button placket.
 	for y in range(41, 72):
-		var hw: int = 3 + (y - 41) / 7
+		var hw: int = 4 + (y - 41) / 6
 		for x in range(28 - hw, 28 + hw):
-			_put(x, y, col("shirt_l") if x < 27 and y % 6 == 0 else col("shirt"))
-	for y in range(41, 47):   # the open neck shows the throat
-		var tw: int = 3 - (y - 41) / 2
+			var vx: float = (x + 0.5 - 28.0) / maxf(1.0, hw)
+			_put(x, y, col("shirt_l") if vx < -0.35 else (col("shirt").darkened(0.1) if vx > 0.5 else col("shirt")))
+	for y in range(41, 44):   # the open neck
+		var tw: int = 2 - (y - 41)
 		if tw > 0:
-			_rect(28 - tw, y, tw * 2, 1, col("skin_d") if y < 43 else col("skin"))
-	for i in range(9):   # the chain
-		_put(24 + i, 44 + (1 if i in [2, 6] else (2 if i in [3, 4, 5] else 0)), col("trim") if i % 2 == 0 else col("trim").darkened(0.2))
-	for y in range(41, 72):   # black satin shawl lapels, with a sheen
-		var hw2: int = 3 + (y - 41) / 7
+			_rect(28 - tw, y, tw * 2, 1, col("skin_d") if y == 41 else col("skin"))
+	for y in range(43, 51):   # the placket and its buttons
+		_put(28, y, col("shirt").darkened(0.15))
+	_put(27, 45, Color("#c8c4bc"))
+	_put(27, 48, Color("#c8c4bc"))
+	for y in range(41, 72):   # black satin lapels on the dinner jacket, with a sheen
+		var hw2: int = 4 + (y - 41) / 6
 		_rect(28 - hw2 - 3, y, 3, 1, col("lapel"))
 		_put(28 - hw2 - 2, y, col("lapel_l"))
 		_rect(28 + hw2, y, 3, 1, col("lapel"))
 		_put(28 + hw2, y, col("lapel_l").darkened(0.3))
-	_rect(38, 55, 4, 2, col("trim"))   # a gold silk pocket square
-	_put(39, 54, col("trim").lightened(0.3))
+	_rect(38, 55, 4, 2, col("shirt_l"))   # a white pocket square
+	_put(39, 54, col("shirt_l"))
 	_neck()
 	_head(HEAD_WEI)
 	_wei_hair(wei_hair)
@@ -393,11 +390,11 @@ static func _wei(mood: String, blink: bool, open: bool) -> void:
 		_put(jx, y, col("skin_dd"))
 	for y in range(27, 31):
 		_put(18 + (y - 27) / 2, y, col("skin_d"))
-	# The black shirt's collar, open and framing the neck.
-	for y in range(37, 42):
+	# The polo's soft collar, its points lying out over the lapels.
+	for y in range(37, 43):
 		var spread: int = (y - 37) / 2
-		_rect(22 - spread, y, 2, 1, col("shirt_l"))
-		_rect(33 + spread, y, 2, 1, col("shirt"))
+		_rect(22 - spread, y, 3, 1, col("shirt_l"))
+		_rect(32 + spread, y, 3, 1, col("shirt").darkened(0.08))
 	_face(mood, blink, open, false)
 	_age_lines()
 	_arm(mood, sleeve)
@@ -523,26 +520,29 @@ static func _mei(mood: String, blink: bool, open: bool) -> void:
 		if y % 5 == 0:
 			_put(16 + (y - 50) / 5, y, col("coat_l"))   # a sheen line down the satin
 	_neck()
-	# A fluffy white scarf: soft puffs wrapped round her neck, one end tumbling down her front,
-	# with wisps standing out at the edges.
-	var fur := [col("scarf_d"), col("scarf"), col("scarf").darkened(0.06), col("scarf_l")]
-	var puffs := []
-	for k in range(9):   # round the neck, left to right
-		var a: float = PI * (0.08 + 0.84 * k / 8.0)
-		puffs.append([28.0 - cos(a) * 11.5, 41.5 + sin(a) * 3.5, 3.6])
-	for k in range(6):   # the end falling down her front, getting smaller
-		puffs.append([22.5 + k * 0.6, 48.0 + k * 3.0, 3.4 - k * 0.3])
-	for pf in puffs:
-		_blob(pf[0], pf[1], pf[2], pf[2] * 0.9, fur, 0.35)
-	for pf in puffs:   # wisps: single pixels poking out round each puff
-		for w in range(8):
-			var a2: float = TAU * w / 8.0 + pf[0]
-			var wx: int = int(round(pf[0] + cos(a2) * (pf[2] + 1.0)))
-			var wy: int = int(round(pf[1] + sin(a2) * (pf[2] * 0.9 + 1.0)))
-			if (w + int(pf[0])) % 3 == 0 and sin(a2) < 0.3:   # (a few, on the upper and outer edges only)
-				_put(wx, wy, col("scarf") if w % 2 == 0 else col("scarf_l"))
-	for pf in puffs:   # a soft shadow in each puff's lower right
-		_put(int(pf[0] + 1), int(pf[1] + 1), col("scarf_d").lerp(col("scarf"), 0.4))
+	# A fluffy white stole draped round her shoulders: a deep, soft band of fur across both
+	# shoulders and up round the back of her neck, scalloped at the edges, open at the front.
+	var fur := [col("scarf_d"), col("scarf"), col("scarf").darkened(0.05), col("scarf_l")]
+	for k in range(15):
+		var a: float = PI * (0.02 + 0.96 * k / 14.0)
+		var px: float = 28.0 - cos(a) * 19.0
+		var py: float = 47.5 - sin(a) * 6.0
+		if absf(px - 28.0) < 4.0:
+			continue   # open at the throat
+		_blob(px, py, 4.2, 3.6, fur, 0.35)
+	for k in range(30):   # wisps along the top and bottom edges
+		var a2: float = PI * (0.03 + 0.94 * k / 29.0)
+		var ex: int = int(round(28.0 - cos(a2) * 19.0))
+		if absf(ex - 28) < 5:
+			continue
+		var ey: int = int(round(47.5 - sin(a2) * 6.0))
+		_put(ex, ey - 5 + (k % 2), col("scarf_l") if k % 3 else col("scarf"))
+		_put(ex, ey + 4 - (k % 2), col("scarf") if k % 2 else col("scarf_d").lerp(col("scarf"), 0.5))
+	for k in range(15):   # soft shading between the tufts
+		var a3: float = PI * (0.05 + 0.92 * k / 14.0)
+		var sx: int = int(round(28.0 - cos(a3) * 19.0))
+		if absf(sx - 28) >= 5 and k % 2 == 0:
+			_put(sx, int(round(47.5 - sin(a3) * 6.0)) + 2, col("scarf_d").lerp(col("scarf"), 0.35))
 	_rect(35, 53, 3, 3, col("trim"))   # a gold brooch with a ruby
 	_put(36, 54, Color("#e0283c"))
 	_head(HEAD_MEI)
