@@ -2197,6 +2197,39 @@ func _wheelfx_plan() -> Array:
 		WV.force_k = k
 		wv.call()._cache_key = ""
 		wv.call().queue_redraw()
+	if "spin" in OS.get_cmdline_user_args():   # throw the ball, log its path, check where it lands
+		var log_path := []
+		var sp := [
+			[0.5, func():
+				if "tutorial_done" not in main.profile.seen_beats:
+					main.profile.seen_beats.append("tutorial_done")
+				_lessons_seen()
+				main.start_run("european")],
+			[2.0, func(): _close_dialogue()],
+		]
+		var tt := 2.5
+		for trial in range(3):
+			var target: int = [17, 0, 32][trial]
+			var fin: String = ["", "teeter", "rattle"][trial]
+			sp.append([tt, func():
+				var w = wv.call()
+				w.spin_to(target, 1.9, -99, fin)
+				w.spin_done.connect(func():
+					var rel: float = fposmod(w.ball_angle - w.wheel_rot + PI / 2.0, TAU)
+					var landed: int = w.board.order[int(rel / TAU * w.board.order.size())]
+					print("SMOKE CHECK ball lands in %d (%s): " % [target, fin if fin != "" else "plain"], "PASS" if landed == target and w.result == target else "FAIL got %d" % landed), CONNECT_ONE_SHOT)])
+			for f in range(8):
+				var at: float = tt + 0.05 + f * 0.27
+				sp.append([at, func():
+					var w = wv.call()
+					log_path.append("t=%.2f r=%.3f" % [at - tt, w.ball_radius_k])
+					if trial == 0:
+						shot("s_%d" % f)])
+			tt += 4.0
+		sp.append([tt, func():
+			print("PATH ", ", ".join(log_path.slice(0, 8)))
+			get_tree().quit()])
+		return sp
 	if "allwheels" in OS.get_cmdline_user_args():   # every wheel at this size, once the fine one is in
 		var Wh = load("res://core/wheels.gd")
 		var ap := []

@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.29
+- **The ball moves like a real one.** Every throw now plays out in four phases:
+  - The ball races round the track against the turning wheel, slowing as friction bites, with a faint chatter.
+  - Too slow to hold the track, it drops and spirals down the cone, often clipping a diamond deflector with a hop and a jink.
+  - It skitters across the frets in a few shrinking hops. Sometimes a fret kicks it back a pocket and it rolls in.
+  - It settles in its pocket and rides round with the wheel as the wheel slows to a stop.
+  
+  It's worked out backwards from the result, so it always ends in the right pocket.
+- **All the suspense stays:** the teeter on the fret, the rattle between neighbours, the overshoot and roll-back, the lean-in, spotlight, freeze, wobble and slow-mo moments, the fret ticks and bounce clacks. Twin Ball's second ball comes down just after the first.
+
 ## 0.3.28
 - **Wheel numbers sized evenly on phones.** Every ordinary number on a wheel now uses one size, the biggest the tightest pocket allows. A longer label like the Zero wheel's "000" shrinks on its own, instead of making every number tiny. The Zero and Crooked wheels now read as clearly as the rest.
 
