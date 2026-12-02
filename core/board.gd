@@ -122,13 +122,6 @@ func _build_bets() -> void:
 		groups["LOW" if n <= numbers / 2 else "HIGH"].append(n)
 	for k in groups:
 		_add(k, k.to_lower(), groups[k])
-	var sec := Wheels.sectors(def)
-	for k in sec:
-		var nums := []
-		for p in sec[k]:
-			if p in pockets:
-				nums.append(p)
-		_add(k, "sector", nums)
 
 
 func _add(key: String, type: String, nums: Array) -> void:

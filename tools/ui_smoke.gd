@@ -1078,10 +1078,9 @@ func _coach_plan() -> Array:
 			main.info_panel.close()],
 		[34.4, func():
 			_close_dialogue()
-			main.run.unlocked.append("call_bets")
 			main.show_screen("table")
 			main.screens.table.refresh()
-			main.lesson("call_bets")],
+			main.lesson("house_rules")],
 		[35.2, func(): shot("c10_lesson")],
 		[35.3, func():
 			_close_dialogue()
@@ -2170,7 +2169,7 @@ func _dragfx_plan() -> Array:
 			print("SMOKE CHECK not bought, back in its slot: ", "PASS" if is_instance_valid(_drag_tok) and not _drag_tok.lifted and main.run.cash == 99 else "FAIL")],
 		[8.8, func():   # every felt upgrade on show, levels 1 to 3
 			var f = main.run.felt
-			var nums := ["gilded", "link", "double_felt", "pinned", "diamond", "magnetized", "twin_square", "spoke", "lamp", "sweet_spot", "cornerstone"]
+			var nums := ["gilded", "link", "double_felt", "diamond", "magnetized", "twin_square", "spoke", "lamp", "sweet_spot", "cornerstone"]
 			for i in range(nums.size()):
 				f.square_upgrades[i * 3 + 2] = nums[i]
 				f.upgrade_levels["s%d" % (i * 3 + 2)] = 1 + i % 3

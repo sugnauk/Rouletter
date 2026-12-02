@@ -583,8 +583,6 @@ func can_bet_on(key: String) -> bool:
 	if not felt.board.has_bet(key):
 		return false
 	var b: Dictionary = felt.board.bet(key)
-	if b.type == "sector" and not has_feature("call_bets"):
-		return false
 	if (felt.boss_is("no_outside") or challenge == "no_outside") and felt.board.is_outside(key):
 		return false
 	if felt.boss_is("no_inside") and felt.board.is_line_bet(key):

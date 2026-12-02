@@ -483,13 +483,6 @@ func _on_clear() -> void:
 ##  - a square with your permanent chips: cyan on the pockets those chips pay on
 func _on_hover(k: String) -> void:
 	felt_view.preview = {}
-	# A call bet covers a slice of the wheel: light it there and on the felt.
-	var sector: bool = k != "" and main.run.felt.board.has_bet(k) and main.run.felt.board.bet(k).type == "sector"
-	wheel_view.highlight = main.run.felt.board.bet(k).numbers.duplicate() if sector else []
-	wheel_view.queue_redraw()
-	if sector:
-		for n in main.run.felt.board.bet(k).numbers:
-			felt_view.preview[Board.straight_key(n)] = P.CYAN
 	# Chips you own on this spot: show what they do.
 	var perms: Array = Placing.perms_on(main.run, k) if k != "" and main.run.felt.board.has_bet(k) else []
 	if perms.is_empty() or spinning or selected_item >= 0:
@@ -745,13 +738,13 @@ func refresh() -> void:
 	if run.phase != RunState.Phase.TABLE and not spinning:
 		return
 	felt_view.marks = main.profile.settings.cb_marks
-	var bid: String = run.wheel_id + str(run.has_feature("call_bets"))
+	var bid: String = run.wheel_id
 	if board_id != bid or felt_view.run != run:
 		felt_view.run = run
 		felt_view.layout()
 		wheel_view.board = run.felt.board
 		board_id = bid
-		relayout(portrait)   # the felt's size (wheel, call bets) moves what sits around it
+		relayout(portrait)   # the felt's size moves what sits around it
 	var tk := "%d-%s-%d-%d" % [run.run_seed, run.wheel_id, run.night, run.table_idx]
 	if tk != table_key:
 		table_key = tk

@@ -383,6 +383,9 @@ func from_dict(d_in: Dictionary) -> void:
 	if not saved.has("speed") and bool(saved.get("fast_spins", false)):
 		settings.speed = 2
 	unlock_by_runs()   # a profile with two games played owns the European wheel
+	if "call_bets" in unlocked:   # the call bets were removed (0.3.26): their 2 Markers come back
+		unlocked.erase("call_bets")
+		markers += 2
 
 
 func save(path: String = "") -> bool:

@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.26
+- **The call bets are gone.** Voisins, Tiers and Orphelins have been removed: the Pawn Shop unlock, the extra strip on the felt, their lesson, and the Pinned Pocket upgrade, which only boosted them.
+  - Anyone who bought the Call Bets unlock gets their 2 Markers back.
+  - In a saved run, any chips or upgrades on the call bets are removed; the rest of the felt is untouched.
+
 ## 0.3.25
 - **A shop item turns into what you're placing.** Drag a chip out of its window and the card fades into the chip itself, popping in with a round glow, so you see exactly what's going on the felt. A felt upgrade turns into a swatch of the cloth it will lay. Chips dragged off your rack are chips straight away.
 - **Felt upgrades re-cloth their box.** Every upgrade now weaves its own pattern into the box it sits on, with an edge and a little life, instead of a thin stripe:

@@ -29,7 +29,7 @@ var sub_lbl: Label
 var panel: Panel
 var back_btn
 ## Icons for unlocks that aren't items (wheels, the feature, vendors, kits).
-const ICON_FOR := {"call_bets": "call_bets", "fence": "hot", "banker_kit": "cash", "collector_kit": "perm",
+const ICON_FOR := {"fence": "hot", "banker_kit": "cash", "collector_kit": "perm",
 	"high_roller_kit": "kingmaker"}
 
 var main

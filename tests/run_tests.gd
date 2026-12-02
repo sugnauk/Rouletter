@@ -69,10 +69,7 @@ func test_wheels_shape() -> void:
 		var sorted_pockets: Array = b.pockets.duplicate()
 		sorted_pockets.sort()
 		check(sorted_order == sorted_pockets, "%s wheel order is a permutation of its pockets" % id)
-		var sec := 0
-		for k in ["VOI", "TIE", "ORP"]:
-			sec += b.bet(k).numbers.size()
-		check(sec == b.pockets.size() - maxi(0, b.zeros.size() - 1), "%s call bets cover the wheel" % id)
+		check(not b.has_bet("VOI") and not b.has_bet("TIE") and not b.has_bet("ORP"), "%s: no call bets" % id)
 		check(b.bet("RED").numbers.size() == b.numbers / b.palette.size(), "%s: red is its share of the palette" % id)
 	check(Wheels.label(-1) == "00" and Wheels.label(-2) == "000", "zero labels")
 	var m = Board.new("mini")
@@ -82,7 +79,7 @@ func test_wheels_shape() -> void:
 
 func test_payout_formula() -> void:
 	var e = Board.new("european")
-	var want := {"S17": 35.0, "SP1_4": 17.0, "ST1": 11.0, "CO1": 8.0, "LN1": 5.0, "COL1": 2.0, "DOZ2": 2.0, "RED": 1.0, "TIE": 2.0, "ORP": 3.5}
+	var want := {"S17": 35.0, "SP1_4": 17.0, "ST1": 11.0, "CO1": 8.0, "LN1": 5.0, "COL1": 2.0, "DOZ2": 2.0, "RED": 1.0}
 	for k in want:
 		near(e.bet(k).payout, want[k], "european payout %s" % k)
 	var m = Board.new("mini")
@@ -179,11 +176,18 @@ func test_link() -> void:
 
 
 func test_pinned_sector() -> void:
-	var f = felt("european", [["perm", "VOI", 1]])
-	var p: float = f.board.bet("VOI").payout
-	f.square_upgrades[26] = "pinned"
-	near(Resolver.resolve_spin(f, 26).take, 2.0 * p, "pinned doubles call bets")
-	near(Resolver.resolve_spin(f, 0).take, p, "unpinned pocket normal")
+	# The call bets (and the Pinned Pocket that boosted them) were removed in 0.3.26: an old save's
+	# chips and upgrades on them are dropped, the rest of the felt loads as it was.
+	var f = felt("european", [["perm", "S7", 1]])
+	var d: Dictionary = f.to_dict()
+	d.chips.append({"id": 99, "kind": "perm", "bet": "VOI", "value": 2, "flaw": ""})
+	d.square_upgrades[26] = "pinned"
+	d.square_upgrades[7] = "gilded"
+	d.bet_upgrades["TIE"] = "hot"
+	var g = FeltState.from_dict(d)
+	check(g.chips.size() == 1 and g.chips[0].bet == "S7", "an old call-bet chip is dropped on load")
+	check(not g.square_upgrades.has(26) and g.square_upgrades.get(7, "") == "gilded" and g.bet_upgrades.is_empty(), "...and the Pinned Pocket and call-bet upgrades with it")
+	check(not Content.UPGRADES.has("pinned") and Content.FEATURES.is_empty(), "no Pinned Pocket, no Call Bets unlock")
 
 
 func test_croupier() -> void:
@@ -311,7 +315,7 @@ func test_run_table_flow() -> void:
 	check(run.place_bet("S17", 3) and run.table.stack == Content.START_STACK - 3, "bet from stack")
 	check(run.place_bet("S17", 2) and run.felt.chips_on("S17")[0].value == 5, "bets merge")
 	check(run.take_back("S17") and run.table.stack == Content.START_STACK, "take back")
-	check(not run.can_bet_on("VOI"), "call bets locked by default")
+	check(not run.can_bet_on("VOI"), "no call bets")
 	check(run.place_bet("SP1_4", 1) and run.take_back("SP1_4"), "splits can be bet on")
 	check(run.place_chip(1, "S30"), "place kit magnet")
 	run.place_bet("S17", 1)
@@ -2308,6 +2312,9 @@ func test_profile() -> void:
 	var p2 = Profile.new()
 	p2.from_dict({"version": Profile.PROFILE_VERSION, "runs": 5, "unlocked": []})
 	check(p2.is_unlocked("european"), "...and a profile with games played already owns it")
+	var p3 = Profile.new()
+	p3.from_dict({"version": Profile.PROFILE_VERSION, "markers": 1, "unlocked": ["call_bets"]})
+	check(p3.markers == 3 and "call_bets" not in p3.unlocked, "the removed Call Bets unlock is refunded")
 	check(not p.buy_unlock("american"), "can't afford")
 	var res: Dictionary = p.record_run(3, 1234.0, false)
 	check(res.markers == 3 and p.best_take == 1234, "run earns markers and records the best Take")
@@ -3804,14 +3811,10 @@ func test_lessons() -> void:
 	for id in L.LESSONS:
 		for ln in L.LESSONS[id].lines:
 			check(ln.size() == 3 and L.speaker(ln[2]) in ["Uncle Wei", "Auntie Mei", "Wei & Mei"], "lesson %s: every line has a guide" % id)
-	check(L.id_of("call_bets") == "lesson_call_bets", "lesson ids")
+	check(L.id_of("house_rules") == "lesson_house_rules" and not L.LESSONS.has("call_bets"), "lesson ids")
 	var p = Profile.new()
 	check(p.settings.get("tutorial", false) == true, "the tutorial is on by default")
-	var FV = load("res://scenes/ui/felt_view.gd")
-	for k in ["VOI", "TIE", "ORP"]:
-		check(FV.CALL_BETS.has(k) and FV.CALL_BETS[k].contains("%d"), "call bet %s explained" % k)
-	var b = Board.new("european")
-	check(b.bet("VOI").numbers.size() == 17 and b.bet("TIE").numbers.size() == 12 and b.bet("ORP").numbers.size() == 8, "call bets cover 17 / 12 / 8 numbers")
+	check(not Board.new("european").has_bet("VOI"), "no call bets on the felt")
 
 
 func test_big_numbers() -> void:

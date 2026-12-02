@@ -140,7 +140,7 @@ func layout() -> void:
 		# built on its side, so its long axis is the box's height.
 		var box: Vector2 = Vector2(fit.y, fit.x) if vertical else fit
 		var bw: float = zero_w + grid_len + col_w
-		var bh: float = row_h * 3.0 + strip_h * (3.0 if run.has_feature("call_bets") else 2.0)
+		var bh: float = row_h * 3.0 + strip_h * 2.0
 		var sx: float = box.x / bw
 		var sy: float = minf(box.y / bh, sx * 1.4)   # squares can grow taller, but not into slivers
 		grid_len = floor(grid_len * sx)
@@ -168,12 +168,8 @@ func layout() -> void:
 	var ne: int = evens.size()
 	for i in range(ne):
 		rects[evens[i]] = Rect2(zero_w + i * grid_w / ne, y2 + strip_h, grid_w / ne, strip_h)
-	if run.has_feature("call_bets"):
-		var calls := ["VOI", "TIE", "ORP"]
-		for i in range(3):
-			rects[calls[i]] = Rect2(zero_w + i * grid_w / 3.0, y2 + strip_h * 2.0, grid_w / 3.0, strip_h)
 	_layout_lines(B, cell_w)
-	var h: float = y2 + strip_h * (3.0 if run.has_feature("call_bets") else 2.0)
+	var h: float = y2 + strip_h * 2.0
 	custom_minimum_size = Vector2(zero_w + grid_w + col_w, h).ceil()
 	if vertical:
 		_turn(h)
@@ -1147,12 +1143,6 @@ func _outside_name(k: String) -> String:
 			return "1-%d" % (B.numbers / 2)
 		"HIGH":
 			return "%d-%d" % [B.numbers / 2 + 1, B.numbers]
-		"VOI":
-			return "Voisins"
-		"TIE":
-			return "Tiers"
-		"ORP":
-			return "Orphelins"
 	if B.has_bet(k) and B.is_line_bet(k):
 		var names := []
 		for n in B.bet(k).numbers:
@@ -1202,14 +1192,6 @@ func describe(k: String) -> String:
 			(" (%d stacked)" % c.copies) if c.copies > 1 else ""]
 	if not Board.is_straight(k) and not B.is_line_bet(k) and not run.can_bet_on(k):
 		s += "  (closed)"
-	if CALL_BETS.has(k):
-		s += "  -  " + CALL_BETS[k] % b.numbers.size()
 	return s
 
 
-## Call bets cover slices of the wheel, not of the felt: what each one is, in plain words.
-const CALL_BETS := {
-	"VOI": "Voisins du Zero: the %d numbers around 0 on the wheel",
-	"TIE": "Tiers du Cylindre: the %d numbers opposite 0 on the wheel",
-	"ORP": "Orphelins: the %d numbers left over between those two",
-}

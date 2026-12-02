@@ -363,7 +363,7 @@ const GRADES := [
 ## House Rules that level up: buying one you already own raises its level instead of taking a
 ## slot. A multiplying rule multiplies again per level (x1.5 -> x2.25 -> x3.38); a payout rule
 ## adds its bonus again per level; safety, money and bridge rules grow their bonus.
-## Every House Rule levels when you buy it again (Call Bets, an unlock, doesn't).
+## Every House Rule levels when you buy it again.
 const LEVELLING_RULES := [
 	"la_partage", "red_streak", "rent_control", "thirteen", "en_prison", "hot_hand", "dealer_signature", "split_decision", "sevens",
 	"satin_gloves", "last_call", "comped", "insurance", "high_society", "black_tie", "zero_tolerance", "bankroll", "compound_interest",
@@ -800,7 +800,7 @@ const TAGS := {
 	"zero_tolerance": ["zero", "even"], "bankroll": ["easy"], "compound_interest": ["cash"], "double_down": ["multiplier"],
 	"corner_office": ["inside"], "big_spender": ["cash"], "patron": ["spins"], "late_bloomer": ["multiplier", "spins"],
 	"veterans": ["numbers", "multiplier"],
-	"pinned": ["wheel"], "wildcard_zero": ["zero"], "momentum": ["multiplier"], "hot_hand": ["multiplier"],
+"wildcard_zero": ["zero"], "momentum": ["multiplier"], "hot_hand": ["multiplier"],
 	"odds_maker": ["outside", "even", "box"], "keystone": ["numbers", "grow"], "tall_stack": ["grow"], "wind_up": ["numbers", "spins", "grow"],
 	"ivory_tower": ["grow", "numbers"], "standing_ovation": ["spins"], "house_odds": ["outside", "even", "box"],
 	"high_rise": ["grow", "multiplier"], "encore": ["spins", "multiplier"], "second_wind": ["spins", "numbers"],
@@ -955,7 +955,7 @@ const ALMANAC := [
 	["WATCH CHIPS", "CHIPS", ["dozen_watch", "pillar", "doorbell", "clover", "far_side", "night_owl", "heart_of_gold"]],
 	["CASH & TIME CHIPS", "CHIPS", ["mint", "penny", "tip_jar", "signpost", "piggy_bank", "golden_goose", "spare_key", "respin"]],
 	["BALLS", "BALLS", ["lucky", "bouncing", "comet", "twin_balls", "cue", "mirror_ball", "piggy", "triplets", "gold", "glass", "avalanche", "rubber", "ripple", "prism", "chain", "scatter", "thief", "ghost", "popcorn", "firework", "bomb"]],
-	["NUMBER UPGRADES", "UPGRADES", ["gilded", "double_felt", "diamond", "magnetized", "twin_square", "link", "spoke", "sweet_spot", "lamp", "cornerstone", "pinned"]],
+	["NUMBER UPGRADES", "UPGRADES", ["gilded", "double_felt", "diamond", "magnetized", "twin_square", "link", "spoke", "sweet_spot", "lamp", "cornerstone"]],
 	["OUTSIDE UPGRADES", "UPGRADES", ["hot", "silk", "gold_trim", "fat_box", "repeat_box", "lucky_colour", "polish"]],
 	["PAYOUT RULES", "HOUSE_RULES", ["split_decision", "corner_office", "sevens", "satin_gloves", "high_society", "black_tie", "thirteen", "veterans"]],
 	["MULTIPLIER RULES", "HOUSE_RULES", ["red_streak", "hot_hand", "dealer_signature", "momentum", "last_call", "double_down", "late_bloomer"]],
@@ -1141,8 +1141,6 @@ const UPGRADES := {
 		"price": 4, "tier": 0, "note": "A 'neighbours' call bet made physical on the layout."},
 	"double_felt": {"name": "Double Felt", "desc": "Chips on this number score double.", "target": "number",
 		"price": 12, "tier": 0, "note": "Thick felt for a favourite number."},
-	"pinned": {"name": "Pinned Pocket", "desc": "Ball lands here: call bets score double.", "more": "Call bets cover a slice of the wheel: Voisins, Tiers and Orphelins.", "target": "number", "levels": false,
-		"price": 5, "tier": 2, "note": "Ties the felt to the wheel: a pocket that anchors its sector."},
 	"diamond": {"name": "Diamond Square", "desc": "Ball lands here: your chips on it gain a level.", "target": "number",
 		"price": 10, "tier": 0, "note": "A square that polishes whatever sits on it."},
 	"magnetized": {"name": "Magnetized Square", "desc": "Chips here also pay half when a number touching it wins.", "target": "number",
@@ -1265,8 +1263,6 @@ const HOUSE_RULES := {
 
 # --- Unlockable table features --------------------------------------------------------------
 const FEATURES := {
-	"call_bets": {"name": "Call Bets", "desc": "Adds Voisins, Tiers and Orphelins bets.", "more": "Three bets on slices of the wheel instead of the felt: the numbers around 0, the ones opposite it, and the rest.",
-		"unlock": 2, "note": "Real French call bets; finally makes wheel order matter."},
 }
 
 # --- Enforcers (boss tables) -----------------------------------------------------------------

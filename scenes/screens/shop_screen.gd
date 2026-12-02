@@ -705,7 +705,7 @@ func refresh() -> void:
 		picked = -1
 	picked_ref = run.shop.stock[picked] if picked >= 0 else null
 	felt_view.marks = main.profile.settings.cb_marks
-	var bid: String = run.wheel_id + str(run.has_feature("call_bets"))
+	var bid: String = run.wheel_id
 	if felt_view.run != run or board_id != bid:
 		felt_view.run = run
 		felt_view.layout()
