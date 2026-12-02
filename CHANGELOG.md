@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.16
+- **High-definition wheel numbers.** The pocket numbers are no longer baked into the pixel-art wheel. They're drawn as sharp text at your screen's own resolution, turning with the wheel, in a bold clean face with a faint shadow. On a phone they're crisp instead of a smudge of pixels. The wheel itself stays pixel art.
+
 ## 0.3.15
 - **Everyone starts over.** The first launch of this version resets every profile so everyone plays the new guided first night with Uncle Wei and Auntie Mei. A "Fresh start" note shows on the title screen.
   - **Wiped:** Markers, unlocks, styles, Feats, the collection, stats, run history, challenge levels, Daily and Weekly results, and any run in progress.

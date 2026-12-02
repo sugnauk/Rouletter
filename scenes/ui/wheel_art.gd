@@ -28,9 +28,16 @@ static var C := 0.0
 
 ## Paint both layers: returns [bowl texture, rotor texture]. `r` is the wheel's outer radius in
 ## pixels; both images are square (D x D) with the wheel's centre in the middle.
-static func paint(board, weights: Dictionary, look: Dictionary, r: float) -> Array:
+## `digits`: bake the pocket numbers into the rotor in pixels. WheelView draws them as
+## high-definition text on top instead (sharp at the screen's own resolution, so they read on a
+## phone), so it paints the plates bare.
+static var digits := true
+
+
+static func paint(board, weights: Dictionary, look: Dictionary, r: float, with_digits: bool = true) -> Array:
 	D = int(ceil(r)) * 2 + 8
 	C = D / 2.0
+	digits = with_digits
 	return [ImageTexture.create_from_image(_bowl(look, r)), ImageTexture.create_from_image(_rotor(board, weights, look, r))]
 
 
@@ -191,7 +198,9 @@ static func _rotor(board, weights: Dictionary, L: Dictionary, r: float) -> Image
 					var u: float = (a - mid) * t_mid / dz
 					var v: float = ((t_mid + chh * 0.5 * dz) - d) / dz   # 0 at the top of the digits (outer side)
 					var o: float = 1.0 / dz
-					if _text_at(labels[i], u, v, big):
+					if not digits:
+						pass
+					elif _text_at(labels[i], u, v, big):
 						col = text_col
 					elif _text_at(labels[i], u + o, v, big) or _text_at(labels[i], u - o, v, big) \
 							or _text_at(labels[i], u, v + o, big) or _text_at(labels[i], u, v - o, big):
