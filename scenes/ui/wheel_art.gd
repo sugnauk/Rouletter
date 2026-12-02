@@ -255,8 +255,30 @@ func _rotor_setup(board, weights: Dictionary, L: Dictionary, r: float) -> void:
 	var cw: float = 5.0 if big else 4.0   # a character's advance
 	var chh: float = 6.0 if big else 5.0  # and height
 	var dz: int = 2 if narrowest * t_mid >= widest * cw * 2.0 + 4.0 and r * 0.175 >= chh * 2.0 + 2.0 else 1
+	# On a fine wheel the digits are sized per pocket: one size for every ordinary number, so a
+	# lone "000" only shrinks itself. On the classic 1x wheel, one size for all.
+	var dzs := []
+	if K > 1:
+		var fits := func(len_: int, d: int, arc: float) -> bool:
+			return len_ * cw * d - d + 1.0 <= arc - 2.0 and chh * d + 2.0 <= r * 0.175
+		# One size for every ordinary number (two digits wide), as big as the tightest plate allows...
+		var base := 3
+		for i in range(n):
+			var arc: float = (starts[i + 1] - starts[i]) * t_mid
+			while base > 1 and not fits.call(2, base, arc):
+				base -= 1
+		# ...and a longer label ("00", "000") only as small as it has to be.
+		for i in range(n):
+			var arc2: float = (starts[i + 1] - starts[i]) * t_mid
+			var dzi: int = base
+			while dzi > 1 and not fits.call(labels[i].length(), dzi, arc2):
+				dzi -= 1
+			dzs.append(dzi)
+	else:
+		for i in range(n):
+			dzs.append(dz)
 	_ro = {"board": board, "L": L, "order": order, "starts": starts, "labels": labels, "wood": wood, "metal": metal,
-		"style": style, "text_col": text_col, "t_mid": t_mid, "big": big, "dz": dz, "chh": chh}
+		"style": style, "text_col": text_col, "t_mid": t_mid, "big": big, "dz": dz, "dzs": dzs, "chh": chh}
 
 
 func _rotor_rows(y0: int, y1: int) -> void:
@@ -272,7 +294,6 @@ func _rotor_rows(y0: int, y1: int) -> void:
 	var text_col: Color = _ro.text_col
 	var t_mid: float = _ro.t_mid
 	var big: bool = _ro.big
-	var dz: int = _ro.dz
 	var chh: float = _ro.chh
 	for y in range(y0, y1):
 		for x in range(D):
@@ -301,6 +322,7 @@ func _rotor_rows(y0: int, y1: int) -> void:
 						col = pc.lightened(0.2)                               # its lit top edge
 					# The number, read outwards: map this pixel into its text box.
 					var mid: float = (starts[i] + starts[i + 1]) / 2.0
+					var dz: int = _ro.dzs[i]
 					var u: float = (a - mid) * t_mid / dz
 					var v: float = ((t_mid + chh * 0.5 * dz) - d) / dz   # 0 at the top of the digits (outer side)
 					var o: float = 1.0 / dz

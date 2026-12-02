@@ -2197,6 +2197,24 @@ func _wheelfx_plan() -> Array:
 		WV.force_k = k
 		wv.call()._cache_key = ""
 		wv.call().queue_redraw()
+	if "allwheels" in OS.get_cmdline_user_args():   # every wheel at this size, once the fine one is in
+		var Wh = load("res://core/wheels.gd")
+		var ap := []
+		var t2 := 0.5
+		for id in Wh.ORDER:
+			ap.append([t2, func():
+				if "tutorial_done" not in main.profile.seen_beats:
+					main.profile.seen_beats.append("tutorial_done")
+				_lessons_seen()
+				main.start_run(id)])
+			ap.append([t2 + 1.5, func(): _close_dialogue()])
+			ap.append([t2 + 11.0, func():
+				_close_dialogue()
+				shot("wa_%s" % id)
+				print("SMOKE CHECK %s fine wheel: " % id, "PASS" if wv.call()._k >= 2 else "FAIL k=%d" % wv.call()._k)])
+			t2 += 11.5
+		ap.append([t2, func(): get_tree().quit()])
+		return ap
 	var plan := [
 		[0.5, func():
 			if "tutorial_done" not in main.profile.seen_beats:

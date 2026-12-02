@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.28
+- **Wheel numbers sized evenly on phones.** Every ordinary number on a wheel now uses one size, the biggest the tightest pocket allows. A longer label like the Zero wheel's "000" shrinks on its own, instead of making every number tiny. The Zero and Crooked wheels now read as clearly as the rest.
+
 ## 0.3.27
 - **Sharper wheels on phones.** The wheel is still pixel art, but on a high-resolution screen it's now painted on a 2–3x finer pixel grid, matched to the screen. Frets, the ball track, the shine and the turret come out crisp instead of turning to mush.
 - **Readable wheel numbers.** The numbers are painted onto the wheel in pixel digits on that finer grid, so they stay clear even when the wheel stops at an angle.
