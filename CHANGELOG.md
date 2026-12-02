@@ -6,7 +6,7 @@ the last number; a bigger change of direction bumps the middle one.
 ## 0.3.36
 - **Run modes replace the starter kits.** Buy them at the Pawn Shop (UNLOCKS, a new RUN MODES lane) and pick one on the wheel screen with the RUN MODE button. You always get the wheel's own kit; a mode adds a rule for the whole run. Every mode that helps also raises every table's payment, so the Take still bites:
   - **Rich Mode** (3 Markers): +$8 to start, and interest pays up to $2 more. Payments +15%.
-  - **Big Stack** (4): +5 betting chips at every table. Payments +25%.
+  - **Big Stack** (4): +5 betting chips at every table. Payments +15%.
   - **Golden Cage** (5): everything in the Cage costs $1 less (never below $1). Payments +20%.
   - **Long Nights** (5): +1 ball at every table. Payments +30%.
   - **Lucky Bag** (6): your bag starts with two random rare balls. Payments +20%.
