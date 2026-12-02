@@ -1632,18 +1632,51 @@ func _styles_plan() -> Array:
 		[0.6, func():
 			main.profile.seen_beats.append("tutorial_done")
 			main.profile.markers = 6
+			main.profile.unlocked.append("sandbox")
 			main.screens.pawn.tab = "unlocks"
 			main.show_screen("pawn")],
-		[1.2, func():
+		[1.0, func():
 			shot("st_%s1_unlocks" % tag)
+			main.profile.markers = 60
 			main.screens.pawn.tab = "styles"
+			main.screens.pawn.style_kind = "cloth"
 			main.screens.pawn.refresh()],
-		[1.5, func():
-			main.screens.pawn._style_click("cloth", "midnight")
-			main.screens.pawn._style_click("finish", "walnut")],
-		[1.8, func():
+		[1.2, func():
+			main.screens.pawn._style_click("cloth", "baccarat")
+			main.screens.pawn._style_click("finish", "midnight_chrome")
+			main.screens.pawn._style_click("ball_skin", "eight_ball")
+			main.screens.pawn._style_click("trail", "gold_dust")
+			main.screens.pawn._style_click("chip_skin", "vaporwave")],
+		[1.4, func():
+			main.screens.pawn.style_kind = "cloth"
+			main.screens.pawn.refresh()
+			main.screens.pawn._style_hover("cloth", "jade")],
+		[1.6, func():
 			shot("st_%s2_styles" % tag)
-			print("STYLES: ", "OK" if main.profile.settings.cloth == "midnight" and main.profile.settings.finish == "walnut" else "FAIL")
+			print("STYLES: ", "OK" if main.profile.settings.cloth == "baccarat" and main.profile.settings.finish == "midnight_chrome" and main.profile.settings.ball_skin == "eight_ball" else "FAIL")
+			main.screens.pawn.style_kind = "ball_skin"
+			main.screens.pawn.refresh()
+			main.screens.pawn._style_hover("ball_skin", "glow")],
+		[1.8, func():
+			shot("st_%s2b_balls" % tag)
+			main.screens.pawn.style_kind = "decor"
+			main.screens.pawn.refresh()
+			for id in ["slot_machine", "crystal_ball", "champagne"]:
+				main.screens.pawn._style_click("decor", id)
+			main.screens.pawn._style_hover("decor", "money_plant")],
+		[2.0, func():
+			shot("st_%s2c_decor" % tag)
+			print("MODES: ", "OK" if main.profile.tree().size() == 3 and main.profile.tree()[1].title == "RUN MODES" else "FAIL")
+			main.profile.unlocked.append("rich")
+			main.show_screen("title")],
+		[2.4, func():
+			shot("st_%s2d_home" % tag)
+			main.show_screen("select")
+			main.screens.select._cycle_kit(1)
+			main.screens.select._cycle_kit(1)],
+		[2.7, func():
+			shot("st_%s2e_run_mode" % tag)
+			print("RUN MODE BTN: ", main.screens.select.kit_btn.text)
 			main.profile.best_grade = 2
 			main.start_run("european")],
 		[2.8, func():
@@ -1672,8 +1705,9 @@ func _styles_plan() -> Array:
 		[4.35, func(): shot("st_%s6_run_build" % tag)],
 		[4.4, func():
 			shot("st_%s5_rarity" % tag)
-			main.profile.settings.cloth = ""
-			main.profile.settings.finish = ""
+			for k in ["cloth", "finish", "ball_skin", "trail", "chip_skin"]:
+				main.profile.settings[k] = ""
+			main.profile.settings.decor = []
 			main.apply_styles()
 			get_tree().quit()],
 	]

@@ -581,7 +581,7 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 
 ## Check Feats for an event and pay out any newly earned ones.
 func check_feats(event: String, ctx: Dictionary) -> void:
-	if in_demo():
+	if in_demo() or (run != null and run.is_practice()):   # demos and Sandbox earn no Feats
 		return
 	ctx.run = run
 	var got := Feats.check(event, ctx, profile.feats)
@@ -665,6 +665,7 @@ func _on_run_ended(won_in: bool) -> void:
 	var won: bool = won_in or run.goal_reached()   # once the goal's reached, the run is a win however it ends
 	_drop_tutorial()
 	delete_saved_run()
+	var practice: bool = run.is_practice()   # Sandbox: no Markers, Feats, titles or records
 	check_feats("end", {"won": won, "wheels_won": profile.wheels_won})
 	if won and run.challenge != "":
 		var lvl: int = run.grade / 2 + 1
@@ -674,17 +675,19 @@ func _on_run_ended(won_in: bool) -> void:
 		profile.record_shared(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won, code)
 		last_share_code = code
 		DisplayServer.clipboard_set(code)
-	if won and not run.wheel_id in profile.wheels_won:
+	if won and not practice and not run.wheel_id in profile.wheels_won:
 		profile.wheels_won.append(run.wheel_id)
 	var paid: int = int(minf(run.goal_progress(), 9.0e18))
 	profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
 		"take": run.total_take, "best_spin": run.best_spin, "won": won, "grade": run.grade,
-		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(),
+		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(), "mode": run.starter,
 		"build": run.felt.perm_chips().map(func(c): return [c.bet, c.kind, c.value])})   # the final felt, for the Casebook
-	var res: Dictionary = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
+	var res: Dictionary = {"paid": paid, "markers": 0, "wheels": []}
+	if not practice:
+		res = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
 	last_summary = {"won": won, "take": run.total_take, "nights": run.nights_cleared,
 		"paid": run.goal_progress(), "marker": run.goal_total(), "markers": res.markers, "feats": run_feats.duplicate(),
-		"best_spin": run.best_spin, "beaten": run.beaten.duplicate()}
+		"best_spin": run.best_spin, "beaten": run.beaten.duplicate(), "mode": run.starter}
 	for w in res.get("wheels", []):
 		fx.toast("%s UNLOCKED" % Wheels.get_def(w).name.to_upper(), "Two games played: a new wheel is yours.")
 	save_profile()
@@ -1237,6 +1240,7 @@ func apply_styles() -> void:
 	P.chip_skin = Content.CHIP_SKINS.get(str(profile.settings.get("chip_skin", "")), {})
 	P.trail = Content.TRAILS.get(str(profile.settings.get("trail", "")), {})
 	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})
+	P.ball_skin = Content.BALL_SKINS.get(str(profile.settings.get("ball_skin", "")), {})
 	P.decor = profile.decor()
 
 

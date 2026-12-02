@@ -3,6 +3,20 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.36
+- **Run modes replace the starter kits.** Buy them at the Pawn Shop (UNLOCKS, a new RUN MODES lane) and pick one on the wheel screen with the RUN MODE button. You always get the wheel's own kit; a mode adds a rule for the whole run. Every mode that helps also raises every table's payment, so the Take still bites:
+  - **Rich Mode** (3 Markers): +$8 to start, and interest pays up to $2 more. Payments +15%.
+  - **Big Stack** (4): +5 betting chips at every table. Payments +25%.
+  - **Golden Cage** (5): everything in the Cage costs $1 less (never below $1). Payments +20%.
+  - **Long Nights** (5): +1 ball at every table. Payments +30%.
+  - **Lucky Bag** (6): your bag starts with two random rare balls. Payments +20%.
+  - **Sandbox** (2): $50 to start, +20 chips, +2 balls a table and no Enforcer twists, with payments unchanged. It's practice: it earns no Markers, Feats, win titles or records, and doesn't count towards unlocking wheels.
+  - Run modes are for standard runs only (not challenges, the Daily or the Weekly).
+- **Old kits:** if you owned the Banker's Kit, you now own Rich Mode. The Collector's Kit and High Roller's Kit (they handed out chips) are refunded: 5 and 6 Markers.
+- **About twice as many styles:** 6 new cloths, 4 wheel finishes, 4 chip sets, 4 ball trails (Gold Dust and Ember now throw sparks), 3 lamps and 6 table decorations (horseshoe, potted clover, money plant, crystal ball, champagne bucket, tiny slot machine).
+- **New: ball skins.** Pearl, Marble, Eight Ball, Gold-Plated and Glow restyle your plain ball on every wheel and on the home table. Special balls keep their own look.
+- **A tidier STYLES tab:** one shelf per kind, each showing how many you own. A tile you can afford now has a gold dot, and the one you wear is tagged. Run modes and wheels you can afford bob in the UNLOCKS tab.
+
 ## 0.3.35
 - **Cleaner wheel numbers.** The numbers on the wheel keep the game's pixel lettering and the same size, but are now drawn so their edges stay sharp and even at any angle as the wheel turns, instead of breaking up when rotated. The chunky pixel wheel itself is unchanged.
 

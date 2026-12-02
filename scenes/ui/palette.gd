@@ -87,6 +87,7 @@ static var finish: Dictionary = {}
 static var chip_skin: Dictionary = {}   ## Content.CHIP_SKINS entry: betting chips' colours
 static var trail: Dictionary = {}       ## Content.TRAILS entry: the plain ball's trail
 static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's lamp
+static var ball_skin: Dictionary = {}   ## Content.BALL_SKINS entry: the plain ball's look
 static var decor: Array = []            ## Content.DECOR ids out on the home table (up to DECOR_MAX)
 
 

@@ -34,7 +34,7 @@ var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0}
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -88,7 +88,7 @@ static func content_ids() -> Array:
 static func catalogue() -> Array:
 	var out := []
 	var cats := {"wheel": Wheels.WHEELS, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS,
-		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS, "decor": Content.DECOR}
+		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS, "decor": Content.DECOR, "ball_skin": Content.BALL_SKINS}
 	for cat in cats:
 		var table: Dictionary = cats[cat]
 		for id in table:
@@ -104,15 +104,15 @@ static func catalogue() -> Array:
 static func tree() -> Array:
 	var by := {}
 	for e in catalogue():
-		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp", "decor"]:
+		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp", "decor", "ball_skin"]:
 			continue   # styles aren't a chain: any can be bought (STYLES tab)
-		var cat: String = "wheel" if e.category == "wheel" else "extra"
+		var cat: String = e.category if e.category in ["wheel", "starter"] else "extra"
 		by[cat] = by.get(cat, []) + [e.id]
 	var lanes := []
-	for cat in ["wheel", "extra"]:
+	for cat in ["wheel", "starter", "extra"]:
 		var ids: Array = by.get(cat, [])
 		if not ids.is_empty():
-			lanes.append({"title": {"wheel": "WHEELS", "extra": "EXTRAS"}[cat], "ids": ids})
+			lanes.append({"title": {"wheel": "WHEELS", "starter": "RUN MODES", "extra": "EXTRAS"}[cat], "ids": ids})
 	return lanes
 
 
@@ -386,6 +386,15 @@ func from_dict(d_in: Dictionary) -> void:
 	if "call_bets" in unlocked:   # the call bets were removed (0.3.26): their 2 Markers come back
 		unlocked.erase("call_bets")
 		markers += 2
+	for old in Content.RETIRED_STARTERS:   # the starter kits became run modes (0.3.36)
+		if old in unlocked:
+			unlocked.erase(old)
+			var to = Content.RETIRED_STARTERS[old]
+			if to is String:
+				if to not in unlocked:
+					unlocked.append(to)
+			else:
+				markers += int(to)
 
 
 func save(path: String = "") -> bool:

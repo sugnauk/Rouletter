@@ -660,6 +660,12 @@ func _draw_trail(ci: CanvasItem) -> void:
 			var kk: float = 1.0 - float(i) / trail.size()
 			var jit := Vector2(sin(i * 7.3 + Time.get_ticks_msec() * 0.02), cos(i * 5.1 + Time.get_ticks_msec() * 0.017)) * 2.5
 			ci.draw_rect(Rect2((trail[i] + jit).round(), Vector2(1, 1)), Color(Art.ELEMENT_COL[el].lightened(0.4), kk))
+	if custom != "" and P.trail.get("sparkle", false):   # a sparkling Pawn Shop trail sheds glints
+		var sc: Color = Color(custom) if custom != "rainbow" else Color.WHITE
+		for i in range(2, trail.size(), 2):
+			var kk: float = 1.0 - float(i) / trail.size()
+			var jit := Vector2(sin(i * 7.3 + Time.get_ticks_msec() * 0.02), cos(i * 5.1 + Time.get_ticks_msec() * 0.017)) * 2.5
+			ci.draw_rect(Rect2((trail[i] + jit).round(), Vector2(1, 1)), Color(sc.lightened(0.45), kk))
 	for i in range(1, trail.size()):
 		var k: float = 1.0 - float(i) / trail.size()
 		var tp: Vector2 = trail[i]

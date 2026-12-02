@@ -407,7 +407,11 @@ func _draw_wheel(ph: float) -> void:
 		var br: float = maxf(1.5, 1.6 * k)
 		canvas.draw_circle(bs + Vector2(0, br * 0.6), br, Color(0, 0, 0, 0.45 * bv), true, -1.0, false)   # its shadow
 		canvas.draw_circle(bs, br + maxf(1.0, k * 0.5), Color(0.05, 0.03, 0.02, 0.8 * bv), true, -1.0, false)   # outline
-		canvas.draw_circle(bs, br, Color(Color("#f4f1e8"), bv), true, -1.0, false)
+		if P.ball_skin.get("mark", "") == "glow":   # a Glow ball's halo
+			canvas.draw_circle(bs, br * 2.2, Color(Color(P.ball_skin.line), 0.25 * bv), true, -1.0, false)
+		canvas.draw_circle(bs, br, Color(Color(P.ball_skin.get("base", "#f4f1e8")), bv), true, -1.0, false)
+		if P.ball_skin.get("mark", "") in ["stripe", "eight"] and br >= 2.5:
+			canvas.draw_rect(Rect2(bs - Vector2(br * 0.4, br * 0.25), Vector2(br * 0.8, br * 0.5)), Color(Color(P.ball_skin.line), bv))
 		canvas.draw_rect(Rect2(bs - Vector2(br * 0.5, br * 0.6), Vector2(maxf(1.0, k * 0.6), maxf(1.0, k * 0.6))), Color(1, 1, 1, bv))
 	# The result marker pops up over the wheel once the ball has settled.
 	if ph > T_SETTLE + 0.1 and ph < 8.6:

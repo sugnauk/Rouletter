@@ -108,20 +108,16 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	var def: Dictionary = Wheels.get_def(wheel)
 	cash = Content.START_CASH + def.cash
 	inventory = []
-	var st: Dictionary = Content.STARTERS.get(starter, {})
-	if st.is_empty():
-		for k in def.kit:
-			inventory.append(k.duplicate())
-	else:
-		cash += st.cash
-		for k in st.get("kit", []):
-			inventory.append(k.duplicate())
-		var commons := []
-		for k in Content.CHIPS:
-			if (k in unlocked or k == "perm") and Content.rarity_of(k) == "common" and not Content.CHIPS[k].get("zero_only", false):
-				commons.append(k)
-		for i in range(st.get("random", 0)):
-			inventory.append({"kind": rng.pick(commons), "value": 1})
+	for k in def.kit:   # the wheel's own kit, always
+		inventory.append(k.duplicate())
+	cash += int(mode().get("cash", 0))
+	if mode().has("rare_balls"):   # Lucky Bag: rare balls in the first slots
+		var rares := []
+		for b in Content.BALLS:
+			if Content.BALLS[b].get("rarity", "") == "rare":
+				rares.append(b)
+		for i in range(mini(int(mode().rare_balls), balls.size())):
+			balls[i] = Balls.make(rng.pick(rares))
 	if challenge == "fence_run":
 		inventory = [{"kind": "magnet", "value": 1}, {"kind": "perm", "value": 1}]
 		cash += Content.FENCE_RUN_CASH
@@ -133,6 +129,7 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	stack_size = Content.START_STACK - (5 if graded(1) else 0)
 	if challenge == "shoestring":
 		stack_size = Content.SHOESTRING_STACK
+	stack_size += int(mode().get("stack", 0))
 	stack_buys = 0
 	stack_owed = 0
 	loan_pct = 0.0
@@ -362,9 +359,20 @@ func current_target(idx: int = -1) -> float:
 		gm *= 1.1
 	if graded(8):
 		gm *= 1.1
+	gm *= float(mode().get("target_x", 1.0))   # a run mode's help comes with bigger payments
 	if gm > 1.0:
 		target = Content.big_ceil(target * gm)
 	return target
+
+
+## This run's mode (Content.STARTERS), or {} for the standard rules.
+func mode() -> Dictionary:
+	return Content.STARTERS.get(starter, {})
+
+
+## A practice run (Sandbox): it earns no Markers, Feats, titles or records.
+func is_practice() -> bool:
+	return mode().get("practice", false)
 
 
 ## Is grade `n`'s twist in force? (Grades are cumulative.)
@@ -453,7 +461,7 @@ func _start_table() -> void:
 	var boss := table_is_boss(table_idx)
 	var enforcer: String = table_enforcer(table_idx) if boss else ""
 	felt.clear_bets()
-	felt.boss_rule = Content.ENFORCERS[enforcer].rule if boss else ""
+	felt.boss_rule = Content.ENFORCERS[enforcer].rule if boss and not mode().get("no_twists", false) else ""
 	felt.frozen_id = -1
 	if felt.boss_is("frozen"):
 		var best = null
@@ -486,6 +494,7 @@ func _start_table() -> void:
 		spins += felt.rule_level("patron")
 	if "patience" in vouchers:
 		spins += 1
+	spins += int(mode().get("spins", 0))
 	if felt.has_rule("klines_watch"):
 		spins += felt.rule_level("klines_watch")
 	table = {"target": target, "take": 0.0, "spins_left": spins, "spins_used": 0, "base_spins": spins,
@@ -1138,7 +1147,7 @@ func _after_throw(ball: Dictionary, res: Dictionary) -> void:
 func _clear_table() -> void:
 	stack_size = mini(Content.MAX_STACK, stack_size + Content.STACK_PER_TABLE)   # a bigger stack for every table cleared
 	var t: float = table.take
-	var comps := mini(cash / Content.COMPS_PER, Content.COMPS_MAX)
+	var comps := mini(cash / Content.COMPS_PER, Content.COMPS_MAX + int(mode().get("interest", 0)))
 	# Cleared with balls to spare: the balls-left cash becomes one option of a bonus pick.
 	var pick: bool = table.spins_left >= Content.EARLY_CLEAR_SPINS
 	var base_pay: int = Content.CLEAR_CASH[table_idx] + night * Content.CLEAR_CASH_STEP   # pay keeps pace with prices

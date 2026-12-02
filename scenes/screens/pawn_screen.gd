@@ -2,9 +2,10 @@ extends Control
 ## The Pawn Shop: where Markers are earned and spent, in one place.
 ##   - the top bar: your Markers, progress to the next unlock you can buy, and the Feats that
 ##     would get you there
-##   - UNLOCKS: two chains, wheels and extras (each needs the one before it). Landscape runs
-##     them left to right, portrait top to bottom.
-##   - STYLES: table cloths and wheel finishes to buy and wear (cosmetic only)
+##   - UNLOCKS: chains of wheels, run modes and extras (each needs the one before it). Landscape
+##     runs them left to right, portrait top to bottom.
+##   - STYLES: a shelf per kind (cloths, wheel finishes, chips, balls, trails, lamps, decor) to
+##     buy and wear (looks only)
 ##   - GOALS: every Feat, grouped, with what each pays and which unlock it would bring in reach
 
 const P := preload("res://scenes/ui/palette.gd")
@@ -29,8 +30,8 @@ var sub_lbl: Label
 var panel: Panel
 var back_btn
 ## Icons for unlocks that aren't items (wheels, the feature, vendors, kits).
-const ICON_FOR := {"fence": "hot", "banker_kit": "cash", "collector_kit": "perm",
-	"high_roller_kit": "kingmaker"}
+const ICON_FOR := {"fence": "hot", "rich": "cash", "big_stack": "stack", "golden_cage": "perk_house_credit",
+	"long_nights": "night_owl", "lucky_bag": "ball:lucky", "sandbox": "perk_back_room"}
 
 var main
 var tab := "unlocks"
@@ -49,6 +50,8 @@ var preview_cloth: Dictionary = {}
 var preview_finish: Dictionary = {}
 var preview_kind := ""   ## a chip skin / trail / lamp being previewed (cloth and finish show as felt + wheel)
 var preview_id := ""
+var style_kind := "cloth"   ## the STYLES tab's open shelf
+const SHELF_SHORT := {"cloth": "CLOTH", "finish": "WHEEL", "chip_skin": "CHIPS", "ball_skin": "BALL", "trail": "TRAIL", "lamp": "LAMP", "decor": "DECOR"}
 
 
 func setup() -> void:
@@ -182,10 +185,10 @@ func refresh() -> void:
 	detail.size.x = panel.size.x - 12 - (style_preview.size.x + 6 if tab == "styles" else 0)
 	if tab == "unlocks":
 		_refresh_unlocks()
-		detail.text = "Every chip, House Rule and ball is in the Cage from your first run. Markers buy new wheels and extras here, each after the one before it."
+		detail.text = "Every chip, House Rule and ball is in the Cage from your first run. Markers buy new wheels, run modes and extras here, each after the one before it."
 	elif tab == "styles":
 		_refresh_styles()
-		detail.text = "Re-cover the felt and re-wood the wheel on every table. Looks only: the game plays the same."
+		detail.text = "Pick a shelf, then a look: cloths, wheels, chips, balls, trails, lamps and decor. Looks only: the game plays the same."
 	else:
 		_refresh_goals()
 		detail.text = "Feats pay Markers the first time you pull them off. A gold arrow marks a Feat that would bring an unlock within reach."
@@ -227,6 +230,8 @@ func _refresh_unlocks() -> void:
 	for c in nodes.get_children():
 		c.queue_free()
 	var lanes := Profile.tree()
+	if portrait:
+		lane_w = floor((P.W - 32.0) / maxf(2.0, lanes.size()))
 	for li in range(lanes.size()):
 		var lane: Dictionary = lanes[li]
 		var head := P.label(nodes, lane.title, P.FONT_SMALL, P.DIM)
@@ -247,6 +252,7 @@ func _refresh_unlocks() -> void:
 			tok.selected = owned
 			tok.dim = not owned and not open
 			tok.badge = "" if owned else "%dM" % e.cost
+			tok.wobble = open and not owned and prof.markers >= e.cost   # you can buy this now: it bobs
 			var at: Vector2 = _node_pos(li, ri, lanes.size()) - NODE / 2.0
 			P.place(tok, at)
 			nodes.add_child(tok)
@@ -258,7 +264,9 @@ func _refresh_unlocks() -> void:
 				var req := Profile.requires(id)
 				detail.size.x = panel.size.x - 12
 				var state := "OWNED" if owned else ("%d Markers" % e.cost if open else "Needs %s first" % catalogue[req].name)
-				var txt := "%s  [%s]  -  %s\n%s" % [e.name, e.category.to_upper(), state, e.desc]
+				var txt := "%s  [%s]  -  %s\n%s" % [e.name, "RUN MODE" if e.category == "starter" else e.category.to_upper(), state, e.desc]
+				if e.category == "starter":
+					txt += "\nPick it on the wheel screen before a run."
 				if not owned and prof.markers < e.cost:
 					txt += "\nEarn %d more Markers: %s" % [e.cost - prof.markers, _feat_list(_feats_for(e.cost - prof.markers))]
 				detail.text = txt
@@ -385,45 +393,71 @@ func _refresh_styles() -> void:
 		c.queue_free()
 	preview_cloth = P.cloth
 	preview_finish = P.finish
-	preview_kind = ""
-	# Five rows: portrait stacks them; landscape puts the felt and wheel looks on the left and the
-	# chips, trail and lamp on the right, on smaller tiles.
-	var tile: float = TILE if portrait else 30.0
-	var step: float = tile + (6.0 if portrait else 8.0)
-	for ri in range(Content.STYLE_KINDS.size()):
-		var kind: String = Content.STYLE_KINDS[ri][0]
+	preview_kind = "" if style_kind in ["cloth", "finish"] else style_kind
+	preview_id = str(main.profile.settings.get(style_kind, "")) if style_kind != "decor" else ""
+	var prof = main.profile
+	# The shelves: one button per kind, with how many you own; a pulse where Markers would buy one.
+	var kinds: Array = Content.STYLE_KINDS
+	var shelf_w: float = 96.0
+	for ki in range(kinds.size()):
+		var kind: String = kinds[ki][0]
 		var table: Dictionary = Content.style_table(kind)
-		var x0: float = 16.0
-		var y: float
-		var t_: float = tile
-		var st: float = step
-		if portrait:
-			y = top + ri * 70.0
-			if kind == "decor":   # ten of them: smaller tiles so the row fits upright
-				t_ = 26.0
-				st = 30.0
+		var have: int = table.keys().filter(func(id): return prof.is_unlocked(id)).size()
+		var can_buy: bool = table.keys().any(func(id): return not prof.is_unlocked(id) and prof.markers >= int(table[id].unlock))
+		var title: String = SHELF_SHORT.get(kind, kinds[ki][1]) if portrait else kinds[ki][1]
+		var b := P.button(styles_view, "%s %d/%d" % [title, have, table.size()], _shelf.bind(kind), Vector2(0, 16), P.FONT_SMALL)
+		b.clip_text = true
+		b.accent = P.GOLD if kind == style_kind else P.LINE.darkened(0.4)
+		b.pulse = kind == style_kind or can_buy
+		if portrait:   # two rows of shelf buttons over the grid
+			var per: int = 4 if ki < 4 else 3
+			var col: int = ki if ki < 4 else ki - 4
+			var bw: float = (P.W - 32.0 - (per - 1) * 4.0) / per
+			P.place(b, Vector2(16 + col * (bw + 4.0), top - 14 + (0 if ki < 4 else 20)), Vector2(bw, 16))
 		else:
-			x0 = 16.0 if ri < 3 or kind == "decor" else 330.0
-			y = top - 6 + (ri if ri < 3 else ri - 3) * 54.0
-			if kind == "decor":   # the decor row runs the full width under the rest
-				y = top - 6 + 3 * 54.0
-		P.place(P.label(styles_view, Content.STYLE_KINDS[ri][1], P.FONT_SMALL, P.DIM), Vector2(x0, y - 12))
-		var ids: Array = [""] + table.keys()
-		for i in range(ids.size()):
-			var id: String = ids[i]
-			var b := Button.new()
-			b.flat = true
-			b.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-			b.focus_mode = Control.FOCUS_NONE
-			P.place(b, Vector2(x0 + i * st, y), Vector2(t_, t_))
-			styles_view.add_child(b)
-			b.draw.connect(_draw_tile.bind(b, kind, id))
-			var nm := P.label(styles_view, ("NONE" if kind == "decor" else "HOUSE") if id == "" else str(table[id].name).split(" ")[-1 if kind == "decor" else 0].to_upper(), P.FONT_SMALL, P.DIM)
-			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			nm.clip_text = true
-			P.place(nm, Vector2(x0 + i * st - 4, y + t_ + 2), Vector2(t_ + 8, 9))
-			b.mouse_entered.connect(_style_hover.bind(kind, id))
-			b.pressed.connect(_style_click.bind(kind, id))
+			P.place(b, Vector2(16, top - 26 + ki * 20), Vector2(shelf_w + 30, 16))
+	# The open shelf: every item as a tile, wrapping onto more lines.
+	var table: Dictionary = Content.style_table(style_kind)
+	var ids: Array = [""] + table.keys()
+	var x0: float = 16.0 if portrait else 16.0 + shelf_w + 30 + 12
+	var y0: float = top + 32 if portrait else top - 26
+	var avail: float = (P.W - 16.0) - x0
+	var t_: float = TILE
+	var gap: float = 10.0
+	var per_line: int = maxi(1, int((avail + gap) / (t_ + gap)))
+	for i in range(ids.size()):
+		var id: String = ids[i]
+		var at := Vector2(x0 + (i % per_line) * (t_ + gap), y0 + (i / per_line) * (t_ + 16.0))
+		var b := Button.new()
+		b.flat = true
+		b.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		b.focus_mode = Control.FOCUS_NONE
+		P.place(b, at, Vector2(t_, t_))
+		styles_view.add_child(b)
+		b.draw.connect(_draw_tile.bind(b, style_kind, id))
+		var nm := P.label(styles_view, ("NONE" if style_kind == "decor" else "HOUSE") if id == "" else _short_name(style_kind, str(table[id].name)), P.FONT_SMALL, P.DIM)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.clip_text = true
+		P.place(nm, at + Vector2(-gap / 2.0, t_ + 2), Vector2(t_ + gap, 9))
+		b.mouse_entered.connect(_style_hover.bind(style_kind, id))
+		b.pressed.connect(_style_click.bind(style_kind, id))
+	style_preview.queue_redraw()
+
+
+## A tile's caption: the word that tells it apart ("Midnight Cloth" -> MIDNIGHT, "Potted Fern" -> FERN).
+static func _short_name(kind: String, name: String) -> String:
+	var words: PackedStringArray = name.replace("-", " ").split(" ")
+	var drop := ["Cloth", "Wheel", "Chips", "Trail", "Lamp", "Ball"]
+	var keep: Array = Array(words).filter(func(w): return w not in drop)
+	if keep.is_empty():
+		keep = Array(words)
+	return str(keep[-1] if kind == "decor" else keep[0]).to_upper()
+
+
+func _shelf(kind: String) -> void:
+	style_kind = kind
+	Sfx.play("click")
+	refresh()
 
 
 func _style_hover(kind: String, id: String) -> void:
@@ -485,7 +519,15 @@ func _draw_tile(b: Button, kind: String, id: String) -> void:
 		var w := P.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		Art.rbox(b, Rect2(r.size.x - w - 4, 0, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
 		b.draw_string(P.font(), Vector2(r.size.x - w - 2, 7), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
+		if prof.markers >= cost:   # you can buy it now: a breathing gold dot
+			var g: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
+			b.draw_circle(Vector2(4, 4), 2.0 + g, Color(P.GOLD, 0.5 + 0.5 * g), true, -1.0, false)
 	Art.rbox(b, r, Color(0, 0, 0, 0), P.GOLD if worn else (P.LINE.darkened(0.3) if owned else P.LINE.darkened(0.6)), 3, 2 if worn else 1)
+	if worn and id != "":   # the one you're wearing
+		var tag := "ON" if kind == "decor" else "WORN"
+		var tw := P.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		Art.rbox(b, Rect2((r.size.x - tw) / 2.0 - 2, r.size.y - 9, tw + 4, 9), P.GOLD, Color(0, 0, 0, 0), 2)
+		b.draw_string(P.font(), Vector2((r.size.x - tw) / 2.0, r.size.y - 2), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.BLACK)
 
 
 ## The picture for one style in `r`.
@@ -513,6 +555,11 @@ func _style_art(ci: CanvasItem, r: Rect2, kind: String, id: String) -> void:
 			Art.ball(ci, bp, r.size.x * 0.12, "ivory")
 		"decor":
 			_decor_tile(ci, r, id)
+		"ball_skin":   # the ball sitting in a pocket of a dark wheel
+			ci.draw_rect(r.grow(-2), Color("#120c08"))
+			var bc: Vector2 = r.get_center()
+			ci.draw_arc(bc, r.size.x * 0.36, 0, TAU, 24, Color("#5a3a1e"), maxf(1.0, r.size.x * 0.08), false)
+			Art.ball(ci, bc, r.size.x * 0.2, "ivory", "", 0.0, e)
 		"lamp":
 			ci.draw_rect(r.grow(-2), Color("#0a0606"))
 			var shade := Color(e.get("shade", "#1f5a3a"))

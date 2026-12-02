@@ -279,7 +279,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var after: float = before + res.take
 	var cleared: bool = run.phase == RunState.Phase.SHOP or run.phase == RunState.Phase.VICTORY
 	var final_ball: bool = cleared and ctx.spins_before <= 1
-	var personal_best: bool = res.take > 0.0 and res.take > main.profile.best_spin and not main.in_demo()
+	var personal_best: bool = res.take > 0.0 and res.take > main.profile.best_spin and not main.in_demo() and not run.is_practice()
 	if personal_best:
 		main.profile.best_spin = res.take
 	var ratio: float = res.take / maxf(1.0, target)
@@ -382,7 +382,7 @@ func _title_banner(tier: int, final: bool) -> void:
 
 ## Every title this spin reached goes in the Casebook; a new one gets a toast.
 func _note_titles(take: float) -> void:
-	if t.main.in_demo():   # a demo felt's score isn't yours
+	if t.main.in_demo() or t.main.run.is_practice():   # a demo felt (or a Sandbox run) isn't on your record
 		return
 	var prof = t.main.profile
 	var top: int = Moments.win_tier(take)
