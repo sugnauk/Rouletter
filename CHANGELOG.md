@@ -16,6 +16,7 @@ the last number; a bigger change of direction bumps the middle one.
 - **About twice as many styles:** 6 new cloths, 4 wheel finishes, 4 chip sets, 4 ball trails (Gold Dust and Ember now throw sparks), 3 lamps and 6 table decorations (horseshoe, potted clover, money plant, crystal ball, champagne bucket, tiny slot machine).
 - **New: ball skins.** Pearl, Marble, Eight Ball, Gold-Plated and Glow restyle your plain ball on every wheel and on the home table. Special balls keep their own look.
 - **A tidier STYLES tab:** one shelf per kind, each showing how many you own. A tile you can afford now has a gold dot, and the one you wear is tagged. Run modes and wheels you can afford bob in the UNLOCKS tab.
+- **No more colour band at the bottom on iPhone.** Safari could report the screen as shorter than it is, so the game stopped short and a strip of bare page showed underneath. The game now fills the whole screen. The page behind it is also the room's own colour, so if any gap ever shows, it blends in.
 
 ## 0.3.35
 - **Cleaner wheel numbers.** The numbers on the wheel keep the game's pixel lettering and the same size, but are now drawn so their edges stay sharp and even at any angle as the wheel turns, instead of breaking up when rotated. The chunky pixel wheel itself is unchanged.
