@@ -23,7 +23,7 @@ var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the l
 var _auto_from := 0
 var features := false   ## `-- features`: the run-info panel, the itemised count, win titles, enchanted balls
 var _lessons_done := false
-var coach := false      ## `-- coach`: Rosa's coach and the call-bet lesson
+var coach := false      ## `-- coach`: the guides' coach and the call-bet lesson
 var items := false      ## `-- items`: Mythic chips, upgrade swaps and levels, the rule swap, every icon
 var turn := false       ## `-- turn`: the orientation lock turning the game in a window held the other way
 var perf := false       ## `-- perf`: frame times on a crowded late-game table
@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 	if not _lessons_done and main.get("profile") != null:
 		_lessons_done = true
 		if not coach:
-			_lessons_seen()   # Rosa's lessons would stop the scripted tours (the coach plan shows them)
+			_lessons_seen()   # The guides' lessons would stop the scripted tours (the coach plan shows them)
 	var run = main.run
 	if portrait:
 		_run_plan(_portrait_plan())
@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 		[0.6, func():
 			if "tutorial_done" not in main.profile.seen_beats:   # the guided run has its own tour below
 				main.profile.seen_beats.append("tutorial_done")
-			_lessons_seen()   # Rosa's lessons would stop the tour's clicks (the coach plan shows them)
+			_lessons_seen()   # The guides' lessons would stop the tour's clicks (the coach plan shows them)
 			shot("01_title")
 			_check_motion()
 			_check_footer()
@@ -393,10 +393,10 @@ func _process(delta: float) -> void:
 			main.say([{"speaker": "Mr. Vance", "text": "Portrait check."}])],
 		[41.3, func(): shot("15_portrait_vance")],
 		[41.4, func():
-			main.dialogue.lines = [{"speaker": "Rosa", "text": "Portrait check."}]
+			main.dialogue.lines = [{"speaker": "Uncle Wei", "text": "Portrait check."}]
 			main.dialogue.idx = 0
 			main.dialogue._show_line()],
-		[41.7, func(): shot("16_portrait_rosa")],
+		[41.7, func(): shot("16_portrait_guides")],
 		[41.8, func():
 			main.dialogue.lines = [{"speaker": "Madame Oro", "text": "Portrait check."}]
 			main.dialogue._show_line()],
@@ -740,7 +740,7 @@ func _process(delta: float) -> void:
 			ts.refresh()],
 		[76.2, func(): shot("54_tutorial_bet_red")],
 		[76.3, func():
-			_close_dialogue()   # Rosa explains the bet step first
+			_close_dialogue()   # the guides explain the bet step first
 			var ts = main.screens.table
 			ts._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)
 			_close_dialogue()
@@ -879,7 +879,7 @@ func _check_motion() -> void:
 
 ## A crowded late-game table: ~70 chips on the felt; prints frame times while idle, hovering
 ## and placing.
-## Mark every lesson seen, so Rosa's coach doesn't interrupt a scripted tour.
+## Mark every lesson seen, so the guides' coach doesn't interrupt a scripted tour.
 func _lessons_seen() -> void:
 	for id in preload("res://core/lessons.gd").LESSONS:
 		var lid: String = "lesson_" + id
@@ -887,8 +887,10 @@ func _lessons_seen() -> void:
 			main.profile.seen_beats.append(lid)
 
 
-## Rosa's coach: the guided first table with a spotlight, then the call-bet lesson.
+## The guides' coach: the guided first table (intro, highlight reel, stack lesson, the forced box
+## bets and a refused number bet, the rigged spin), then a lesson and the Faces page.
 func _coach_plan() -> Array:
+	var tb = func(): return main.screens.table
 	return [
 		[0.6, func():
 			while "tutorial_done" in main.profile.seen_beats:
@@ -896,42 +898,59 @@ func _coach_plan() -> Array:
 			main.profile.seen_beats = main.profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 			main.profile.settings["tutorial"] = true
 			main.start_run("european")],
-		[2.2, func():
-			for i in range(3):
+		[2.4, func(): shot("c1_intro")],
+		[2.5, func():
+			for i in range(2):
+				main.dialogue.advance()
 				main.dialogue.advance()],
-		[2.8, func(): shot("c1_coach_hud")],
-		[2.9, func():
-			for i in range(6):
+		[3.2, func(): shot("c2_hud")],
+		[3.3, func():
+			for i in range(4):
 				main.dialogue.advance()],
-		[3.5, func(): shot("c2_coach_rack")],
-		[3.6, func():
+		[5.4, func(): shot("c3_reel")],
+		[7.0, func(): shot("c3b_reel_big")],
+		[7.1, func():
+			if main.reel != null:
+				main.reel.idx = 4
+				main.reel._next()],
+		[7.6, func(): shot("c3c_reel_pick")],
+		[7.7, func():
+			if main.reel != null:
+				main.reel._finish("columns")],
+		[8.4, func(): shot("c4_stack")],
+		[8.5, func():
+			for i in range(8):
+				main.dialogue.advance()],
+		[9.0, func(): shot("c5_pick_side")],
+		[9.1, func():
+			_close_dialogue()
+			tb.call()._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)],
+		[9.6, func(): shot("c6_refused_number")],
+		[9.7, func():
+			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)],
+		[10.3, func():
+			shot("c7_bet_box_talk")
+			_close_dialogue()
+			tb.call()._on_bet_clicked("COL1", MOUSE_BUTTON_LEFT)],
+		[10.8, func():
+			_close_dialogue()
+			shot("c8_ready_to_spin")
+			tb.call()._on_spin()],
+		[15.0, func(): shot("c9_after_spin")],
+		[15.1, func():
 			_close_dialogue()
 			main.end_tutorial()
 			main.run.unlocked.append("call_bets")
 			main.screens.table.refresh()
-			main.screens.table.overlays.first_time_tips(main.run)],
-		[4.4, func(): shot("c3_lesson_first")],
-		[4.5, func():
+			main.lesson("call_bets")],
+		[15.8, func(): shot("c10_lesson")],
+		[15.9, func():
 			_close_dialogue()
-			main.lesson("call_bets")
-			for i in range(3):
-				main.dialogue.advance()],
-		[5.2, func(): shot("c4_call_bets")],
-		[5.3, func():
-			_close_dialogue()
-			main.screens.table.felt_view.hover_key = "TIE"
-			main.screens.table._on_hover("TIE")],
-		[5.8, func():
-			shot("c5_tiers_hover")
-			main.quip("The Sweeper", Content.ENFORCERS.sweeper.intro)],
-		[6.4, func():
-			shot("c6_quip")
 			main.profile.seen_beats.append("met_sweeper")
-			main.profile.seen_beats.append("met_cashier")
 			main.screens.casebook.tab = "faces"
 			main.show_screen("casebook")],
-		[7.0, func():
-			shot("c7_faces")
+		[16.6, func():
+			shot("c11_faces")
 			get_tree().quit()],
 	]
 
@@ -1495,7 +1514,7 @@ func _bigtext_plan() -> Array:
 			main.profile.seen_beats.append("tutorial_done")
 			main.set_option("text_size", 1 if "medium" in OS.get_cmdline_user_args() else 2)
 			main.say([{"speaker": "Mr. Vance", "text": "Sit down, friend. You want to take this house for a million? Every table pays a little, if you keep up. Nobody keeps up forever."},
-				{"speaker": "Rosa", "text": "Short one."}])],
+				{"speaker": "Auntie Mei", "text": "Short one."}])],
 		[1.2, func():
 			main.dialogue.advance()
 			shot("big_%s1_story" % tag)],

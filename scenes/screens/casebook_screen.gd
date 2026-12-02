@@ -3,7 +3,7 @@ extends Control
 ##   COLLECTION  every chip, felt upgrade, House Rule and Dealer perk, grouped by family, with
 ##               bars for seen / bought / unlocked. Locked items point at the Pawn Shop.
 ##   STORY       every story scene you've seen, by chapter, ready to replay.
-##   HOW TO PLAY short guide pages; Rosa can talk you through each one again.
+##   HOW TO PLAY short guide pages; Uncle Wei and Auntie Mei can talk you through each one again.
 ##   TITLES      every win title a spin can earn, NOT BAD! to LEGENDARY!!!, and the ones you've reached.
 ##   RUNS        your recent runs and this week's weekly-challenge results.
 ## (Feats live in the Pawn Shop, next to the unlocks they pay for.)
@@ -22,7 +22,7 @@ const Moments := preload("res://scenes/ui/moments.gd")
 const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["titles", "TITLES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
 const LIST_W := 372.0
 
-## How to Play pages: [title, text, story keys Rosa can replay (TUTORIAL.<k> or TIPS.<k>)].
+## How to Play pages: [title, text, story keys the guides can replay (TUTORIAL.<k> or TIPS.<k>)].
 const GUIDE := [
 	["The table", "Each table asks for a payment, in Take, within its balls (usually 6). Click a square, a split, a corner or an outside box to bet from your stack. Winning bets pay their odds into your Take and come back to your stack; losing bets cost their chips off that spin's Take. Covering everything scores nothing: pick your shots.", ["tut_table"]],
 	["The Cage", "Between tables you visit the Cage. Each window sells something different for a different currency: the Cashier takes cash, the Pit Boss takes chips off your next stack, the Dealer takes spare Take, the Fence sells cheap flawed chips.", ["tut_shop"]],
@@ -255,11 +255,12 @@ func _item_detail(id: String, table: Dictionary, known: bool, used: bool, is_loc
 
 # --- STORY ------------------------------------------------------------------------------------
 
-## The people of the Gilded Ace: Rosa, the Cage vendors and the Enforcers. Faces you've met show
+## The people of the Gilded Ace: Uncle Wei and Auntie Mei, the Cage vendors and the Enforcers. Faces you've met show
 ## their portrait and a line; the rest stay in shadow until you meet them.
 func _faces() -> void:
 	var seen: Array = main.profile.seen_beats
-	var groups := [["AT YOUR TABLE", [["Rosa", "The croupier. Runs your table and shows you the ropes.", "Last ball. Fingers crossed.", true]]]]
+	var groups := [["AT YOUR TABLE", [["Uncle Wei", "A high roller who's played every wheel in the house. Always bets black.", "Black. Trust me.", true],
+		["Auntie Mei", "His wife, also a high roller, and the brains. Always bets red, and keeps the score.", "Red. Obviously.", true]]]]
 	var cage := []
 	for v in Content.VENDORS:
 		var q: Array = Content.VENDOR_QUIPS.get(v, [""])
@@ -330,11 +331,11 @@ func _guide() -> void:
 			main.profile.seen_beats.erase("tutorial_done")
 		main.save_profile()
 		Sfx.play("click")
-		_show("GUIDED FIRST RUN", "Done: your next run on the European wheel will be guided again, step by step. You can skip it from any of Rosa's lines."),
+		_show("GUIDED FIRST RUN", "Done: your next run on the European wheel will be guided again, step by step. You can skip it from any of Wei and Mei's lines."),
 		Vector2(list_w - 12, 20), P.FONT_SMALL)
 	rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_read_row(rb)
-	summary_lbl.text = "HOW TO PLAY  -  short pages on every part of the game. Rosa can talk you through any of them again."
+	summary_lbl.text = "HOW TO PLAY  -  short pages on every part of the game. Wei and Mei can talk you through any of them again."
 	_guide_page(GUIDE[0])
 
 
@@ -348,7 +349,7 @@ func _guide_page(g: Array) -> void:
 			sc = Story.TIPS.get(k, {})
 		if not sc.is_empty():
 			lines.append_array(sc.lines)
-	_show(g[0].to_upper(), g[1], "Hear it from Rosa" if not lines.is_empty() else "", func(): _play(lines))
+	_show(g[0].to_upper(), g[1], "Hear it from Wei & Mei" if not lines.is_empty() else "", func(): _play(lines))
 
 
 # --- RUNS ---------------------------------------------------------------------------------------

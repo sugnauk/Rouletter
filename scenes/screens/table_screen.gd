@@ -45,7 +45,7 @@ var moment := ""          ## which staged moment the current decisive throw is p
 var last_moment := ""
 const Moments := preload("res://scenes/ui/moments.gd")
 var _tick_at := 0         ## last fret tick (ms), so fast spins don't machine-gun
-var rosa_k := 0.0         ## Rosa at the corner on the last ball (0 hidden .. 1 shown)
+var guide_k := 0.0        ## a guide watching from the corner on the last ball (0 hidden .. 1 shown)
 var shown_score := 0.0    ## the spin's Take as the counter shows it, rolling up to spin_score
 var last_rake := 0        ## how many losing spots the rake swept last spin (the smoke run checks it)
 var force_pocket := -99   ## screenshot runs only: where the next ball lands
@@ -538,7 +538,7 @@ func _on_hover(k: String) -> void:
 	felt_view.queue_redraw()
 
 
-## Rosa's coach (core/lessons.gd) points at these by name.
+## The guides' coach (core/lessons.gd) points at these by name.
 func coach_target(name: String):
 	match name:
 		"hud":
@@ -563,6 +563,8 @@ func coach_target(name: String):
 			return job_panel
 		"rules":
 			return rules_flow
+		"stack":
+			return stack_view
 	return null
 
 
@@ -705,15 +707,16 @@ func _process(delta: float) -> void:
 	# Streaks warm the room; a cold run cools it.
 	if main.run.phase == RunState.Phase.TABLE and not tb.is_empty() and main.backdrop != null and main.big_fx():
 		main.backdrop.tint(clampf(int(tb.get("streak", 0)) / 5.0, 0.0, 1.0), clampf((int(tb.get("cold", 0)) - 1) / 4.0, 0.0, 1.0))
-	# The last ball: the edge of the screen breathes, and Rosa watches from the corner.
+	# The last ball: the edge of the screen breathes, and one of the guides watches from the corner.
 	var last: bool = main.run.phase == RunState.Phase.TABLE and not tb.is_empty() and tb.spins_left == 1 and tb.take < tb.target
 	if last and main.big_fx():
 		main.fx.edge_pulse(P.DANGER, 0.25 + 0.2 * sin(Time.get_ticks_msec() / 260.0))
-	rosa_k = move_toward(rosa_k, 1.0 if last else 0.0, delta * 3.0)
-	if main.big_fx() or rosa_k < main.fx.corner_k:
-		main.fx.corner_k = rosa_k
-		main.fx.corner_who = "Rosa"
-		main.fx.corner_text = "Last ball. Fingers crossed."
+	guide_k = move_toward(guide_k, 1.0 if last else 0.0, delta * 3.0)
+	if main.big_fx() or guide_k < main.fx.corner_k:
+		main.fx.corner_k = guide_k
+		var mei: bool = int(main.run.night + main.run.table_idx) % 2 == 1
+		main.fx.corner_who = "Auntie Mei" if mei else "Uncle Wei"
+		main.fx.corner_text = "Last ball. Come on, red!" if mei else "Last ball. Come on, black!"
 	balls_view.queue_redraw()
 	tray_view.queue_redraw()
 	score_view.mouse_filter = Control.MOUSE_FILTER_STOP if spin_score_vis and score_view.visible else Control.MOUSE_FILTER_IGNORE
@@ -756,10 +759,16 @@ func refresh() -> void:
 		log_box.clear()
 		log_box.append_text("[color=#f2c14e]%s[/color]\n" % run.message)
 	felt_view.targets = []
-	# Guided run: if the RED bet came off before the first spin, go back to "bet on RED".
-	if main.tutorial_on() and main.tutorial.want() == "spin" and not spinning \
-			and not run.felt.chips_on("RED").any(func(c): return c.is_bet()):
-		main.tutorial.idx -= 1
+	# Guided run: if a box bet came off before the first spin, go back to the step that placed it.
+	if main.tutorial_on() and main.tutorial.want() == "spin" and not spinning:
+		var has_col: bool = ["RED", "BLACK"].any(func(k): return run.felt.chips_on(k).any(func(c): return c.is_bet()))
+		var has_box: bool = ["DOZ1", "DOZ2", "DOZ3", "COL1", "COL2", "COL3"].any(func(k): return run.felt.chips_on(k).any(func(c): return c.is_bet()))
+		if not has_col:
+			main.tutorial.back_to("bet_even")
+		elif not has_box:
+			main.tutorial.back_to("bet_box")
+	if main.tutorial_on() and not spinning and not run.table.is_empty():   # the stack nearly spent: a word from Mei
+		main.tutorial_says(main.tutorial.nudge(int(run.table.get("stack", 99))))
 	_sync_wheel(run)
 	main.tutorial_prompt.call_deferred()
 	felt_view.queue_redraw()
@@ -774,7 +783,7 @@ func refresh() -> void:
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()
 	_layout_auto(run)
-	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() else "SPIN"))
+	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
 	_refresh_tokens()
 	speed_btn.text = Profile.SPEEDS[main.speed()].label
 	overlays.refresh_offer(run)
@@ -941,7 +950,8 @@ func _place_selected(key: String) -> void:
 	var kind: String = run.inventory[selected_item].kind
 	var twin: bool = run.felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind)
 	if main.tutorial_on() and not main.tutorial.allows("place", key, kind):
-		_refuse(key, "Rosa: " + main.tutorial.step().status)
+		_refuse(key, main.tutorial.step().get("status", ""))
+		main.tutorial_says(main.tutorial.refusal("place", key))
 		return
 	if run.place_chip(selected_item, key):
 		main.tutorial_did("place", key)
@@ -1400,7 +1410,8 @@ func _on_bet_clicked(key: String, button: int) -> void:
 		_place_selected(key)
 		return
 	if main.tutorial_on() and not main.tutorial.allows("bet", key):
-		_refuse(key, "Rosa: " + main.tutorial.step().status)
+		_refuse(key, main.tutorial.refusal("bet", key))
+		main.tutorial_says(main.tutorial.refusal("bet", key))
 		return
 	var amt: int = mini(bet_size, run.table.stack)
 	if run.place_bet(key, amt):
@@ -1451,7 +1462,8 @@ func _on_spin() -> void:
 		_status("Pick your free chip first (or No thanks).")
 		Sfx.play("click")
 		return
-	if run.has_unplaced_chips():
+	var first_spin: bool = main.tutorial_on() and main.tutorial.want() == "spin"   # the guided first spin: felt chips come after
+	if run.has_unplaced_chips() and not first_spin:
 		_status("Place the chips in your rack before you spin.")
 		if selected_item < 0:
 			selected_item = 0

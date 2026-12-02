@@ -7,6 +7,7 @@ const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
+const Builds := preload("res://core/builds.gd")
 const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const Preview := preload("res://core/preview.gd")
@@ -603,7 +604,7 @@ func refresh() -> void:
 	_lessons.call_deferred(run)
 
 
-## Rosa's lessons for the Cage, the first time each turns up.
+## The guides' lessons for the Cage, the first time each turns up.
 func _lessons(run) -> void:
 	if not visible or main.tutorial_on():
 		return
@@ -874,7 +875,7 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 	n.custom_minimum_size = Vector2(wide, 0)
 
 
-## Rosa's coach (core/lessons.gd) points at these by name.
+## The guides' coach (core/lessons.gd) points at these by name.
 func coach_target(name: String):
 	match name:
 		"counter":
@@ -946,6 +947,7 @@ func _build_windows(run) -> void:
 				tok.price = tok.price.replace(" DUE", "").replace(" CHIPS", " CH").replace(" TAKE", " TK")
 			if item.type in ["chip", "upgrade", "rule"]:
 				tok.rarity = Content.rarity_of(item.id)
+				tok.pick = run.aim_active() and Builds.wants(run.aim, item.id) and not item.sold
 			if item.get("level_up", false):
 				tok.badge = "LV%d" % (int(run.felt.rule_levels.get(item.id, 1)) + 1)
 			elif item.type == "rule" and run.can_swap_rule(item.id):

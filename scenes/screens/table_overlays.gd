@@ -2,7 +2,7 @@
 ## The table screen's overlays and quick edits, split out of table_screen.gd:
 ##   - the free pick-1-of-3 chip panel at the start of every table
 ##   - the touch long-press bet menu, and the quick edits it shares with Shift/Ctrl/Alt-click
-##   - Rosa's first-time tips for the table's systems
+##   - the guides' first-time tips for the table's systems
 ## `t` is the table screen.
 
 const P := preload("res://scenes/ui/palette.gd")
@@ -25,12 +25,12 @@ func _init(table) -> void:
 	t = table
 
 
-## Rosa explains each new system the first time it turns up (one at a time).
+## The guides explain each new system the first time it turns up (one at a time).
 func first_time_tips(run) -> void:
 	if t.main.dialogue.is_open() or t.spinning or t.main.tutorial_on():
 		return
 	var td: Dictionary = run.table
-	# Rosa's lessons, the first time each thing turns up (one at a time).
+	# The guides' lessons, the first time each thing turns up (one at a time).
 	for ls in [["free_chip", not run.table_offer.is_empty()], ["enforcer", td.get("boss", false)],
 			["jobs", td.get("objective", "") != "" or td.get("condition", "") != ""],
 			["call_bets", run.has_feature("call_bets")], ["house_rules", not run.felt.house_rules.is_empty()],
