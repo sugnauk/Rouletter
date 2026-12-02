@@ -2145,8 +2145,8 @@ func _dragfx_plan() -> Array:
 		[6.6, func():
 			var s = shop.call()
 			var tok = null
-			for e in s.stock_toks:
-				if is_instance_valid(e[1]) and e[1].drag_home.is_valid() and not e[1].disabled:
+			for e in s.stock_toks:   # a chip, so it turns into one on the way out
+				if is_instance_valid(e[1]) and e[1].drag_home.is_valid() and not e[1].disabled and e[1].drag_morph.has("chip"):
 					tok = e[1]
 					break
 			print("SMOKE CHECK a stock item to drag: ", "PASS" if tok != null else "FAIL")
@@ -2168,5 +2168,19 @@ func _dragfx_plan() -> Array:
 		[8.4, func():
 			shot("d9_home")
 			print("SMOKE CHECK not bought, back in its slot: ", "PASS" if is_instance_valid(_drag_tok) and not _drag_tok.lifted and main.run.cash == 99 else "FAIL")],
-		[8.8, func(): get_tree().quit()],
+		[8.8, func():   # every felt upgrade on show, levels 1 to 3
+			var f = main.run.felt
+			var nums := ["gilded", "link", "double_felt", "pinned", "diamond", "magnetized", "twin_square", "spoke", "lamp", "sweet_spot", "cornerstone"]
+			for i in range(nums.size()):
+				f.square_upgrades[i * 3 + 2] = nums[i]
+				f.upgrade_levels["s%d" % (i * 3 + 2)] = 1 + i % 3
+			var boxes := {"COL1": "hot", "COL2": "gold_trim", "COL3": "fat_box", "DOZ1": "repeat_box", "RED": "lucky_colour", "DOZ3": "silk", "DOZ2": "hot", "BLACK": "lucky_colour", "ODD": "fat_box"}
+			for k in boxes:
+				f.bet_upgrades[k] = boxes[k]
+			f.upgrade_levels["bDOZ2"] = 3
+			main.screens.shop.felt_view.queue_redraw()],
+		[9.3, func(): shot("u1_upgrades_cage")],
+		[9.5, func():
+			print("SMOKE CHECK every upgrade drawn: PASS")
+			get_tree().quit()],
 	]

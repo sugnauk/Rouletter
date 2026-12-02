@@ -1344,6 +1344,10 @@ func _build_windows(run) -> void:
 				tok.drag_started = _start_stock_drag.bind(i)
 				var wr: Rect2 = r
 				tok.drag_home = func(): return cage_view.get_global_transform() * wr   # drag it out of its window
+				if item.type == "chip":
+					tok.drag_morph = {"chip": item.id}
+				elif item.type == "upgrade" and item.id != "polish":
+					tok.drag_morph = {"upgrade": item.id}
 			if i == run.shop.get("reserved", -1) and not item.sold:
 				tok.badge = "HOLD"
 			tok.selected = i == picked or (i == run.shop.get("reserved", -1) and not item.sold)
@@ -1497,6 +1501,7 @@ func _refresh_rack() -> void:
 			tok.badge = Content.FLAWS[item.flaw].short
 		tok.selected = i == selected_item
 		tok.drag_data = {"rack": i}
+		tok.drag_morph = {"chip": item.kind}
 		tok.drag_started = func():
 			selected_item = i
 			mode = "place"

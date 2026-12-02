@@ -7,6 +7,8 @@ extends Control
 ## Made by TokenButton._get_drag_data; Godot moves it with the pointer.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Art := preload("res://scenes/ui/art.gd")
+const UpgradeCloth := preload("res://scenes/ui/upgrade_cloth.gd")
 
 ## Read by the boxes while a drag is on: 0 at the start .. 1 at the box's edge; `outside` once out.
 static var lift := 0.0
@@ -29,6 +31,9 @@ var _last_mouse := Vector2.ZERO
 var _start_edge := -1.0
 var _ticks := 0
 var _sparks: Array = []          ## [pos, vel, life] in this node's space
+var morph: Dictionary = {}       ## what it becomes once it's out: {chip: kind} or {upgrade: id}
+var morph_t := 0.0               ## 0 the shop card .. 1 the chip (or felt swatch) you're placing
+var morph_node: Control
 
 
 func setup(token) -> void:
@@ -47,6 +52,12 @@ func setup(token) -> void:
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.position = -token.size / 2.0
 	holder.add_child(copy)
+	morph = token.drag_morph
+	if not morph.is_empty():
+		morph_node = Control.new()
+		morph_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		morph_node.draw.connect(_draw_morph)
+		add_child(morph_node)
 	lift_y = -token.size.y * base * 0.35 if DisplayServer.is_touchscreen_available() else 0.0
 	holder.position = Vector2(0, lift_y)
 	holder.rotation = base_rot
@@ -79,6 +90,13 @@ func _process(delta: float) -> void:
 	# The pick-up pop (overshoot, then settle), a little bigger the nearer it is to the edge.
 	var pop: float = 1.0 - exp(-t * 9.0) * cos(t * 20.0)
 	var s: float = base * (1.0 + 0.16 * pop + 0.10 * lift + (0.08 * maxf(0.0, 1.0 - out_t * 5.0) if outside else 0.0))
+	# Out of its box (or picked off the rack), the card turns into what it'll be on the felt.
+	if not morph.is_empty():
+		var want: float = 1.0 if (outside or (not home.is_valid() and t > 0.12)) else 0.0
+		morph_t = move_toward(morph_t, want, delta * 6.0)
+		s *= 1.0 - 0.45 * morph_t
+		holder.modulate.a = 1.0 - morph_t
+		morph_node.queue_redraw()
 	holder.scale = Vector2(s, s)
 	holder.rotation = base_rot + tilt + sin(t * 5.0) * 0.02
 	holder.position = Vector2(0, lift_y - 3.0 * pop - 2.0 * lift)
@@ -133,9 +151,13 @@ func _draw() -> void:
 	var c: Vector2 = holder.position
 	# The shadow, dropped further the higher it's lifted.
 	var drop: Vector2 = Vector2(3.0, 6.0) * base * (1.0 + 0.6 * lift)
-	draw_set_transform(c + drop, holder.rotation, Vector2.ONE)
-	draw_rect(Rect2(-sz / 2.0, sz), Color(0, 0, 0, 0.38), true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if morph_t < 0.5:
+		draw_set_transform(c + drop, holder.rotation, Vector2.ONE)
+		draw_rect(Rect2(-sz / 2.0, sz), Color(0, 0, 0, 0.38 * (1.0 - morph_t * 2.0)), true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if morph_t > 0.0:
+		var mr: float = _morph_size() * 0.5
+		draw_circle(c + drop * 0.6, mr, Color(0, 0, 0, 0.38 * morph_t), true, -1.0, false)
 	# A glow that swells and quickens towards the edge, and burns bright once it's out.
 	var glow: float = lift * (0.5 + 0.5 * sin(t * (6.0 + 16.0 * lift)))
 	if outside:
@@ -144,8 +166,12 @@ func _draw() -> void:
 		var col: Color = P.GOOD.lerp(P.GOLD, 0.3) if outside else P.GOLD
 		for k in range(3):
 			var g: float = (3.0 + k * 3.0) * base
+			if morph_t > 0.5 and morph.has("chip"):   # it's a chip now: a round glow
+				draw_circle(c, _morph_size() * 0.5 + g, Color(col, glow * (0.22 - k * 0.06)), true, -1.0, false)
+				continue
+			var gsz: Vector2 = sz if morph_t <= 0.5 else Vector2(30, 22) * base
 			draw_set_transform(c, holder.rotation, Vector2.ONE)
-			draw_rect(Rect2(-sz / 2.0 - Vector2(g, g), sz + Vector2(g, g) * 2.0), Color(col, glow * (0.22 - k * 0.06)), true)
+			draw_rect(Rect2(-gsz / 2.0 - Vector2(g, g), gsz + Vector2(g, g) * 2.0), Color(col, glow * (0.22 - k * 0.06)), true)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for sp in _sparks:
 		var a: float = clampf(sp[2] / 0.4, 0.0, 1.0)
@@ -157,3 +183,37 @@ func _sfx(cue: String, pitch: float = 1.0) -> void:
 	var sfx = get_node_or_null("/root/Sfx")
 	if sfx != null:
 		sfx.play(cue, pitch)
+
+
+## How big the chip (or swatch) it turns into is, on screen.
+func _morph_size() -> float:
+	return 24.0 * base
+
+
+## The chip you're about to place (or a swatch of the felt an upgrade will lay), popping in with a
+## little overshoot as the card fades out.
+func _draw_morph() -> void:
+	if morph_t <= 0.0:
+		return
+	var pop: float = morph_t + 0.25 * sin(morph_t * PI)   # overshoot on the way in
+	var c: Vector2 = holder.position
+	var tm: float = Time.get_ticks_msec() / 1000.0
+	morph_node.draw_set_transform(c, tilt * 0.6, Vector2(pop, pop))
+	if morph.has("chip"):
+		var kind: String = morph.chip
+		var rad: float = _morph_size() * 0.5
+		Art.chip(morph_node, Vector2.ZERO, rad, P.chip_color(kind), kind, 0, false)
+		var g: float = 0.5 + 0.5 * sin(tm * 6.0)
+		morph_node.draw_arc(Vector2.ZERO, rad + 1.5, 0, TAU, 24, Color(P.GOLD, 0.35 + 0.4 * g), 1.0, false)
+	elif morph.has("upgrade"):
+		var up: String = morph.upgrade
+		var sz := Vector2(30, 22) * base
+		var r := Rect2(-sz / 2.0, sz)
+		morph_node.draw_rect(r.grow(1.0), Color("#0a0606"), true)
+		morph_node.draw_rect(r, P.FELT, true)
+		UpgradeCloth.paint(morph_node, r.grow(-1.0), up, P.FELT, 1, tm)
+		morph_node.draw_rect(r.grow(1.0), Color(P.GOLD, 0.8 + 0.2 * sin(tm * 6.0)), false, 1.0)
+		var bp: Vector2 = (r.position + Vector2(2, 2)).floor()
+		morph_node.draw_rect(Rect2(bp, Vector2(7, 7)), Color(P.BLACK, 0.85))
+		Art.face(morph_node, up, bp + Vector2(3, 3))
+	morph_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

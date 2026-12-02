@@ -3,6 +3,29 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.25
+- **A shop item turns into what you're placing.** Drag a chip out of its window and the card fades into the chip itself, popping in with a round glow, so you see exactly what's going on the felt. A felt upgrade turns into a swatch of the cloth it will lay. Chips dragged off your rack are chips straight away.
+- **Felt upgrades re-cloth their box.** Every upgrade now weaves its own pattern into the box it sits on, with an edge and a little life, instead of a thin stripe:
+  - Hot: flames with rising embers.
+  - Gold Trim: a gold inlay with filigree corners and a running shine.
+  - Fat Box: quilted and padded.
+  - Repeat Box: marching chevrons.
+  - Lucky Colour: twinkling clovers.
+  - Silk: a satin sheen that sweeps across.
+  - Gilded: shimmering gold leaf.
+  - Double Felt: double stitching.
+  - Neighbour Link: a chain.
+  - Pinned: pinstripes and a pin.
+  - Diamond: a sparkling argyle lattice.
+  - Magnetized: poles and a pulsing field.
+  - Twin Square: a mirror line.
+  - Spoke: turning spokes.
+  - Lucky Lamp: a flickering pool of light.
+  - Sweet Spot: a target.
+  - Cornerstone: dressed stone corners.
+  
+  Higher levels weave richer, with a gold pip per level. The small badge stays in the corner.
+
 ## 0.3.24
 - **Dragging feels physical.**
   - You now drag the whole item, frame, price and all. It lifts off its slot with a pop and a shadow, and tips as you swing it.

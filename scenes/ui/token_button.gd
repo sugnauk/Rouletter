@@ -25,6 +25,7 @@ var long_pressed: Callable    ## optional: a touch held for half a second (inste
 var drag_data = null          ## optional: dragging this token hands this to a drop target (rack -> felt)
 var drag_started: Callable    ## optional: called when a drag begins
 var drag_home: Callable       ## optional: the box (a global Rect2) it's dragged out of: the drag builds as it nears the edge
+var drag_morph: Dictionary = {}   ## optional: what the dragged token turns into ({chip: kind} or {upgrade: id})
 var lifted := false           ## being dragged: an empty slot shows where it came from
 var bounce := 0.0             ## a squash-and-settle when it lands back in its slot
 var wobble := false           ## a gentle bob (Cage stock you can afford: "buy me")

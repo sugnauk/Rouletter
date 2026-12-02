@@ -869,6 +869,7 @@ func _refresh_tokens() -> void:
 		tok.selected = i == selected_item
 		tok.hover_text = "%s: %s" % [Content.CHIPS[item.kind].name, Content.CHIPS[item.kind].desc]
 		tok.drag_data = {"rack": i}
+		tok.drag_morph = {"chip": item.kind}
 		tok.drag_started = func():
 			selected_item = i
 			Placing.mark(felt_view, run, i)
