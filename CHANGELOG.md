@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.31
+- **The classic chunky pixel wheel is back**, on every screen (the table and the wheel picker) and every wheel. Its numbers are the white text with a crisp shadow, as before. The ball physics, hop lights and landing punch from 0.3.29–0.3.30 stay.
+
 ## 0.3.30
 - **Every spin builds now, not just the big ones.**
   - As the ball skitters across the pockets, each pocket it bounces over that would pay you lights up on the wheel and the felt, with a bright, rising tick and a tap on phones. It's on your number!

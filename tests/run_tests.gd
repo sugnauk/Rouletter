@@ -199,6 +199,15 @@ func test_wheel_density() -> void:
 			if c.a > 0.5 and c.r > 0.93 and c.g > 0.9 and c.b > 0.82:
 				lit += 1
 	check(lit > 200, "pixel digits are baked into the rotor (%d pixels)" % lit)
+	# In the game the wheel is always the classic one: 1x, nearest filtering, numbers as text.
+	var WV = load("res://scenes/ui/wheel_view.gd")
+	var wv = WV.new()
+	root.add_child(wv)
+	wv.size = Vector2(150, 150)
+	wv.board = b
+	wv._ensure_cache(71.0)
+	check(wv._k == 1 and not wv._baked and wv.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "the game's wheel is the classic chunky one")
+	wv.queue_free()
 
 
 func test_pinned_sector() -> void:

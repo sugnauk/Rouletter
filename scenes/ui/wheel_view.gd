@@ -53,9 +53,8 @@ var _cache_key := ""
 const WheelArt := preload("res://scenes/ui/wheel_art.gd")
 ## Painted wheels shared by every WheelView (the table, menus, previews), by look and size.
 static var _painted := {}
-## The art's density (WheelArt.K): how many art pixels per canvas pixel, picked from how big the
-## screen really draws the wheel. A phone (about 3 screen pixels per canvas pixel) gets a finer
-## pixel grid and numbers baked in as crisp pixel digits; force_k overrides it (tools, tests).
+## The art's density (WheelArt.K): art pixels per canvas pixel. Always 1 in the game (the classic,
+## chunky pixel wheel); force_k > 1 paints a finer grid, for tools and comparisons only.
 static var force_k := -1
 var _k := 1
 var _baked := false   ## the numbers are painted into the rotor (else drawn as text on top)
@@ -406,9 +405,10 @@ func screen_scale() -> float:
 ## Re-paint the wheel when anything it shows changes (board, finish, size, crooked pockets).
 func _ensure_cache(r: float) -> void:
 	var look: Dictionary = P.finish_look(finish)
-	var sc: float = screen_scale()
-	var k: int = force_k if force_k > 0 else clampi(roundi(sc), 1, 3)
-	var baked: bool = k >= 2 and r >= 30.0   # room on the plates for pixel digits
+	# The classic chunky pixel wheel, on every screen: 1 art pixel per canvas pixel, nearest
+	# filtering, the numbers as text on top. (force_k > 1, for tools only, paints a finer grid.)
+	var k: int = force_k if force_k > 0 else 1
+	var baked: bool = k >= 2 and r >= 30.0
 	var base := "%s|%s|%s|%s|%d" % [board.def.get("name", ""), str(board.order), str(look), str(weights), int(r)]
 	var key := "%s|%d|%s" % [base, k, baked]
 	if not _painted.has(key) and k > 1:
@@ -434,7 +434,8 @@ func _ensure_cache(r: float) -> void:
 	_k = k
 	_baked = baked
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if k > 1 else CanvasItem.TEXTURE_FILTER_NEAREST   # fine art: smooth as it turns
-	nums.queue_redraw()
+	if nums != null:
+		nums.queue_redraw()
 
 
 ## Fine wheels being painted, a few rows a frame (key -> WheelArt painter), and the one this view waits for.

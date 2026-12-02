@@ -2263,11 +2263,11 @@ func _wheelfx_plan() -> Array:
 				_lessons_seen()
 				main.start_run(id)])
 			ap.append([t2 + 1.5, func(): _close_dialogue()])
-			ap.append([t2 + 11.0, func():
+			ap.append([t2 + 3.0, func():
 				_close_dialogue()
 				shot("wa_%s" % id)
-				print("SMOKE CHECK %s fine wheel: " % id, "PASS" if wv.call()._k >= 2 else "FAIL k=%d" % wv.call()._k)])
-			t2 += 11.5
+				print("SMOKE CHECK %s classic pixel wheel: " % id, "PASS" if wv.call()._k == 1 and not wv.call()._baked else "FAIL k=%d" % wv.call()._k)])
+			t2 += 3.5
 		ap.append([t2, func(): get_tree().quit()])
 		return ap
 	var plan := [
@@ -2282,7 +2282,7 @@ func _wheelfx_plan() -> Array:
 	var tt := 14.0
 	plan.append([tt - 0.1, func():
 		shot("w_auto")   # ...and the fine one has swapped in
-		print("SMOKE CHECK fine wheel swapped in: ", "PASS" if wv.call()._k >= 2 and wv.call()._baked else "FAIL k=%d" % wv.call()._k)])
+		print("SMOKE CHECK classic pixel wheel: ", "PASS" if wv.call()._k == 1 and not wv.call()._baked and wv.call().texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST else "FAIL k=%d" % wv.call()._k)])
 	for k in [1, 2, 3]:
 		plan.append([tt, set_k.bind(k)])
 		plan.append([tt + 8.0, func(): shot("w_k%d" % k)])
