@@ -65,6 +65,8 @@ var refine_id := -1        ## the chip waiting for a Refine path
 var drag_stock := -1       ## the counter item being dragged (drag to buy), or -1
 var buy_zones: Array = []
 var rack_box: Control    ## the framed rack, beside the counter: drag purchases in here
+var reroll_tok: Control = null   ## the reroll button (the guides point at it)
+var stock_toks: Array = []         ## [stock index, token] on the counter, for the guides to point at
 var bag_box: Control     ## your six balls, beside the rack: drag a new ball onto the one it replaces
 
 
@@ -674,6 +676,7 @@ func refresh() -> void:
 	for ch in service_box.get_children():
 		ch.queue_free()
 	var rr = Token.new("reroll", Vector2(40, 44))
+	reroll_tok = rr
 	var free: int = run.shop.get("free_rerolls", 0)
 	rr.price = "FREE" if free > 0 else "$%d" % run.shop.reroll
 	rr.badge = "x%d" % free if free > 1 else ""
@@ -1167,7 +1170,43 @@ func coach_target(name: String):
 			return shop_rules
 		"balls":
 			return bag_box
+		"reroll":
+			return reroll_tok
+		"felt":
+			return felt_view
+		"cash":   # the money figure in the header
+			return cage_view.get_global_transform() * Rect2(164, 2, 60, 22)
+		"vendor":   # the first seller's window: its name and how it takes payment
+			if windows.is_empty():
+				return null
+			var w: Rect2 = windows[0].rect
+			return cage_view.get_global_transform() * Rect2(w.position, Vector2(w.size.x, 30))
+		"price":   # the price tag under the first item for sale
+			var tk = _guide_token(false)
+			if tk == null:
+				return null
+			return tk.get_global_transform() * Rect2(0, tk.size.y - 11, tk.size.x, 11)
+		"pick":   # the item the guides would buy (BEST, else a PICK, else the first for sale)
+			return _guide_token(true)
 	return null
+
+
+## A counter token for the guides to point at: the BEST (or a PICK) one if `tagged`, else the
+## first one still for sale.
+func _guide_token(tagged: bool):
+	var first = null
+	var pick = null
+	for e in stock_toks:
+		var tk = e[1]
+		if not is_instance_valid(tk) or not tk.is_visible_in_tree() or tk.disabled:
+			continue
+		if tk.best:
+			return tk
+		if tk.pick and pick == null:
+			pick = tk
+		if first == null:
+			first = tk
+	return (pick if pick != null else first) if tagged else first
 
 
 ## Lay the vendor windows side by side across the cage area, each sized to its stock.
@@ -1175,6 +1214,7 @@ func _build_windows(run) -> void:
 	for ch in counter.get_children():
 		ch.queue_free()
 	windows = []
+	stock_toks = []
 	var arrivals := []   # rare and legendary stock, to greet when the counter is new
 	var groups := {}
 	var best_i: int = Coach.best_index(run)
@@ -1269,6 +1309,7 @@ func _build_windows(run) -> void:
 			tok.long_pressed = _reserve.bind(i)
 			tok.pressed.connect(_pick.bind(i))
 			row.add_child(tok)
+			stock_toks.append([i, tok])
 			if tok.rarity in ["rare", "legendary", "mythic"] and not item.sold:
 				arrivals.append([tok, tok.rarity, "%s:%s" % [i, item.id]])
 

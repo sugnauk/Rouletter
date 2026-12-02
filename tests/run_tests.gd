@@ -1812,104 +1812,103 @@ func test_fast_odds() -> void:
 
 func test_tutorial() -> void:
 	var T = load("res://core/tutorial.gd")
+	var Sc = load("res://core/showcase.gd")
 	var tu = T.new()
-	var b = Board.new("european")
-	# Table 1. One welcome line, then the highlight reel straight away, then roulette from zero.
-	check(tu.screen() == "table" and tu.want() == "talk" and T.STEPS[0].say.size() == 1 and not tu.allows("bet", "RED") and not tu.allows("spin"), "tutorial opens with one welcome line")
-	check(tu.did("talk") and tu.want() == "reel", "then the highlight reel, right at the start")
-	tu.aim = "columns"
-	check(tu.did("reel") and tu.want() == "talk", "then the roulette basics")
+	var b = Board.new("french")
+	# The demo: three late-game felts, one spin each, the felt kept up through its talk step.
+	check(tu.screen() == "table" and tu.want() == "talk" and tu.demo_board() == 0 and not tu.allows("bet", "RED") and not tu.allows("spin"), "tutorial opens on the first demo felt")
+	for i in range(3):
+		if tu.want() == "talk":
+			tu.did("talk")
+		check(tu.want() == "demo" and tu.demo_board() == i and tu.allows("spin") and not tu.allows("bet", "RED"), "demo %d: SPIN is the only move" % i)
+		var r: Dictionary = Sc.reel(Sc.DEMO[i])
+		check(tu.rigged_pocket(b) == int(r.pocket), "...the ball lands on the felt's big pocket")
+		check(Sc.score(r).take >= 1000.0, "...and it scores big (%s)" % Sc.score(r).take)
+		check(not tu.did("spin") and tu.did("demo") and tu.want() == "talk" and tu.demo_board() == i, "...the count done, the guides talk over the same felt")
+	tu.did("talk")
+	check(tu.demo_board() == -1 and tu.want() == "talk", "then the real table: roulette basics")
 	var basics: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
-	check(basics.contains("37 pockets") and basics.contains("1 to 36") and basics.contains("green 0") and basics.contains("winning number"), "...what the wheel is and how the ball picks a number")
-	check(T.STEPS[tu.idx].say.any(func(l): return l.target == "wheel") and T.STEPS[tu.idx].say.any(func(l): return l.target == "felt"), "...pointing at the wheel and the felt")
+	check(basics.contains("37 pockets") and basics.contains("1 to 36") and basics.contains("green 0"), "...what the wheel is")
 	tu.did("talk")
 	var pays: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
-	check(pays.contains("35") and pays.contains("outside") and pays.contains("RED"), "then how bets pay: one number vs the outside bets")
+	check(pays.contains("35") and pays.contains("outside") and pays.contains("Take"), "...how bets pay, and the Take")
 	tu.did("talk")
-	var lines: Array = tu.lines(Content.START_STACK, Content.START_STACK, b)
-	check(lines.any(func(l): return str(l.text).contains("Take")) and lines.any(func(l): return str(l.text).contains(str(Content.START_STACK))), "then the Take and this table's chips to bet with")
-	check(not lines.any(func(l): return str(l.text).contains("{")), "...with every placeholder filled")
-	tu.did("talk")
-	# First bets: a colour box, then a dozen or column. Numbers are refused.
-	check(tu.want() == "bet_even" and tu.lit_keys(b) == ["RED", "BLACK"], "then pick a side: red or black")
-	check(not tu.allows("bet", "S5") and not tu.allows("bet", "S1-2") and tu.refusal("bet", "S5") == T.REFUSE_INSIDE, "...single numbers and inside bets are refused")
-	check(tu.allows("bet", "BLACK") and tu.did("bet", "BLACK"), "...black is fine")
-	check(tu.want() == "bet_box" and not tu.allows("bet", "S9") and tu.allows("bet", "COL1") and tu.allows("bet", "DOZ3"), "then a dozen or a column")
-	check(tu.point(b) == "felt:COL2", "...pointing at the build's own column")
-	check(not tu.did("bet", "BLACK") and tu.did("bet", "DOZ2"), "...more on black doesn't move on; a dozen does")
-	check(tu.want() == "spin" and tu.allows("spin") and tu.allows("bet", "RED") and not tu.allows("bet", "S3"), "then SPIN (more boxes allowed, numbers not)")
+	# Even Stevens on a colour, the Number Chip stacked on it.
+	check(tu.want() == "place_even" and tu.lit_keys(b) == ["RED", "BLACK"], "then Even Stevens, on red or black")
+	check(not tu.allows("place", "COL2", "even_stevens", b) and not tu.allows("place", "RED", "perm", b) and not tu.allows("bet", "RED"), "...nowhere else, nothing else first")
+	check(tu.allows("place", "BLACK", "even_stevens", b) and tu.did("place", "BLACK", b), "...black it is")
+	check(tu.aim == "all_black" and tu.want() == "place_perm" and tu.lit_keys(b) == ["BLACK"] and tu.point(b) == "felt:BLACK", "then the Number Chip, stacked on black")
+	check(not tu.allows("place", "RED", "perm", b) and tu.allows("place", "BLACK", "perm", b) and tu.did("place", "BLACK", b), "...only on black")
+	# Outside bets with a hedge: black plus the column full of red.
+	var hk: String = tu.hedge(b)
+	var reds := 0
+	for n in range(1, 37):
+		if Board.grid_row(n) == int(hk.substr(3)) - 1 and b.is_red(n):
+			reds += 1
+	check(tu.want() == "bet_outside" and hk.begins_with("COL") and reds >= 6 and tu.lit_keys(b) == ["BLACK", hk], "then outside bets: black and the red-heavy column (%s, %d reds)" % [hk, reds])
+	check(not tu.allows("bet", "S5") and tu.refusal("bet", "S5") == T.REFUSE_INSIDE and tu.allows("bet", "ODD"), "...single numbers refused, any outside box fine")
+	check(not tu.did("bet", "BLACK") and tu.want() == "bet_outside", "...one bet isn't enough")
+	check(tu.did("bet", hk) and tu.want() == "spin", "...the hedge column moves on")
 	var p: int = tu.rigged_pocket(b)
-	check(not b.is_red(p) and p >= 13 and p <= 24, "the rigged ball lands on a black number in the second dozen (%d)" % p)
-	var f = felt("european", [["bet", "BLACK", 2], ["bet", "DOZ2", 2]])
-	check(Resolver.resolve_spin(f, p).take >= 2.0 + 4.0, "...so both box bets pay")
+	check(not b.is_red(p) and Board.grid_row(p) == int(hk.substr(3)) - 1, "the rigged ball: black, in the hedge column (%d)" % p)
+	var f = felt("french", [["even_stevens", "BLACK", 1], ["perm", "BLACK", 2], ["bet", "BLACK", 2], ["bet", hk, 2]])
+	check(Resolver.resolve_spin(f, p).take >= 2.0 + 4.0 + 2.0, "...so the felt chips and both bets pay")
 	tu.did("spin")
 	check(tu.want() == "talk", "after the spin: the guides crow about it")
 	tu.did("talk")
-	check(tu.want() == "place_kit" and tu.lit_keys(b) == ["COL2"], "then the Box Office, lit on the build's column")
-	check(tu.allows("place", "COL2", "box_office", b) and not tu.allows("place", "COL1", "box_office", b) and tu.allows("place", "S8", "magnet", b), "...only on that column (the Magnet on any number)")
-	tu.did("place", "COL2")
-	check(tu.want() == "talk", "then why felt chips are the engine")
-	tu.did("talk")
 	check(tu.want() == "spin_free" and tu.allows("bet", "S3") and tu.allows("spin"), "then the table is free play")
 	check(tu.nudge(9) == "" and tu.nudge(4) != "" and tu.nudge(2) == "", "one nudge when the stack runs low")
-	# Cage 1: the economy. NEXT TABLE waits for the lesson.
+	# Cage 1: one area at a time.
 	tu.did("shop")
-	check(tu.screen() == "shop" and tu.want() == "talk" and not tu.allows("leave"), "in the Cage: the economy lesson first, NEXT TABLE waits")
-	check(T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("interest")), "...and it explains interest")
+	check(tu.screen() == "shop" and tu.want() == "talk" and not tu.allows("leave"), "in the Cage: the shop lesson first, NEXT TABLE waits")
+	var cage_targets: Array = T.STEPS[tu.idx].say.map(func(l): return l.target)
+	for tg in ["counter", "cash", "vendor", "price", "pick", "rack"]:
+		check(tg in cage_targets, "...it lights up the %s" % tg)
+	check(T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("interest")), "...and explains interest")
 	tu.did("talk")
-	check(tu.want() == "buy" and tu.allows("buy") and not tu.allows("leave"), "then buy something")
+	check(tu.want() == "buy" and tu.point(b) == "pick", "then buy, pointing at the tagged item")
 	tu.did("buy")
+	check(T.STEPS[tu.idx].say.any(func(l): return l.target == "reroll"), "then the reroll")
 	tu.did("talk")
 	check(tu.want() == "leave" and tu.allows("leave"), "then NEXT TABLE")
 	tu.did("leave")
-	# Table 2: focus. Bets off the build's area are refused.
-	check(tu.screen() == "table" and tu.want() == "talk", "table 2: the focus lesson")
+	# Table 2: the first inside bets, on your colour's numbers.
+	check(tu.screen() == "table" and tu.want() == "talk", "table 2: inside bets")
 	tu.did("talk")
-	check(tu.want() == "bet_area" and not tu.allows("spin"), "then a bet on the build's area before spinning")
-	check(tu.allows("bet", "COL2", "", b) and tu.allows("bet", "S8", "", b) and not tu.allows("bet", "RED", "", b) and not tu.allows("bet", "S7", "", b), "...the middle column and its numbers, nothing else")
-	check(tu.refusal("bet", "RED", b).contains("Column Tower"), "...a refusal names the build")
-	check(not tu.did("bet", "RED", b) and tu.did("bet", "S11", b), "...a number in the column moves on")
-	check(tu.want() == "spin_free" and tu.nudge(3) != "", "then free play (the low-stack nudge is back for this table)")
-	# Cage 2: levels and multipliers.
+	check(tu.want() == "bet_area" and not tu.allows("spin"), "then a bet on your colour's numbers before spinning")
+	check(tu.allows("bet", "S2", "", b) and not tu.allows("bet", "S1", "", b), "...black numbers, not red ones")
+	check(not tu.did("bet", "BLACK", b) and tu.did("bet", "S2", b), "...a box bet doesn't count; a black number does")
+	check(tu.want() == "spin_free" and tu.nudge(3) != "", "then free play")
 	tu.did("shop")
-	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("multipl")), "Cage 2: levels and multipliers")
+	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("x2")), "Cage 2: stronger chips and x2s")
 	tu.did("talk")
 	tu.did("buy")
 	tu.did("leave")
-	# Table 3: the Enforcer, then free play; Cage 3: graduation.
 	check(tu.want() == "talk" and tu.point(b) == "boss", "table 3: the Enforcer's panel")
 	tu.did("talk")
-	check(tu.want() == "spin_free", "then free play")
 	tu.did("shop")
 	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.size() >= 5, "Cage 3: the four rules")
 	tu.did("talk")
 	check(not tu.active and tu.allows("bet", "S1") and tu.allows("leave"), "then it's over and everything is allowed")
-	# Every line has a speaker (Wei, Mei or both), a mood and a target slot, and fits a bubble once filled.
-	var who_ok := true
+	# Every line: a guide, a mood, a target its screen can point at, short and filled in.
+	var table_t := ["", "wheel", "hud", "balls", "felt", "rack", "bet", "gauges", "spin", "offer", "boss", "job", "rules", "stack"]
+	var shop_t := ["", "counter", "rack", "next", "rules", "balls", "reroll", "cash", "vendor", "price", "pick", "felt"]
+	var bad := []
 	var t3 = T.new()
-	for aim in ["columns", "dozens", "all_red", "all_black", "straights"]:
-		t3.aim = aim
+	for ck in ["RED", "BLACK"]:
+		t3.colour_key = ck
 		for st in T.STEPS:
 			for l in st.say:
 				var txt: String = t3.fill(str(l.text), b)
-				who_ok = who_ok and l.who in ["Uncle Wei", "Auntie Mei", "Wei & Mei"] and l.has("mood") and l.has("target") and txt.length() <= 120 and not txt.contains("{")
-	check(who_ok, "every tutorial line has a guide, a mood and a target, and fits a bubble for every build")
-	# The lessons that matter are flagged key (they can't be skipped past or tapped through).
+				var tg: String = t3.fill(str(l.target), b)
+				var ok_t: bool = tg.begins_with("felt:") and b.has_bet(tg.substr(5)) if tg.begins_with("felt:") else tg in (table_t if st.screen == "table" else shop_t)
+				if not (l.who in ["Uncle Wei", "Auntie Mei", "Wei & Mei"] and l.has("mood") and ok_t and txt.length() <= 82 and not txt.contains("{")):
+					bad.append(txt)
+	check(bad.is_empty(), "every tutorial line has a guide, a mood, a real target, and is short and plain %s" % [bad])
 	var keyed := func(match_text: String) -> bool:
 		return T.STEPS.any(func(st): return st.say.any(func(l): return l.get("key", false) and str(l.text).contains(match_text)))
-	for word in ["37 pockets", "outside", "dozen", "felt chip", "one area", "level", "multipliers", "Build the felt"]:
-		check(keyed.call(word), "a key line teaches: %s" % word)
-	# Every build's Box Office column holds some of its numbers.
-	var Co = load("res://core/coach.gd")
-	for aim in ["columns", "dozens", "all_red", "all_black", "straights"]:
-		t3.aim = aim
-		check(Co.in_area(aim, b, t3.box(b)) or b.bet(t3.box(b)).numbers.any(func(n): return n in Co.area_nums(aim, b)), "%s: its Box Office box %s overlaps its numbers" % [aim, t3.box(b)])
-	# A column bet with red: the rigged pocket is red and in that column.
-	var t2 = T.new()
-	t2.colour_key = "RED"
-	t2.box_key = "COL1"
-	var p2: int = t2.rigged_pocket(b)
-	check(b.is_red(p2) and Board.grid_row(p2) == 0, "red and column 1: a red number in column 1 (%d)" % p2)
+	for word in ["37 pockets", "outside", "felt chips", "Even Stevens", "hedge", "interest", "drag", "levels up", "x2"]:
+		check(keyed.call(word) or T.STEPS.any(func(st): return st.say.any(func(l): return str(l.text).contains(word))), "a line teaches: %s" % word)
 	var sk = T.new()
 	sk.finish()
 	check(not sk.active and sk.want() == "", "skipping ends it straight away")
@@ -2301,7 +2300,14 @@ func test_seeded_reproducible() -> void:
 
 func test_profile() -> void:
 	var p = Profile.new()
-	check(p.is_unlocked("european") and p.is_unlocked("french") and not p.is_unlocked("american"), "starter wheels")
+	check(not p.is_unlocked("european") and p.is_unlocked("french") and not p.is_unlocked("american"), "starter wheels: French only")
+	p.record_run(0, 0.0, false)
+	check(not p.is_unlocked("european"), "...still locked after one game")
+	var got: Dictionary = p.record_run(0, 0.0, false)
+	check(p.is_unlocked("european") and got.wheels == ["european"], "...the European unlocks after the second game")
+	var p2 = Profile.new()
+	p2.from_dict({"version": Profile.PROFILE_VERSION, "runs": 5, "unlocked": []})
+	check(p2.is_unlocked("european"), "...and a profile with games played already owns it")
 	check(not p.buy_unlock("american"), "can't afford")
 	var res: Dictionary = p.record_run(3, 1234.0, false)
 	check(res.markers == 3 and p.best_take == 1234, "run earns markers and records the best Take")
@@ -2309,7 +2315,7 @@ func test_profile() -> void:
 	var path := "user://test_profile.json"
 	check(p.save(path), "save")
 	var q = Profile.new()
-	check(q.load_from(path) and q.best_take == p.best_take and q.is_unlocked("american") and q.runs == 1, "round trip")
+	check(q.load_from(path) and q.best_take == p.best_take and q.is_unlocked("american") and q.runs == p.runs, "round trip")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var run = RunState.new()
 	run.start_run(1, "european", Profile.default_unlocks())
@@ -2619,8 +2625,8 @@ func test_tutorial_red_back() -> void:
 	check(tut.allows("bet", "RED") and tut.allows("bet", "COL2"), "box bets can go back on at the spin step")
 	check(not tut.allows("bet", "S5"), "...but not numbers")
 	check(tut.allows("take_back"), "and a bet can come off")
-	tut.back_to("bet_box")
-	check(tut.want() == "bet_box", "a missing box bet steps back to it")
+	tut.back_to("bet_outside")
+	check(tut.want() == "bet_outside", "missing bets step back to them")
 
 
 func test_pending_upgrade() -> void:

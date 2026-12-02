@@ -35,7 +35,7 @@ const WHEELS := {
 	"european": {
 		"felt": "#0f5233", "rail": "#7a5a2a", "trim": "#f2c14e", "weave": "plain",
 		"name": "European Wheel", "numbers": 36, "zeros": [0], "order": EURO_ORDER, "red": RED_36,
-		"rules": [], "cash": 0, "kit": [{"kind": "box_office", "value": 1}, {"kind": "magnet", "value": 1}], "unlock": 0,
+		"rules": [], "cash": 0, "kit": [{"kind": "box_office", "value": 1}, {"kind": "magnet", "value": 1}], "unlock": 0, "unlock_runs": 2,
 		"style": "NUMBERS: a few straight-ups that hit hard",
 		"desc": "The classic single-zero wheel. A Box Office for a column or dozen and a Magnet: start steady, then pick your numbers.",
 	},

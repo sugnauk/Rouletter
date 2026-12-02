@@ -3,6 +3,17 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.23
+- **The guided first night is rebuilt around doing, not watching.**
+  - **You spin three late-game felts yourself first.** A felt covered in red chips, a column tower and a stack of a few numbers, each counted exactly like a real spin, with the callouts and the climbing score. One spin each, then your own run starts. (These demo spins are never saved and set no records, titles or Feats.)
+  - **Your first chips:** Even Stevens is already in your hand and goes on RED or BLACK. Then your Number Chip stacks on the same colour, so that box pays twice.
+  - **Your first bets are outside bets, with a hedge:** your colour, plus the column holding the most numbers of the other colour. Between them most numbers win, which keeps you alive while your felt grows. Single numbers are refused until table 2.
+  - **Table 2 brings in inside bets:** a few single numbers of your colour, now that you've got chips that stay.
+  - The guided first spin pays, but no longer pays off the whole table in one go.
+- **The Cage lesson lights up what it's talking about**: the shop, your money, interest, a seller's window, a price, the PICK/BEST item, your rack and the reroll, one short line each.
+- **Plain English throughout.** Each line is short. Game words (Take, felt chip, Cage, interest, reroll) are only said where they're first explained.
+- **Beginners start on the French wheel** (Even Stevens and a Number Chip x2, with La Partage). The European wheel unlocks after your second game. Profiles that already have two games played keep it.
+
 ## 0.3.22
 - **Free things come up in a centred box.** The Enforcer's stash, the "balls to spare" bonus and the night's free chip each open one at a time in a box in the middle of the screen. Tap one to read it; drag one **out of the box** and let go to take it. Dropping it back inside does nothing. The side TAKE boxes are gone.
 - **Free chips are only given in the Cage, never mid-round.** The night's free chip (one of three) now comes in the Cage after the night's first table, not at the start of the table. During the guided first night, the starter kit stands in for it.

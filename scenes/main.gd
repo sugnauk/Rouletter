@@ -22,6 +22,8 @@ const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
 const Preview := preload("res://core/preview.gd")
 const RunState := preload("res://core/run_state.gd")
+const Showcase := preload("res://core/showcase.gd")
+const Wheels := preload("res://core/wheels.gd")
 const Profile := preload("res://core/profile.gd")
 const Feats := preload("res://core/feats.gd")
 
@@ -376,6 +378,8 @@ func run_save_path() -> String:
 
 
 func save_run() -> void:
+	if in_demo():   # a demo felt is never saved (the real run's save stays as it was)
+		return
 	if not fast_ui or profile.save_path != Profile.DEFAULT_PATH:
 		run.save_to(run_save_path())
 
@@ -547,6 +551,7 @@ var last_share_code := ""   ## the weekly run just finished, as a code to share
 
 
 func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = {}) -> void:
+	end_demo()
 	var seed_v: int = opts.get("seed", 0)
 	if seed_v == 0:
 		seed_v = (int(Time.get_unix_time_from_system()) ^ randi()) % 1000000000
@@ -561,7 +566,7 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	# A brand-new player's first run on the European wheel is guided, one step at a time.
 	tutorial = null
 	_tut_said = -1
-	if opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "european" and opts.get("challenge", "") == "" \
+	if opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "french" and opts.get("challenge", "") == "" \
 			and opts.get("weekly", "") == "" and opts.get("starter", "") == ""):
 		tutorial = Tutorial.new()
 		tutorial.run_seed = run.run_seed
@@ -575,6 +580,8 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 
 ## Check Feats for an event and pay out any newly earned ones.
 func check_feats(event: String, ctx: Dictionary) -> void:
+	if in_demo():
+		return
 	ctx.run = run
 	var got := Feats.check(event, ctx, profile.feats)
 	if got.is_empty():
@@ -677,6 +684,8 @@ func _on_run_ended(won_in: bool) -> void:
 	last_summary = {"won": won, "take": run.total_take, "nights": run.nights_cleared,
 		"paid": run.goal_progress(), "marker": run.goal_total(), "markers": res.markers, "feats": run_feats.duplicate(),
 		"best_spin": run.best_spin, "beaten": run.beaten.duplicate()}
+	for w in res.get("wheels", []):
+		fx.toast("%s UNLOCKED" % Wheels.get_def(w).name.to_upper(), "Two games played: a new wheel is yours.")
 	save_profile()
 
 
@@ -710,7 +719,8 @@ var reel: Control = null ## the highlight reel, while it's showing
 func tutorial_on() -> bool:
 	if tutorial == null or not tutorial.active:
 		return false
-	if run == null or run.run_seed != tutorial.run_seed or run.wheel_id != tutorial.wheel_id:
+	var real = demo_real if in_demo() else run
+	if real == null or real.run_seed != tutorial.run_seed or real.wheel_id != tutorial.wheel_id:
 		_drop_tutorial()
 		return false
 	return true
@@ -718,6 +728,7 @@ func tutorial_on() -> bool:
 
 ## Put the guided run away without marking it done (it runs again on the next fresh first run).
 func _drop_tutorial() -> void:
+	end_demo()
 	tutorial = null
 	if pointer != null:
 		pointer.target = Callable()
@@ -736,6 +747,7 @@ func tutorial_prompt() -> void:
 		return
 	if current != tutorial.screen() or not screens.has(current) or not screens[current].visible:
 		return   # this step happens on the other screen: wait till we get there
+	sync_demo()
 	_tut_said = tutorial.idx
 	var st: Dictionary = tutorial.step()
 	var B = run.felt.board
@@ -766,6 +778,65 @@ func tutorial_prompt() -> void:
 	dialogue.on_skip = Callable()
 	dialogue.skip_ahead = true   # SKIP AHEAD: past the chatter, never past a key line
 	dialogue.say(lines, after)
+
+
+# --- The demo felts: three late-game builds the guided run lets you spin ---------------------------
+
+var demo_real = null    ## the real run, put aside while a demo felt is on the table
+var demo_board := -1    ## which demo felt is up (Showcase.DEMO index), or -1
+
+
+func in_demo() -> bool:
+	return demo_board >= 0
+
+
+## Put up the demo felt the tutorial's step wants, or put the real run back when it wants none.
+func sync_demo() -> void:
+	if tutorial == null:
+		end_demo()
+		return
+	var b: int = tutorial.demo_board() if tutorial.active else -1
+	if b < 0:
+		end_demo()
+	elif b != demo_board:
+		start_demo(b)
+
+
+## A throwaway run holding demo felt `i`: the real table screen spins and counts it as normal, but
+## it's never saved, earns no Feats and sets no records. Its target sits above the big spin, so
+## the meter fills most of the way and the wheel leans in.
+func start_demo(i: int) -> void:
+	var r: Dictionary = Showcase.reel(Showcase.DEMO[i])
+	if demo_real == null:
+		demo_real = run
+	var d = RunState.new()
+	d.start_run(4242 + i, "european", [], 1, 0, {})
+	d.inventory = []
+	d.table_offer = []
+	d.felt = Showcase.build(r)
+	var take: float = Showcase.score(r).take
+	d.table.target = int(ceil(take * 1.6))
+	d.table.spins_left = 9
+	d.table.base_spins = 9
+	d.table.intro_seen = true
+	run = d
+	demo_board = i
+	if screens.has("table"):
+		screens.table.table_key = ""   # a fresh table: clear the last one's history and score list
+		if current == "table":
+			screens.table.refresh()
+
+
+func end_demo() -> void:
+	if demo_board < 0:
+		return
+	run = demo_real
+	demo_real = null
+	demo_board = -1
+	if screens.has("table"):
+		screens.table.table_key = ""
+		if current == "table" and run != null:
+			screens.table.refresh()
 
 
 ## The coach's debrief of the table just cleared (core/coach.gd): what scored, what didn't, one
@@ -815,10 +886,17 @@ func tutorial_did(action: String, key: String = "") -> void:
 		if not tutorial.active:
 			end_tutorial()
 		else:
+			if run != null and not in_demo() and tutorial.aim != "" and run.aim != tutorial.aim:
+				run.aim = tutorial.aim   # the guided build follows the colour Even Stevens went on
+				run.aim_until = 99
+			sync_demo()
+			pointer.target = Callable()   # the last step's pointer goes; the next step sets its own
+			pointer.hint = ""
 			tutorial_prompt.call_deferred()
 
 
 func end_tutorial() -> void:
+	end_demo()
 	pointer.target = Callable()
 	pointer.hint = ""
 	var graduated: bool = tutorial != null and tutorial.idx >= Tutorial.STEPS.size()
@@ -856,6 +934,8 @@ func coach_rect(name: String) -> Rect2:
 		return fv.get_global_transform() * fv.rect_of(k)
 	if sc.has_method("coach_target"):
 		var n = sc.coach_target(name)
+		if n is Rect2:
+			return n
 		if n is Control and n.is_visible_in_tree():
 			return n.get_global_transform() * Rect2(Vector2.ZERO, n.size)
 	return Rect2()
@@ -896,7 +976,7 @@ func replay_tutorial() -> void:
 	profile.seen_beats = profile.seen_beats.filter(func(b): return not (str(b) in first_time or str(b).begins_with("lesson_")))
 	set_option("tutorial", true)
 	save_profile()
-	start_run("european", 1, 0, {"guided": true, "new_player": true})
+	start_run("french", 1, 0, {"guided": true, "new_player": true})
 
 
 ## SKIP TUTORIAL: turn every lesson (and the guided run) off.
@@ -1070,12 +1150,14 @@ func reset_progress() -> void:
 
 
 func quit_to_title() -> void:
+	end_demo()
 	save_run()
 	set_session_open(false)   # a clean exit: next launch opens on the title
 	go("title", "LAST ORDERS", "Your seat is kept for you", P.GOLD)
 
 
 func abandon_run() -> void:
+	end_demo()
 	_drop_tutorial()
 	if run.abandon():
 		route()

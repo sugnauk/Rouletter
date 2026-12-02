@@ -399,7 +399,13 @@ func refresh() -> void:
 	wheel_view.board = Board.new(selected)
 	wheel_view.modulate = Color.WHITE if unlocked else Color(0.35, 0.35, 0.35)
 	wheel_view.queue_redraw()
-	lock_lbl.text = "" if unlocked else "LOCKED  -  %d Markers at the Pawn Shop" % Wheels.get_def(selected).unlock
+	var need_runs: int = Wheels.get_def(selected).get("unlock_runs", 0)
+	if unlocked:
+		lock_lbl.text = ""
+	elif need_runs > 0:
+		lock_lbl.text = "LOCKED  -  unlocks after your %s game" % ["", "1st", "2nd", "3rd"][mini(need_runs, 3)]
+	else:
+		lock_lbl.text = "LOCKED  -  %d Markers at the Pawn Shop" % Wheels.get_def(selected).unlock
 	index_lbl.text = "WHEEL %d OF %d" % [Wheels.ORDER.find(selected) + 1, Wheels.ORDER.size()]
 	dots.queue_redraw()
 	var d: Dictionary = Wheels.get_def(selected)
