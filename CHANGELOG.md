@@ -3,6 +3,30 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.1
+- **New guides: Uncle Wei and Auntie Mei.** A married pair of high rollers replace Rosa everywhere: the tutorial, lessons, tips, quips, the Casebook and the Cage events. He always bets black, she always bets red, they never stop arguing about it, and between them one of them wins every spin. That's how they stay ahead.
+  - They're big animated pixel sprites (breathing, blinking, talking, pointing, a raised palm for "not yet"). They talk in comic speech bubbles whose tails point at what they're explaining, sometimes both at once.
+- **A new first run.**
+  - Wei and Mei introduce themselves, then show **Uncle Wei's highlight reel**: five late-game builds (All Reds, All Blacks, Column Tower, Dozen Block, Number Stack), each spinning a real score into the millions.
+  - Then the betting-chip lesson: you get a small, fixed stack each table (18 to start, 2 more per table cleared). It's for this table only.
+  - Your first bets have to go on the boxes: pick a side (red or black), then a dozen or column. Single numbers are refused until later.
+  - The first spin pays both boxes. Then come felt chips, playing out the table, and the Cage.
+- **Build aims.** After the reel you pick a style to aim for. Items in the Cage that fit it get a green PICK tag for the first nights. The reel is also in the Casebook under How to Play, "Builds that win".
+- **Hit callouts reworked.** The words on a hit (STRAIGHT UP!, STREAK, multipliers, NOT BAD, JACKPOT and the rest) now land one at a time on a steady beat. Each new word slams in on top, with the earlier ones stacked beneath it, and the whole stack leaves together once the count is done. They're always drawn above the wheel and the table, and duplicate words (NICE or BIG WIN under a title) are gone.
+- **The wheels, rebuilt.**
+  - Every wheel is now much more detailed:
+    - a bevelled rim and a polished ball track with eight diamond deflectors;
+    - number plates that turn with the wheel, and shaded pockets;
+    - raised metal frets, a grained cone with bevels, and a proper turret with knobbed arms and a domed cap.
+  - Each finish looks different:
+    - the default is a revamped mahogany and brass;
+    - Walnut has brass studs;
+    - Ebony has mother-of-pearl inlays;
+    - Rosewood has marquetry;
+    - Chrome is brushed steel;
+    - **Gilded** has engraved gold scrollwork, a laurel band, ruby and sapphire studs and an ornate turret.
+  - The wheel is drawn once into a cached image and turned, so it costs no more per frame than before.
+
 ## 0.3.0
 - **Elemental enchantments.** Every ball enchantment now belongs to one of eight elements, and an enchanted ball wears its element as a live pixel animation:
   - **Fire** (On Fire, Fever, Red Lacquer): flickering flames and rising embers.

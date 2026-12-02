@@ -1056,15 +1056,15 @@ const CLOTHS := {
 }
 ## Finishes re-wood every wheel: its bowl, rails and the turret.
 const FINISHES := {
-	"walnut": {"name": "Walnut Wheel", "wood": "#5a3a1e", "dark": "#2e1c0e", "turret": "#e0b45a", "unlock": 1,
+	"walnut": {"name": "Walnut Wheel", "style": "walnut", "wood": "#5a3a1e", "dark": "#2e1c0e", "turret": "#e0b45a", "metal": "#d8a848", "metal_l": "#fff0c0", "unlock": 1,
 		"desc": "Dark walnut with a brass turret."},
-	"ebony": {"name": "Ebony Wheel", "wood": "#2a2228", "dark": "#141014", "turret": "#c9d1dc", "unlock": 2,
+	"ebony": {"name": "Ebony Wheel", "style": "ebony", "wood": "#26202a", "dark": "#100c12", "turret": "#c9d1dc", "metal": "#b8c2d0", "metal_l": "#ffffff", "unlock": 2,
 		"desc": "Black ebony with a chrome turret."},
-	"rosewood": {"name": "Rosewood Wheel", "wood": "#7a2e2a", "dark": "#3e1412", "turret": "#f2c14e", "unlock": 2,
+	"rosewood": {"name": "Rosewood Wheel", "style": "rosewood", "wood": "#7a2e2a", "dark": "#3e1412", "turret": "#f2c14e", "metal": "#f2c14e", "metal_l": "#fff4c8", "unlock": 2,
 		"desc": "Red rosewood with a gold turret."},
-	"gold_rim": {"name": "Gilded Wheel", "wood": "#b8862b", "dark": "#6b4a12", "turret": "#fff1b0", "unlock": 3,
-		"desc": "The whole bowl in gold leaf."},
-	"chrome": {"name": "Chrome Wheel", "wood": "#8a96a6", "dark": "#4a525c", "turret": "#e8f0ff", "unlock": 3,
+	"gold_rim": {"name": "Gilded Wheel", "style": "gilded", "wood": "#d4a03a", "dark": "#6b4a12", "turret": "#fff1b0", "metal": "#f2c14e", "metal_l": "#fffbe0", "unlock": 3,
+		"desc": "Gold leaf, engraved scrollwork, ruby and sapphire studs."},
+	"chrome": {"name": "Chrome Wheel", "style": "chrome", "wood": "#8a96a6", "dark": "#3a4250", "turret": "#e8f0ff", "metal": "#d8e2ee", "metal_l": "#ffffff", "unlock": 3,
 		"desc": "Polished steel, cold and modern."},
 }
 

@@ -24,6 +24,7 @@ const LIST_W := 372.0
 
 ## How to Play pages: [title, text, story keys the guides can replay (TUTORIAL.<k> or TIPS.<k>)].
 const GUIDE := [
+	["Builds that win", "Runs that win commit to a build. All Reds and All Blacks stack one colour; a Column Tower or Dozen Block stacks one box; a Number Stack piles chips on a few numbers for huge, rare hits. Start on the boxes, then buy what feeds your build. Uncle Wei's highlight reel shows each one at full strength.", ["reel"]],
 	["The table", "Each table asks for a payment, in Take, within its balls (usually 6). Click a square, a split, a corner or an outside box to bet from your stack. Winning bets pay their odds into your Take and come back to your stack; losing bets cost their chips off that spin's Take. Covering everything scores nothing: pick your shots.", ["tut_table"]],
 	["The Cage", "Between tables you visit the Cage. Each window sells something different for a different currency: the Cashier takes cash, the Pit Boss takes chips off your next stack, the Dealer takes spare Take, the Fence sells cheap flawed chips.", ["tut_shop"]],
 	["Chips and levels", "Permanent chips stay on the felt all run and score every time their spot hits. Put a chip on its twin and it levels up: a level 3 chip pays three times a level 1. Rare chips arrive at level 2, legendary at level 3.", ["level"]],
@@ -340,6 +341,9 @@ func _guide() -> void:
 
 
 func _guide_page(g: Array) -> void:
+	if "reel" in g[2]:   # the highlight reel, from any point (it can set the run's aim)
+		_show(g[0].to_upper(), g[1], "Watch Wei's highlight reel", func(): main.show_reel(false))
+		return
 	var lines := []
 	for k in g[2]:
 		var sc: Dictionary = {}
