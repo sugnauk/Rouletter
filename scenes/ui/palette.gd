@@ -90,14 +90,14 @@ static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's
 static var decor: Array = []            ## Content.DECOR ids out on the home table (up to DECOR_MAX)
 
 
-## MEDIUM is the title font (Press Start 2P) at 8px: pixel-exact, with capitals about 7px tall,
-## between SMALL's 5 and LARGE's 10. (Silkscreen at 12px, off its 8px grid, drew thin strokes.)
+## Reading text is Silkscreen at every size: the thin, clean face of the small labels, at 8px
+## (SMALL), 12px (MEDIUM, the default) or 16px (LARGE). Titles keep Press Start 2P.
 static func read_size() -> int:
-	return [FONT, FONT, 16][clampi(text_level, 0, 2)]
+	return [FONT, 12, 16][clampi(text_level, 0, 2)]
 
 
 static func read_font() -> Font:
-	return title_font() if text_level == 1 else font()
+	return font()
 
 
 ## Give a Label or Button the reading text's font and size.

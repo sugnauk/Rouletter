@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.9
+- **One clean reading font.** All reading text (the Casebook, How to Play, Options, item cards, Wei and Mei's bubbles, hints) now uses Silkscreen, the thin, clean face of the small labels: 8px at Small, 12px at Medium (the default) and 16px at Large. Big titles keep the chunky Press Start 2P.
+
 ## 0.3.8
 - **Casebook, Options and Credits go monochrome.** A near-black background in place of the warm room, grey panels and lines, white text and gold headings, with no brown anywhere. The Collection grid keeps its layout; its tiles and the detail panel beside it are grey now, and the detail panel's title gets a thin gold rule. Options cards and toggles match, with the lit choice in gold.
 - **How to Play, rewritten in full.** Fourteen up-to-date pages:
