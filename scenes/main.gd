@@ -747,7 +747,7 @@ func tutorial_prompt() -> void:
 	var lines := []
 	for l in said:
 		lines.append({"speaker": l.who, "text": l.text, "target": coach_rect.bind(l.get("target", "")), "mood": l.get("mood", "talk"),
-			"other": l.get("other", "smile"), "step": tutorial.idx, "steps": Tutorial.STEPS.size()})
+			"other": l.get("other", "smile"), "step": tutorial.idx, "steps": Tutorial.STEPS.size(), "key": l.get("key", false)})
 	var pt: String = tutorial.point(B)
 	pointer.target = coach_rect.bind(pt) if pt != "" else Callable()
 	pointer.hint = tutorial.status(B)
@@ -761,7 +761,8 @@ func tutorial_prompt() -> void:
 	if lines.is_empty():
 		after.call_deferred()
 		return
-	dialogue.on_skip = end_tutorial
+	dialogue.on_skip = Callable()
+	dialogue.skip_ahead = true   # SKIP AHEAD: past the chatter, never past a key line
 	dialogue.say(lines, after)
 
 

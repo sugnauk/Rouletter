@@ -903,14 +903,16 @@ func _coach_plan() -> Array:
 			main.profile.settings["tutorial"] = true
 			main.start_run("european")],
 		[2.4, func(): shot("c1_intro")],
-		[2.5, func():
-			for i in range(2):
-				main.dialogue.advance()
-				main.dialogue.advance()],
-		[3.2, func(): shot("c2_hud")],
-		[3.3, func():
-			for i in range(6):
-				main.dialogue.advance()],
+		[2.5, func(): _close_dialogue()],
+		[3.0, func():   # a burst of taps on the reel: build 1 must still count up
+			for i in range(10):
+				var e := InputEventMouseButton.new()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = true
+				if main.reel != null:
+					main.reel._gui_input(e)],
+		[3.4, func():
+			print("SMOKE CHECK reel survives taps: ", "PASS" if main.reel != null and main.reel.idx == 0 else "FAIL")],
 		[5.4, func(): shot("c3_reel")],
 		[7.0, func(): shot("c3b_reel_big")],
 		[7.1, func():
@@ -921,28 +923,30 @@ func _coach_plan() -> Array:
 		[7.7, func():
 			if main.reel != null:
 				main.reel._finish("columns")],
-		[8.4, func(): shot("c4_stack")],
-		[8.5, func():
-			for i in range(8):
-				main.dialogue.advance()],
-		[9.0, func(): shot("c5_pick_side")],
-		[9.1, func():
+		[8.4, func(): shot("c4_basics_wheel")],
+		[8.5, func(): _close_dialogue()],
+		[9.0, func(): shot("c4b_how_bets_pay")],
+		[9.1, func(): _close_dialogue()],
+		[9.6, func(): shot("c4c_take_and_chips")],
+		[9.7, func(): _close_dialogue()],
+		[10.4, func(): shot("c5_pick_side")],
+		[10.5, func():
 			_close_dialogue()
 			tb.call()._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)],
-		[9.6, func(): shot("c6_refused_number")],
-		[9.7, func():
+		[11.0, func(): shot("c6_refused_number")],
+		[11.1, func():
 			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)],
-		[10.3, func():
+		[11.7, func():
 			shot("c7_bet_box_talk")
 			_close_dialogue()
 			tb.call()._on_bet_clicked("COL1", MOUSE_BUTTON_LEFT)],
-		[10.8, func():
+		[12.2, func():
 			_close_dialogue()
 			shot("c8_ready_to_spin")
 			tb.call()._on_spin()],
-		[15.0, func(): shot("c9_after_spin")],
-		[15.1, func(): _close_dialogue()],
-		[15.6, func():
+		[16.4, func(): shot("c9_after_spin")],
+		[16.5, func(): _close_dialogue()],
+		[17.0, func():
 			shot("c9b_place_kit")
 			_close_dialogue()
 			var run = main.run
@@ -950,74 +954,74 @@ func _coach_plan() -> Array:
 				if run.inventory[i].kind == "box_office":
 					tb.call().selected_item = i
 			tb.call()._place_selected("COL1")],   # the wrong column: refused
-		[16.0, func():
+		[17.4, func():
 			shot("c9c_kit_refused")
 			tb.call()._place_selected("COL2")],
-		[16.5, func():
+		[17.9, func():
 			shot("c9d_engine")
 			_close_dialogue()
 			print("SMOKE CHECK guided table 1: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "spin_free" else "FAIL (%s)" % (main.tutorial.want() if main.tutorial != null else "off"))
 			_finish_table()],
-		[19.0, func(): shot("c9e_debrief1")],
-		[19.1, func(): _close_dialogue()],
-		[19.6, func():
+		[20.4, func(): shot("c9e_debrief1")],
+		[20.5, func(): _close_dialogue()],
+		[21.0, func():
 			shot("c9f_cage_economy")
 			_close_dialogue()],
-		[20.0, func():
+		[21.4, func():
 			shot("c9g_cage_buy")
 			_close_dialogue()
 			main.tutorial_did("buy")],
-		[20.4, func():
+		[21.8, func():
 			_close_dialogue()
 			while not main.run.inventory.is_empty():   # the kit's Magnet onto a number in the column
 				main.run.place_chip(0, "S11")
 			main.screens.shop._next()],
-		[22.6, func(): shot("c9h_table2_focus")],
-		[22.7, func():
+		[24.0, func(): shot("c9h_table2_focus")],
+		[24.1, func():
 			_close_dialogue()
 			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)],
-		[23.2, func():
+		[24.6, func():
 			shot("c9i_area_refused")
 			tb.call()._on_bet_clicked("COL2", MOUSE_BUTTON_LEFT)],
-		[23.7, func():
+		[25.1, func():
 			_close_dialogue()
 			print("SMOKE CHECK guided table 2: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "spin_free" else "FAIL")
 			_finish_table()],
-		[26.0, func(): shot("c9j_debrief2")],
-		[26.1, func(): _close_dialogue()],
-		[26.6, func():
+		[27.4, func(): shot("c9j_debrief2")],
+		[27.5, func(): _close_dialogue()],
+		[28.0, func():
 			shot("c9k_cage_levels")
 			_close_dialogue()
 			main.tutorial_did("buy")],
-		[27.0, func():
+		[28.4, func():
 			_close_dialogue()
 			main.screens.shop._next()],
-		[29.2, func(): shot("c9l_enforcer")],
-		[29.3, func():
+		[30.6, func(): shot("c9l_enforcer")],
+		[30.7, func():
 			_close_dialogue()
 			_finish_table()],
-		[31.6, func(): _close_dialogue()],
-		[32.1, func(): shot("c9m_graduation")],
-		[32.2, func():
+		[33.0, func(): _close_dialogue()],
+		[33.5, func(): shot("c9m_graduation")],
+		[33.6, func():
 			_close_dialogue()
 			print("SMOKE CHECK guided night done: ", "PASS" if not main.tutorial_on() and "tutorial_done" in main.profile.seen_beats else "FAIL")
 			main.open_info("build")],
-		[32.8, func():
+		[34.2, func():
 			shot("c9n_build_tab")
 			main.info_panel.close()],
-		[33.0, func():
+		[34.4, func():
 			_close_dialogue()
 			main.run.unlocked.append("call_bets")
 			main.show_screen("table")
 			main.screens.table.refresh()
 			main.lesson("call_bets")],
-		[33.8, func(): shot("c10_lesson")],
-		[33.9, func():
+		[35.2, func(): shot("c10_lesson")],
+		[35.3, func():
 			_close_dialogue()
 			main.profile.seen_beats.append("met_sweeper")
 			main.screens.casebook.tab = "faces"
 			main.show_screen("casebook")],
-		[34.6, func():
+		[36.0, func():
 			shot("c11_faces")
 			get_tree().quit()],
 	]
