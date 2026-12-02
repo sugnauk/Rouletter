@@ -43,6 +43,7 @@ var _bounces := 0
 ## The ball, trails and highlights go on `fg`, a pixel layer on top, redrawn every frame.
 var fg: Control
 var nums: Control   ## the pocket numbers, as sharp text over the pixel wheel
+static var _numfont: Font = null
 var finish = null   ## a finish to show instead of the equipped one (a preview), or null
 var _tex_bowl: Texture2D
 var _tex_rotor: Texture2D
@@ -292,6 +293,16 @@ func _wedge_on(ci: CanvasItem, c: Vector2, r0: float, r1: float, a0: float, a1: 
 	ci.draw_colored_polygon(pts, col)
 
 
+## A bold, smooth face for the wheel's numbers (the engine's own font, emboldened).
+static func num_font() -> Font:
+	if _numfont == null:
+		var fv := FontVariation.new()
+		fv.base_font = ThemeDB.fallback_font
+		fv.variation_embolden = 0.8
+		_numfont = fv
+	return _numfont
+
+
 ## The numbers round the plates, turning with the wheel and reading outwards. Sized to fit the
 ## narrowest plate, with a faint shadow (no heavy outline).
 func _draw_nums() -> void:
@@ -302,38 +313,30 @@ func _draw_nums() -> void:
 	if r < 20.0:
 		return
 	var n: int = board.order.size()
+	var font: Font = num_font()
 	var rm: float = r * 0.7675            # the middle of the number plates
 	var narrow: float = TAU
 	for i in range(n):
 		narrow = minf(narrow, _seg(i))
 	var arc: float = narrow * rm
-	var widest := 2
+	var widest := "88"
 	for p in board.order:
-		widest = maxi(widest, board.label(p).length())
-	# The wheel's own 3x5 pixel digits, each block as big as the narrowest plate allows (and the
-	# ring's height), drawn as sharp blocks at the screen's resolution as the wheel turns.
-	# Narrow enough to leave a clear gap to the next plate's number; taller than wide, so they read.
-	var px: float = arc * 0.68 / (widest * 4.0 - 1.0)
-	var py: float = minf(px * 1.7, r * 0.15 / 5.0)
+		if board.label(p).length() > widest.length():
+			widest = board.label(p)
+	# As big as the narrowest plate allows: the widest label fits its arc, and the height fits the ring.
+	var fs: int = 16
+	while fs > 4 and (font.get_string_size(widest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > arc * 0.92 or fs > r * 0.16):
+		fs -= 1
 	var lean := _lean_xf(c, r)
-	var ink := Color("#fbf3e2")
-	var shade := Color(0, 0, 0, 0.45)
 	for i in range(n):
 		var a: float = pocket_angle(i)
 		var txt: String = board.label(board.order[i])
-		var w: float = (txt.length() * 4.0 - 1.0) * px
+		var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var at: Vector2 = c + Vector2(cos(a), sin(a)) * rm
 		nums.draw_set_transform_matrix(lean * Transform2D(a + PI / 2.0, at))
-		var o := Vector2(-w / 2.0, -2.5 * py)
-		for pass_i in range(2):   # a faint shadow a touch below, then the digits
-			var off: Vector2 = Vector2(0, py * 0.4) if pass_i == 0 else Vector2.ZERO
-			var col: Color = shade if pass_i == 0 else ink
-			for ci in range(txt.length()):
-				var rows: Array = WheelArt.DIGITS.get(txt[ci], [0, 0, 0, 0, 0])
-				for ry in range(5):
-					for gx in range(3):
-						if (rows[ry] >> (2 - gx)) & 1 == 1:
-							nums.draw_rect(Rect2(o + off + Vector2((ci * 4 + gx) * px, ry * py), Vector2(px, py)), col)
+		var o := Vector2(-w / 2.0, font.get_ascent(fs) * 0.5 - 0.5)
+		nums.draw_string(font, o + Vector2(0, 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.45))   # a faint shadow
+		nums.draw_string(font, o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#fbf3e2"))
 	nums.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
