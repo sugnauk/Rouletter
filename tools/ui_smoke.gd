@@ -2267,6 +2267,39 @@ func _wheelfx_plan() -> Array:
 			print("PATH ", ", ".join(log_path.slice(0, 8)))
 			get_tree().quit()])
 		return sp
+	if "nums" in OS.get_cmdline_user_args():   # the wheel's numbers, four ways
+		var WA2 = load("res://scenes/ui/wheel_art.gd")
+		var setv = func(msdf: bool, plate: float, upright: bool):
+			WV.msdf_nums = msdf
+			WV._numfont = null
+			WV.upright_nums = upright
+			WA2.PLATE_IN = plate
+			wv.call()._cache_key = ""
+			wv.call().queue_redraw()
+			wv.call().nums.queue_redraw()
+		var np := [
+			[0.5, func():
+				if "tutorial_done" not in main.profile.seen_beats:
+					main.profile.seen_beats.append("tutorial_done")
+				_lessons_seen()
+				main.start_run("european")],
+			[2.0, func(): _close_dialogue()],
+		]
+		var t3 := 2.5
+		var vars := [["current", false, 0.68, false], ["a_msdf", true, 0.68, false], ["b_big", true, 0.63, false], ["c_upright", true, 0.63, true]]
+		for v in vars:
+			np.append([t3, func():
+				setv.call(v[1], v[2], v[3])
+				wv.call().wheel_rot = 0.0])
+			np.append([t3 + 0.3, func(): shot("n_%s_still" % v[0])])
+			np.append([t3 + 0.35, func():
+				wv.call().wheel_rot = 0.41
+				wv.call().queue_redraw()
+				wv.call().nums.queue_redraw()])
+			np.append([t3 + 0.65, func(): shot("n_%s_angle" % v[0])])
+			t3 += 0.9
+		np.append([t3, func(): get_tree().quit()])
+		return np
 	if "score" in OS.get_cmdline_user_args():   # the counter at each rung of the ladder
 		var sc := [
 			[0.5, func():

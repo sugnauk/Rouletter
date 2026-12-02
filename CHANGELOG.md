@@ -3,6 +3,9 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.35
+- **Cleaner wheel numbers.** The numbers on the wheel keep the game's pixel lettering and the same size, but are now drawn so their edges stay sharp and even at any angle as the wheel turns, instead of breaking up when rotated. The chunky pixel wheel itself is unchanged.
+
 ## 0.3.34
 - **New demo boards at the start of the tutorial.** You spin three late-game tables, each mixing many kinds of special chip and thrown with a special ball:
   - **A colour build:** Number Chips plus Kingmaker, Spotlight, Keystone, Red Herring, True Colours, Crescendo, Even Stevens, Streak Rider and more, with a Gold ball.

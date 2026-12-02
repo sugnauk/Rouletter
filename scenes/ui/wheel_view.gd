@@ -410,7 +410,7 @@ func _ensure_cache(r: float) -> void:
 	var k: int = force_k if force_k > 0 else 1
 	var baked: bool = k >= 2 and r >= 30.0
 	var base := "%s|%s|%s|%s|%d" % [board.def.get("name", ""), str(board.order), str(look), str(weights), int(r)]
-	var key := "%s|%d|%s" % [base, k, baked]
+	var key := "%s|%d|%s|%s" % [base, k, baked, WheelArt.PLATE_IN]
 	if not _painted.has(key) and k > 1:
 		# The fine wheel takes a while to paint (no threads on the web): show the classic one now
 		# and paint the fine one a few rows a frame, swapping it in when it's done.
@@ -419,7 +419,7 @@ func _ensure_cache(r: float) -> void:
 			job.begin(board, weights, look, r, baked, k)
 			_jobs[key] = job
 		_pending = key
-		key = "%s|1|false" % base
+		key = "%s|1|false|%s" % [base, WheelArt.PLATE_IN]
 		k = 1
 		baked = false
 	if key == _cache_key and _tex_bowl != null:
@@ -482,8 +482,23 @@ func _wedge_on(ci: CanvasItem, c: Vector2, r0: float, r1: float, a0: float, a1: 
 ## at the screen's resolution: sharp as the wheel turns, and in keeping with the pixel art.
 static func num_font() -> Font:
 	if _numfont == null:
-		_numfont = P.font()
+		if msdf_nums:
+			# The game's pixel face, but as a distance field: sharp, even edges at any size and any
+			# angle, drawn at the screen's own resolution (a rotated pixel font goes jagged).
+			var f: FontFile = (load(P.FONT_PATH) as FontFile).duplicate()
+			f.multichannel_signed_distance_field = true
+			f.msdf_pixel_range = 8
+			f.msdf_size = 48
+			f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			_numfont = f
+		else:
+			_numfont = P.font()
 	return _numfont
+
+
+## How the numbers are drawn (wheelfx compares them): a distance-field font, and upright text.
+static var msdf_nums := true
+static var upright_nums := false
 
 
 ## The numbers round the plates, turning with the wheel and reading outwards. Sized to fit the
@@ -497,7 +512,7 @@ func _draw_nums() -> void:
 		return
 	var n: int = board.order.size()
 	var font: Font = num_font()
-	var rm: float = r * 0.7675            # the middle of the number plates
+	var rm: float = r * (WheelArt.PLATE_IN + 0.855) / 2.0   # the middle of the number plates
 	var narrow: float = TAU
 	for i in range(n):
 		narrow = minf(narrow, _seg(i))
@@ -508,7 +523,8 @@ func _draw_nums() -> void:
 			widest = board.label(p)
 	# As big as the narrowest plate allows: the widest label fits its arc, and the height fits the ring.
 	var fs: int = 16
-	while fs > 4 and (font.get_string_size(widest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > arc * 0.92 or fs > r * 0.16):
+	var band: float = r * (0.855 - WheelArt.PLATE_IN)   # the plates' depth: the numbers' height fits it
+	while fs > 4 and (font.get_string_size(widest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > arc * 0.92 or fs > band * 0.92):
 		fs -= 1
 	var lean := _lean_xf(c, r)
 	for i in range(n):
@@ -516,7 +532,7 @@ func _draw_nums() -> void:
 		var txt: String = board.label(board.order[i])
 		var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var at: Vector2 = c + Vector2(cos(a), sin(a)) * rm
-		nums.draw_set_transform_matrix(lean * Transform2D(a + PI / 2.0, at))
+		nums.draw_set_transform_matrix(lean * Transform2D(0.0 if upright_nums else a + PI / 2.0, at))
 		var o := Vector2(-w / 2.0, font.get_ascent(fs) * 0.5 - 0.5)
 		nums.draw_string(font, o + Vector2(0.35, 0.45), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.8))   # a crisp shadow, for contrast
 		nums.draw_string(font, o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
