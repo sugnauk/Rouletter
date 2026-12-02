@@ -33,6 +33,9 @@ const LOOKS := {
 }
 
 static var _cache := {}
+## Uncle Wei's haircut: "side" (slick side part), "back" (slicked straight back), "crop" (short
+## textured crop) or "silver" (the side part gone silver).
+static var wei_hair := "side"
 static var img: Image
 static var L: Dictionary
 
@@ -61,7 +64,7 @@ static func draw(ci: CanvasItem, who: String, foot: Vector2, u: float, mood: Str
 
 ## One pose, painted once and kept.
 static func texture(who: String, mood: String, blink: bool, open: bool) -> Texture2D:
-	var key := "%s|%s|%s|%s" % [who, mood, blink, open]
+	var key := "%s|%s|%s|%s|%s" % [who, mood, blink, open, wei_hair if who == WEI else ""]
 	if _cache.has(key):
 		return _cache[key]
 	img = Image.create(W, H, false, Image.FORMAT_RGBA8)
@@ -387,42 +390,7 @@ static func _wei(mood: String, blink: bool, open: bool) -> void:
 	_put(38, 54, col("shirt_l"))
 	_neck()
 	_head(HEAD_WEI)
-	# A side-parted, swept-back cut: a clean part on his left, the volume swept up and over to the
-	# right with a gloss following the sweep, tapered short at the sides.
-	var ht := [col("hair_d"), col("hair"), col("hair").lightened(0.05), col("hair_l")]
-	for y in range(3, 22):
-		for x in range(15, 42):
-			var dx: float = x + 0.5 - 28.5
-			var lift: float = 2.0 * exp(-pow((x - 27.0) / 10.0, 2.0))   # the volume at the front, broad
-			var nx: float = dx / 12.0
-			var ny: float = (y + 0.5 - (15.0 - lift * 0.6)) / (11.0 + lift)
-			if nx * nx + ny * ny > 1.0:
-				continue
-			var hl: float = 12.5 + absf(dx) * 0.28   # the hairline, higher at the temples
-			if y >= hl and absf(dx) < 9.2:
-				continue
-			if absf(dx) >= 9.2 and y > 21:
-				continue
-			var c2: Color = _tone(ht, -0.45 * nx - 0.65 * ny)
-			if absf(dx) >= 8.6 and y > 15:
-				c2 = col("hair").lerp(col("skin_d"), clampf((y - 15) / 8.0, 0.0, 0.6))   # the faded sides
-			elif (x * 2 - y * 3) % 7 == 0:
-				c2 = c2.lightened(0.12)   # strands sweeping right
-			_put(x, y, c2)
-	# The sheen: a curved band following the sweep from the part, up over the quiff and back down.
-	for i in range(17):
-		var hx: int = 20 + i
-		var hy: int = 9 - int(round(3.2 * sin(PI * float(i) / 16.0)))
-		_put(hx, hy, col("hair_l").lightened(0.25))
-		if i > 2 and i < 14:
-			_put(hx, hy + 1, col("hair_l"))
-		_put(hx, hy + 3, col("hair_d"))   # the groove under the sweep
-	for y in range(6, 12):   # the side part, a clean line
-		_put(20, y, col("hair_d"))
-		_put(21, y, col("hair").lightened(0.1))
-	for k in [[31, 11], [32, 11], [33, 12], [32, 12], [34, 13]]:   # a forelock falling to the right
-		_put(k[0], k[1], col("hair"))
-	_put(33, 13, col("hair_l"))
+	_wei_hair(wei_hair)
 	# A sharper jaw and cheekbones: a shadow line under the cheekbone and along the jaw, his right side.
 	for y in range(28, 36):
 		var jx: int = int(28 + _hw(HEAD_WEI, y + 0.5)) - 2
@@ -439,6 +407,73 @@ static func _wei(mood: String, blink: bool, open: bool) -> void:
 	_chips(62)
 	_rect(4, 60, 9, 1, col("trim"))   # a steel watch at his wrist
 	_put(12, 60, Color("#ffffff"))
+
+
+## His hair, in one of the styles (wei_hair). All of them sit low and close to the head.
+static func _wei_hair(style: String) -> void:
+	var h := col("hair")
+	var hl := col("hair_l")
+	var hd := col("hair_d")
+	if style == "silver":   # silver, with darker roots at the part
+		h = Color("#a4a4ae")
+		hl = Color("#ebebf2")
+		hd = Color("#62626e")
+	var ht := [hd, h, h.lightened(0.05), hl]
+	var tops := {}
+	for y in range(4, 27):
+		for x in range(14, 43):
+			var dx: float = x + 0.5 - 28.0
+			var nx: float = dx / 11.4
+			var ny: float = (y + 0.5 - 15.5) / 10.5
+			var side_back: bool = style == "back" and absf(dx) >= 9.5 and absf(dx) < 12.5 and y >= 15 and y <= 26
+			if nx * nx + ny * ny > 1.0 and not side_back:
+				continue
+			# The hairline: where the forehead starts.
+			var line: float = 12.5 + absf(dx) * 0.2
+			match style:
+				"side", "silver":
+					line = 12.0 + (0.0 if dx > -4.0 else -0.8) + absf(dx) * 0.18
+				"back":
+					line = 11.2 + absf(dx) * 0.25
+				"crop":   # a short ragged fringe
+					line = 13.0 + (1.0 if int(x) % 3 == 0 else 0.0) + absf(dx) * 0.12
+			if y >= line and absf(dx) < 9.0:
+				continue
+			if style == "crop" and y == 4 and int(x) % 2 == 0:
+				continue   # a textured top edge
+			if y > (26 if style == "back" else 22):
+				continue
+			var c2: Color = _tone(ht, -0.45 * nx - 0.6 * ny)
+			match style:
+				"side", "silver":   # combed from the part across to his right
+					if x > 21 and (x - 2 * y) % 6 == 0:
+						c2 = c2.lightened(0.12)
+					elif x <= 21 and (x + 2 * y) % 6 == 0:
+						c2 = c2.lightened(0.1)
+					if style == "silver" and absf(x - 21.0) < 2.0:
+						c2 = c2.darkened(0.3)   # darker roots by the part
+				"back":   # combed straight back
+					if int(x * 3) % 5 == 0:
+						c2 = c2.lightened(0.12)
+				"crop":   # choppy texture
+					var k: int = (x * 7 + y * 3) % 5
+					c2 = c2.lightened(0.14) if k == 0 else (c2.darkened(0.12) if k == 3 else c2)
+			if absf(dx) >= 8.8 and y > 16 and style != "back":   # short at the sides, tapering to skin
+				c2 = c2.lerp(col("skin_d"), clampf((y - 16) / (6.0 if style == "crop" else 8.0), 0.0, 0.65))
+			_put(x, y, c2)
+			if not tops.has(x):
+				tops[x] = y
+	# The gloss: a soft band just under the top of the head, brightest on the lit side.
+	if style != "crop":
+		for x in range(19, 34):
+			if tops.has(x):
+				var a: float = 1.0 - absf(x - 24.0) / 10.0
+				_put(x, tops[x] + 1, h.lerp(hl, clampf(a, 0.2, 1.0)))
+				if x > 20 and x < 28:
+					_put(x, tops[x] + 2, h.lerp(hl, 0.5))
+	if style in ["side", "silver"]:   # the part: a clean line on his left
+		for y in range(6, 12):
+			_put(21, y, hd if y < 8 else col("skin_d").lerp(hd, 0.4))
 
 
 # --- Auntie Mei: a red dress, a white silk scarf, gold and pearls --------------------------------
