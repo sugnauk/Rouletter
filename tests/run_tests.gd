@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_coach", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_coach", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
 	]:
@@ -1474,8 +1474,21 @@ func test_save_versions() -> void:
 	var p = Profile.new()
 	check(p.to_dict().version == Profile.PROFILE_VERSION, "profiles carry their format version")
 	var q = Profile.new()
-	q.from_dict({"markers": 5})
-	check(q.markers == 5, "an unversioned profile still loads")
+	q.from_dict({"version": Profile.PROFILE_VERSION, "markers": 5})
+	check(q.markers == 5 and not q.was_reset, "a current profile loads as it is")
+	# 0.3.15: everyone starts over. An older profile keeps only its Options.
+	var old_p = Profile.new()
+	old_p.from_dict({"version": 3, "markers": 40, "wins": 2, "best_night": 6, "unlocked": ["fence"], "feats": ["millionaire"],
+		"seen_beats": ["tutorial_done", "lesson_levels"], "settings": {"music": 0.2, "text_size": 2}})
+	check(old_p.was_reset and old_p.markers == 0 and old_p.wins == 0 and old_p.best_night == 0 and old_p.feats.is_empty(), "a pre-0.3.15 profile starts over")
+	check(old_p.seen_beats.is_empty() and "fence" not in old_p.unlocked, "...the tutorial and unlocks too")
+	check(is_equal_approx(float(old_p.settings.music), 0.2) and int(old_p.settings.text_size) == 2, "...but its Options are kept")
+	var un = Profile.new()
+	un.from_dict({"markers": 5})
+	check(un.was_reset and un.markers == 0, "an unversioned profile starts over too")
+	var blank = Profile.new()
+	blank.reset()
+	check(not blank.was_reset, "resetting from Options isn't the one-off start-over")
 
 
 func test_speed() -> void:
@@ -1880,6 +1893,39 @@ func test_tutorial() -> void:
 	var sk = T.new()
 	sk.finish()
 	check(not sk.active and sk.want() == "", "skipping ends it straight away")
+
+
+func test_chip_polish() -> void:
+	var run = new_run()
+	run.inventory = []
+	run.phase = RunState.Phase.SHOP
+	run.cash = 50
+	run.shop.pending_upgrade = ""
+	run.shop.stock = [{"type": "upgrade", "id": "polish", "vendor": "cashier", "currency": "cash", "price": 7, "sold": false}]
+	check(Content.UPGRADES.polish.target == "chip" and Content.place_hint("polish").contains("chips"), "Chip Polish goes on your chips")
+	check(run.buy_block(0) == "No chips on the felt to polish.", "no felt chips: it can't be bought")
+	var pil = run.felt.add_chip("pillar", "COL2", 1)
+	var mag = run.felt.add_chip("magnet", "S8", 2)
+	var hi = run.felt.add_chip("black_cat", "S8", 3)
+	run.felt.add_chip("bet", "RED", 2)
+	run.shop.pending_upgrade = "polish"
+	var t: Array = run.upgrade_targets()
+	check(t.size() == 2 and "COL2" in t and "S8" in t and "RED" not in t, "it lights only the spots holding felt chips (%s)" % [t])
+	run.shop.pending_upgrade = ""
+	check(run.buy_block(0) == "" and run.buy(0), "with chips on the felt it can be bought")
+	check(run.shop.pending_upgrade == "polish" and run.apply_upgrade("S8"), "...then laid on a spot")
+	check(hi.value == 4 and mag.value == 2 and pil.value == 1, "the spot's best chip gains exactly one level")
+	check(run.felt.square_upgrades.is_empty() and run.felt.bet_upgrades.is_empty() and run.shop.pending_upgrade == "", "...and it leaves no upgrade on the felt")
+	# One level per purchase: a second one, dragged straight onto the Pillar.
+	run.shop.stock.append({"type": "upgrade", "id": "polish", "vendor": "cashier", "currency": "cash", "price": 7, "sold": false})
+	check(run.buy_onto(1, "COL2") == "placed" and pil.value == 2, "drag-to-felt: another one, another level")
+	check(run.buy_onto(1, "COL2") == "", "...and a sold one can't be used twice")
+	# The coach rates it once you have chips to polish.
+	run.aim = "columns"
+	run.aim_until = 99
+	run.shop.stock.append({"type": "upgrade", "id": "polish", "vendor": "cashier", "currency": "cash", "price": 7, "sold": false})
+	var Co = load("res://core/coach.gd")
+	check(Co.best_index(run) == 2 and str(Co.cage_advice(run)[0].text).contains("Chip Polish"), "the coach recommends it")
 
 
 func test_coach() -> void:
@@ -3544,7 +3590,7 @@ func test_daily_weekly_apart() -> void:
 	check(p.daily_runs.size() == 1 and p.daily_runs[0].id == "D20301", "a new day starts a fresh Daily list")
 	# Older saves kept Daily results in the Weekly's list: they move across on load.
 	var q = Profile.new()
-	q.from_dict({"weekly_runs": [{"id": "D20300", "nights": 4, "take": 1500, "won": true, "code": "x"}, {"id": "W2900", "nights": 3, "take": 800, "won": false, "code": "y"}],
+	q.from_dict({"version": Profile.PROFILE_VERSION, "weekly_runs": [{"id": "D20300", "nights": 4, "take": 1500, "won": true, "code": "x"}, {"id": "W2900", "nights": 3, "take": 800, "won": false, "code": "y"}],
 		"weekly_best": {"id": "D20300", "nights": 4, "won": true, "take": 1500}})
 	check(q.daily_runs.size() == 1 and q.weekly_runs.size() == 1 and q.daily_best.id == "D20300" and q.weekly_best.is_empty(), "old mixed results split on load")
 

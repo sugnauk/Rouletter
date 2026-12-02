@@ -661,6 +661,8 @@ func buy_block(i: int) -> String:
 	if item.type == "rule" and not can_gain_rule(item.id) and not can_swap_rule(item.id):
 		return "Your House Rule slots are full."
 	if item.type == "upgrade" and _targets_for(item.id).is_empty():
+		if Content.UPGRADES[item.id].target == "chip":
+			return "No chips on the felt to polish."
 		return "There's no room left on the felt for that."   # (buying it would leave nowhere to lay it)
 	return ""
 
@@ -779,6 +781,11 @@ func _targets_for(up: String) -> Array:
 		return []
 	var out := []
 	var keys := []
+	if Content.UPGRADES[up].target == "chip":   # Chip Polish: any spot holding one of your felt chips
+		for k in felt.board.bets:
+			if not felt.chips_on(k).filter(func(c): return not c.is_bet()).is_empty():
+				out.append(k)
+		return out
 	if Content.UPGRADES[up].target == "outside":
 		for k in felt.board.bets:
 			if felt.board.bets[k].type in ["column", "dozen"]:
@@ -797,6 +804,8 @@ func _targets_for(up: String) -> Array:
 ## What laying upgrade `up` on `key` would do: "place" (empty), "level" (the same, levelling),
 ## "replace" (a different one, refunded), or "" (the same one, which can't level).
 func upgrade_action(up: String, key: String) -> String:
+	if Content.UPGRADES[up].target == "chip":
+		return "polish" if not felt.chips_on(key).filter(func(c): return not c.is_bet()).is_empty() else ""
 	var have: String = upgrade_on(key)
 	if have == "":
 		return "place"
@@ -825,6 +834,16 @@ func apply_upgrade(target: String) -> bool:
 	if target not in upgrade_targets():
 		return false
 	var up: String = shop.pending_upgrade
+	if Content.UPGRADES[up].target == "chip":   # Chip Polish: the spot's best chip gains one level
+		var best = null
+		for c in felt.chips_on(target):
+			if not c.is_bet() and (best == null or c.value > best.value):
+				best = c
+		best.value += 1
+		note("Felt: Chip Polish: %s to level %d" % [Content.CHIPS.get(best.kind, {}).get("name", best.kind), best.value])
+		shop.pending_upgrade = ""
+		changed.emit()
+		return true
 	var lkey: String = ("s%d" % Board.straight_number(target)) if Board.is_straight(target) else ("b" + target)
 	match upgrade_action(up, target):
 		"level":

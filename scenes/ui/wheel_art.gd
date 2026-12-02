@@ -14,6 +14,13 @@ const DIGITS := {
 	"5": [7, 4, 7, 1, 7], "6": [7, 4, 7, 5, 7], "7": [7, 1, 1, 2, 2], "8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 7],
 }
 
+## A bigger 4x6 pixel digit font: six rows of four bits. The wheel uses it wherever every pocket
+## has the room (most wheels at table size), so the numbers read on a phone.
+const DIGITS_BIG := {
+	"0": [6, 9, 9, 9, 9, 6], "1": [2, 6, 2, 2, 2, 7], "2": [6, 9, 1, 2, 4, 15], "3": [14, 1, 6, 1, 1, 14], "4": [2, 6, 10, 15, 2, 2],
+	"5": [15, 8, 14, 1, 1, 14], "6": [6, 8, 14, 9, 9, 6], "7": [15, 1, 2, 2, 4, 4], "8": [6, 9, 6, 9, 9, 6], "9": [6, 9, 9, 7, 1, 6],
+}
+
 static var img: Image
 static var D := 0
 static var C := 0.0
@@ -141,15 +148,19 @@ static func _rotor(board, weights: Dictionary, L: Dictionary, r: float) -> Image
 	var metal := _ramp(Color(L.metal))
 	var style: String = L.style
 	var text_col := Color("#fbf3e2")
-	var t_mid: float = r * 0.775          # the numbers' centre line
-	# Digits at 2x where every plate has the room (the Mini wheel's wide plates).
+	var t_mid: float = r * 0.7675         # the numbers' centre line (the middle of the plates)
 	var widest := 1
 	for s in labels:
 		widest = maxi(widest, s.length())
 	var narrowest: float = TAU
 	for i in range(n):
 		narrowest = minf(narrowest, starts[i + 1] - starts[i])
-	var dz: int = 2 if narrowest * t_mid >= widest * 8.0 + 4.0 and r * 0.14 >= 11.0 else 1
+	# The big 4x6 digits wherever every plate has the room, else the small 3x5 ones; either at 2x
+	# where the plates are wide (the Mini wheel).
+	var big: bool = narrowest * t_mid >= widest * 5.0 - 1.0 and r * 0.175 >= 8.0
+	var cw: float = 5.0 if big else 4.0   # a character's advance
+	var chh: float = 6.0 if big else 5.0  # and height
+	var dz: int = 2 if narrowest * t_mid >= widest * cw * 2.0 + 4.0 and r * 0.175 >= chh * 2.0 + 2.0 else 1
 	for y in range(D):
 		for x in range(D):
 			var dx: float = x + 0.5 - C
@@ -161,7 +172,7 @@ static func _rotor(board, weights: Dictionary, L: Dictionary, r: float) -> Image
 			var lt: float = _light(dx, dy, d)
 			var a: float = fposmod(atan2(dy, dx) + PI / 2.0, TAU)   # from straight up, clockwise
 			var col: Color
-			if q >= 0.84:
+			if q >= 0.855:
 				col = _pick(metal, lt, x, y)                                  # the rotor's outer band
 			elif q >= 0.555:
 				# Which pocket, and how far from its edges (in pixels along the arc).
@@ -170,24 +181,26 @@ static func _rotor(board, weights: Dictionary, L: Dictionary, r: float) -> Image
 				var pc: Color = P.pocket_of(board, p)
 				var edge: float = minf(a - starts[i], starts[i + 1] - a) * d
 				if edge < 0.75:
-					col = metal[1] if q < 0.82 else metal[4]                  # a fret, its outer tip lit
-				elif q >= 0.70:
+					col = metal[1] if q < 0.835 else metal[4]                  # a fret, its outer tip lit
+				elif q >= 0.68:
 					col = pc.darkened(0.1)                                    # the number plate
-					if q > 0.83:
+					if q > 0.845:
 						col = pc.lightened(0.2)                               # its lit top edge
 					# The number, read outwards: map this pixel into its text box.
 					var mid: float = (starts[i] + starts[i + 1]) / 2.0
-					var u: float = (a - mid) * t_mid
-					var v: float = (t_mid + 2.5 * dz) - d   # 0 at the top of the digits (outer side)
-					if _text_at(labels[i], u / dz, v / dz):
+					var u: float = (a - mid) * t_mid / dz
+					var v: float = ((t_mid + chh * 0.5 * dz) - d) / dz   # 0 at the top of the digits (outer side)
+					var o: float = 1.0 / dz
+					if _text_at(labels[i], u, v, big):
 						col = text_col
-					elif _text_at(labels[i], u / dz, (v - 1.0) / dz):
-						col = pc.darkened(0.55)                               # a drop shadow, inwards
-				elif q >= 0.69:
+					elif _text_at(labels[i], u + o, v, big) or _text_at(labels[i], u - o, v, big) \
+							or _text_at(labels[i], u, v + o, big) or _text_at(labels[i], u, v - o, big):
+						col = pc.darkened(0.6)                                # a dark outline, so it reads on any colour
+				elif q >= 0.67:
 					col = metal[2]                                            # a fine line under the plates
-				elif q >= 0.615:
+				elif q >= 0.605:
 					col = pc                                                   # the pocket's lit back
-					if q < 0.63:
+					if q < 0.62:
 						col = pc.darkened(0.15)
 				else:
 					col = pc.darkened(0.45)                                   # the pocket's floor
@@ -214,19 +227,23 @@ static func _pocket_at(starts: Array, a: float) -> int:
 
 
 ## Is the text pixel at (u along the arc from the text's centre, v down from its top) lit?
-static func _text_at(s: String, u: float, v: float) -> bool:
-	if v < 0.0 or v >= 5.0:
+## `big`: the 4x6 font (else the 3x5 one).
+static func _text_at(s: String, u: float, v: float, big: bool = false) -> bool:
+	var gw: int = 4 if big else 3
+	var gh: float = 6.0 if big else 5.0
+	if v < 0.0 or v >= gh:
 		return false
-	var w: float = s.length() * 4.0 - 1.0
+	var adv: float = gw + 1.0
+	var w: float = s.length() * adv - 1.0
 	var ux: float = u + w / 2.0
 	if ux < 0.0 or ux >= w:
 		return false
-	var ci := int(ux / 4.0)
-	var gx := int(ux) - ci * 4
-	if gx >= 3 or ci >= s.length():
+	var ci := int(ux / adv)
+	var gx := int(ux) - ci * int(adv)
+	if gx >= gw or ci >= s.length():
 		return false
-	var rows: Array = DIGITS.get(s[ci], [0, 0, 0, 0, 0])
-	return (rows[int(v)] >> (2 - gx)) & 1 == 1
+	var rows: Array = (DIGITS_BIG if big else DIGITS).get(s[ci], [0, 0, 0, 0, 0, 0])
+	return (rows[int(v)] >> (gw - 1 - gx)) & 1 == 1
 
 
 static func _cone(style: String, wood: Array, metal: Array, L: Dictionary, q: float, a: float, lt: float, x: int, y: int, r: float) -> Color:

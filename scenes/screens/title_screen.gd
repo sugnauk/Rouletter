@@ -232,6 +232,9 @@ func _draw_ticket() -> void:
 
 func refresh() -> void:
 	var p = main.profile
+	if p.was_reset and main.get("fx") != null:   # 0.3.15 started every profile over: say so, once
+		p.was_reset = false
+		main.fx.toast("FRESH START", "Everyone begins again with Uncle Wei and Auntie Mei.")
 	var saved: bool = main.has_saved_run()
 	continue_btn.visible = saved
 	ticket_view.visible = false

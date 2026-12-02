@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.15
+- **Everyone starts over.** The first launch of this version resets every profile so everyone plays the new guided first night with Uncle Wei and Auntie Mei. A "Fresh start" note shows on the title screen.
+  - **Wiped:** Markers, unlocks, styles, Feats, the collection, stats, run history, challenge levels, Daily and Weekly results, and any run in progress.
+  - **Kept:** your Options.
+- **New item: Chip Polish** (Cashier, rare, $7). Buy it, then drop it on any of your chips on the felt: that chip gains one level. One level per purchase, no twin needed. On a crowded spot it polishes your best chip. Wei and Mei's Cage coach recommends it, and the Cage-2 lesson and How to Play mention it.
+- **Wheel numbers you can read on a phone.**
+  - The wheel uses a bigger, bolder 4x6 pixel font with a dark outline on a wider number ring, wherever the pockets have room.
+  - The portrait wheel is bigger: 142 px, up from 122. The SPIN column and the strip above the felt shift to make room, and the felt stays as it was, just a touch shorter.
+
 ## 0.3.14
 - **The tutorial, rebuilt: a guided first night.** Uncle Wei and Auntie Mei now walk you through all three tables of night 1, and the Cage after each, teaching the four things that win runs:
   - **Table 1:** betting chips (a small handful per table, gone when it ends) vs felt chips (they stay all run, they're the engine). You make box bets on a rigged first spin, then put your Box Office on your build's own column or dozen.

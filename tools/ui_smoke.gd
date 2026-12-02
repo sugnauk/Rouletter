@@ -1932,6 +1932,8 @@ func _gallery() -> void:
 				r.felt.bet_upgrades["DOZ%d" % (1 + r.felt.bet_upgrades.size() % 3)] = up
 			"even":
 				r.felt.bet_upgrades[["RED", "BLACK", "ODD", "EVEN", "LOW", "HIGH"][r.felt.bet_upgrades.size() % 6]] = up
+			"chip":
+				pass   # Chip Polish leaves no mark on the felt
 			_:
 				r.felt.square_upgrades[sq] = up
 				sq += 2

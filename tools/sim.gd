@@ -125,6 +125,15 @@ func strength_report(unlocks: Array) -> void:
 						continue
 					g = (with_r[0] - without[0]) / without[0] * base
 					cash_gain[id] = cash_gain.get(id, 0.0) + with_r[1] - without[1]
+				elif Content.UPGRADES[id].target == "chip":   # Chip Polish: a level on the best chip
+					var fp = base_f.copy()
+					var top = null
+					for c in fp.perm_chips():
+						if top == null or c.value > top.value:
+							top = c
+					if top != null:
+						top.value += 1
+						g = Resolver.expected_value(fp).take - base
 				else:
 					var keys: Array = []
 					r.shop["pending_upgrade"] = id
@@ -595,7 +604,7 @@ func bot_shop(run) -> void:
 				var best := -1
 				for k in t:
 					var act: String = run.upgrade_action(up, k)
-					var sc: int = {"place": 2, "level": 3, "replace": 0}[act]
+					var sc: int = {"place": 2, "level": 3, "replace": 0, "polish": 3}.get(act, 0)
 					if run.felt.perm_chips().any(func(c): return c.bet == k):
 						sc += 2 if act != "replace" else 1
 					if sc > best:
@@ -903,7 +912,7 @@ func _build_shop(run) -> void:
 					var best := -1
 					for k in t:
 						var act: String = run.upgrade_action(run.shop.pending_upgrade, k)
-						var sc: int = {"place": 2, "level": 3, "replace": 0}[act] + (4 if theme.has(k) else 0)
+						var sc: int = {"place": 2, "level": 3, "replace": 0, "polish": 3}.get(act, 0) + (4 if theme.has(k) else 0)
 						if sc > best:
 							best = sc
 							pick = k

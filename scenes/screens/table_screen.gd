@@ -311,7 +311,7 @@ func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
 	# The felt is the star: it grows to fill the space between the strip and the tray.
-	felt_view.fit = Vector2(352, 292) if tall else Vector2(450, 194)
+	felt_view.fit = Vector2(352, 276) if tall else Vector2(450, 194)
 	if felt_view.run != null:
 		felt_view.layout()
 	var fs: Vector2 = felt_view.size
@@ -351,17 +351,18 @@ func relayout(tall: bool) -> void:
 		P.place(info_btn, Vector2(RIGHT_X + 32, 6), Vector2(18, 12))
 	else:
 		P.place(hud, Vector2.ZERO, Vector2(360, 44))
-		P.place(wheel_view, Vector2(4, 46), Vector2(122, 122))
-		P.place(balls_view, Vector2(130, 48), Vector2(226, 13))
-		P.place(spin_btn, Vector2(132, 64), Vector2(222, 24))
+		# The wheel as big as the column allows, so its numbers read on a phone.
+		P.place(wheel_view, Vector2(2, 44), Vector2(142, 142))
+		P.place(balls_view, Vector2(148, 48), Vector2(208, 13))
+		P.place(spin_btn, Vector2(150, 64), Vector2(204, 24))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
-		P.place(gauge_view, Vector2(130, 92), Vector2(226, 56))
-		P.place(history_view, Vector2(130, 148), Vector2(226, 20))
-		P.place(boss_panel, Vector2(4, 172), Vector2(352, 20))
-		P.place(job_panel, Vector2(4, 172), Vector2(352, 20))
+		P.place(gauge_view, Vector2(148, 92), Vector2(208, 56))
+		P.place(history_view, Vector2(148, 148), Vector2(208, 20))
+		P.place(boss_panel, Vector2(4, 188), Vector2(352, 20))
+		P.place(job_panel, Vector2(4, 188), Vector2(352, 20))
 		P.place(boss_lbl, Vector2(146, 5), Vector2(202, 10))
 		P.place(job_lbl, Vector2(6, 5), Vector2(340, 10))
-		felt_home = Vector2(floor(4 + (352 - fs.x) / 2.0), 196)
+		felt_home = Vector2(floor(4 + (352 - fs.x) / 2.0), 212)
 		# Portrait has room for the hint at Large text (Options > Text size).
 		P.read_style(status_lbl)
 		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 3), Vector2(352, [10, 14, 18][P.text_level]))
