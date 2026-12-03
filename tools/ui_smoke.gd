@@ -820,9 +820,11 @@ func _process(delta: float) -> void:
 		[82, func(): shot("57_stacked_square")],
 		[82.3, func(): get_tree().quit()],
 	]
-	while step < plan.size() and t >= plan[step][0]:
+	while step < plan.size() and t >= plan[step][0] and not _busy:
 		plan[step][1].call()
 		step += 1
+		if _busy:   # an awaiting step holds the plan; the clock restarts from its time
+			t = plan[step - 1][0]
 
 
 ## A real mouse event at `at` (viewport coords): pressed true/false, or null for a move.
@@ -860,9 +862,11 @@ func _mouse(at: Vector2, pressed) -> void:
 
 
 func _run_plan(plan: Array) -> void:
-	while step < plan.size() and t >= plan[step][0]:
+	while step < plan.size() and t >= plan[step][0] and not _busy:
 		plan[step][1].call()
 		step += 1
+		if _busy:   # an awaiting step holds the plan; the clock restarts from its time
+			t = plan[step - 1][0]
 
 
 ## The home table's ball and rake move continuously: sample two whole loops at 120 fps and
@@ -948,157 +952,241 @@ func _lessons_seen() -> void:
 			main.profile.seen_beats.append(lid)
 
 
-## The guides' coach: the guided first table (intro, highlight reel, stack lesson, the forced box
-## bets and a refused number bet, the rigged spin), then a lesson and the Faces page.
+## The guided first night end to end: one bet, the HUD, the felt chips, four spots and a fair
+## spin, winners staying and REBET, the Cage with nothing affordable (no dead end), table 2's
+## numbers, a real buy, the Enforcer, the end-of-night demo and the rules; then SKIP TUTORIAL on
+## a fresh run, a lesson and the Faces page.
 func _coach_plan() -> Array:
 	var tb = func(): return main.screens.table
+	var reset := func():
+		while "tutorial_done" in main.profile.seen_beats:
+			main.profile.seen_beats.erase("tutorial_done")
+		main.profile.seen_beats = main.profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
+		main.profile.settings["tutorial"] = true
 	return [
 		[0.6, func():
-			while "tutorial_done" in main.profile.seen_beats:
-				main.profile.seen_beats.erase("tutorial_done")
-			main.profile.seen_beats = main.profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
-			main.profile.settings["tutorial"] = true
+			reset.call()
 			main.profile.best_spin = 0.0
 			main.start_run("french")],
-		[2.4, func():
+		[2.4, func(): await _tut_to("bet_one", "table")],
+		[2.5, func():
 			shot("c1_intro")
-			print("SMOKE CHECK demo felt up: ", "PASS" if main.in_demo() and main.demo_board == 0 and main.tutorial.want() == "talk" else "FAIL")
-			_close_dialogue()],
-		[3.0, func():
-			shot("c2_demo1_ready")
-			_demo_spin()],
-		[3.1, func():
-			shot("c2b_demo1_counted")
-			print("SMOKE CHECK demo spin 1 counted: ", "PASS" if main.in_demo() and main.run.table.take > 1000.0 and main.tutorial.want() == "talk" else "FAIL take=%s want=%s" % [main.run.table.take, main.tutorial.want()])
-			print("SMOKE CHECK demo isolated: ", "PASS" if main.profile.best_spin == 0.0 and main.demo_real != null and main.demo_real.table.take == 0.0 else "FAIL best=%s" % main.profile.best_spin)
-			_close_dialogue()],
-		[3.6, func(): _demo_spin()],
-		[3.7, func():
-			shot("c2c_demo2_counted")
-			_close_dialogue()],
-		[4.2, func():
-			var n0: int = main.run.felt.chips.size()
-			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)   # the demo felt can't be touched
-			print("SMOKE CHECK demo felt locked: ", "PASS" if main.run.felt.chips.size() == n0 else "FAIL")
-			_demo_spin()],
-		[4.3, func():
-			shot("c2d_demo3_counted")
-			print("SMOKE CHECK demo 3 is LEGENDARY: ", "PASS" if main.demo_board == 2 and main.run.table.take >= 1.0e33 else "FAIL board=%d take=%s want=%s" % [main.demo_board, main.run.table.take, main.tutorial.want() if main.tutorial != null else "?"])
-			print("SMOKE CHECK demo throws a special ball: ", "PASS" if main.run.balls.size() > 0 and main.run.balls[0].kind == "glass" else "FAIL")
-			_close_dialogue()],
-		[4.9, func():
-			print("SMOKE CHECK back to the real run: ", "PASS" if not main.in_demo() and main.run.wheel_id == "french" and main.run.table.take == 0.0 else "FAIL")
-			shot("c4_basics_wheel")
-			_close_dialogue()],
-		[5.4, func(): shot("c4b_how_bets_pay")],
-		[5.5, func(): _close_dialogue()],
-		[6.0, func(): shot("c5_place_even")],
-		[6.1, func():
-			_close_dialogue()
-			tb.call()._place_selected("COL2")],   # Even Stevens off a colour: refused
-		[6.5, func():
-			shot("c5b_even_refused")
-			print("SMOKE CHECK even stevens in hand: ", "PASS" if main.run.inventory[tb.call().selected_item].kind == "even_stevens" else "FAIL")
-			tb.call()._place_selected("RED")],
-		[7.0, func():
-			shot("c6_place_perm")
-			_close_dialogue()
-			tb.call()._place_selected("RED")],
-		[7.5, func():
-			print("SMOKE CHECK chips stacked on red: ", "PASS" if main.run.felt.chips_on("RED").filter(func(c): return not c.is_bet()).size() == 2 else "FAIL")
-			shot("c7_bet_outside")
+			print("SMOKE CHECK opens on one bet, no demo: ", "PASS" if not main.in_demo() and main.tutorial.want() == "bet_one" and main.tutorial.idx == 0 else "FAIL")
+			print("SMOKE CHECK skip tutorial button up: ", "PASS" if main.tut_skip.visible else "FAIL")
+			main.open_pause()
+			print("SMOKE CHECK skip tutorial in the menu: ", "PASS" if main.pause.skip_btn.visible else "FAIL")
+			main.pause.close()
+			_next_line()],
+		[2.6, func():
+			shot("c1b_intro_line2")
 			_close_dialogue()
 			tb.call()._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)],   # a number: refused
-		[7.9, func():
-			shot("c7b_number_refused")
-			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)
-			tb.call()._on_bet_clicked(main.tutorial.hedge(main.run.felt.board), MOUSE_BUTTON_LEFT)],
-		[8.4, func():
-			_close_dialogue()
-			shot("c8_ready_to_spin")
+		[2.9, func():
+			shot("c2_one_chip")
+			print("SMOKE CHECK number refused at first: ", "PASS" if main.run.felt.bet_value_on("S17") == 0 and main.tutorial.want() == "bet_one" else "FAIL")
+			tb.call()._on_bet_clicked("RED", MOUSE_BUTTON_LEFT)],
+		[3.2, func():
+			print("SMOKE CHECK TUTORIAL STEP ADVANCES (bet): ", "PASS" if main.tutorial.want() == "spin" and main.run.felt.bet_value_on("RED") == 1 else "FAIL want=%s red=%d" % [main.tutorial.want(), main.run.felt.bet_value_on("RED")])
+			shot("c3_spin_ready")
 			tb.call()._on_spin()
 			wait_idle = true],
-		[8.5, func():
-			shot("c9_after_spin")
+		[3.29, func(): await _tut_open("table")],
+		[3.3, func():
+			shot("c4_take")
 			print("SMOKE CHECK rigged first spin pays: ", "PASS" if main.run.table.take > 0.0 else "FAIL")
+			print("SMOKE CHECK WINNERS STAY AFTER SPIN: ", "PASS" if main.run.felt.bet_value_on("RED") == 1 else "FAIL red=%d" % main.run.felt.bet_value_on("RED"))
 			_close_dialogue()],
-		[9.0, func():
-			shot("c9d_play_out")
+		[3.45, func(): await _tut_open("table")],
+		[3.5, func(): shot("c5_hud_target")],
+		[3.55, func(): _next_line()],
+		[3.7, func(): shot("c5b_hud_chips")],
+		[3.75, func(): await _tut_to("place_even")],
+		[3.8, func():
+			shot("c6_place_even")
 			_close_dialogue()
-			# (a big rigged first spin can pay the table off by itself: then it's the Cage already)
-			print("SMOKE CHECK guided table 1: ", "PASS" if main.tutorial_on() and (main.tutorial.want() == "spin_free" or main.tutorial.screen() == "shop") else "FAIL (%s)" % (main.tutorial.want() if main.tutorial != null else "off"))
+			tb.call()._place_selected("BLACK")],   # off your colour: refused
+		[4.1, func():
+			shot("c6b_even_refused")
+			print("SMOKE CHECK even stevens in hand: ", "PASS" if tb.call().selected_item >= 0 and main.run.inventory[tb.call().selected_item].kind == "even_stevens" else "FAIL")
+			tb.call()._place_selected("RED")],
+		[4.3, func(): await _tut_to("place_perm")],
+		[4.4, func():
+			shot("c7_place_perm")
+			_close_dialogue()
+			tb.call()._place_selected("RED")],
+		[4.7, func(): await _tut_to("spin")],
+		[4.8, func():
+			print("SMOKE CHECK chips stacked on red: ", "PASS" if main.run.felt.chips_on("RED").filter(func(c): return not c.is_bet()).size() == 2 else "FAIL")
+			shot("c8_spin2_ready")
+			_close_dialogue()
+			tb.call()._on_spin()
+			wait_idle = true],
+		[4.890000000000001, func(): await _tut_open("table")],
+		[4.9, func(): shot("c9_paid_together")],
+		[4.95, func(): await _tut_to("bet_spread")],
+		[5.0, func():
+			shot("c10_spread")
+			_close_dialogue()
+			tb.call()._on_spin()   # no spin till four spots are down
+			for k in ["S5", "S10", "COL1", "DOZ2"]:
+				tb.call()._on_bet_clicked(k, MOUSE_BUTTON_LEFT)],
+		[5.3, func():
+			print("SMOKE CHECK TUTORIAL STEP ADVANCES (spread): ", "PASS" if main.tutorial.want() == "spin_open" and main.run.table.spins_left == main.run.table.base_spins - 2 else "FAIL want=%s" % main.tutorial.want())
+			tb.call()._on_spin()
+			wait_idle = true],
+		[5.390000000000001, func(): await _tut_open("table")],
+		[5.4, func():
+			shot("c11_rebet_line")
+			_next_line()],
+		[5.5, func():
+			shot("c11b_cash_line")
+			_close_dialogue()],
+		[5.8, func():
+			var want_keys: Array = main.run.last_bets.keys()
+			tb.call()._on_rebet()
+			var ok: bool = want_keys.all(func(k): return main.run.felt.bet_value_on(k) >= int(main.run.last_bets[k])) or main.run.table.stack == 0
+			print("SMOKE CHECK REBET RESTORES LAYOUT: ", "PASS" if ok and main.tutorial.want() == "spin_free" else "FAIL keys=%s want=%s" % [want_keys, main.tutorial.want()])
+			shot("c12_rebet")
 			if main.run.phase == RunState.Phase.TABLE:
 				_finish_table()],
-		[20.4, func(): shot("c9e_debrief1")],
-		[20.5, func(): _close_dialogue()],
-		[20.7, func(): shot("c9f_cage_0")],
-		[20.75, func(): _next_line()],
-		[20.95, func(): shot("c9f_cage_1_cash")],
-		[21.0, func(): _next_line()],
-		[21.05, func(): _next_line()],
-		[21.1, func(): _next_line()],
-		[21.3, func(): shot("c9f_cage_3_vendor")],
-		[21.32, func(): _next_line()],
-		[21.37, func(): shot("c9f_cage_4_price")],
-		[21.38, func(): _next_line()],
-		[21.39, func(): shot("c9f_cage_5_pick")],
-		[21.4, func():
-			shot("c9g_cage_buy")
+		[8.0, func(): await _tut_to("buy", "shop")],
+		[8.1, func():
+			shot("c13_cage_buy")
 			_close_dialogue()
-			main.tutorial_did("buy")],
-		[21.8, func():
+			main.run.cash = 0   # nothing in reach: the buy step must not lock NEXT TABLE
+			main.screens.shop.refresh()],
+		[8.6, func():
+			print("SMOKE CHECK BUY WITH NO CASH DOESN'T LOCK: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "leave" and main.tutorial.allows("leave") else "FAIL want=%s" % main.tutorial.want())
+			shot("c13b_nothing_to_buy")
 			_close_dialogue()
-			while not main.run.inventory.is_empty():   # the kit's Magnet onto a number in the column
+			while not main.run.inventory.is_empty():
 				main.run.place_chip(0, "S11")
 			main.screens.shop._next()],
-		[24.0, func(): shot("c9h_table2_focus")],
-		[24.1, func():
+		[11.0, func(): await _tut_to("bet_area", "table")],
+		[11.1, func():
+			shot("c14_table2_area")
 			_close_dialogue()
 			tb.call()._on_bet_clicked("S2", MOUSE_BUTTON_LEFT)],   # a black number: not your colour
-		[24.6, func():
-			shot("c9i_area_refused")
+		[11.5, func():
+			shot("c14b_area_refused")
 			tb.call()._on_bet_clicked("S3", MOUSE_BUTTON_LEFT)],
-		[25.1, func():
+		[11.8, func():
 			_close_dialogue()
 			print("SMOKE CHECK guided table 2: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "spin_free" else "FAIL")
 			_finish_table()],
-		[27.4, func(): shot("c9j_debrief2")],
-		[27.5, func(): _close_dialogue()],
-		[28.0, func():
-			shot("c9k_cage_levels")
+		[14.0, func(): await _tut_open("shop")],
+		[14.05, func():
+			main.run.cash = 99   # money for a real buy this time
+			await _tut_to("buy", "shop")],
+		[14.1, func():
+			shot("c15_cage2")
 			_close_dialogue()
-			main.tutorial_did("buy")],
-		[28.4, func():
+			var i: int = -1
+			for j in range(main.run.shop.stock.size()):
+				var it: Dictionary = main.run.shop.stock[j]
+				if not it.get("sold", false) and it.type == "chip" and int(it.get("price", 0)) <= main.run.cash:
+					i = j
+					break
 			_close_dialogue()
+			if i >= 0 and main.tutorial.want() == "buy":
+				main.screens.shop._buy(i)
+			print("SMOKE CHECK TUTORIAL STEP ADVANCES (buy): ", "PASS" if main.tutorial.want() == "leave" else "FAIL want=%s (item %d)" % [main.tutorial.want(), i])],
+		[14.5, func():
+			_close_dialogue()
+			while not main.run.inventory.is_empty():
+				main.run.place_chip(0, "S11")
 			main.screens.shop._next()],
-		[30.6, func(): shot("c9l_enforcer")],
-		[30.7, func():
-			_close_dialogue()
+		[17.0, func(): await _tut_to("talk", "table")],
+		[17.1, func():
+			shot("c16_enforcer")
+			await _tut_to("spin_free", "table")
 			_finish_table()],
-		[33.0, func(): _close_dialogue()],
-		[33.5, func(): shot("c9m_graduation")],
-		[33.6, func():
-			_close_dialogue()
-			print("SMOKE CHECK guided night done: ", "PASS" if not main.tutorial_on() and "tutorial_done" in main.profile.seen_beats else "FAIL")
+		[20.0, func(): await _tut_to("demo", "table")],
+		[20.1, func():
+			shot("c17_demo")
+			print("SMOKE CHECK end demo felt up: ", "PASS" if main.in_demo() and main.demo_board == 0 and main.current == "table" else "FAIL")
+			await _demo_spin()],
+		[20.2, func():
+			shot("c17b_demo_counted")
+			print("SMOKE CHECK demo spin counted: ", "PASS" if main.in_demo() and main.run.table.take > 1000.0 else "FAIL take=%s" % main.run.table.take)
+			print("SMOKE CHECK demo isolated: ", "PASS" if main.profile.best_spin < 1000.0 and main.demo_real != null else "FAIL best=%s" % main.profile.best_spin)
+			_close_dialogue()],
+		[22.5, func(): await _tut_open("shop")],
+		[22.6, func():
+			shot("c18_rules")
+			_close_dialogue()],
+		[22.9, func():
+			print("SMOKE CHECK guided night done: ", "PASS" if not main.tutorial_on() and not main.in_demo() and main.current == "shop" and "tutorial_done" in main.profile.seen_beats else "FAIL")
 			main.open_info("build")],
-		[34.2, func():
-			shot("c9n_build_tab")
-			main.info_panel.close()],
-		[34.4, func():
-			_close_dialogue()
-			main.show_screen("table")
-			main.screens.table.refresh()
+		[23.4, func():
+			shot("c19_build_tab")
+			main.info_panel.close()
+			reset.call()
+			main.start_run("french")],
+		[25.4, func(): await _tut_to("bet_one", "table")],
+		[25.45, func(): await _tut_open("table")],
+		[25.5, func():
+			main.tut_skip.pressed.emit()
+			shot("c20_skip_sure")],
+		[25.6, func():
+			main.tut_skip.pressed.emit()
+			print("SMOKE CHECK SKIP TUTORIAL ENDS IT: ", "PASS" if not main.tutorial_on() and not main.dialogue.is_open() and "tutorial_done" in main.profile.seen_beats and main.run.phase == RunState.Phase.TABLE else "FAIL")
+			tb.call()._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)],
+		[25.9, func():
+			print("SMOKE CHECK free play after skip: ", "PASS" if main.run.felt.bet_value_on("S17") > 0 else "FAIL")
+			shot("c20b_skipped")
 			main.lesson("house_rules")],
-		[35.2, func(): shot("c10_lesson")],
-		[35.3, func():
+		[26.6, func(): shot("c21_lesson")],
+		[26.7, func():
 			_close_dialogue()
 			main.profile.seen_beats.append("met_sweeper")
 			main.screens.casebook.tab = "faces"
 			main.show_screen("casebook")],
-		[36.0, func():
-			shot("c11_faces")
+		[27.4, func():
+			shot("c22_faces")
 			get_tree().quit()],
 	]
+
+
+## The guided night: talk on (closing the guides' lines) until the step that wants `w` is up on
+## `screen`, and stop with its lines still showing (for a shot) if it has any. Holds the clock.
+func _tut_to(w: String, screen: String = "") -> void:
+	_busy = true
+	var guard := 0
+	while guard < 1500:
+		guard += 1
+		var there: bool = main.tutorial_on() and main.tutorial.want() == w and (screen == "" or main.current == screen) \
+			and not (main.current == "table" and main.screens.table.spinning)
+		if there and (main.dialogue.is_open() or main._tut_said == main.tutorial.idx):
+			break
+		if not there:
+			_close_dialogue()
+		await get_tree().process_frame
+	_type_out()
+	for i in range(4):   # (let the bubble draw it)
+		await get_tree().process_frame
+	if guard >= 1500:
+		print("SMOKE CHECK reached step %s: FAIL (at %s on %s)" % [w, main.tutorial.want() if main.tutorial != null else "off", main.current])
+	_busy = false
+
+
+## Wait for the guides to speak on `screen` (closing nothing). Holds the clock.
+func _tut_open(screen: String) -> void:
+	_busy = true
+	var guard := 0
+	while guard < 1500 and not (main.dialogue.is_open() and main.current == screen):
+		guard += 1
+		await get_tree().process_frame
+	_type_out()
+	for i in range(4):
+		await get_tree().process_frame
+	_busy = false
+
+
+## Show the open line whole (for a readable shot).
+func _type_out() -> void:
+	if main.dialogue.is_open() and main.dialogue.shown < main.dialogue.text_lbl.text.length():
+		main.dialogue.advance()
 
 
 ## Options > Orientation locked to the other shape than the window: the game turns a quarter and
@@ -2048,6 +2136,7 @@ func _next_line() -> void:
 	while main.dialogue.is_open() and main.dialogue.idx == at and guard < 20:
 		guard += 1
 		main.dialogue.advance()
+	_type_out()
 
 
 func _close_dialogue() -> void:

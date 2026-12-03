@@ -133,6 +133,7 @@ func _ready() -> void:
 	dialogue.z_index = 60
 	frame.add_child(dialogue)
 	pointer.dialogue = dialogue
+	_make_tut_skip()
 	info_panel = RunInfo.new()
 	info_panel.main = self
 	info_panel.z_index = 60
@@ -602,6 +603,10 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 		tutorial.run_seed = run.run_seed
 		tutorial.wheel_id = run.wheel_id
 		run.table_offer = []
+		# Table 1's payment doubled, so its two rigged spins can't pay it off before the fair
+		# third one (the safety net covers a miss).
+		run.table.target *= 2
+		run.table.base_target = run.table.target
 	elif Story.TUTORIAL.table.id not in profile.seen_beats:
 		_queue_scene(Story.TUTORIAL.table)
 	var card := table_card()
@@ -771,39 +776,49 @@ func _drop_tutorial() -> void:
 		dialogue.on_skip = Callable()
 
 
-## The guides explain the current step (once), with a Skip button on every line. A talk-only step
-## moves on when they've finished; the reel step plays the highlight reel.
+## The guides explain the current step (once). A talk step moves on when they've finished; an
+## action step ends on Auntie Mei's "DO THIS" line, which stays up by the pointer until it's done.
+## The end-of-night demo jumps from the Cage to the table and back.
 func tutorial_prompt() -> void:
 	if not tutorial_on() or dialogue.is_open() or _tut_said == tutorial.idx or reel != null or not pending_lines.is_empty():
 		return
 	if current == "table" and screens.table.spinning:   # wait for the count to finish
 		return
+	if tutorial.demo_board() >= 0 and not in_demo():
+		if current != "shop" or not screens.shop.visible:
+			return   # the night's demo waits for the Cage, then takes you back to a table
+		sync_demo()
+		go("table", "HIGH ROLLERS", "Where you're heading", P.GOLD)
+		return
+	if tutorial.demo_board() < 0 and in_demo() and tutorial.screen() == "shop":
+		end_demo()
+		go("shop")
+		return
 	if current != tutorial.screen() or not screens.has(current) or not screens[current].visible:
 		return   # this step happens on the other screen: wait till we get there
 	sync_demo()
 	_tut_said = tutorial.idx
+	_tut_idle = 0.0
 	var st: Dictionary = tutorial.step()
 	var B = run.felt.board
-	if st.want == "reel":
-		pointer.target = Callable()
-		pointer.hint = ""
-		show_reel(true, func(): tutorial_did("reel"))
-		return
 	var stack: int = run.table.get("stack", Content.START_STACK) if run != null and not run.table.is_empty() else Content.START_STACK
 	var said: Array = tutorial.lines(run.stack_size if run != null else Content.START_STACK, stack, B)
 	var lines := []
 	for l in said:
 		lines.append({"speaker": l.who, "text": l.text, "target": coach_rect.bind(l.get("target", "")), "mood": l.get("mood", "talk"),
-			"other": l.get("other", "smile"), "step": tutorial.idx, "steps": Tutorial.STEPS.size(), "key": l.get("key", false)})
+			"other": l.get("other", "smile"), "key": l.get("key", false)})
 	var pt: String = tutorial.point(B)
+	var todo: String = tutorial.status(B)
+	if tutorial.is_action() and todo != "" and not said.is_empty() and not _tut_nothing_to_buy():   # (a step with nothing to say: the pointer's note is enough)
+		lines.append({"speaker": Tutorial.NUDGE_WHO, "text": "DO THIS: " + todo, "target": coach_rect.bind(pt), "mood": "point", "key": true, "todo": true})
 	pointer.target = coach_rect.bind(pt) if pt != "" else Callable()
-	pointer.hint = tutorial.status(B)
-	# A buy step with nothing affordable in the Cage moves straight on (no dead end).
-	var nothing_to_buy: bool = st.want == "buy" and not run.shop.get("stock", []).any(func(it): return not it.get("sold", false) and int(it.get("price", 0)) <= run.cash)
+	pointer.hint = todo
 	var after := func():
 		dialogue.on_skip = Callable()
-		if tutorial_on() and (tutorial.want() == "talk" or nothing_to_buy):
-			tutorial_did("talk" if tutorial.want() == "talk" else "buy")
+		_tut_idle = 0.0
+		if tutorial_on() and tutorial.want() == "talk":
+			tutorial_did("talk")
+		_tutorial_check_buy()
 		_refresh_current()
 	if lines.is_empty():
 		after.call_deferred()
@@ -811,6 +826,82 @@ func tutorial_prompt() -> void:
 	dialogue.on_skip = Callable()
 	dialogue.skip_ahead = true   # SKIP AHEAD: past the chatter, never past a key line
 	dialogue.say(lines, after)
+
+
+## A Cage buy step with nothing you can afford moves on (no dead end): checked whenever the Cage
+## changes (a reroll can leave nothing in reach).
+func _tut_nothing_to_buy() -> bool:
+	if not tutorial_on() or tutorial.want() != "buy" or run == null or run.shop.is_empty():
+		return false
+	return not run.shop.get("stock", []).any(func(it): return not it.get("sold", false) and int(it.get("price", 0)) <= run.cash)
+
+
+func _tutorial_check_buy() -> void:
+	if dialogue.is_open() or not _tut_nothing_to_buy():
+		return
+	quip("Uncle Wei", "Nothing in reach? Save it for next time.", 1.4)
+	tutorial_did("buy")
+
+
+## SKIP TUTORIAL (always up while the guided night runs): tap, then tap again to be sure. The run
+## carries on as a normal one.
+var tut_skip: Button = null
+var _tut_idle := 0.0     ## seconds an action step has waited on you (the hint comes back at 8)
+var _tut_skip_t := 0.0
+
+
+## Skip the guided night from the pause menu (one tap there: the menu is the "are you sure").
+func skip_tutorial() -> void:
+	if dialogue.is_open():
+		dialogue.close()
+	end_tutorial()
+
+
+func _make_tut_skip() -> void:
+	tut_skip = Button.new()
+	tut_skip.text = "SKIP TUTORIAL"
+	tut_skip.focus_mode = Control.FOCUS_NONE
+	tut_skip.add_theme_font_size_override("font_size", P.FONT_SMALL)
+	tut_skip.z_index = 62   # above the guides' box
+	tut_skip.visible = false
+	tut_skip.pressed.connect(func():
+		if _tut_skip_t > 0.0:
+			_tut_skip_t = 0.0
+			tut_skip.visible = false
+			tut_skip.text = "SKIP TUTORIAL"
+			skip_tutorial()
+			return
+		_tut_skip_t = 3.0
+		tut_skip.text = "SURE? TAP AGAIN"
+		Sfx.play("click"))
+	frame.add_child(tut_skip)
+
+
+func _tutorial_tick(delta: float) -> void:
+	if tut_skip == null:
+		return
+	var on: bool = tutorial_on() and current in ["table", "shop"]
+	# On the guides' bubble, beside SKIP AHEAD (and in the pause menu the rest of the time).
+	tut_skip.visible = on and dialogue.is_open() and dialogue.skip_btn.visible
+	if tut_skip.visible:
+		P.place(tut_skip, dialogue.position + dialogue.skip_btn.position - Vector2(98, 0), Vector2(94, 14))
+	if not on:
+		return
+	if _tut_skip_t > 0.0:
+		_tut_skip_t -= delta
+		if _tut_skip_t <= 0.0:
+			tut_skip.text = "SKIP TUTORIAL"
+	# An action step left waiting: Auntie Mei says it again and the pointer jumps.
+	if dialogue.is_open() or not tutorial.is_action() or (current == "table" and screens.table.spinning):
+		_tut_idle = 0.0
+		return
+	_tut_idle += delta
+	if _tut_idle >= 8.0:
+		_tut_idle = -6.0   # then every 14 s
+		var todo: String = tutorial.status(run.felt.board)
+		if todo != "":
+			tutorial_says("DO THIS: " + todo)
+			pointer.urge = 1.5
 
 
 # --- The demo felts: three late-game builds the guided run lets you spin ---------------------------
@@ -873,7 +964,7 @@ func end_demo() -> void:
 	demo_board = -1
 	if screens.has("table"):
 		screens.table.table_key = ""
-		if current == "table" and run != null:
+		if current == "table" and run != null and run.phase == RunState.Phase.TABLE:
 			screens.table.refresh()
 
 
@@ -920,15 +1011,20 @@ func show_reel(guided: bool, done: Callable = Callable()) -> void:
 func tutorial_did(action: String, key: String = "") -> void:
 	if not tutorial_on():
 		return
-	if tutorial.did(action, key, run.felt.board if run != null else null):
+	_tut_idle = 0.0
+	var spots := {}
+	if run != null:
+		for c in run.felt.chips:
+			if c.is_bet():
+				spots[c.bet] = true
+	if tutorial.did(action, key, run.felt.board if run != null else null, spots.size()):
 		if not tutorial.active:
 			end_tutorial()
 		else:
 			if run != null and not in_demo() and tutorial.aim != "" and run.aim != tutorial.aim:
 				run.aim = tutorial.aim   # the guided build follows the colour Even Stevens went on
 				run.aim_until = 99
-			sync_demo()
-			pointer.target = Callable()   # the last step's pointer goes; the next step sets its own
+			pointer.target = Callable()   # the last step's pointer goes; the next sets its own (and puts a demo felt up or away)
 			pointer.hint = ""
 			tutorial_prompt.call_deferred()
 
@@ -1112,6 +1208,7 @@ func save_profile() -> void:
 
 
 func _process(delta: float) -> void:
+	_tutorial_tick(delta)
 	_view_poll -= delta
 	if _view_poll <= 0.0:
 		_view_poll = 0.5
@@ -1291,6 +1388,8 @@ func set_option(key: String, value) -> void:
 	apply_particles()
 	if key == "tutorial" and bool(value):   # back on: every lesson plays again
 		profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
+	if key == "tutorial" and not bool(value) and tutorial != null:   # off mid-run: the guided night ends here
+		end_tutorial()
 	if key == "text_size":
 		P.text_level = int(value)
 		for k in screens:

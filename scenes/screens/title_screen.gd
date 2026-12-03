@@ -30,6 +30,8 @@ var board_text := ["", "", 0.0]   ## markers line, next-unlock line, progress 0.
 var portrait := false
 var hint_lbl: Label
 var ver_lbl: Label
+var _ver_taps := 0
+var _ver_tap_at := 0
 var screen_lbl: Label   ## screen measurements, shown by tapping the version (phone fit checks)
 var theme_note: Button   ## once, after the update: "pick your colour theme in Options"
 var chips_view: Control   ## casino chips tumbling down over the table
@@ -92,8 +94,14 @@ func setup() -> void:
 	ver_lbl.mouse_filter = Control.MOUSE_FILTER_STOP   # tap it: the screen measurements (phone fit checks)
 	ver_lbl.gui_input.connect(func(e):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
-			screen_lbl.text = main.screen_info()
-			screen_lbl.visible = not screen_lbl.visible)
+			# Five quick taps: the build and screen measurements (for fit reports), not a stray tap.
+			var now := Time.get_ticks_msec()
+			_ver_taps = (_ver_taps + 1) if now - _ver_tap_at < 1500 else 1
+			_ver_tap_at = now
+			if _ver_taps >= 5 or screen_lbl.visible:
+				_ver_taps = 0
+				screen_lbl.text = "BUILD %s\n%s" % [Version.BUILD, main.screen_info()]
+				screen_lbl.visible = not screen_lbl.visible)
 	screen_lbl = P.label(self, "", P.FONT_SMALL, P.CREAM)
 	screen_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	screen_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM

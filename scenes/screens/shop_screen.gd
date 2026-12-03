@@ -775,6 +775,7 @@ func refresh() -> void:
 	_light_next(run)
 	_first_time_tips(run)
 	main.tutorial_prompt.call_deferred()
+	main._tutorial_check_buy.call_deferred()
 	_lessons.call_deferred(run)
 
 

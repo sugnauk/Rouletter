@@ -134,6 +134,19 @@ func say(new_lines: Array, done: Callable = Callable()) -> void:
 	visible = true
 
 
+## Shut the box without running its done callback (SKIP TUTORIAL).
+func close() -> void:
+	visible = false
+	guide_mode = false
+	skip_ahead = false
+	on_done = Callable()
+	on_skip = Callable()
+	spot = Rect2()
+	if panel_top:
+		panel_top = false
+		relayout()
+
+
 func is_open() -> bool:
 	return visible
 
@@ -440,13 +453,12 @@ func _draw_bubble() -> void:
 		ci.draw_string(font, Vector2(b_rect.position.x + 12.0, y).round(), part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 		left -= str(ln).length() + 1
 		y += lh
-	# Step dots (the guided run) and the "next" arrow once the line is out.
-	var st: int = int(lines[idx].get("step", -1))
-	var n: int = int(lines[idx].get("steps", 0))
-	if st >= 0 and n > 0:
-		for i in range(n):
-			var dp := b_rect.position + Vector2(12.0 + i * 7.0, b_rect.size.y - 8.0)
-			ci.draw_rect(Rect2(dp, Vector2(4, 4)), P.GOLD.darkened(0.2) if i <= st else Color(ink, 0.25))
+	# Where you are in this talk ("2/3"), in plain text so it never looks like buttons; a
+	# "DO THIS" line says so instead.
+	if bool(lines[idx].get("todo", false)):
+		ci.draw_string(P.font(), b_rect.position + Vector2(12.0, b_rect.size.y - 4.0), "TAP, THEN DO IT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(ink, 0.45))
+	elif lines.size() > 1:
+		ci.draw_string(P.font(), b_rect.position + Vector2(12.0, b_rect.size.y - 4.0), "%d/%d  TAP" % [idx + 1, lines.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(ink, 0.45))
 	if not talking and read_t < read_need():   # the reading pause: a small bar fills, then the arrow
 		var bp := b_rect.end - Vector2(30, 9)
 		ci.draw_rect(Rect2(bp, Vector2(20, 3)), Color(ink, 0.2))

@@ -10,6 +10,7 @@ const Art := preload("res://scenes/ui/art.gd")
 var target: Callable
 var hint := ""          ## the step's one-line status, docked by Auntie Mei while it waits for you
 var dialogue: Control   ## hidden while the guides are talking
+var urge := 0.0        ## seconds of a bigger bounce (the step has waited on you a while)
 var t := 0.0
 var _r := Rect2()
 
@@ -21,6 +22,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	urge = maxf(0.0, urge - delta)
 	var r := Rect2()
 	if target.is_valid() and not (dialogue != null and dialogue.visible):
 		var g = target.call()
@@ -39,14 +41,14 @@ func _draw() -> void:
 	# A little arrow bobbing above it (below it when it's at the top of the screen).
 	var up: bool = _r.position.y > 30.0
 	var tip := Vector2(_r.get_center().x, (_r.position.y - 3.0) if up else (_r.end.y + 3.0))
-	var bob := (4.0 + 3.0 * sin(t * 6.0)) * (-1.0 if up else 1.0)
+	var bob := (4.0 + (3.0 + 6.0 * minf(1.0, urge)) * sin(t * (6.0 + 6.0 * minf(1.0, urge)))) * (-1.0 if up else 1.0)
 	tip.y += bob
 	var d := Vector2(0, 1 if up else -1)
 	draw_colored_polygon(PackedVector2Array([tip, tip - d * 8.0 + Vector2(6, 0), tip - d * 8.0 - Vector2(6, 0)]), P.GOLD)
 	draw_line(tip - d * 8.0, tip - d * 16.0, P.GOLD, 3.0)
 	if hint != "":   # the step, in a word, off the end of the arrow: Auntie Mei's note
 		var font := P.font()
-		var txt := "MEI: " + hint
+		var txt := "DO THIS: " + hint
 		var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10.0
 		var hx: float = clampf(tip.x - w / 2.0, 4.0, P.W - w - 4.0)
 		var hy: float = (tip.y - 16.0 - 14.0) if up else (tip.y + 18.0)
