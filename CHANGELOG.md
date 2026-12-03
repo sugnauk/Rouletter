@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.40
+- **iPhone Home Screen app: the game is centred again.** Played from the Home Screen icon, the game thought Safari's bars were hiding the bottom of the screen (there are none there), so it squeezed everything into the top and left an empty band underneath. It now uses the whole screen, centres the game, and keeps it clear of the status bar at the top and the home indicator at the bottom.
+- In a Safari tab, the game now measures what's visible against its own canvas rather than the window, and is centred in that space instead of pinned to the top (unless you've turned Screen fit down).
+- Tap the version number on the home screen to see the screen measurements, handy if a phone still doesn't fit right.
+
 ## 0.3.39
 - **One loading screen on every platform.** The upright-phone loading card (ROULETTER on its plaque, the little wheel, the dark room) is now what you see everywhere:
   - on the web page while the game downloads, in any window shape (laptops and phones held sideways no longer get the separate wheel-and-felt picture);

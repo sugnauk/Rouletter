@@ -30,6 +30,7 @@ var board_text := ["", "", 0.0]   ## markers line, next-unlock line, progress 0.
 var portrait := false
 var hint_lbl: Label
 var ver_lbl: Label
+var screen_lbl: Label   ## screen measurements, shown by tapping the version (phone fit checks)
 var theme_note: Button   ## once, after the update: "pick your colour theme in Options"
 var chips_view: Control   ## casino chips tumbling down over the table
 var falling := []         ## {pos, vel, spin, a, col, kind, rad}
@@ -88,6 +89,21 @@ func setup() -> void:
 	hint_lbl = P.label(self, hint, P.FONT_SMALL, P.DIM)
 	ver_lbl = P.label(self, Version.label(), P.FONT_SMALL, P.DIM)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ver_lbl.mouse_filter = Control.MOUSE_FILTER_STOP   # tap it: the screen measurements (phone fit checks)
+	ver_lbl.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			screen_lbl.text = main.screen_info()
+			screen_lbl.visible = not screen_lbl.visible)
+	screen_lbl = P.label(self, "", P.FONT_SMALL, P.CREAM)
+	screen_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	screen_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	screen_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_lbl.visible = false
+	screen_lbl.z_index = 5
+	var sbg := StyleBoxFlat.new()
+	sbg.bg_color = Color(0, 0, 0, 0.85)
+	sbg.set_content_margin_all(3)
+	screen_lbl.add_theme_stylebox_override("normal", sbg)
 	theme_note = Button.new()
 	theme_note.flat = true
 	theme_note.focus_mode = Control.FOCUS_NONE
@@ -120,6 +136,7 @@ func relayout(tall: bool) -> void:
 		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		P.place(hint_lbl, Vector2(28, 338), Vector2(372, 20))
 		P.place(ver_lbl, Vector2(408, 348), Vector2(224, 10))
+		P.place(screen_lbl, Vector2(8, 290), Vector2(624, 56))
 		P.place(theme_note, Vector2(474, 48), Vector2(156, 30))
 	else:
 		P.place(sign_view, Vector2(50, 10), Vector2(260, 64))
@@ -134,6 +151,7 @@ func relayout(tall: bool) -> void:
 		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		P.place(hint_lbl, Vector2(20, 566), Vector2(320, 30))
 		P.place(ver_lbl, Vector2(20, 618), Vector2(320, 10))
+		P.place(screen_lbl, Vector2(8, 540), Vector2(344, 76))
 		P.place(theme_note, Vector2(102, 110), Vector2(156, 30))
 	if main != null:
 		refresh()
