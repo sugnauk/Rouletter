@@ -37,6 +37,7 @@ const HAND_HELP := {"inside": "Inside chips: numbers, splits, streets, corners a
 	"wild": "Wild chips: any bet. They fill in when a kind runs out."}
 
 var main
+var fluid := true   ## fills the whole (possibly longer) frame: see main._fit_screens
 var felt_view
 var wheel_view
 var hud: Control
@@ -323,28 +324,31 @@ func setup() -> void:
 func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
-	# The felt is the star: it grows to fill the space between the strip and the tray.
-	felt_view.fit = Vector2(352, 276) if tall else Vector2(450, 194)
+	var ex: float = _ex()
+	var ey: float = _ey()
+	# The felt is the star: it grows to fill the space between the strip and the tray (and into
+	# the extra room a long phone gives).
+	felt_view.fit = Vector2(352, 276 + ey) if tall else Vector2(450 + ex, 194)
 	if felt_view.run != null:
 		felt_view.layout()
 	var fs: Vector2 = felt_view.size
 	if not tall:
-		P.place(hud, Vector2.ZERO, Vector2(640, 24))
+		P.place(hud, Vector2.ZERO, Vector2(P.W, 24))
 		P.place(wheel_view, Vector2(4, 26), Vector2(176, 176))
 		P.place(balls_view, Vector2(4, 204), Vector2(176, 13))
 		P.place(spin_btn, Vector2(8, 219), Vector2(168, 24))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		P.place(gauge_view, Vector2(4, 250), Vector2(176, 56))
 		P.place(history_view, Vector2(4, 310), Vector2(176, 40))
-		P.place(boss_panel, Vector2(186, 27), Vector2(450, 20))
-		P.place(job_panel, Vector2(186, 27), Vector2(450, 20))
-		P.place(boss_lbl, Vector2(146, 5), Vector2(300, 10))
-		P.place(job_lbl, Vector2(6, 5), Vector2(438, 10))
-		felt_home = Vector2(floor(186 + (450 - fs.x) / 2.0), 50)
-		P.place(status_lbl, Vector2(186, felt_home.y + fs.y + 3), Vector2(450, 10))
+		P.place(boss_panel, Vector2(186, 27), Vector2(450 + ex, 20))
+		P.place(job_panel, Vector2(186, 27), Vector2(450 + ex, 20))
+		P.place(boss_lbl, Vector2(146 + ex, 5), Vector2(300, 10))
+		P.place(job_lbl, Vector2(6, 5), Vector2(438 + ex, 10))
+		felt_home = Vector2(floor(186 + (450 + ex - fs.x) / 2.0), 50)
+		P.place(status_lbl, Vector2(186, felt_home.y + fs.y + 3), Vector2(450 + ex, 10))
 		status_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
 		status_lbl.add_theme_font_override("font", P.font())
-		var tr := Rect2(186, 248, 450, 108)
+		var tr := Rect2(186, 248, 450 + ex, 108)
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
@@ -356,13 +360,14 @@ func relayout(tall: bool) -> void:
 		P.place(clear_btn, Vector2(268, 320), Vector2(36, 18))
 		P.place(rack_lbl, Vector2(316, 252))
 		P.place(rack_grid, Vector2(314, 262))
-		rack_grid.columns = 5
-		P.place(rules_lbl, Vector2(480, 252))
-		P.place(rules_flow, Vector2(478, 262))
+		rack_grid.columns = 5 + int(ex / 2.0 / 29.0)   # half the extra room to the rack, half to the rules
+		var rx: float = 478 + floor(ex / 2.0)
+		P.place(rules_lbl, Vector2(rx + 2, 252))
+		P.place(rules_flow, Vector2(rx, 262))
 		rules_flow.columns = 6
-		P.place(menu_btn, Vector2(RIGHT_X + 76, 6), Vector2(40, 12))
-		P.place(speed_btn, Vector2(RIGHT_X + 52, 6), Vector2(22, 12))
-		P.place(info_btn, Vector2(RIGHT_X + 32, 6), Vector2(18, 12))
+		P.place(menu_btn, Vector2(RIGHT_X + ex + 76, 6), Vector2(40, 12))
+		P.place(speed_btn, Vector2(RIGHT_X + ex + 52, 6), Vector2(22, 12))
+		P.place(info_btn, Vector2(RIGHT_X + ex + 32, 6), Vector2(18, 12))
 	else:
 		P.place(hud, Vector2.ZERO, Vector2(360, 44))
 		# The wheel as big as the column allows, so its numbers read on a phone.
@@ -380,21 +385,21 @@ func relayout(tall: bool) -> void:
 		# Portrait has room for the hint at Large text (Options > Text size).
 		P.read_style(status_lbl)
 		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 3), Vector2(352, [10, 14, 18][P.text_level]))
-		var tr := Rect2(0, 506, 360, 134)
+		var tr := Rect2(0, 506 + ey, 360, 134)
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
-		P.place(bet_lbl, Vector2(8, 510))
-		P.place(denom_box, Vector2(6, 520))
-		P.place(stack_view, Vector2(6, 558), Vector2(112, 14))
-		P.place(undo_btn, Vector2(6, 578), Vector2(36, 20))
-		P.place(rebet_btn, Vector2(44, 578), Vector2(36, 20))
-		P.place(clear_btn, Vector2(82, 578), Vector2(36, 20))
-		P.place(rack_lbl, Vector2(128, 510))
-		P.place(rack_grid, Vector2(126, 520))
+		P.place(bet_lbl, Vector2(8, 510 + ey))
+		P.place(denom_box, Vector2(6, 520 + ey))
+		P.place(stack_view, Vector2(6, 558 + ey), Vector2(112, 14))
+		P.place(undo_btn, Vector2(6, 578 + ey), Vector2(36, 20))
+		P.place(rebet_btn, Vector2(44, 578 + ey), Vector2(36, 20))
+		P.place(clear_btn, Vector2(82, 578 + ey), Vector2(36, 20))
+		P.place(rack_lbl, Vector2(128, 510 + ey))
+		P.place(rack_grid, Vector2(126, 520 + ey))
 		rack_grid.columns = 4
-		P.place(rules_lbl, Vector2(252, 510))
-		P.place(rules_flow, Vector2(250, 520))
+		P.place(rules_lbl, Vector2(252, 510 + ey))
+		P.place(rules_flow, Vector2(250, 520 + ey))
 		rules_flow.columns = 4
 		P.place(menu_btn, Vector2(316, 4))
 		P.place(speed_btn, Vector2(286, 4))
@@ -409,9 +414,18 @@ func relayout(tall: bool) -> void:
 		c.queue_redraw()
 
 
+## The extra width (landscape) or height (portrait) a long phone's play area has over 640.
+func _ex() -> float:
+	return 0.0 if portrait else maxf(0.0, P.W - 640.0)
+
+
+func _ey() -> float:
+	return maxf(0.0, P.H - 640.0) if portrait else 0.0
+
+
 ## Where the free-chip offer sits: over the tray, leaving the whole felt in view for its previews.
 func offer_rect() -> Rect2:
-	return Rect2(4, 500, 352, 136) if portrait else Rect2(186, 236, 450, 120)
+	return Rect2(4, 500 + _ey(), 352, 136) if portrait else Rect2(186, 236, 450 + _ex(), 120)
 
 
 ## Where betting chips fly from and back to: the stack.
@@ -622,7 +636,7 @@ func coach_target(name: String):
 		"rebet":
 			return rebet_btn
 		"cash":   # the $ figure in the HUD (drawn there, so a rect round it)
-			var at := Vector2(212, 0) if portrait else Vector2(RIGHT_X + 2, 0)
+			var at := Vector2(212, 0) if portrait else Vector2(RIGHT_X + _ex() + 2, 0)
 			return hud.get_global_transform() * Rect2(at + Vector2(-3, 2), Vector2(36, 18))
 	return null
 
@@ -1067,7 +1081,7 @@ func _draw_hud(c: Control) -> void:
 	Art.plaque(c, plaque)
 	Art.text(c, font, Vector2(plaque.get_center().x, 16), "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
 	# Take meter.
-	var mr := Rect2(4, 23, 352, 18) if portrait else Rect2(MID_X, 3, 330, 18)
+	var mr := Rect2(4, 23, 352, 18) if portrait else Rect2(MID_X, 3, 330 + _ex(), 18)
 	Art.plaque(c, mr, true)
 	var inner := Rect2(mr.position + Vector2(3, 3), mr.size - Vector2(6, 6))
 	c.draw_rect(inner, P.BLACK)
@@ -1132,7 +1146,7 @@ func _draw_hud(c: Control) -> void:
 		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size("+" + P.num(spare), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x, jar.end.y - 1), "+" + P.num(spare), P.FONT_SMALL, P.VIOLET.lightened(0.4))
 	Art.text(c, font, Vector2(mr.get_center().x, mr.position.y + 13), mtxt, 8, P.K_CREAM if k < 0.55 else P.K_WOOD_DARK, true)
 	# Cash.
-	Art.text(c, font, Vector2(212, 16) if portrait else Vector2(RIGHT_X + 2, 16), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
+	Art.text(c, font, Vector2(212, 16) if portrait else Vector2(RIGHT_X + _ex() + 2, 16), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
 
 
 ## The balls left at this table, as a row under the wheel: each one from your bag in its own
@@ -1276,7 +1290,7 @@ func _draw_tray(c: Control) -> void:
 	c.draw_rect(Rect2(4, 2, r.size.x - 8, 1), P.shade(0.6))
 	# Bays: sunk oxblood baize pockets in the wood (the felt itself stays green).
 	var bays: Array = [Rect2(4, 6, 116, r.size.y - 10), Rect2(122, 6, 120, r.size.y - 10), Rect2(246, 6, 110, r.size.y - 10)] if portrait \
-		else [Rect2(4, 6, 118, r.size.y - 10), Rect2(126, 6, 162, r.size.y - 10), Rect2(292, 6, 154, r.size.y - 10)]
+		else [Rect2(4, 6, 118, r.size.y - 10), Rect2(126, 6, 162 + floor(_ex() / 2.0), r.size.y - 10), Rect2(292 + floor(_ex() / 2.0), 6, 154 + _ex() - floor(_ex() / 2.0), r.size.y - 10)]
 	for i in range(bays.size()):
 		var b: Rect2 = bays[i]
 		var lit: bool = i == 1 and main.run != null and not main.run.inventory.is_empty()

@@ -11,6 +11,7 @@ const FLICKER := [[0.9, 1.0], [1.08, 1.12], [1.3, 1.5], [1.56, 1.6]]
 const STEADY := 1.7
 
 var main
+var fluid := true   ## fills the whole (possibly longer) frame: see main._fit_screens
 var t := 0.0
 var done := false
 var last_on := false

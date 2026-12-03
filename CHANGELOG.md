@@ -19,6 +19,12 @@ the last number; a bigger change of direction bumps the middle one.
   - **Shoestring** plays with a 2+2 hand. **Big Stack** and **Sandbox** give +1/+1 and +3/+3.
   - **Chip Leader** and **Whale** read your hand size (and count each chip three times). **High Stakes** fires when the whole hand is down. **The Duchess** halves piles of 3 or more.
 - Old saves carry over: each 5 chips of stack you bought becomes one hand chip.
+- **No more empty bars on long phones.** The play area now stretches to the screen's shape, up to 800 wide (sideways) or 800 tall (upright), instead of a fixed 640x360 with dead space round it. The table and the Cage spread into the room:
+  - sideways: a wider, bigger felt, a longer payment bar, and more room in the rack and House Rules;
+  - upright: a taller felt, with the tray pinned to the bottom.
+
+  Other menus keep their layout, centred.
+- The upright Cage fits all three service buttons (reroll, +1 IN, +1 OUT) beside the bag and rack.
 
 ## 0.3.43
 - **Every item picture is now drawn to the gold coin's standard.** All 163 item pictures went from flat 12x12 sprites to detailed 24x24 ones:

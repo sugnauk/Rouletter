@@ -44,7 +44,7 @@ const SCREENS := {
 
 var run
 var profile
-var frame: Control  ## the fixed 640x360 play area, centred in whatever window we get
+var frame: Control  ## the play area (640x360, longer on long phones), centred in whatever window we get
 var home_scene      ## the live table behind the home screen, filling the whole window
 var rotor: Control      ## holds the room and the play area; turned a quarter when the orientation lock asks
 var top_rotor: Control  ## the same for the loading cards
@@ -116,6 +116,7 @@ func _ready() -> void:
 		stage.add_child(s)
 		s.call("setup")
 		screens[k] = s
+	_fit_screens()
 	pointer = CoachPointer.new()
 	frame.add_child(pointer)
 	payoff = Payoff.new()
@@ -233,7 +234,12 @@ func _recenter() -> void:
 	if turned != 0:   # the play area lives in the turned room: its size, all of it on show
 		vis_pos = Vector2.ZERO
 		vis_size = rotor.size
-	_set_portrait(tall)
+	# A long phone gets a longer play area (no bars down the sides, or above and below):
+	# the short side stays 360, the long one grows to the screen's shape, up to P.MAX_LONG.
+	var long_side: float = 640.0
+	if vis_size.x > 0.0 and vis_size.y > 0.0:
+		long_side = clampf(floor(360.0 * (vis_size.y / vis_size.x if tall else vis_size.x / vis_size.y)), 640.0, P.MAX_LONG)
+	_set_portrait(tall, long_side)
 	var dim := Vector2(P.W, P.H)
 	# Landscape never scales up (the window always gives at least 640x360); portrait fills the width.
 	var s: float = minf(vis_size.x / dim.x, vis_size.y / dim.y) * fit
@@ -300,14 +306,32 @@ func _screen_has_portrait() -> bool:
 	return screens.has(current) and screens[current].has_method("relayout")
 
 
+## Screens with a fluid layout (`fluid` = true) fill the whole frame; the rest keep the base
+## 640x360 (360x640) area, centred in it.
+func _fit_screens() -> void:
+	var b: Vector2 = P.base()
+	for k in screens:
+		var s: Control = screens[k]
+		if s.get("fluid") == true:
+			s.set_anchors_preset(Control.PRESET_FULL_RECT)
+			s.position = Vector2.ZERO
+			s.size = frame.size
+		else:
+			s.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			s.position = ((frame.size - b) / 2.0).floor()
+			s.size = b
+
+
 ## Switch the play area between 640x360 and 360x640, and re-lay out everything on it.
-func _set_portrait(on: bool) -> void:
-	if on == P.portrait and frame.size == Vector2(P.W, P.H):
+func _set_portrait(on: bool, long_side: float = 640.0) -> void:
+	var want := Vector2(360.0, long_side) if on else Vector2(long_side, 360.0)
+	if on == P.portrait and frame.size == want and P.W == want.x and P.H == want.y:
 		return
 	P.portrait = on
-	P.W = 360.0 if on else 640.0
-	P.H = 640.0 if on else 360.0
-	frame.size = Vector2(P.W, P.H)
+	P.W = want.x
+	P.H = want.y
+	frame.size = want
+	_fit_screens()
 	for k in screens:
 		if screens[k].has_method("relayout"):
 			screens[k].relayout(on)

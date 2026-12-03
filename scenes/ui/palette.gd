@@ -5,6 +5,13 @@ extends RefCounted
 static var W := 640.0
 static var H := 360.0
 static var portrait := false
+const MAX_LONG := 800.0   ## the play area's long side grows up to this on long phones (640 at least)
+
+
+## The fixed-size play area (640x360, or 360x640 upright) that screens without a fluid layout
+## keep, centred in the frame; the frame itself (W x H) can be longer on long phones.
+static func base() -> Vector2:
+	return Vector2(360, 640) if portrait else Vector2(640, 360)
 
 ## --- UI themes (Options > Theme) -----------------------------------------------------------
 ## The colours of the interface: panels, lines, text and buttons, and the room behind them.

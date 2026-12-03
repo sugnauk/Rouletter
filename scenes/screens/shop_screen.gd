@@ -30,6 +30,7 @@ var selling_rules := false           ## SELL mode + a tap on your rules: the pic
 var sell_rule_pick := ""
 
 var main
+var fluid := true   ## fills the whole (possibly longer) frame: see main._fit_screens
 var cage_view: Control
 var counter: Control          ## holds one token row per vendor window
 var windows: Array = []       ## [{rect, vendor}] for drawing
@@ -216,7 +217,9 @@ func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
 	# The felt is the star here too: it fills the width under the counter.
-	felt_view.fit = Vector2(352, 330) if tall else Vector2(624, 170)
+	var ex: float = 0.0 if tall else maxf(0.0, P.W - 640.0)
+	var ey: float = maxf(0.0, P.H - 640.0) if tall else 0.0
+	felt_view.fit = Vector2(352, 330 + ey) if tall else Vector2(624 + ex, 170)
 	# No description panel any more: an item's tooltip card says what it is and does.
 	dp.visible = false
 	if felt_view.run != null:
@@ -226,22 +229,22 @@ func relayout(tall: bool) -> void:
 	P.place(counter, Vector2.ZERO, Vector2(P.W, P.H))
 	chips_lbl.visible = false
 	if not tall:
-		CAGE = Rect2(8, 28, 470, 100)
-		CHOICE = Rect2(8, 28, 470, 150)
-		P.place(service_box, Vector2(488, 30))
+		CAGE = Rect2(8, 28, 470 + ex, 100)
+		CHOICE = Rect2(8, 28, 470 + ex, 150)
+		P.place(service_box, Vector2(488 + ex, 30))
 		# Beside the counter: your bag of balls, then your rack. Purchases are a short drag away.
-		P.place(bag_box, Vector2(488, 76), Vector2(146, 18))
-		P.place(rack_box, Vector2(488, 96), Vector2(146, 34))
-		P.place(dp, Vector2(8, 132), Vector2(624, 30))
+		P.place(bag_box, Vector2(488 + ex, 76), Vector2(146, 18))
+		P.place(rack_box, Vector2(488 + ex, 96), Vector2(146, 34))
+		P.place(dp, Vector2(8, 132), Vector2(624 + ex, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
 		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
-		P.place(night_track, Vector2(276, 4), Vector2(44, 20))
-		P.place(next_lbl, Vector2(322, 4), Vector2(136, 20))
-		P.place(nb, Vector2(462, 4), Vector2(96, 20))
-		P.place(mb, Vector2(594, 6))
-		P.place(speed_btn, Vector2(564, 6))
-		P.place(felt_view, Vector2(floor(8 + (624 - fs.x) / 2.0), 134))
+		P.place(night_track, Vector2(276 + ex, 4), Vector2(44, 20))
+		P.place(next_lbl, Vector2(322 + ex, 4), Vector2(136, 20))
+		P.place(nb, Vector2(462 + ex, 4), Vector2(96, 20))
+		P.place(mb, Vector2(594 + ex, 6))
+		P.place(speed_btn, Vector2(564 + ex, 6))
+		P.place(felt_view, Vector2(floor(8 + (624 + ex - fs.x) / 2.0), 134))
 		var by: float = 134 + fs.y + 4
 		P.place(mode_box, Vector2(8, by), Vector2(200, 0))
 		P.place(buy_btn, Vector2(214, by), Vector2(120, 16))
@@ -252,41 +255,42 @@ func relayout(tall: bool) -> void:
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = -1
 		rack_lbl.visible = false
-		P.place(rack, Vector2(522, 100), Vector2(110, 0))
-		P.place(shop_rules, Vector2(346, by), Vector2(288, 356 - by))
-		P.place(buy_zones[0], Vector2(488, 96), Vector2(146, 34))
-		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294, 358 - by))
+		P.place(rack, Vector2(522 + ex, 100), Vector2(110, 0))
+		P.place(shop_rules, Vector2(346, by), Vector2(288 + ex, 356 - by))
+		P.place(buy_zones[0], Vector2(488 + ex, 96), Vector2(146, 34))
+		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294 + ex, 358 - by))
 	else:
 		CAGE = Rect2(8, 28, 344, 100)
 		CHOICE = Rect2(8, 28, 344, 150)
 		P.place(service_box, Vector2(8, 134))
-		P.place(bag_box, Vector2(98, 134), Vector2(254, 18))
-		P.place(rack_box, Vector2(98, 154), Vector2(254, 28))
+		# Reroll, +1 IN and +1 OUT, then the bag and rack beside them.
+		P.place(bag_box, Vector2(144, 134), Vector2(208, 18))
+		P.place(rack_box, Vector2(144, 154), Vector2(208, 28))
 		P.place(dp, Vector2(8, 182), Vector2(344, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(232, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(232, 10))
-		P.place(buy_btn, Vector2(214, 580), Vector2(142, 22))   # the bottom bar, over NEXT TABLE
+		P.place(buy_btn, Vector2(214, 580 + ey), Vector2(142, 22))   # the bottom bar, over NEXT TABLE
 		P.place(mb, Vector2(314, 6))
 		P.place(speed_btn, Vector2(284, 6))
 		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), 184))
 		var by: float = 184 + fs.y + 4
 		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
 		rack_lbl.visible = false
-		P.place(rack, Vector2(132, 156), Vector2(218, 0))
-		P.place(shop_rules, Vector2(8, by), Vector2(344, 540 - by))
-		P.place(status_lbl, Vector2(8, 542), Vector2(344, 40))
+		P.place(rack, Vector2(178, 156), Vector2(172, 0))
+		P.place(shop_rules, Vector2(8, by), Vector2(344, 540 + ey - by))
+		P.place(status_lbl, Vector2(8, 542 + ey), Vector2(344, 40))
 		P.read_style(status_lbl)   # the reading size fits here on a phone
 		status_lbl.clip_text = false
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = 2
-		P.place(night_track, Vector2(8, 584), Vector2(44, 18))
-		P.place(next_lbl, Vector2(54, 584), Vector2(154, 18))
-		P.place(mode_box, Vector2(8, 610), Vector2(200, 0))
-		P.place(nb, Vector2(272, 606), Vector2(84, 28))
-		P.place(buy_zones[0], Vector2(98, 154), Vector2(254, 28))
+		P.place(night_track, Vector2(8, 584 + ey), Vector2(44, 18))
+		P.place(next_lbl, Vector2(54, 584 + ey), Vector2(154, 18))
+		P.place(mode_box, Vector2(8, 610 + ey), Vector2(200, 0))
+		P.place(nb, Vector2(272, 606 + ey), Vector2(84, 28))
+		P.place(buy_zones[0], Vector2(144, 154), Vector2(208, 28))
 		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
 		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
-		P.place(buy_zones[1], Vector2(4, by - 2), Vector2(352, 542 - by))
+		P.place(buy_zones[1], Vector2(4, by - 2), Vector2(352, 542 + ey - by))
 	if main != null and main.run != null and main.run.phase == RunState.Phase.SHOP:
 		refresh()
 
