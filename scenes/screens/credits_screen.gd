@@ -38,7 +38,7 @@ func setup() -> void:
 		P.place(b, Vector2(32, y + 13), Vector2(576, 20))
 		rows.append([head, b])
 		y += 36
-	ver_lbl = P.label(self, "Version " + Version.label(), P.FONT_SMALL, P.MONO_DIM)
+	ver_lbl = P.label(self, "Version %s  (%s)" % [Version.label(), Version.BUILD], P.FONT_SMALL, P.MONO_DIM)
 	P.place(ver_lbl, Vector2(32, y + 4))
 	back_btn = P.button(self, "Back", func(): main.show_screen("options"), Vector2(80, 22))
 	P.place(back_btn, Vector2(16, 326))

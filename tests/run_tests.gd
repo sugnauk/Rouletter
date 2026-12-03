@@ -28,7 +28,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor", "test_ui_themes", "test_ui_amount_colours",
 	]:
@@ -377,6 +377,18 @@ func test_rebet_and_clear() -> void:
 	check(not run.clear_bets(), "clear with nothing out is a no-op")
 	run.spin(5)
 	check(run.rebet() == 0, "an empty spin leaves nothing to rebet")
+	# Winners stay, losers go: a hit on 17 brings the 17 bet back after the spin, not the split's.
+	var r2 = new_run()
+	r2.place_bet("S17", 2)
+	r2.place_bet("RED", 3)   # 17 is black: this one loses
+	r2.table.objective = ""
+	r2.table.target = 1000000.0
+	r2.spin(17)
+	check(r2.last_won == ["S17"], "last_won lists only the winning bet")
+	var sk: int = r2.table.stack
+	check(r2.rebet(r2.last_won) == 2 and r2.felt.value_on("S17") == 2 and r2.felt.value_on("RED") == 0, "after a spin only the winner goes back on the felt")
+	check(r2.table.stack == sk - 2, "the winner's chips come from the stack it returned to")
+	check(r2.rebet() == 3 and r2.felt.value_on("RED") == 3, "REBET lays the rest of the last layout")
 	var st: int = run.table.stack
 	run.place_bet("S9", 5)
 	check(run.unbet("S9", 2) == 2 and run.felt.value_on("S9") == 3 and run.table.stack == st - 3, "undo takes part of a bet back")
@@ -1893,83 +1905,84 @@ func test_tutorial() -> void:
 	var Sc = load("res://core/showcase.gd")
 	var tu = T.new()
 	var b = Board.new("french")
-	# The demo: three late-game felts, one spin each, the felt kept up through its talk step.
-	check(tu.screen() == "table" and tu.want() == "talk" and tu.demo_board() == 0 and not tu.allows("bet", "RED") and not tu.allows("spin"), "tutorial opens on the first demo felt")
-	for i in range(3):
-		if tu.want() == "talk":
-			tu.did("talk")
-		check(tu.want() == "demo" and tu.demo_board() == i and tu.allows("spin") and not tu.allows("bet", "RED"), "demo %d: SPIN is the only move" % i)
-		var r: Dictionary = Sc.reel(Sc.DEMO[i])
-		check(tu.rigged_pocket(b) == int(r.pocket), "...the ball lands on the felt's big pocket")
-		check(Sc.score(r).take >= 1000.0, "...and it scores big (%s)" % Sc.score(r).take)
-		check(not tu.did("spin") and tu.did("demo") and tu.want() == "talk" and tu.demo_board() == i, "...the count done, the guides talk over the same felt")
-	tu.did("talk")
-	check(tu.demo_board() == -1 and tu.want() == "talk", "then the real table: roulette basics")
-	var basics: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
-	check(basics.contains("37 pockets") and basics.contains("1 to 36") and basics.contains("green 0"), "...what the wheel is")
-	tu.did("talk")
-	var pays: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
-	check(pays.contains("35") and pays.contains("outside") and pays.contains("Take"), "...how bets pay, and the Take")
-	tu.did("talk")
-	# Even Stevens on a colour, the Number Chip stacked on it.
-	check(tu.want() == "place_even" and tu.lit_keys(b) == ["RED", "BLACK"], "then Even Stevens, on red or black")
-	check(not tu.allows("place", "COL2", "even_stevens", b) and not tu.allows("place", "RED", "perm", b) and not tu.allows("bet", "RED"), "...nowhere else, nothing else first")
-	check(tu.allows("place", "BLACK", "even_stevens", b) and tu.did("place", "BLACK", b), "...black it is")
-	check(tu.aim == "all_black" and tu.want() == "place_perm" and tu.lit_keys(b) == ["BLACK"] and tu.point(b) == "felt:BLACK", "then the Number Chip, stacked on black")
-	check(not tu.allows("place", "RED", "perm", b) and tu.allows("place", "BLACK", "perm", b) and tu.did("place", "BLACK", b), "...only on black")
-	# Outside bets with a hedge: black plus the column full of red.
-	var hk: String = tu.hedge(b)
-	var reds := 0
-	for n in range(1, 37):
-		if Board.grid_row(n) == int(hk.substr(3)) - 1 and b.is_red(n):
-			reds += 1
-	check(tu.want() == "bet_outside" and hk.begins_with("COL") and reds >= 6 and tu.lit_keys(b) == ["BLACK", hk], "then outside bets: black and the red-heavy column (%s, %d reds)" % [hk, reds])
-	check(not tu.allows("bet", "S5") and tu.refusal("bet", "S5") == T.REFUSE_INSIDE and tu.allows("bet", "ODD"), "...single numbers refused, any outside box fine")
-	check(not tu.did("bet", "BLACK") and tu.want() == "bet_outside", "...one bet isn't enough")
-	check(tu.did("bet", hk) and tu.want() == "spin", "...the hedge column moves on")
-	var p: int = tu.rigged_pocket(b)
-	check(not b.is_red(p) and Board.grid_row(p) == int(hk.substr(3)) - 1, "the rigged ball: black, in the hedge column (%d)" % p)
-	var f = felt("french", [["even_stevens", "BLACK", 1], ["perm", "BLACK", 2], ["bet", "BLACK", 2], ["bet", hk, 2]])
-	check(Resolver.resolve_spin(f, p).take >= 2.0 + 4.0 + 2.0, "...so the felt chips and both bets pay")
+	# Spin 1: one chip on a colour, nothing else.
+	check(tu.screen() == "table" and tu.want() == "bet_one" and tu.demo_board() == -1 and tu.is_action(), "tutorial opens on one bet, no demo first")
+	check(T.STEPS[0].say.size() <= 2, "...after at most two lines")
+	check(tu.allows("bet", "RED") and tu.allows("bet", "BLACK") and not tu.allows("bet", "S5") and not tu.allows("bet", "COL2") and not tu.allows("spin"), "...RED or BLACK only, no spin yet")
+	check(tu.lit_keys(b) == ["RED", "BLACK"] and tu.refusal("bet", "S5") == T.REFUSE_ONE, "...both lit; anything else gets a plain no")
+	check(tu.did("bet", "BLACK") and tu.aim == "all_black" and tu.colour() == "BLACK", "black it is")
+	check(tu.want() == "spin" and tu.allows("spin") and not tu.allows("bet", "RED") and T.STEPS[tu.idx].get("back", "") == "bet_one", "then SPIN (back to the bet if it comes off)")
+	var ps: Array = tu.rigged_pockets(b)
+	check(not ps.is_empty() and ps.all(func(p): return not b.is_red(p) and p > 0), "the rigged ball lands on black")
 	tu.did("spin")
-	check(tu.want() == "talk", "after the spin: the guides crow about it")
+	check(tu.want() == "talk" and str(T.STEPS[tu.idx].say[0].text).contains("TAKE"), "then the Take, named once you've seen it")
 	tu.did("talk")
-	check(tu.want() == "spin_free" and tu.allows("bet", "S3") and tu.allows("spin"), "then the table is free play")
+	var hud: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
+	check(hud.contains("TARGET") and hud.contains("One ball is one spin") and hud.contains("{stack} chips"), "then the target, balls and chips, one line each")
+	tu.did("talk")
+	# Spin 2: the felt chips on your colour.
+	check(tu.want() == "place_even" and tu.lit_keys(b) == ["BLACK"] and tu.point(b) == "felt:BLACK", "then Even Stevens, on your colour")
+	check(not tu.allows("place", "RED", "even_stevens", b) and tu.allows("place", "BLACK", "even_stevens", b) and tu.did("place", "BLACK", b), "...only there")
+	check(tu.want() == "place_perm" and not tu.allows("place", "RED", "perm", b) and tu.did("place", "BLACK", b), "then the Number Chip, stacked on it")
+	check(tu.want() == "spin" and not tu.rigged_pockets(b).is_empty(), "then a rigged spin")
+	var f = felt("french", [["even_stevens", "BLACK", 1], ["perm", "BLACK", 2], ["bet", "BLACK", 1]])
+	check(Resolver.resolve_spin(f, tu.rigged_pocket(b)).take >= 3.0, "...so the bet and both felt chips pay")
+	tu.did("spin")
+	tu.did("talk")
+	# Spin 3: four or more spots, then a fair spin.
+	check(tu.want() == "bet_spread" and tu.allows("bet", "S5") and tu.allows("bet", "COL1") and not tu.allows("spin"), "then bets anywhere, no spin till they're down")
+	check(not tu.did("bet", "S5", b, 3) and tu.did("bet", "S6", b, T.SPREAD), "...four different spots moves on")
+	check(tu.want() == "spin_open" and tu.allows("spin") and tu.rigged_pockets(b).is_empty(), "then a fair spin")
+	tu.did("spin")
+	var after: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
+	check(after.contains("REBET") and after.contains("CASH") and T.STEPS[tu.idx].say.any(func(l): return l.target == "cash"), "then losers go, winners stay, REBET, and cash")
+	tu.did("talk")
+	check(tu.want() == "spin_free" and tu.allows("bet", "S3") and tu.allows("spin") and not tu.is_action(), "then the table is free play")
 	check(tu.nudge(9) == "" and tu.nudge(4) != "" and tu.nudge(2) == "", "one nudge when the stack runs low")
-	# Cage 1: one area at a time.
+	# A big early spin skips the rest of table 1.
+	var early = T.new()
+	early.did("bet", "RED")
+	check(early.did("shop") and early.screen() == "shop" and early.want() == "talk", "a table paid early skips on to the Cage")
+	# Cage 1: short, then a buy.
 	tu.did("shop")
-	check(tu.screen() == "shop" and tu.want() == "talk" and not tu.allows("leave"), "in the Cage: the shop lesson first, NEXT TABLE waits")
-	var cage_targets: Array = T.STEPS[tu.idx].say.map(func(l): return l.target)
-	for tg in ["counter", "cash", "vendor", "price", "pick", "rack"]:
-		check(tg in cage_targets, "...it lights up the %s" % tg)
-	check(T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("interest")), "...and explains interest")
+	check(tu.screen() == "shop" and tu.want() == "talk" and not tu.allows("leave") and T.STEPS[tu.idx].say.size() <= 2, "Cage 1: two lines, NEXT TABLE waits")
 	tu.did("talk")
-	check(tu.want() == "buy" and tu.point(b) == "pick", "then buy, pointing at the tagged item")
+	check(tu.want() == "buy" and tu.point(b) == "pick" and tu.is_action(), "then buy, pointing at the tagged item")
 	tu.did("buy")
-	check(T.STEPS[tu.idx].say.any(func(l): return l.target == "reroll"), "then the reroll")
-	tu.did("talk")
 	check(tu.want() == "leave" and tu.allows("leave"), "then NEXT TABLE")
 	tu.did("leave")
-	# Table 2: the first inside bets, on your colour's numbers.
-	check(tu.screen() == "table" and tu.want() == "talk", "table 2: inside bets")
+	# Table 2: numbers of your colour.
+	check(tu.screen() == "table" and tu.want() == "talk", "table 2")
 	tu.did("talk")
-	check(tu.want() == "bet_area" and not tu.allows("spin"), "then a bet on your colour's numbers before spinning")
+	check(tu.want() == "bet_area" and not tu.allows("spin") and tu.fill(tu.status(b), b).contains("some of the black numbers"), "then a bet on some of your colour's numbers")
 	check(tu.allows("bet", "S2", "", b) and not tu.allows("bet", "S1", "", b), "...black numbers, not red ones")
 	check(not tu.did("bet", "BLACK", b) and tu.did("bet", "S2", b), "...a box bet doesn't count; a black number does")
-	check(tu.want() == "spin_free" and tu.nudge(3) != "", "then free play")
+	check(tu.want() == "spin_free", "then free play")
 	tu.did("shop")
-	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("x2")), "Cage 2: stronger chips and x2s")
+	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("levels up")), "Cage 2: twins level up")
 	tu.did("talk")
 	tu.did("buy")
 	tu.did("leave")
 	check(tu.want() == "talk" and tu.point(b) == "boss", "table 3: the Enforcer's panel")
 	tu.did("talk")
+	# The end: one demo felt from the Cage, then the rules.
 	tu.did("shop")
-	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.size() >= 5, "Cage 3: the four rules")
+	check(tu.screen() == "table" and tu.want() == "demo" and tu.demo_board() == 0 and tu.allows("spin") and not tu.allows("bet", "RED"), "the night ends on a demo felt: SPIN only")
+	var r: Dictionary = Sc.reel(Sc.DEMO[0])
+	check(tu.rigged_pocket(b) == int(r.pocket) and Sc.score(r).take >= 1000.0, "...rigged to its big pocket, and it scores big")
+	check(not tu.did("spin") and tu.did("demo") and tu.want() == "talk" and tu.demo_board() == 0, "...the count done, they talk over the same felt")
+	tu.did("talk")
+	check(tu.screen() == "shop" and tu.demo_board() == -1 and T.STEPS[tu.idx].say.size() == 4, "then back in the Cage: four rules")
 	tu.did("talk")
 	check(not tu.active and tu.allows("bet", "S1") and tu.allows("leave"), "then it's over and everything is allowed")
+	# Never more than two lines before an action.
+	var long := []
+	for i in range(T.STEPS.size()):
+		if T.STEPS[i].want != "talk" and T.STEPS[i].say.size() > 2:
+			long.append(i)
+	check(long.is_empty(), "no action step talks for more than two lines first %s" % [long])
 	# Every line: a guide, a mood, a target its screen can point at, short and filled in.
-	var table_t := ["", "wheel", "hud", "balls", "felt", "rack", "bet", "gauges", "spin", "offer", "boss", "job", "rules", "stack"]
+	var table_t := ["", "wheel", "hud", "balls", "felt", "rack", "bet", "gauges", "spin", "offer", "boss", "job", "rules", "stack", "cash", "rebet"]
 	var shop_t := ["", "counter", "rack", "next", "rules", "balls", "reroll", "cash", "vendor", "price", "pick", "felt"]
 	var bad := []
 	var t3 = T.new()
@@ -1985,7 +1998,7 @@ func test_tutorial() -> void:
 	check(bad.is_empty(), "every tutorial line has a guide, a mood, a real target, and is short and plain %s" % [bad])
 	var keyed := func(match_text: String) -> bool:
 		return T.STEPS.any(func(st): return st.say.any(func(l): return l.get("key", false) and str(l.text).contains(match_text)))
-	for word in ["37 pockets", "outside", "felt chips", "Even Stevens", "hedge", "interest", "drag", "levels up", "x2"]:
+	for word in ["TAKE", "TARGET", "felt chips", "Even Stevens", "REBET", "CASH", "interest", "levels up", "x2"]:
 		check(keyed.call(word) or T.STEPS.any(func(st): return st.say.any(func(l): return str(l.text).contains(word))), "a line teaches: %s" % word)
 	var sk = T.new()
 	sk.finish()
@@ -2701,13 +2714,25 @@ func test_cast() -> void:
 func test_tutorial_red_back() -> void:
 	var T = load("res://core/tutorial.gd")
 	var tut = T.new()
-	tut.back_to("spin")
+	tut.did("bet", "RED")
 	check(tut.want() == "spin", "tutorial at the spin step")
-	check(tut.allows("bet", "RED") and tut.allows("bet", "COL2"), "box bets can go back on at the spin step")
-	check(not tut.allows("bet", "S5"), "...but not numbers")
-	check(tut.allows("take_back"), "and a bet can come off")
-	tut.back_to("bet_outside")
-	check(tut.want() == "bet_outside", "missing bets step back to them")
+	check(tut.allows("take_back") and not tut.allows("bet", "S5"), "a bet can come off, nothing new goes on")
+	tut.back_to(str(tut.step().back))
+	check(tut.want() == "bet_one" and tut.allows("bet", "RED"), "missing bet steps back to it")
+
+
+func test_tutorial_safety_net() -> void:
+	var run = new_run()
+	run.safety_net = true
+	run.table.spins_left = 1
+	run.table.take = 0.0
+	var res: Dictionary = run.spin(0)
+	check(res.get("spotted", false) and run.phase == RunState.Phase.SHOP, "a guided table short on its last ball clears anyway (Wei spots you)")
+	var r2 = new_run()
+	r2.table.spins_left = 1
+	r2.table.take = 0.0
+	r2.spin(0)
+	check(r2.phase == RunState.Phase.GAME_OVER, "...but a normal table is lost")
 
 
 func test_pending_upgrade() -> void:

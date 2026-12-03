@@ -4,9 +4,9 @@ extends RefCounted
 ## The deploy workflow overwrites BUILD with the commit hash and build time, so "dev" means a
 ## local/editor run.
 
-const VERSION := "0.3.40"
+const VERSION := "0.3.41"
 const BUILD := "dev"
 
 
 static func label() -> String:
-	return "v%s  (%s)" % [VERSION, BUILD]
+	return "v%s" % VERSION   # (the build is in the title screen's five-tap readout)

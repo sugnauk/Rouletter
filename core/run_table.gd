@@ -30,6 +30,7 @@ var rng = GameRng.new()
 var wheel_id: String = "european"
 var felt = FeltState.new()
 var phase: int = Phase.TABLE
+var safety_net := false   ## the guided night: a table that would be lost clears at its target instead (never saved)
 var demo := false   ## a tutorial demo felt: its table never clears or ends, whatever the ball does
 var unlocked: Array = []
 var cash: int = 0
@@ -48,6 +49,7 @@ var stack_buys: int = 0
 var stack_owed: int = 0        ## betting chips owed to the Pit Boss, docked at the next table
 var loan_pct: float = 0.0      ## Loan Shark: the next table's payment grows by this much
 var last_bets: Dictionary = {}   ## bet layout at the last real spin: key -> chips (for rebet)
+var last_won: Array = []         ## bet keys that won (or pushed) on the last spin: they go back where they were
 var night: int = 0
 var table_idx: int = 0
 var table: Dictionary = {}
@@ -528,6 +530,7 @@ func _start_table() -> void:
 	stack_owed = 0
 	last_result = {}
 	last_bets = {}
+	last_won = []
 	phase = Phase.TABLE
 	if boss:
 		message = "%s: %s" % [Content.ENFORCERS[enforcer].name, Content.ENFORCERS[enforcer].desc]
@@ -669,12 +672,16 @@ func clear_bets(keep: Array = []) -> bool:
 
 
 ## Lay the previous spin's bets again, as far as the stack allows (bets already out count).
-## Returns the number of chips placed. Does nothing on a called spin.
-func rebet() -> int:
+## `only` limits it to some keys: after a spin the winners go back where they were (last_won)
+## and the losers stay gone; the REBET button lays the whole layout. Returns the chips placed.
+## Does nothing on a called spin.
+func rebet(only: Array = []) -> int:
 	if phase != Phase.TABLE or is_called_spin():
 		return 0
 	var placed := 0
 	for key in last_bets:
+		if not only.is_empty() and not key in only:
+			continue
 		var have := 0
 		for c in felt.chips_on(key):
 			if c.is_bet():
@@ -1050,6 +1057,12 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 			ab = [ab[0] + (1 if Coach.in_area(aim, felt.board, k) else 0), ab[1] + 1]
 		table.aim_bets = ab
 	table.stack += res.stack
+	if not is_called_spin():
+		var won := {}
+		for e in res.events:
+			if e.get("kind", "") in ["win", "push"] and last_bets.has(str(e.get("key", ""))):
+				won[str(e.key)] = true
+		last_won = won.keys()
 	if felt.boss_is("drain") and table.stack > 0:
 		var d: int = mini(Content.DRAIN_PER_SPIN, table.stack)
 		table.stack -= d
@@ -1082,6 +1095,10 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	if demo:
 		pass   # a demo felt only shows off: no clear, no bust
 	elif table.take >= table.target:
+		_clear_table()
+	elif safety_net and (table.spins_left <= 0 or (table.stack <= 0 and felt.chips.is_empty())):
+		res.spotted = true   # the guided night: Uncle Wei covers the rest (main says so)
+		table.take = table.target
 		_clear_table()
 	elif table.spins_left <= 0:
 		_lose("Payment missed: %s of %s. Mr. Vance's men walk you out back." % [Num.num(table.take), Num.num(table.target)])

@@ -9,6 +9,7 @@ const Content := preload("res://core/content.gd")
 var main
 var abandon_btn: Button
 var fast_btn: Button
+var skip_btn: Button   ## SKIP TUTORIAL, while the guided first night runs
 var confirm := false
 var info: Label
 var panel: Panel
@@ -31,7 +32,7 @@ func _ready() -> void:
 	add_child(shade)
 	panel = Panel.new()
 	panel.add_theme_stylebox_override("panel", P.box(P.PANEL, P.GOLD, 2))
-	P.place(panel, Vector2(200, 66), Vector2(240, 228))
+	P.place(panel, Vector2(200, 52), Vector2(240, 256))
 	add_child(panel)
 	var t := P.label(panel, "PAUSED", P.FONT_BIG, P.GOLD)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -42,7 +43,7 @@ func _ready() -> void:
 	info = P.label(panel, "", P.FONT_SMALL, P.DIM)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_constant_override("line_spacing", -1)
-	P.place(info, Vector2(10, 182), Vector2(220, 44))
+	P.place(info, Vector2(10, 210), Vector2(220, 44))
 	panel.add_child(box)
 	P.button(box, "Resume", close, Vector2(140, 22))
 	P.button(box, "Options", func():
@@ -51,6 +52,9 @@ func _ready() -> void:
 	fast_btn = P.button(box, "", func():
 		main.cycle_speed()
 		_label_fast(), Vector2(140, 22))
+	skip_btn = P.button(box, "Skip tutorial", func():
+		close()
+		main.skip_tutorial(), Vector2(140, 22))
 	abandon_btn = P.button(box, "Abandon run", _abandon, Vector2(140, 22))
 	P.button(box, "Quit to title", func():
 		close()
@@ -64,6 +68,7 @@ func _label_fast() -> void:
 
 func open() -> void:
 	_label_fast()
+	skip_btn.visible = main.tutorial_on()
 	var r = main.run
 	var lines := ["SEED %d   -   v%s" % [r.run_seed, preload("res://core/version.gd").VERSION]]
 	if r.challenge != "":

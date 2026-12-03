@@ -3,10 +3,28 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.41
+- **A new guided first night, one thing at a time.** Uncle Wei and Auntie Mei no longer open with three big demo tables and six lines in a row. Now:
+  - **Spin 1:** bet one chip on RED or BLACK and spin. It wins, and they explain the Take (your score) once you've seen it.
+  - **The top bar:** one line on the target and balls (one ball is one spin), one on your 18 betting chips.
+  - **Spin 2:** put your two felt chips on your colour; it hits and everything pays together.
+  - **Spin 3:** bet on four or more spots, then a fair spin. Losers go, winners stay, and REBET is pointed out. One line explains cash (for the shop; the Take resets each table, cash you keep).
+  - **The Cage, table 2, the Cage and the Enforcer:** two lines or fewer each.
+  - **The end of the night:** one rigged late-game felt to show where it's heading, then four short rules.
+- **Never stuck:**
+  - Every step that waits for you says **DO THIS: ...** in the bubble and beside the pointer, and repeats it (with a bigger bounce) if nothing happens for 8 seconds.
+  - The dots under the bubble are gone; it now shows "2/3 TAP" in plain text.
+  - A Cage step that wants a buy moves on by itself if you can't afford anything (even after a reroll), so NEXT TABLE never locks.
+- **Skip the tutorial at any point:** SKIP TUTORIAL sits on every guide bubble (tap twice to be sure) and in the pause menu, and turning Tutorial off in Options ends it too. The run carries on as a normal one.
+- **The guided night can't be lost.** If a guided table runs out of balls short, Uncle Wei spots you the rest, once. Table 1's payment is a little higher so the third spin always happens.
+- **After a spin, winning bets stay where they were and losing bets are gone.** Nothing is bought back from your stack any more, and a winning chip is never taken off. The new **REBET** button (or R) lays your whole last layout again.
+- **Chip piles:** the 1, 5 and 10 bet chips show how many bets of that size you have left (x18, x3, x1), and the stack reads "18 CHIPS".
+- The version on the home screen no longer shows the build code. Tap it five times quickly for the build and screen measurements (the Credits screen still shows the build).
+
 ## 0.3.40
 - **iPhone Home Screen app: the game is centred again.** Played from the Home Screen icon, the game thought Safari's bars were hiding the bottom of the screen (there are none there), so it squeezed everything into the top and left an empty band underneath. It now uses the whole screen, centres the game, and keeps it clear of the status bar at the top and the home indicator at the bottom.
 - In a Safari tab, the game now measures what's visible against its own canvas rather than the window, and is centred in that space instead of pinned to the top (unless you've turned Screen fit down).
-- Tap the version number on the home screen to see the screen measurements, handy if a phone still doesn't fit right.
+- Tap the version number on the home screen (five times from 0.3.41) to see the screen measurements, handy if a phone still doesn't fit right.
 
 ## 0.3.39
 - **One loading screen on every platform.** The upright-phone loading card (ROULETTER on its plaque, the little wheel, the dark room) is now what you see everywhere:

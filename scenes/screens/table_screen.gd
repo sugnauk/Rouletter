@@ -70,6 +70,7 @@ var auto_spin := false
 var _spin_full := Rect2()   ## where SPIN sits at full width (AUTO takes its right end when it shows)
 var clear_btn: Button
 var undo_btn: Button
+var rebet_btn: Button   ## lays the last spin's whole layout again (winners stay by themselves)
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
 var status_lbl: Label
 var denom_box: HBoxContainer
@@ -179,6 +180,7 @@ func setup() -> void:
 	undo_btn = P.button(self, "UNDO", _on_undo, Vector2(44, 14), P.FONT_SMALL)
 	P.place(undo_btn, Vector2(MID_X + 236, 134))
 	clear_btn = P.button(self, "CLEAR", _on_clear, Vector2(44, 14), P.FONT_SMALL)
+	rebet_btn = P.button(self, "REBET", _on_rebet, Vector2(44, 14), P.FONT_SMALL)
 	P.place(clear_btn, Vector2(MID_X + 284, 134))
 	gauge_view = _canvas(Vector2(4, 232), Vector2(176, 124), _draw_gauges)
 	stack_view = _canvas(Vector2(MID_X, 134), Vector2(232, 14), _draw_stack)
@@ -232,7 +234,7 @@ func setup() -> void:
 	for v in DENOMS:
 		var t = Token.new("", Vector2(34, 28))
 		t.chip_value = v
-		t.hover_text = "Each click bets %d chip%s from your stack. Right-click a square to take bets back." % [v, "" if v == 1 else "s"]
+		t.hover_text = "Bet %d chip%s per click (the badge: how many such bets you have left). Right-click a spot to take bets back." % [v, "" if v == 1 else "s"]
 		t.hover_target = _status
 		t.pressed.connect(func():
 			bet_size = v
@@ -344,8 +346,9 @@ func relayout(tall: bool) -> void:
 		P.place(bet_lbl, Vector2(194, 252))
 		P.place(denom_box, Vector2(192, 262))
 		P.place(stack_view, Vector2(192, 300), Vector2(112, 14))
-		P.place(undo_btn, Vector2(192, 320), Vector2(54, 18))
-		P.place(clear_btn, Vector2(250, 320), Vector2(54, 18))
+		P.place(undo_btn, Vector2(192, 320), Vector2(36, 18))
+		P.place(rebet_btn, Vector2(230, 320), Vector2(36, 18))
+		P.place(clear_btn, Vector2(268, 320), Vector2(36, 18))
 		P.place(rack_lbl, Vector2(316, 252))
 		P.place(rack_grid, Vector2(314, 262))
 		rack_grid.columns = 5
@@ -379,8 +382,9 @@ func relayout(tall: bool) -> void:
 		P.place(bet_lbl, Vector2(8, 510))
 		P.place(denom_box, Vector2(6, 520))
 		P.place(stack_view, Vector2(6, 558), Vector2(112, 14))
-		P.place(undo_btn, Vector2(6, 578), Vector2(54, 20))
-		P.place(clear_btn, Vector2(64, 578), Vector2(54, 20))
+		P.place(undo_btn, Vector2(6, 578), Vector2(36, 20))
+		P.place(rebet_btn, Vector2(44, 578), Vector2(36, 20))
+		P.place(clear_btn, Vector2(82, 578), Vector2(36, 20))
 		P.place(rack_lbl, Vector2(128, 510))
 		P.place(rack_grid, Vector2(126, 520))
 		rack_grid.columns = 4
@@ -468,6 +472,45 @@ func _on_undo() -> void:
 	if run.unbet(last.key, last.amount) > 0:
 		_chips_home(last.key)
 		Sfx.play("undo")
+	refresh()
+
+
+## Is there anything REBET would put back: a spot from the last layout that's short, with
+## chips in the stack to cover it?
+func _can_rebet() -> bool:
+	var run = main.run
+	if run.table.stack <= 0:
+		return false
+	for key in run.last_bets:
+		var have := 0
+		for c in run.felt.chips_on(key):
+			if c.is_bet():
+				have += c.value
+		if have < int(run.last_bets[key]):
+			return true
+	return false
+
+
+## REBET: the last spin's whole layout again, as far as the stack goes. Each spot it fills is
+## one step for UNDO.
+func _on_rebet() -> void:
+	if main.in_demo():
+		return
+	var run = main.run
+	if spinning or main.dialogue.is_open():
+		return
+	var before := {}
+	for key in run.last_bets:
+		before[key] = run.felt.bet_value_on(key)
+	if main.tutorial_on() and main.tutorial.want() != "spin_free":   # guided steps place their own bets
+		return
+	if run.rebet() <= 0:
+		return
+	for key in before:
+		var got: int = run.felt.bet_value_on(key) - int(before[key])
+		if got > 0:
+			bet_history.append({"key": key, "amount": got})
+	Sfx.play("chip_place")
 	refresh()
 
 
@@ -571,6 +614,11 @@ func coach_target(name: String):
 			return rules_flow
 		"stack":
 			return stack_view
+		"rebet":
+			return rebet_btn
+		"cash":   # the $ figure in the HUD (drawn there, so a rect round it)
+			var at := Vector2(212, 0) if portrait else Vector2(RIGHT_X + 2, 0)
+			return hud.get_global_transform() * Rect2(at + Vector2(-3, 2), Vector2(36, 18))
 	return null
 
 
@@ -769,13 +817,11 @@ func refresh() -> void:
 		log_box.clear()
 		log_box.append_text("[color=#f2c14e]%s[/color]\n" % run.message)
 	felt_view.targets = []
-	# Guided run: if the bets came off before the first spin, go back to the step that placed them.
-	if main.tutorial_on() and main.tutorial.want() == "spin" and not spinning:
-		var bets: Array = Tutorial.BOXES.filter(func(k): return run.felt.chips_on(k).any(func(c): return c.is_bet()))
-		if bets.size() < 2 or bets.all(func(k): return k in ["RED", "BLACK"]):
-			main.tutorial.bet_keys = bets
-			main.tutorial.box_key = ""
-			main.tutorial.back_to("bet_outside")
+	# Guided run: a spin that needs a bet goes back to the betting step if they all came off.
+	if main.tutorial_on() and main.tutorial.want() == "spin" and not spinning and main.tutorial.step().has("back") and not _has_bets():
+		main.tutorial.back_to(str(main.tutorial.step().back))
+	if main.tutorial_on() and main.tutorial.want() == "bet_one":   # the first bet: one chip
+		bet_size = 1
 	# Guided run: the chip this step wants placed is already in your hand.
 	if main.tutorial_on() and main.tutorial.want() in ["place_even", "place_perm"] and not spinning:
 		var want_kind: String = "even_stevens" if main.tutorial.want() == "place_even" else "perm"
@@ -798,6 +844,7 @@ func refresh() -> void:
 	spin_btn.disabled = spinning or run.phase != RunState.Phase.TABLE
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()
+	rebet_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _can_rebet()
 	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
 	_refresh_tokens()
@@ -858,6 +905,10 @@ func _refresh_tokens() -> void:
 	for i in range(denom_box.get_child_count()):
 		var t = denom_box.get_child(i)
 		t.selected = DENOMS[i] == bet_size and selected_item < 0
+		# Three piles: how many bets of this size your chips still make (tap one to bet in it).
+		var left: int = int(run.table.get("stack", 0)) / DENOMS[i] if not run.table.is_empty() else 0
+		t.badge = "x%d" % left
+		t.dim = left <= 0
 		t.queue_redraw()
 	for c in rack_grid.get_children():
 		c.queue_free()
@@ -1142,8 +1193,8 @@ func _draw_stack(c: Control) -> void:
 		return
 	var stack: int = run.table.stack
 	var font := P.font()
-	Art.text(c, font, Vector2(0, 10), "STACK", 8, P.DIM)
-	Art.text(c, P.title_font(), Vector2(30, 11), "%d" % stack, 8, P.CREAM if stack > 0 else P.DANGER)
+	Art.text(c, P.title_font(), Vector2(0, 11), "%d" % stack, 8, P.CREAM if stack > 0 else P.DANGER)
+	Art.text(c, font, Vector2(4 + P.title_font().get_string_size("%d" % stack, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 10), "CHIPS", 8, P.DIM)
 	var x := 54.0
 	var counts := {10: stack / 10, 5: (stack % 10) / 5, 1: stack % 5}
 	for d in [10, 5, 1]:
@@ -1547,6 +1598,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_C:
 			_on_clear()
+		elif event.keycode == KEY_R:
+			_on_rebet()
 		elif event.keycode == KEY_Z or event.keycode == KEY_BACKSPACE:
 			_on_undo()
 		elif event.keycode in [KEY_1, KEY_2, KEY_3]:
@@ -1592,6 +1645,7 @@ func _on_spin() -> void:
 		if rigged == -99 and not ps.is_empty():
 			rigged = ps[0]
 	main.tutorial_did("spin")
+	run.safety_net = main.tutorial_on() and not main.in_demo()   # the guided night can't be lost
 	spinning = true
 	main.hide_card(true)
 	main.buzz("tick")
@@ -1688,6 +1742,8 @@ func _on_spin() -> void:
 		main.pending_lines.append({"speaker": "Dealer", "text": ["Last ball. Paid in full. I've seen grown men faint for less.", "The house hates a finish like that. I love it.", "On the very last ball. Somebody upstairs just spilled his drink."][randi() % 3]})
 	if run.phase == RunState.Phase.GAME_OVER:
 		main.last_layout = {"layout": ctx.layout, "short": maxf(0.0, ceil(run.table.target - run.table.take)), "target": run.table.target, "take": run.table.take}
+	if res.get("spotted", false):
+		main.pending_lines.append({"speaker": "Uncle Wei", "text": Tutorial.SPOT_LINE, "mood": "wink"})
 	if run.phase != RunState.Phase.TABLE:
 		if run.phase == RunState.Phase.GAME_OVER:
 			main.fx.stamp("BUSTED", P.DANGER, 1.6)
@@ -1710,7 +1766,7 @@ func _on_spin() -> void:
 			refresh()
 			main.tutorial_did("demo")
 			return
-		if run.rebet() > 0:
+		if run.rebet(run.last_won) > 0:   # winners go back where they were; losers stay gone
 			Sfx.play("chip_place")
 		main.save_run()
 		refresh()
