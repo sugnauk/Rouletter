@@ -193,7 +193,7 @@ func _ready() -> void:
 			fx.toast("WELCOME BACK", "Picked up where you left off.")).call_deferred()
 	else:
 		show_screen("title")
-		transition.cover_then_reveal("ROULETTER", "The Gilded Ace  -  1974")
+		transition.cover_then_reveal("ROULETTER", "The Gilded Ace")
 
 
 ## The part of the window that's really on screen, as fractions of it: {top, height, width}.

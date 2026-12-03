@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.38
+- **Amounts stand out in item text.** On every item card, in the Casebook and in the Pawn Shop, the numbers that matter are coloured:
+  - **money** ($5, $2 off) in gold;
+  - **multipliers** (x1.5, x2 Mult) in pink (plum on the Ivory theme);
+  - **Take** (+6 Take, 20 Take) in green.
+- **No more 1974.** The game is simply set at the Gilded Ace now: the year is gone from the title screen sign, the opening card, the loading cards, the boot splash, the README and the design notes, and the Vaporwave chips' "straight out of 1986" line is gone too.
+
 ## 0.3.37
 - **A new look: Noir.** The menus, panels and buttons are now black and charcoal with ivory text, and gold kept for what matters: headings, prices, the lit choice and NEW RUN. Item cards, Cage windows and offers carry a fine card-back hatch.
 - **Pick your colour theme in Options** (DISPLAY > Theme):

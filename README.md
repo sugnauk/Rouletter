@@ -2,7 +2,7 @@
 
 A roulette roguelite. **The wheel is always fair, and the felt is what you build.**
 
-1974, the Gilded Ace. Every run you owe the owner, Mr. Vance, a $1,000,000 marker. Each night you face three tables, and each table has a payment due: reach its Take target before the balls run out, and that table's share of the marker is paid. Between tables you visit the Cage, where the Cashier, the Pit Boss, the Loan Shark, the Fence and the Dealer each sell different things for a different kind of money. Bend the payouts, never the wheel.
+The Gilded Ace casino. Every run you owe the owner, Mr. Vance, a $1,000,000 marker. Each night you face three tables, and each table has a payment due: reach its Take target before the balls run out, and that table's share of the marker is paid. Between tables you visit the Cage, where the Cashier, the Pit Boss, the Loan Shark, the Fence and the Dealer each sell different things for a different kind of money. Bend the payouts, never the wheel.
 
 The version is shown bottom-right on the title screen; see [CHANGELOG.md](CHANGELOG.md) for what changed.
 

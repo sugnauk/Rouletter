@@ -143,6 +143,81 @@ static func apply_theme(id: String) -> void:
 	_mono = null
 
 
+## --- Amounts in item text ---------------------------------------------------------------------
+## Every item's description colours what it pays: money gold, multipliers pink, Take green.
+static func money_col() -> Color:
+	return GOLD
+
+
+static func mult_col() -> Color:
+	return Color("#b0307e") if LIGHT else Color("#ff7ad9")
+
+
+static func take_col() -> Color:
+	return Color("#2e8a3a") if LIGHT else Color("#7ee081")
+
+
+static var _re_money: RegEx
+static var _re_mult: RegEx
+static var _re_num: RegEx
+
+
+## `text` split into words, each with its colour: [[word, Color], ...] (`base` for plain words).
+## Money: anything with $ and a number. Multipliers: x1.5, x3, (x2), and signed decimals like
+## +0.5. Take: a number followed by the word Take (both words coloured).
+static func amount_words(text: String, base: Color) -> Array:
+	if _re_money == null:
+		_re_money = RegEx.create_from_string("\\$\\d")
+		_re_mult = RegEx.create_from_string("^[(]?[x×]\\d|^[+-]\\d+\\.\\d")
+		_re_num = RegEx.create_from_string("^[(]?[+-]?\\d[\\d,.]*[%KMB]?[)]?[,.;:]?$")
+	var words: PackedStringArray = text.split(" ")
+	var out := []
+	var i := 0
+	while i < words.size():
+		var w: String = words[i]
+		var nxt: String = words[i + 1] if i + 1 < words.size() else ""
+		var col: Color = base
+		if _re_money.search(w) != null:
+			col = money_col()
+		elif _re_mult.search(w) != null:
+			col = mult_col()
+		elif _re_num.search(w) != null and nxt.to_lower().begins_with("take"):
+			out.append([w, take_col()])
+			out.append([nxt, take_col()])
+			i += 2
+			continue
+		out.append([w, col])
+		i += 1
+	return out
+
+
+## A RichTextLabel for amount_bbcode text: no scrolling or selection, the small font, wraps.
+static func rich(parent: Node, col: Color) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.scroll_active = false
+	r.selection_enabled = false
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.add_theme_color_override("default_color", col)
+	r.add_theme_font_override("normal_font", font())
+	r.add_theme_font_size_override("normal_font_size", FONT_SMALL)
+	parent.add_child(r)
+	return r
+
+
+## The same, as BBCode for a RichTextLabel.
+static func amount_bbcode(text: String, base: Color) -> String:
+	var parts := []
+	for line in text.split("\n"):
+		var ws := []
+		for pr in amount_words(line, base):
+			var w: String = str(pr[0]).replace("[", "[lb]")
+			ws.append(w if pr[1] == base else "[color=#%s]%s[/color]" % [(pr[1] as Color).to_html(false), w])
+		parts.append(" ".join(ws))
+	return "\n".join(parts)
+
+
 ## A theme's name for Options.
 static func theme_name(id: String) -> String:
 	return str(THEMES.get(id, THEMES[DEFAULT_THEME]).name)

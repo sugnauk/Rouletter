@@ -49,7 +49,7 @@ var summary_lbl: Label
 var list: VBoxContainer
 var scroll: ScrollContainer
 var detail_title: Label
-var detail: Label
+var detail: RichTextLabel   ## amounts in item text are coloured (P.amount_bbcode)
 var dscroll: ScrollContainer   ## long pages scroll (Large text especially)
 var action_btn
 var list_w := LIST_W
@@ -96,7 +96,14 @@ func setup() -> void:
 	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	P.place(dscroll, Vector2(8, 30), Vector2(212, 206))
 	panel.add_child(dscroll)
-	detail = P.label(dscroll, "", P.FONT_SMALL, P.MONO_TEXT)
+	detail = RichTextLabel.new()
+	detail.bbcode_enabled = true
+	detail.fit_content = true
+	detail.scroll_active = false
+	detail.selection_enabled = false
+	detail.mouse_filter = Control.MOUSE_FILTER_PASS
+	detail.add_theme_color_override("default_color", P.MONO_TEXT)
+	dscroll.add_child(detail)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.custom_minimum_size = Vector2(200, 0)
 	action_btn = P.button(panel, "", func():
@@ -128,7 +135,8 @@ func relayout(tall: bool) -> void:
 		P.place(panel, Vector2(px, 46), Vector2(640 - 16 - px, 272))
 	var iw: float = panel.size.x - 16
 	P.read_style(detail_title)
-	P.read_style(detail)
+	detail.add_theme_font_override("normal_font", P.read_font())
+	detail.add_theme_font_size_override("normal_font_size", P.read_size())
 	var tt: float = lerpf(24.0, 40.0, k)
 	P.place(detail_title, Vector2(8, 6), Vector2(iw, tt))
 	var ab: float = panel.size.y - 28.0
@@ -152,7 +160,7 @@ func _show(title: String, body: String, action_text: String = "", action: Callab
 		mini_felt.visible = false
 		dscroll.size.y = action_btn.position.y - 4 - dscroll.position.y
 	detail_title.text = title
-	detail.text = body
+	detail.text = P.amount_bbcode(body, P.MONO_TEXT)
 	dscroll.scroll_vertical = 0
 	_action = action
 	action_btn.text = action_text

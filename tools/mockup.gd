@@ -88,7 +88,7 @@ func _board(ci: CanvasItem, sz: Vector2, st: Dictionary, tall: bool) -> void:
 	if not tall:
 		# Header: the lockup left, Markers right.
 		ci.draw_string(tf, Vector2(16, 30), "ROULETTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, C(st, "gold"))
-		ci.draw_string(f, Vector2(16, 42), "THE GILDED ACE  -  1974", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C(st, "dim"))
+		ci.draw_string(f, Vector2(16, 42), "THE GILDED ACE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C(st, "dim"))
 		_markers(ci, st, Rect2(452, 14, 172, 22))
 		_tabs(ci, st, Rect2(16, 52, 300, 16), 0)
 		_panel(ci, st, Rect2(16, 76, 300, 160), true, "THE CAGE")
@@ -106,7 +106,7 @@ func _board(ci: CanvasItem, sz: Vector2, st: Dictionary, tall: bool) -> void:
 		ci.draw_string(f, Vector2(16, 344), st.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C(st, "dim"))
 	else:
 		ci.draw_string(tf, Vector2(16, 34), "ROULETTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, C(st, "gold"))
-		ci.draw_string(f, Vector2(16, 46), "THE GILDED ACE  -  1974", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C(st, "dim"))
+		ci.draw_string(f, Vector2(16, 46), "THE GILDED ACE", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C(st, "dim"))
 		_markers(ci, st, Rect2(16, 56, 328, 22))
 		_hud(ci, st, Rect2(16, 86, 328, 26))
 		_tabs(ci, st, Rect2(16, 120, 328, 16), 0)

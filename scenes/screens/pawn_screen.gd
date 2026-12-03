@@ -37,7 +37,7 @@ var main
 var tab := "unlocks"
 var tab_btns := {}
 var bar_view: Control
-var detail: Label
+var detail: RichTextLabel   ## amounts are coloured (P.amount_bbcode); set it with _say()
 var unlocks_view: Control
 var lines_view: Control
 var nodes: Control
@@ -104,7 +104,7 @@ func setup() -> void:
 	style_preview.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	style_preview.draw.connect(_draw_preview)
 	panel.add_child(style_preview)
-	detail = P.label(panel, "", P.FONT_SMALL, P.CREAM)
+	detail = P.rich(panel, P.CREAM)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	P.place(detail, Vector2(6, 4), Vector2(508, 48))
 	back_btn = P.button(self, "Back", func(): main.show_screen("title"), Vector2(80, 22))
@@ -136,10 +136,11 @@ func relayout(tall: bool) -> void:
 	P.place(style_preview, Vector2(panel.size.x - pv - 4, 4), Vector2(pv, pv))
 	P.place(detail, Vector2(6, 4), Vector2(panel.size.x - 12, panel.size.y - 8))
 	if tall:
-		P.read_style(detail)
+		detail.add_theme_font_override("normal_font", P.read_font())
+		detail.add_theme_font_size_override("normal_font_size", P.read_size())
 	else:
-		detail.add_theme_font_size_override("font_size", P.FONT_SMALL)
-		detail.add_theme_font_override("font", P.font())
+		detail.add_theme_font_size_override("normal_font_size", P.FONT_SMALL)
+		detail.add_theme_font_override("normal_font", P.font())
 	P.place(back_btn, Vector2(16, 612) if tall else Vector2(16, 326))
 	if main != null and visible:
 		refresh()
@@ -185,13 +186,13 @@ func refresh() -> void:
 	detail.size.x = panel.size.x - 12 - (style_preview.size.x + 6 if tab == "styles" else 0)
 	if tab == "unlocks":
 		_refresh_unlocks()
-		detail.text = "Every chip, House Rule and ball is in the Cage from your first run. Markers buy new wheels, run modes and extras here, each after the one before it."
+		_say("Every chip, House Rule and ball is in the Cage from your first run. Markers buy new wheels, run modes and extras here, each after the one before it.")
 	elif tab == "styles":
 		_refresh_styles()
-		detail.text = "Pick a shelf, then a look: cloths, wheels, chips, balls, trails, lamps and decor. Looks only: the game plays the same."
+		_say("Pick a shelf, then a look: cloths, wheels, chips, balls, trails, lamps and decor. Looks only: the game plays the same.")
 	else:
 		_refresh_goals()
-		detail.text = "Feats pay Markers the first time you pull them off. A gold arrow marks a Feat that would bring an unlock within reach."
+		_say("Feats pay Markers the first time you pull them off. A gold arrow marks a Feat that would bring an unlock within reach.")
 	bar_view.queue_redraw()
 
 
@@ -269,7 +270,7 @@ func _refresh_unlocks() -> void:
 					txt += "\nPick it on the wheel screen before a run."
 				if not owned and prof.markers < e.cost:
 					txt += "\nEarn %d more Markers: %s" % [e.cost - prof.markers, _feat_list(_feats_for(e.cost - prof.markers))]
-				detail.text = txt
+				_say(txt)
 				var cd: Dictionary = InfoCard.for_id(id, state.to_upper())
 				if not cd.is_empty():
 					main.card_near(tok, cd)
@@ -346,7 +347,7 @@ func _refresh_goals() -> void:
 			rw.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			P.place(rw, Vector2(gw - 44, 4) if portrait else Vector2(552, 5), Vector2(38, 10))
 			row.mouse_entered.connect(func():
-				detail.text = "%s  (+%d Markers)%s\n%s" % [f.name, f.reward, "  -  earned" if earned else "", f.desc])
+				_say("%s  (+%d Markers)%s\n%s" % [f.name, f.reward, "  -  earned" if earned else "", f.desc]))
 
 
 func _draw_lines() -> void:
@@ -475,15 +476,15 @@ func _style_hover(kind: String, id: String) -> void:
 	style_preview.queue_redraw()
 	if id == "":
 		if kind == "decor":
-			detail.text = "Clear the table: every decoration goes back in the box."
+			_say("Clear the table: every decoration goes back in the box.")
 			return
-		detail.text = "House look: the game's own %s." % Content.STYLE_KINDS.filter(func(k): return k[0] == kind)[0][1].to_lower()
+		_say("House look: the game's own %s." % Content.STYLE_KINDS.filter(func(k): return k[0] == kind)[0][1].to_lower())
 		return
 	var e: Dictionary = table[id]
 	var state: String = "WEARING" if str(prof.settings.get(kind, "")) == id else ("OWNED - click to wear" if prof.is_unlocked(id) else "%d Markers" % e.unlock)
 	if kind == "decor":
 		state = ("ON THE TABLE - click to take it off" if id in prof.decor() else ("OWNED - click to set it on the table (up to %d)" % Content.DECOR_MAX if prof.is_unlocked(id) else "%d Markers" % e.unlock))
-	detail.text = "%s  [%s]\n%s" % [e.name, state, e.desc]
+	_say("%s  [%s]\n%s" % [e.name, state, e.desc])
 
 
 func _style_click(kind: String, id: String) -> void:
@@ -491,7 +492,7 @@ func _style_click(kind: String, id: String) -> void:
 	if id != "" and not prof.is_unlocked(id):
 		var cost: int = Content.style_table(kind)[id].unlock
 		if not prof.buy_unlock(id):
-			detail.text = "Not enough Markers yet: %d more." % (cost - prof.markers)
+			_say("Not enough Markers yet: %d more." % (cost - prof.markers))
 			Sfx.play("click")
 			return
 		Sfx.play("unlock")
@@ -633,12 +634,12 @@ func _buy(id: String) -> void:
 		main.fx.burst(main.fx.get_local_mouse_position(), 30, [P.GOLD, P.CREAM, P.GOOD], 150.0)
 		refresh()
 	elif prof.is_unlocked(id):
-		detail.text = "Already yours."
+		_say("Already yours.")
 	elif not prof.can_unlock(id):
-		detail.text = "Unlock %s first: it's the one above this in the lane." % catalogue[Profile.requires(id)].name
+		_say("Unlock %s first: it's the one above this in the lane." % catalogue[Profile.requires(id)].name)
 	else:
 		var need: int = catalogue[id].cost - prof.markers
-		detail.text = "Not enough Markers yet: %d more. %s" % [need, _feat_list(_feats_for(need))]
+		_say("Not enough Markers yet: %d more. %s" % [need, _feat_list(_feats_for(need))])
 		Sfx.play("click")
 
 
@@ -649,3 +650,8 @@ func _process(_delta: float) -> void:
 		for b in styles_view.get_children():
 			if b is Button:
 				b.queue_redraw()
+
+
+## Put text in the detail panel, with money, multiplier and Take amounts coloured.
+func _say(t: String) -> void:
+	detail.text = P.amount_bbcode(t, P.CREAM)

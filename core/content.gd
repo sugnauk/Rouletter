@@ -1146,7 +1146,7 @@ const CHIP_SKINS := {
 	"pastel": {"name": "Pastel Chips", "cols": ["#fff4e0", "#ffb8c8", "#b8e0ff", "#c8f0c0"], "unlock": 2,
 		"desc": "Sugared almonds: blush, sky and mint."},
 	"vaporwave": {"name": "Vaporwave Chips", "cols": ["#e0f8ff", "#ff71ce", "#01cdfe", "#b967ff"], "unlock": 3,
-		"desc": "Pink, cyan and violet, straight out of 1986."},
+		"desc": "Pink, cyan and violet, all neon."},
 	"mono": {"name": "Monochrome Chips", "cols": ["#f4f4f4", "#a8a8a8", "#585858", "#202020"], "unlock": 2,
 		"desc": "Four greys. Very serious money."},
 }

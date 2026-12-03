@@ -418,7 +418,7 @@ func _process(delta: float) -> void:
 		[35.2, func():
 			main.fast_ui = false
 			main.show_screen("title")
-			main.transition.cover_then_reveal("ROULETTER", "The Gilded Ace  -  1974")],
+			main.transition.cover_then_reveal("ROULETTER", "The Gilded Ace")],
 		[35.7, func(): shot("11_opening_card")],
 		[38, func():
 			main.go("title", "NIGHT 2", "High Roller table  -  pay 28")],

@@ -212,7 +212,7 @@ func _draw_sign() -> void:
 	var w: float = c.size.x
 	var lit: float = 0.25 if _flicker > 0.0 and int(_t * 30.0) % 2 == 0 else 1.0
 	Art.neon(c, Vector2(w / 2.0, 22), "ROULETTER", 24, P.GOLD, 1.0, lit)
-	Art.neon(c, Vector2(w / 2.0, 50), "THE GILDED ACE  -  1974", 8, P.DANGER, 1.0, 1.0 if int(_t * 1.5) % 6 != 0 else 0.6)
+	Art.neon(c, Vector2(w / 2.0, 50), "THE GILDED ACE", 8, P.DANGER, 1.0, 1.0 if int(_t * 1.5) % 6 != 0 else 0.6)
 
 
 ## The Markers plaque: brass on lacquer, a thin progress bar to the next unlock.

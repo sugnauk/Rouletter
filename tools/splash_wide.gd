@@ -32,7 +32,7 @@ func _draw() -> void:
 	# The title side.
 	var tx := 190.0   # everything that matters sits inside a 16:10 crop (x 32..608): laptops crop the sides
 	Art.neon(self, Vector2(tx, 120), "ROULETTER", 32, P.GOLD)
-	Art.text(self, P.font(), Vector2(tx, 160), "THE GILDED ACE  -  1974", 8, P.CREAM, true)
+	Art.text(self, P.font(), Vector2(tx, 160), "THE GILDED ACE", 8, P.CREAM, true)
 	draw_rect(Rect2(tx - 80, 170, 160, 1), Color(P.GOLD, 0.4))
 	Art.text(self, P.font(), Vector2(tx, 188), "A ROULETTE ROGUELIKE", 8, P.DIM.lightened(0.15), true)
 	# A short stack of chips by the title, like a bet waiting on the rail.

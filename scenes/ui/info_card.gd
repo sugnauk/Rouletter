@@ -76,7 +76,7 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 		if _h > P.H - 8:
 			var keep := []
 			for l in _lines:
-				if l.size() > 2 or l[1] != drop:
+				if (l.size() > 2 and l[2] is Dictionary) or l[1] != drop:
 					keep.append(l)
 			_lines = keep
 			_h = _measure()
@@ -102,7 +102,7 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 func _measure() -> float:
 	var h: float = PAD * 2 + _d.head
 	for l in _lines:
-		h += _d.row if l.size() > 2 else _d.lh
+		h += _d.row if l.size() > 2 and l[2] is Dictionary else _d.lh
 	return h
 
 
@@ -110,16 +110,22 @@ func hide_card() -> void:
 	visible = false
 
 
+## Word-wrap a paragraph into lines of [text, colour, words]: `words` holds each word's own
+## colour, so the amounts (money, multipliers, Take) stand out in every description.
 func _wrap(text: String, font: Font, col: Color) -> void:
 	var line := ""
-	for word in text.split(" "):
+	var words := []
+	for pr in P.amount_words(text, col):
+		var word: String = pr[0]
 		var t := word if line == "" else line + " " + word
 		if line != "" and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _d.fs).x > _d.w - PAD * 2:
-			_lines.append([line, col])
+			_lines.append([line, col, words])
 			line = word
+			words = [pr]
 		else:
 			line = t
-	_lines.append([line, col])
+			words.append(pr)
+	_lines.append([line, col, words])
 
 
 func _draw() -> void:
@@ -164,7 +170,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(tx, PAD + lerpf(20.0, 37.0, kz)), str(data.get("sub", "")), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD, fs, P.CYAN)
 	var y: float = PAD + _d.head + lerpf(9.0, 16.0, kz)
 	for l in _lines:
-		if l.size() > 2:   # another chip on this square
+		if l.size() > 2 and l[2] is Dictionary:   # another chip on this square
 			var o: Dictionary = l[2]
 			draw_rect(Rect2(PAD, y - lerpf(6.0, 12.0, kz), w - PAD * 2, 1), Color(col, 0.35))
 			Art.icon(self, o.icon, Vector2(PAD + 6, y + lerpf(4.0, 2.0, kz)), 1)
@@ -173,7 +179,11 @@ func _draw() -> void:
 			draw_string(font, Vector2(w - PAD - sw, y + 7), str(o.sub), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.CYAN)
 			y += _d.row
 			continue
-		draw_string(font, Vector2(PAD, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, l[1])
+		var x: float = PAD
+		var sp: float = font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		for pr in l[2]:   # word by word, each in its own colour
+			draw_string(font, Vector2(x, y), pr[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, pr[1])
+			x += font.get_string_size(pr[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + sp
 		y += _d.lh
 
 

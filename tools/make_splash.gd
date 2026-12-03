@@ -35,7 +35,7 @@ func _ready() -> void:
 	layer.add_child(holder)
 	holder.add_child(card)
 	add_child(layer)
-	card.cover_then_reveal("ROULETTER", "The Gilded Ace  -  1974")
+	card.cover_then_reveal("ROULETTER", "The Gilded Ace")
 	card.tip = "Shuffling the deck..."
 	card.set_process(false)   # hold the card still: no fade, no timer
 
