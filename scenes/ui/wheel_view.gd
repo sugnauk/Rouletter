@@ -557,21 +557,21 @@ func _draw_fg() -> void:
 		if p == result or p == result2:
 			_wedge_on(ci, c, r * 0.57, r * 0.84, a0, a0 + seg, Color(1, 1, 0.85, 0.35 + 0.15 * glow))
 		if p in arc:   # the Carousel's hot arc: a glowing gold band on the plates
-			_wedge_on(ci, c, r * 0.80, r * 0.86, a0, a0 + seg, Color(P.GOLD, glow))
+			_wedge_on(ci, c, r * 0.80, r * 0.86, a0, a0 + seg, Color(P.K_GOLD, glow))
 		elif p in next_arc:
-			_wedge_on(ci, c, r * 0.82, r * 0.85, a0, a0 + seg, Color(P.GOLD, 0.3))
+			_wedge_on(ci, c, r * 0.82, r * 0.85, a0, a0 + seg, Color(P.K_GOLD, 0.3))
 		if p in highlight:
-			_wedge_on(ci, c, r * 0.57, r * 0.86, a0, a0 + seg, Color(P.CYAN, 0.35))
+			_wedge_on(ci, c, r * 0.57, r * 0.86, a0, a0 + seg, Color(P.K_CYAN, 0.35))
 		if _w(p) > 1.0:   # a crooked pocket: a gold band across its wide wedge
-			_wedge_on(ci, c, r * 0.57, r * 0.61, a0, a0 + seg, P.GOLD)
+			_wedge_on(ci, c, r * 0.57, r * 0.61, a0, a0 + seg, P.K_GOLD)
 	if result != -99:
 		var font := P.title_font()
 		var txt: String = board.label(result)
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var box := Rect2((c - Vector2(w / 2.0 + 3, 7)).floor(), Vector2(w + 6, 13))
 		ci.draw_rect(box, P.pocket_of(board, result))
-		ci.draw_rect(box, P.GOLD, false, 1.0)
-		ci.draw_string(font, (c + Vector2(-w / 2.0, 4)).floor(), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
+		ci.draw_rect(box, P.K_GOLD, false, 1.0)
+		ci.draw_string(font, (c + Vector2(-w / 2.0, 4)).floor(), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.K_CREAM)
 	_draw_ball_layer(ci, c, r)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -586,14 +586,14 @@ func _draw_ball_layer(ci: CanvasItem, c: Vector2, r: float) -> void:
 		var fa: float = ball_angle + (1.0 - flick) * TAU * 1.2
 		for i in range(6):
 			var a0: float = fa - i * 0.09
-			ci.draw_arc(c, r - 0.5, a0 - 0.09, a0, 3, Color(P.GOLD.lightened(0.4), flick * (1.0 - i / 6.0)), 2.0)
+			ci.draw_arc(c, r - 0.5, a0 - 0.09, a0, 3, Color(P.K_GOLD.lightened(0.4), flick * (1.0 - i / 6.0)), 2.0)
 	if land > 0.0 and result != -99:   # the landing: rays out of the pocket
 		var li: int = board.order.find(result)
 		var la: float = pocket_angle(li)
 		var lc := c + Vector2(cos(la), sin(la)) * r * 0.66
 		for k in range(8):
 			var ra: float = TAU * k / 8.0 + (1.0 - land) * 0.6
-			ci.draw_line(lc + Vector2(cos(ra), sin(ra)) * 4.0, lc + Vector2(cos(ra), sin(ra)) * (5.0 + 14.0 * (1.0 - land)), Color(P.GOLD.lightened(0.3), land), 1.0)
+			ci.draw_line(lc + Vector2(cos(ra), sin(ra)) * 4.0, lc + Vector2(cos(ra), sin(ra)) * (5.0 + 14.0 * (1.0 - land)), Color(P.K_GOLD.lightened(0.3), land), 1.0)
 		ci.draw_circle(lc, 6.0 * land, Color(1, 0.95, 0.7, 0.35 * land), true, -1.0, false)
 	for l in lit:   # a multi ball's extra balls split off the landing ball and roll into their pockets
 		var li2: int = board.order.find(l.pocket)
@@ -603,27 +603,27 @@ func _draw_ball_layer(ci: CanvasItem, c: Vector2, r: float) -> void:
 		var a: float = lerp_angle(ball_angle, la2, l.k)
 		var lp := (c + Vector2(cos(a), sin(a)) * r * lerpf(ball_radius_k, 0.66, l.k)).floor()
 		var seg := _seg(li2)
-		_wedge_on(ci, c, r * 0.80, r * 0.86, la2 - seg / 2.0, la2 + seg / 2.0, Color(P.CYAN, 0.8 * l.k))
+		_wedge_on(ci, c, r * 0.80, r * 0.86, la2 - seg / 2.0, la2 + seg / 2.0, Color(P.K_CYAN, 0.8 * l.k))
 		ci.draw_circle(lp + Vector2(1, 1), 2.5, Color(0, 0, 0, 0.5), true, -1.0, false)
 		Art.ball(ci, lp, 2.5, ball_kind if ball_kind in ["twin_balls", "triplets", "scatter"] else "ivory")
 	ci.draw_circle(bp + Vector2(1, 1), 3.0, Color(0, 0, 0, 0.5), true, -1.0, false)
 	if ball_kind == "ivory" and ball_eng == "":
-		ci.draw_circle(bp, 3.0, P.CREAM, true, -1.0, false)
+		ci.draw_circle(bp, 3.0, P.K_CREAM, true, -1.0, false)
 		ci.draw_circle(bp - Vector2(1, 1), 1.0, Color.WHITE, true, -1.0, false)
 	else:
 		Art.ball(ci, bp, 3.0, ball_kind if ball_kind not in ["twin_balls", "triplets", "scatter"] else "ivory", ball_eng, Time.get_ticks_msec() / 1000.0)
 	if twin:   # the second ball is gold, so you can tell them apart
 		var bp2 := (c + Vector2(cos(ball2_angle), sin(ball2_angle)) * r * ball2_radius_k).floor()
 		ci.draw_circle(bp2 + Vector2(1, 1), 3.0, Color(0, 0, 0, 0.5), true, -1.0, false)
-		ci.draw_circle(bp2, 3.0, P.GOLD, true, -1.0, false)
+		ci.draw_circle(bp2, 3.0, P.K_GOLD, true, -1.0, false)
 	if result2 != -99 and result2 != result:
 		var font2 := P.title_font()
 		var t2: String = board.label(result2)
 		var w2 := font2.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var box2 := Rect2((c + Vector2(-w2 / 2.0 - 3, 9)).floor(), Vector2(w2 + 6, 13))
 		ci.draw_rect(box2, P.pocket_of(board, result2))
-		ci.draw_rect(box2, P.GOLD.lightened(0.3), false, 1.0)
-		ci.draw_string(font2, (c + Vector2(-w2 / 2.0, 20)).floor(), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.GOLD)
+		ci.draw_rect(box2, P.K_GOLD.lightened(0.3), false, 1.0)
+		ci.draw_string(font2, (c + Vector2(-w2 / 2.0, 20)).floor(), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.K_GOLD)
 
 
 ## The ball's trail while it rolls, in its own colours: gold sparkles, a comet's streak,
@@ -634,7 +634,7 @@ func _draw_trail(ci: CanvasItem) -> void:
 	var col := Color(1, 1, 1, 0.35)
 	match ball_kind:
 		"gold", "avalanche":
-			col = Color(P.GOLD, 0.7)
+			col = Color(P.K_GOLD, 0.7)
 		"comet":
 			col = Color("#7fb8ff", 0.8)
 		"glass", "prism":

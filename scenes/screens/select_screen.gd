@@ -71,7 +71,7 @@ func setup() -> void:
 	seed_edit.add_theme_font_override("font", P.font())
 	seed_edit.add_theme_font_size_override("font_size", P.FONT_SMALL)
 	for st in ["normal", "focus", "read_only"]:
-		var sb: StyleBoxFlat = P.box(Color("#120c08"), P.GOLD if st == "focus" else P.LINE, 1)
+		var sb: StyleBoxFlat = P.box(P.PANEL, P.GOLD if st == "focus" else P.LINE, 1)
 		sb.content_margin_top = 1
 		sb.content_margin_bottom = 1
 		sb.content_margin_left = 4
@@ -298,7 +298,7 @@ func _draw_ladder() -> void:
 		var r := Rect2(g * 14.0 + 1, 1, 12, 12)
 		var col := grade_colour(g)
 		if g > top and not (fixed and g == cur):   # not earned yet: a dark tile with a lock pip
-			Art.rbox(diff_ladder, r, Color("#0c0a0a"), P.LINE.darkened(0.6), 2)
+			Art.rbox(diff_ladder, r, P.PANEL.darkened(0.3) if not P.LIGHT else P.PANEL_HI, P.LINE.darkened(0.6), 2)
 			diff_ladder.draw_rect(Rect2(r.position + Vector2(5, 5), Vector2(2, 3)), P.DIM.darkened(0.3))
 			continue
 		Art.rbox(diff_ladder, r, col.darkened(0.55 if g > cur else 0.1), col if g <= cur else col.darkened(0.3), 2)

@@ -2,6 +2,7 @@
 
 const Content := preload("res://core/content.gd")
 const P := preload("res://scenes/ui/palette.gd")
+const Pal := P
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
@@ -55,7 +56,10 @@ func _process(delta: float) -> void:
 		if not coach:
 			_lessons_seen()   # The guides' lessons would stop the scripted tours (the coach plan shows them)
 	var run = main.run
-	if portrait:
+	if "themeswitch" in OS.get_cmdline_user_args():
+		_run_plan(_themeswitch_plan())
+		return
+	if portrait or "tour" in OS.get_cmdline_user_args():   # `-- tour`: the same short tour, any window
 		_run_plan(_portrait_plan())
 		return
 	if gallery:
@@ -1460,6 +1464,39 @@ func _phoneux_plan() -> Array:
 ## laid over another (gold: replace) and on its twin (green: level up), the swap-a-rule picker,
 ## Mythics on the felt with Lightning Rod's struck numbers, and a sheet of every item's icon.
 ## The menu screens in their monochrome dress.
+## `-- themeswitch`: pick IVORY in Options and the whole UI rebuilds in it, Options still open;
+## then a theme picked mid-run waits until the player is home.
+func _themeswitch_plan() -> Array:
+	return [
+		[0.6, func():
+			shot("ts1_title_note")
+			main.open_options()],
+		[0.9, func(): main.screens.options._choose("theme", 4)],
+		[1.6, func():
+			main = get_tree().current_scene
+			var ok: bool = Pal.theme_id == "ivory" and main.current == "options" and main.profile.settings.theme_note
+			print("THEME SWITCH: ", "OK" if ok else "FAIL theme=%s cur=%s" % [Pal.theme_id, main.current])
+			shot("ts2_options_ivory")
+			main.close_options()],
+		[1.9, func():
+			shot("ts3_title_ivory")
+			main.start_run("european")],
+		[2.6, func():
+			_close_dialogue()
+			main.open_options(true)
+			main.screens.options._choose("theme", 2)],
+		[2.9, func():
+			print("THEME WAITS MID-RUN: ", "OK" if Pal.theme_id == "ivory" and main.profile.settings.theme == "velvet" else "FAIL %s" % Pal.theme_id)
+			main.close_options()
+			main.quit_to_title()],
+		[4.5, func():
+			main = get_tree().current_scene
+			print("THEME AT HOME: ", "OK" if Pal.theme_id == "velvet" and main.current == "title" else "FAIL theme=%s cur=%s" % [Pal.theme_id, main.current])
+			shot("ts4_title_velvet")],
+		[4.8, func(): get_tree().quit()],
+	]
+
+
 func _menus_plan() -> Array:
 	var cb = func(t: String):
 		main.screens.casebook.tab = t

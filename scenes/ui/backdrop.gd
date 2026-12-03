@@ -8,8 +8,6 @@ extends Control
 const P := preload("res://scenes/ui/palette.gd")
 const Ambience := preload("res://scenes/ui/ambience.gd")
 
-const TOP := Color("#0b0e18")
-const LOW := Color("#1a0a10")
 
 var t := 0.0
 var motes: Array = []
@@ -68,14 +66,14 @@ func _draw() -> void:
 	# The night gradient, in bands so it stays pixel-crisp.
 	var bands := 14
 	for i in range(bands):
-		var col := TOP.lerp(LOW, float(i) / (bands - 1))
+		var col: Color = P.ROOM_TOP.lerp(P.ROOM_LOW, float(i) / (bands - 1))
 		draw_rect(Rect2(0, floor(H * i / bands), W, ceil(H / bands) + 1), col)
 	# Lamp glows overhead, breathing slowly.
 	for li in range(lamps.size()):
 		var l: Vector2 = lamps[li] * size
 		var breathe := 1.0 + 0.2 * sin(t * 0.6 + li * 2.1)
 		for i in range(5):
-			draw_circle(l, 170.0 - i * 30.0, Color(1.0, 0.76, 0.45, (0.014 + i * 0.006) * breathe), true, -1.0, false)
+			draw_circle(l, 170.0 - i * 30.0, Color(P.LAMP, (0.014 + i * 0.006) * breathe * (2.0 if P.LIGHT else 1.0)), true, -1.0, false)
 	# The room: drifting lights, people passing, far tables flaring (scenes/ui/ambience.gd).
 	amb.draw_back(self, size, level)
 	# Smoke motes, brighter where the lamps catch them.
@@ -84,7 +82,7 @@ func _draw() -> void:
 		var near := 0.0
 		for l in lamps:
 			near = maxf(near, 1.0 - clampf(mp.distance_to(l * size) / 170.0, 0.0, 1.0))
-		draw_rect(Rect2(mp.round(), Vector2(1, 1)), Color(1, 0.88, 0.65, 0.08 + 0.28 * near))
+		draw_rect(Rect2(mp.round(), Vector2(1, 1)), Color(0.45, 0.35, 0.2, 0.06 + 0.12 * near) if P.LIGHT else Color(1, 0.88, 0.65, 0.08 + 0.28 * near))
 	amb.draw_front(self, size, level)
 	# The table's mood: amber when you're hot, blue when you've gone cold.
 	if warm > 0.0:
@@ -101,7 +99,7 @@ func _draw() -> void:
 		var R: float = c.length()
 		for i in range(8):
 			var k: float = float(i) / 7.0
-			draw_arc(c, R * (0.78 + 0.22 * k), 0.0, TAU, 64, Color(0, 0, 0, 0.05 + 0.04 * k), R * 0.06, false)
+			draw_arc(c, R * (0.78 + 0.22 * k), 0.0, TAU, 64, P.shade(0.05 + 0.04 * k), R * 0.06, false)
 
 
 ## Small neon sign, drawn by screens that have room for it.

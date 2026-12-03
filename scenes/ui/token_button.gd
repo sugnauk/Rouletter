@@ -65,7 +65,7 @@ func _draw() -> void:
 		draw_set_transform(size / 2.0 * (1.0 - bs), 0.0, Vector2(bs, bs))
 	var r := Rect2(Vector2.ZERO, size)
 	var hot := is_hovered() and not disabled
-	var bg: Color = (P.MONO_PANEL_HI if mono else P.PANEL_HI) if not selected else Color("#3b2a12")
+	var bg: Color = (P.MONO_PANEL_HI if mono else P.PANEL_HI) if not selected else (P.GOLD.lightened(0.6) if P.LIGHT else Color("#3b2a12"))
 	if hot:
 		bg = bg.lightened(0.1)
 	var line: Color = P.MONO_LINE if mono else P.LINE

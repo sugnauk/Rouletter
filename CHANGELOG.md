@@ -3,6 +3,19 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.37
+- **A new look: Noir.** The menus, panels and buttons are now black and charcoal with ivory text, and gold kept for what matters: headings, prices, the lit choice and NEW RUN. Item cards, Cage windows and offers carry a fine card-back hatch.
+- **Pick your colour theme in Options** (DISPLAY > Theme):
+  - **Noir** (the new default): black, ivory and a touch of gold.
+  - **Green Baize**: club green with brass lines and suit pips.
+  - **Velvet**: oxblood with antique gold, art-deco corner fans and emerald buttons.
+  - **Classic**: the old mahogany look.
+  - **Ivory**: a light theme, with dark text on cream panels and a pale room.
+  - Picked at home, it changes straight away. Picked mid-run, it switches once you're back at the home screen, so a table in play is never disturbed.
+  - The felt, wheel, chips, balls, portraits and the loading cards keep their own colours on every theme.
+- **A note on the home screen** points out the new themes the first time you open the game. Tap it (or open Options) and it goes away for good.
+- **New fonts.** Titles, scores, payments and multipliers use **Jersey 10**, a condensed pixel face that's crisp at every size. Reading text stays Silkscreen, a pixel tighter so it looks less airy. Press Start 2P is retired.
+
 ## 0.3.36
 - **Run modes replace the starter kits.** Buy them at the Pawn Shop (UNLOCKS, a new RUN MODES lane) and pick one on the wheel screen with the RUN MODE button. You always get the wheel's own kit; a mode adds a rule for the whole run. Every mode that helps also raises every table's payment, so the Take still bites:
   - **Rich Mode** (3 Markers): +$8 to start, and interest pays up to $2 more. Payments +15%.

@@ -29,4 +29,4 @@ Every push to `main` builds the web version and publishes it to GitHub Pages (`.
 
 Send testers [docs/playtest.md](docs/playtest.md). Every run's end screen has a **Copy report** button that copies the run as text (tables, bets, free picks, Cage buys, money and top chips) for them to paste back. The balance bot's view is in [docs/balance_report.md](docs/balance_report.md).
 
-Fonts: Silkscreen and Press Start 2P, both under the SIL Open Font License (see `fonts/`).
+Fonts: Silkscreen and Jersey 10 (re-gridded to a 600-unit em so it is pixel-exact at 8/16/24px), both under the SIL Open Font License (see `fonts/`).

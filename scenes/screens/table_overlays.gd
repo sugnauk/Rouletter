@@ -88,7 +88,7 @@ func refresh_offer(run) -> void:
 	tb.draw.connect(func():
 		var r := Rect2(Vector2.ZERO, tb.size)
 		var glow: float = 0.55 + 0.45 * sin(Time.get_ticks_msec() / 160.0)
-		Art.rbox(tb, r, Color(0.05, 0.04, 0.03, 0.85), Color(P.GOOD, glow), 4, 1)
+		Art.rbox(tb, r, Color(P.PANEL, 0.85), Color(P.GOOD, glow), 4, 1)
 		var lines := ["DRAG ONE HERE TO TAKE IT"] if tall else ["DRAG ONE", "HERE TO", "TAKE IT"]
 		for k in range(lines.size()):
 			Art.text(tb, P.font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 4 + (k - (lines.size() - 1) / 2.0) * 11), lines[k], 8, P.GOOD.lerp(P.CREAM, 0.4), true))

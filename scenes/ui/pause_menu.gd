@@ -24,7 +24,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.01, 0.02, 0.8)
+	shade.color = Color(P.BG, 0.8)
 	shade.position = Vector2(-4000, -4000)
 	shade.size = Vector2(8640, 8360)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE

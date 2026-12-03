@@ -106,7 +106,7 @@ func relayout() -> void:
 	P.place(panel, Vector2(8 if tall else 12, 10.0 if panel_top else P.H - ph - 10), Vector2(P.W - (16 if tall else 24), ph))
 	P.read_style(name_lbl)
 	P.read_style(text_lbl)
-	text_lbl.add_theme_constant_override("line_spacing", 3 if P.text_level == 1 else 0)   # Press Start sits tight
+	text_lbl.add_theme_constant_override("line_spacing", 3 if P.text_level == 1 else 0)   # the reading font sits tight
 	var top: float = lerpf(22.0, 30.0, k)
 	var th: float = ph - top - 16.0
 	P.place(name_lbl, Vector2(82, 6))

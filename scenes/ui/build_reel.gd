@@ -121,8 +121,8 @@ func _count(r: Dictionary, tok: int) -> void:
 	var pkey := Board.straight_key(int(r.pocket))
 	felt_view.flash(pkey, 1.2)
 	felt_view.glow_win(pkey, 30.0)
-	fx.burst(fx.local(felt_view.key_global(pkey)), 30, [P.GOLD, P.CREAM, P.RED], 150.0)
-	fx.callout("%s %s" % [demo.felt.board.label(int(r.pocket)), demo.felt.board.colour_name(int(r.pocket)).to_upper()], P.CREAM, 16)
+	fx.burst(fx.local(felt_view.key_global(pkey)), 30, [P.K_GOLD, P.K_CREAM, P.RED], 150.0)
+	fx.callout("%s %s" % [demo.felt.board.label(int(r.pocket)), demo.felt.board.colour_name(int(r.pocket)).to_upper()], P.K_CREAM, 16)
 	Sfx.play("win")
 	var shown_tier := 0
 	var running := 0.0
@@ -139,13 +139,13 @@ func _count(r: Dictionary, tok: int) -> void:
 				running += e.amount
 				if e.key != "":
 					felt_view.pop(e.key)
-				fx.burst(at, 8 + mini(16, n * 2), [P.GOLD, P.CREAM], 110.0)
+				fx.burst(at, 8 + mini(16, n * 2), [P.K_GOLD, P.K_CREAM], 110.0)
 				fx.coin_spill(at, clampf(log(1.0 + e.amount) / log(10.0), 0.0, 8.0))
 				Sfx.play("win", 1.0 + 0.06 * mini(n, 12))
 			"mult":
 				running *= e.amount
 				mult_total *= e.amount
-				fx.callout("x%s  %s" % [P.num(mult_total), str(e.label).to_upper()], P.VIOLET.lerp(P.GOLD, clampf((mult_total - 1.0) / 9.0, 0.0, 1.0)),
+				fx.callout("x%s  %s" % [P.num(mult_total), str(e.label).to_upper()], P.K_VIOLET.lerp(P.K_GOLD, clampf((mult_total - 1.0) / 9.0, 0.0, 1.0)),
 					Moments.slam_size(mult_total), "", {"replace": "mult"})
 				main.shake(2.0 + minf(5.0, mult_total * 0.3), 0.15)
 				Sfx.play("mult", 1.0 + 0.1 * mini(n, 8))
@@ -227,16 +227,16 @@ func _draw() -> void:
 	draw_rect(Rect2(-4000, -4000, 8640, 8360), Color(0.02, 0.01, 0.03, 0.88))
 	var font := P.title_font()
 	var head: String = "UNCLE WEI'S HIGHLIGHT REEL" if phase == "reel" else "PICK YOUR STYLE"
-	Art.neon(self, Vector2(P.W / 2.0, 12), head, 8, P.GOLD, 1.0, 1.0)
+	Art.neon(self, Vector2(P.W / 2.0, 12), head, 8, P.K_GOLD, 1.0, 1.0)
 	if phase == "reel" and idx >= 0 and idx < Showcase.REELS.size():
 		var r: Dictionary = Showcase.REELS[idx]
 		var nm: String = "%s   %d/%d" % [Builds.name_of(r.id).to_upper(), idx + 1, Showcase.REELS.size()]
-		Art.text(self, P.font(), Vector2(P.W / 2.0, 28), nm, 8, P.CREAM, true)
+		Art.text(self, P.font(), Vector2(P.W / 2.0, 28), nm, 8, P.K_CREAM, true)
 		var s: String = "+" + P.num(score) if score > 0.0 else ""
 		if s != "":
 			var w: float = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 			draw_string(font, Vector2(P.W / 2.0 - w / 2.0 + 2, 64), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0, 0, 0, 0.8))
-			draw_string(font, Vector2(P.W / 2.0 - w / 2.0, 62), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(t * 8.0)))
+			draw_string(font, Vector2(P.W / 2.0 - w / 2.0, 62), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, P.K_GOLD.lerp(P.K_CREAM, 0.5 + 0.5 * sin(t * 8.0)))
 	# The guide talking, bottom left, with a speech bubble.
 	var u: float = 1.2
 	var foot := Vector2(36, P.H + 4)

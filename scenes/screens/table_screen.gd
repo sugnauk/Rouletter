@@ -170,7 +170,7 @@ func setup() -> void:
 	spin_btn.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
 	spin_btn.add_theme_stylebox_override("disabled", P.box(Color("#4a3a1c"), P.BLACK, 1))
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
-		spin_btn.add_theme_color_override(s, P.WOOD_DARK)
+		spin_btn.add_theme_color_override(s, P.K_WOOD_DARK)
 	P.place(spin_btn, Vector2(8, 204))
 	auto_btn = P.button(self, "AUTO", _toggle_auto, Vector2(40, 22), P.FONT_SMALL)
 	auto_btn.visible = false
@@ -208,7 +208,7 @@ func setup() -> void:
 	log_box.bbcode_enabled = true
 	log_box.scroll_following = true
 	log_box.visible = false
-	log_box.add_theme_stylebox_override("normal", P.box(Color(0.03, 0.06, 0.04, 0.96), P.LINE.darkened(0.4)))
+	log_box.add_theme_stylebox_override("normal", P.box(Color(P.PANEL, 0.96), P.LINE.darkened(0.4)))
 	P.place(log_box, Vector2(MID_X, 184), Vector2(330, 170))
 	add_child(log_box)
 
@@ -262,7 +262,7 @@ func setup() -> void:
 	# The strip over the felt: the Enforcer (portrait, name, twist) or the table's condition and
 	# side job. One line each; hover (or tap) it for the full text.
 	boss_panel = Panel.new()
-	boss_panel.add_theme_stylebox_override("panel", P.box(Color("#2a0f12"), P.DANGER, 1))
+	boss_panel.add_theme_stylebox_override("panel", P.box(Color("#f3d6d0") if P.LIGHT else Color("#2a0f12"), P.DANGER, 1))
 	P.place(boss_panel, Vector2(186, 27), Vector2(450, 20))
 	add_child(boss_panel)
 	boss_face = Control.new()
@@ -293,7 +293,7 @@ func setup() -> void:
 		pnl.mouse_exited.connect(main.hide_card)
 	# Tap-to-zoom felt (touch screens, or the Options toggle): a dim layer under a big felt.
 	zoom_bg = ColorRect.new()
-	zoom_bg.color = Color(0.02, 0.01, 0.02, 0.82)
+	zoom_bg.color = Color(P.BG, 0.82)
 	zoom_bg.position = Vector2(-4000, -4000)
 	zoom_bg.size = Vector2(8640, 8360)
 	zoom_bg.visible = false
@@ -1073,7 +1073,7 @@ func _draw_hud(c: Control) -> void:
 		c.draw_rect(Rect2(jar.position.x - 1, jar.position.y - 2, jar.size.x + 2, 2), P.GOLD)
 		c.draw_rect(Rect2(jar.position.x + 1, jar.position.y + 1, 1, jar.size.y - 2), Color(1, 1, 1, 0.5))
 		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size("+" + P.num(spare), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x, jar.end.y - 1), "+" + P.num(spare), P.FONT_SMALL, P.VIOLET.lightened(0.4))
-	Art.text(c, font, Vector2(mr.get_center().x, mr.position.y + 13), mtxt, 8, P.CREAM if k < 0.55 else P.WOOD_DARK, true)
+	Art.text(c, font, Vector2(mr.get_center().x, mr.position.y + 13), mtxt, 8, P.K_CREAM if k < 0.55 else P.K_WOOD_DARK, true)
 	# Cash.
 	Art.text(c, font, Vector2(212, 16) if portrait else Vector2(RIGHT_X + 2, 16), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
 
@@ -1209,18 +1209,18 @@ func _draw_history(c: Control) -> void:
 func _draw_tray(c: Control) -> void:
 	var r := Rect2(Vector2.ZERO, c.size)
 	# Dark leather with a brass lip along the top.
-	Art.rbox(c, r, Color("#120f16"), Color(0, 0, 0, 0.9), 4)
-	c.draw_rect(Rect2(4, 0, r.size.x - 8, 2), Color("#a07c42"))
-	c.draw_rect(Rect2(4, 2, r.size.x - 8, 1), Color(0, 0, 0, 0.6))
+	Art.rbox(c, r, P.PANEL.darkened(0.05), P.shade(0.9), 4)
+	c.draw_rect(Rect2(4, 0, r.size.x - 8, 2), P.BRASS.lerp(P.GOLD, 0.35))
+	c.draw_rect(Rect2(4, 2, r.size.x - 8, 1), P.shade(0.6))
 	# Bays: sunk oxblood baize pockets in the wood (the felt itself stays green).
 	var bays: Array = [Rect2(4, 6, 116, r.size.y - 10), Rect2(122, 6, 120, r.size.y - 10), Rect2(246, 6, 110, r.size.y - 10)] if portrait \
 		else [Rect2(4, 6, 118, r.size.y - 10), Rect2(126, 6, 162, r.size.y - 10), Rect2(292, 6, 154, r.size.y - 10)]
 	for i in range(bays.size()):
 		var b: Rect2 = bays[i]
 		var lit: bool = i == 1 and main.run != null and not main.run.inventory.is_empty()
-		Art.rbox(c, b, Color("#2a1614"), Color(0, 0, 0, 0), 3)
-		c.draw_rect(Rect2(b.position + Vector2(3, 0), Vector2(b.size.x - 6, 1)), Color(0, 0, 0, 0.6))
-		var edge: Color = Color("#6a5232")
+		Art.rbox(c, b, P.PANEL_HI, Color(0, 0, 0, 0), 3)
+		c.draw_rect(Rect2(b.position + Vector2(3, 0), Vector2(b.size.x - 6, 1)), P.shade(0.6))
+		var edge: Color = P.LINE.darkened(0.55) if not P.LIGHT else P.LINE.lightened(0.35)
 		if lit:   # chips waiting in the rack: the bay glows until they're placed
 			edge = P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0))
 		Art.rbox(c, b, Color(0, 0, 0, 0), edge, 3)
@@ -1311,7 +1311,7 @@ func _draw_score(c: Control) -> void:
 	if not spin_score_vis:
 		return
 	var r := Rect2(Vector2.ZERO, c.size)
-	Art.rbox(c, r, Color(0.05, 0.03, 0.02), P.GOLD if spin_score > 0 else Color("#6a5232"), 4)
+	Art.rbox(c, r, P.PANEL, P.GOLD if spin_score > 0 else P.LINE.darkened(0.5), 4)
 	var font := P.font()
 	var tfont := P.title_font()
 	var B = main.run.felt.board

@@ -1,4 +1,5 @@
 extends RefCounted
+const P := preload("res://scenes/ui/palette.gd")
 ## The casino around you, out of focus and quietly alive. Shared by the backdrop behind every
 ## screen (scenes/ui/backdrop.gd) and the home screen's live table (scenes/ui/table_scene.gd):
 ##   - bokeh: the lights of other tables and the bar, drifting and floating gently, breathing
@@ -118,6 +119,8 @@ func _passer(ci: CanvasItem, size: Vector2, p: Dictionary, a_mul: float, s: floa
 	var base := size.y * 0.78
 	var bob: float = absf(sin(t * 5.0 + p.x * 20.0)) * 2.0 * s   # a walking bob
 	var col := Color(0.015, 0.01, 0.025)
+	if P.LIGHT:   # a pale room: people pass as soft shadows, not black cut-outs
+		a_mul *= 0.35
 	for layer in range(3):
 		var grow: float = (2 - layer) * 3.0 * s
 		var a: float = (0.12 + layer * 0.1) * a_mul

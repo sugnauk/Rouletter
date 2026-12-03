@@ -142,7 +142,7 @@ func setup() -> void:
 	nb.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
 	nb.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
-		nb.add_theme_color_override(s, P.WOOD_DARK)
+		nb.add_theme_color_override(s, P.K_WOOD_DARK)
 	P.place(nb, Vector2(212, 322))
 
 	felt_view = FeltView.new()
@@ -298,7 +298,7 @@ func _draw_rack_box() -> void:
 	var r := Rect2(Vector2.ZERO, c.size)
 	var held: bool = drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and not main.run.shop.stock[drag_stock].type in ["ball", "engraving"]
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0) if held else 0.0
-	Art.rbox(c, r, Color(0.05, 0.04, 0.03, 0.85), P.GOLD.lerp(P.CREAM, glow * 0.4) if held else Color(P.GOLD, 0.55), 4, 1)
+	Art.rbox(c, r, Color(P.PANEL, 0.85), P.GOLD.lerp(P.CREAM, glow * 0.4) if held else Color(P.GOLD, 0.55), 4, 1)
 	Art.text(c, P.font(), Vector2(6, 9), "RACK", 8, P.GOLD, false)
 	if main.run.inventory.is_empty():
 		Art.text(c, P.font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 7), "DRAG HERE TO BUY", 8, Color(P.CREAM, 0.55), true)
@@ -312,7 +312,7 @@ func _draw_bag_box() -> void:
 	var run = main.run
 	var held: bool = drag_stock >= 0 and drag_stock < run.shop.stock.size() and run.shop.stock[drag_stock].type in ["ball", "engraving"]
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0)
-	Art.rbox(c, r, Color(0.05, 0.04, 0.03, 0.85), Color(P.GOLD, glow) if held else Color(P.GOLD, 0.55), 4, 1)
+	Art.rbox(c, r, Color(P.PANEL, 0.85), Color(P.GOLD, glow) if held else Color(P.GOLD, 0.55), 4, 1)
 	Art.text(c, P.font(), Vector2(6, 9), "BAG", 8, P.GOLD, false)
 	for k in range(run.balls.size()):
 		var sr: Rect2 = _bag_slot_rect(k)
@@ -382,7 +382,7 @@ func _bag_input(e: InputEvent) -> void:
 func _draw_buy_zone(z: Control) -> void:
 	var r := Rect2(Vector2.ZERO, z.size)
 	var glow := 0.55 + 0.45 * sin(t * 7.0)
-	z.draw_rect(r, Color(0.06, 0.04, 0.02, 0.78))
+	z.draw_rect(r, Color(P.PANEL, 0.78))
 	z.draw_rect(r, Color(P.GOLD, 0.10 + 0.08 * glow))
 	for i in range(0, int(r.size.x), 8):   # marching dashes along the edges
 		var o := (i + int(t * 24.0)) % int(r.size.x)
@@ -560,7 +560,7 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25), {"cash": "CASH", "stack": "PAY IN CHIPS", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
 	# The counter: an oxblood baize inset the stock sits on (warm, like the rest of the room).
 	var counter_r := Rect2(w.position.x + 5, w.position.y + 31, w.size.x - 10, w.size.y - 36)
-	Art.rbox(c, counter_r, Color("#33191a"), Color(accent, 0.3), 4)
+	Art.rbox(c, counter_r, P.PANEL_HI, Color(accent, 0.3), 4)
 	c.draw_rect(Rect2(counter_r.position.x + 4, counter_r.position.y + 1, counter_r.size.x - 8, 1), Color(1, 1, 1, 0.06))
 	if drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and main.run.shop.stock[drag_stock].vendor == vendor:
 		_draw_pull(c, w, accent)
@@ -1145,7 +1145,7 @@ func _take_box() -> void:
 	tb.draw.connect(func():
 		var r := Rect2(Vector2.ZERO, tb.size)
 		var glow: float = 0.55 + 0.45 * sin(t * 6.0)
-		Art.rbox(tb, r, Color(0.05, 0.04, 0.03, 0.85), Color(P.GOOD, glow), 4, 1)
+		Art.rbox(tb, r, Color(P.PANEL, 0.85), Color(P.GOOD, glow), 4, 1)
 		var lines := ["DRAG ONE", "HERE TO", "TAKE IT"] if not portrait else ["DRAG ONE HERE TO TAKE IT"]
 		for k in range(lines.size()):
 			Art.text(tb, P.font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 4 + (k - (lines.size() - 1) / 2.0) * 11), lines[k], 8, P.GOOD.lerp(P.CREAM, 0.4), true))

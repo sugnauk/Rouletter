@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2(-400, -400), Vector2(P.W + 800, P.H + 800)), Color(0.02, 0.01, 0.03, 0.62))
+	draw_rect(Rect2(Vector2(-400, -400), Vector2(P.W + 800, P.H + 800)), Color(P.BG, 0.62))
 	if held:   # holding one: the box's edge builds as it nears the edge, and flashes once it's out
 		var L: float = DragGhost.lift
 		var out: bool = DragGhost.outside

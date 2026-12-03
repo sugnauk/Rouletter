@@ -97,7 +97,7 @@ func _draw() -> void:
 	if not visible:
 		return
 	var k: float = clampf(t / 0.2, 0.0, 1.0)
-	draw_rect(Rect2(Vector2(-4000, -4000), Vector2(8640, 8360)), Color(0.03, 0.02, 0.02, 0.9 * k))
+	draw_rect(Rect2(Vector2(-4000, -4000), Vector2(8640, 8360)), Color(P.BG, 0.9 * k))
 	var font := P.font()
 	var tf := P.title_font()
 	var ts: int = 24 if not P.portrait else 16
@@ -133,7 +133,7 @@ func _card(i: int, e: Dictionary, font: Font, tf: Font, k: float) -> void:
 	var a: float = slide * k
 	var boss: bool = e.boss
 	var edge: Color = P.DANGER if boss else P.LINE.darkened(0.2)
-	var fill: Color = Color("#2a0e0e") if boss else P.PANEL
+	var fill: Color = (Color("#f3d6d0") if P.LIGHT else Color("#2a0e0e")) if boss else P.PANEL
 	if e.state == "next" or e.state == "now":
 		var pulse: float = 0.5 + 0.5 * sin(t * 5.0)
 		Art.rbox(self, r.grow(3), Color(P.GOLD, 0.12 * pulse * a), Color(P.GOLD, (0.5 + 0.5 * pulse) * a), 5, 2)
@@ -179,7 +179,7 @@ func _card_body_tall(r: Rect2, e: Dictionary, font: Font, tf: Font, a: float) ->
 		for wl in _wrap(line, font, r.size.x - 14):
 			if y > r.end.y - 6:
 				return
-			Art.text(self, font, Vector2(cx, y + 6), wl, 8, Color(P.CREAM if not e.boss else Color("#ffb4a8"), a), true)
+			Art.text(self, font, Vector2(cx, y + 6), wl, 8, Color(P.CREAM if not e.boss else (P.DANGER if P.LIGHT else Color("#ffb4a8")), a), true)
 			y += 10
 
 
@@ -201,7 +201,7 @@ func _card_body_wide(r: Rect2, e: Dictionary, font: Font, tf: Font, a: float) ->
 		for wl in _wrap(line, font, r.end.x - x - 10):
 			if y > r.end.y - 6:
 				return
-			Art.text(self, font, Vector2(x, y + 6), wl, 8, Color(P.CREAM if not e.boss else Color("#ffb4a8"), a))
+			Art.text(self, font, Vector2(x, y + 6), wl, 8, Color(P.CREAM if not e.boss else (P.DANGER if P.LIGHT else Color("#ffb4a8")), a))
 			y += 10
 
 
