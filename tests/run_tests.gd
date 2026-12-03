@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor", "test_ui_themes", "test_ui_amount_colours",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3551,7 +3551,7 @@ func test_big_cards() -> void:
 			card.show_at(Vector2(PP.W - 20, PP.H - 20), InfoCard.for_id("magnet"))
 			check(card.position.x >= 0 and card.position.x + card.size.x <= PP.W and card.position.y >= 0 and card.position.y + card.size.y <= PP.H, "a chip card stays on screen (big=%s tall=%s)" % [big, tall])
 			for l in card._lines:
-				if l.size() == 2:
+				if not (l[2] is Dictionary):
 					check(PP.read_font().get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, d.fs).x <= d.w - InfoCard.PAD * 2 + 0.5 or not " " in l[0], "lines wrap inside the card: %s" % l[0])
 			# A crowded square: every chip still listed, and it fits.
 			var run = new_run()
@@ -4166,3 +4166,57 @@ func test_table_decor() -> void:
 	var old = Profile.new()
 	old.from_dict({"settings": {"decor": "panda", "particles": -1}})
 	check(old.decor().is_empty() and int(old.settings.particles) == -1, "an old decor string loads empty; AUTO particles survive a reload")
+
+
+## Options > Theme: every theme is complete and listed, applying one sets the UI colours (the
+## game's own K_ colours never move), and the profile keeps only known themes (Noir by default).
+func test_ui_amount_colours() -> void:
+	var Pal = load("res://scenes/ui/palette.gd")
+	Pal.apply_theme("noir")
+	var base := Color.WHITE
+	var ws: Array = Pal.amount_words("Pays $12 cash, x1.5 Mult and +20 Take per hit", base)
+	var cols := {}
+	for pr in ws:
+		cols[pr[0]] = pr[1]
+	check(cols["$12"] == Pal.money_col(), "money amounts are coloured")
+	check(cols["x1.5"] == Pal.mult_col(), "multipliers are coloured")
+	check(cols["+20"] == Pal.take_col() and cols["Take"] == Pal.take_col(), "Take amounts and the word Take are coloured")
+	check(cols["Pays"] == base and cols["hit"] == base and cols["per"] == base, "plain words keep the base colour")
+	check(Pal.amount_words("12 chips", base)[0][1] == base, "a bare number with no Take stays plain")
+	var bb: String = Pal.amount_bbcode("Costs $3 [rare]", base)
+	check(bb.contains("[color=#") and bb.contains("[lb]rare]"), "bbcode colours money and escapes brackets")
+	check(Pal.mult_col() != Pal.money_col() and Pal.take_col() != Pal.money_col(), "three distinct amount colours")
+
+
+func test_ui_themes() -> void:
+	var Pal = load("res://scenes/ui/palette.gd")
+	var keys: Array = Pal.THEMES["noir"].keys()
+	check(Pal.THEME_ORDER.size() == Pal.THEMES.size() and Pal.THEME_ORDER[0] == Pal.DEFAULT_THEME and Pal.DEFAULT_THEME == "noir", "theme order lists every theme, Noir first")
+	for id in Pal.THEME_ORDER:
+		var t: Dictionary = Pal.THEMES[id]
+		check(t.keys().size() == keys.size() and keys.all(func(k): return t.has(k)), "theme %s has every key" % id)
+		Pal.apply_theme(id)
+		check(Pal.theme_id == id and Pal.PANEL == Color(t.panel) and Pal.CREAM == Color(t.text) and Pal.GOLD == Color(t.gold), "apply_theme %s sets the colours" % id)
+		check(Pal.K_CREAM == Color("#f4ead5") and Pal.K_GOLD == Color("#f2c14e"), "the game's own colours stay put (%s)" % id)
+		# Text must read against its panel: a clear lightness gap either way.
+		check(absf(Pal.CREAM.get_luminance() - Pal.PANEL.get_luminance()) > 0.5, "theme %s text contrasts with its panels" % id)
+		check(Pal.LIGHT == (Pal.PANEL.get_luminance() > 0.5), "theme %s LIGHT matches its panels" % id)
+	Pal.apply_theme("no_such_theme")
+	check(Pal.theme_id == "noir", "an unknown theme falls back to Noir")
+	var pr = Profile.new()
+	check(pr.settings.theme == "noir" and pr.settings.theme_note == false, "new profiles start in Noir with the theme note unseen")
+	pr.save_path = "user://test_theme_profile.json"
+	pr.settings.theme = "velvet"
+	pr.save()
+	var back = Profile.new()
+	back.save_path = pr.save_path
+	back.load_from()
+	check(back.settings.theme == "velvet", "the theme is saved")
+	back.settings.theme = "plaid"
+	back.save()
+	var bad = Profile.new()
+	bad.save_path = pr.save_path
+	bad.load_from()
+	check(bad.settings.theme == "noir", "an unknown saved theme loads as Noir")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(pr.save_path))
+	Pal.apply_theme("noir")

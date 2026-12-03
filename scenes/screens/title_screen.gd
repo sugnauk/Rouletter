@@ -30,6 +30,7 @@ var board_text := ["", "", 0.0]   ## markers line, next-unlock line, progress 0.
 var portrait := false
 var hint_lbl: Label
 var ver_lbl: Label
+var theme_note: Button   ## once, after the update: "pick your colour theme in Options"
 var chips_view: Control   ## casino chips tumbling down over the table
 var falling := []         ## {pos, vel, spin, a, col, kind, rad}
 var _next_chip := 1.0
@@ -87,6 +88,16 @@ func setup() -> void:
 	hint_lbl = P.label(self, hint, P.FONT_SMALL, P.DIM)
 	ver_lbl = P.label(self, Version.label(), P.FONT_SMALL, P.DIM)
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	theme_note = Button.new()
+	theme_note.flat = true
+	theme_note.focus_mode = Control.FOCUS_NONE
+	theme_note.draw.connect(_draw_theme_note)
+	theme_note.mouse_entered.connect(theme_note.queue_redraw)
+	theme_note.mouse_exited.connect(theme_note.queue_redraw)
+	theme_note.pressed.connect(func():
+		Sfx.play("click")
+		main.open_options())   # opening Options marks the note as seen
+	add_child(theme_note)
 	relayout(false)
 
 
@@ -109,6 +120,7 @@ func relayout(tall: bool) -> void:
 		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		P.place(hint_lbl, Vector2(28, 338), Vector2(372, 20))
 		P.place(ver_lbl, Vector2(408, 348), Vector2(224, 10))
+		P.place(theme_note, Vector2(474, 48), Vector2(156, 30))
 	else:
 		P.place(sign_view, Vector2(50, 10), Vector2(260, 64))
 		P.place(board_view, Vector2(102, 76), PLAQUE)
@@ -122,6 +134,7 @@ func relayout(tall: bool) -> void:
 		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		P.place(hint_lbl, Vector2(20, 566), Vector2(320, 30))
 		P.place(ver_lbl, Vector2(20, 618), Vector2(320, 10))
+		P.place(theme_note, Vector2(102, 110), Vector2(156, 30))
 	if main != null:
 		refresh()
 
@@ -158,6 +171,8 @@ func _process(delta: float) -> void:
 	chips_view.queue_redraw()
 	sign_view.queue_redraw()
 	board_view.queue_redraw()
+	if theme_note.visible:
+		theme_note.queue_redraw()
 
 
 ## The tumbling chips: flipping as they fall (squashed by the turn), with a soft shadow.
@@ -176,19 +191,19 @@ func _draw_shade() -> void:
 	var c := shade
 	if portrait:   # the menu half of the phone: fade the near felt into a dark floor
 		for i in range(10):
-			c.draw_rect(Rect2(0, 300 + i * 8.0, P.W, 8), Color(0.02, 0.01, 0.02, 0.09 * (i + 1)))
-		c.draw_rect(Rect2(-400, 380, P.W + 800, P.H - 380 + 800), Color(0.02, 0.01, 0.02, 0.9))   # on past the frame on tall phones
+			c.draw_rect(Rect2(0, 300 + i * 8.0, P.W, 8), Color(P.BG, 0.09 * (i + 1)))
+		c.draw_rect(Rect2(-400, 380, P.W + 800, P.H - 380 + 800), Color(P.BG, 0.9))   # on past the frame on tall phones
 	for i in range(12):
 		var a := 0.62 * (1.0 - i / 12.0)
 		if portrait:
 			pass
 		else:
-			c.draw_rect(Rect2(i * 30.0, -400, 30, P.H + 800), Color(0.02, 0.01, 0.02, a))
+			c.draw_rect(Rect2(i * 30.0, -400, 30, P.H + 800), Color(P.BG, a))
 	if not portrait:   # on past the frame's left edge on wide phones
-		c.draw_rect(Rect2(-800, -400, 800, P.H + 800), Color(0.02, 0.01, 0.02, 0.62))
+		c.draw_rect(Rect2(-800, -400, 800, P.H + 800), Color(P.BG, 0.62))
 	if portrait:   # and a little at the top behind the logo
 		for i in range(4):
-			c.draw_rect(Rect2(0, i * 26.0, P.W, 26), Color(0.02, 0.01, 0.02, 0.4 - i * 0.1))
+			c.draw_rect(Rect2(0, i * 26.0, P.W, 26), Color(P.BG, 0.4 - i * 0.1))
 
 
 ## The ROULETTER neon, floating free (it still flickers now and then, like an old tube).
@@ -197,7 +212,7 @@ func _draw_sign() -> void:
 	var w: float = c.size.x
 	var lit: float = 0.25 if _flicker > 0.0 and int(_t * 30.0) % 2 == 0 else 1.0
 	Art.neon(c, Vector2(w / 2.0, 22), "ROULETTER", 24, P.GOLD, 1.0, lit)
-	Art.neon(c, Vector2(w / 2.0, 50), "THE GILDED ACE  -  1974", 8, P.DANGER, 1.0, 1.0 if int(_t * 1.5) % 6 != 0 else 0.6)
+	Art.neon(c, Vector2(w / 2.0, 50), "THE GILDED ACE", 8, P.DANGER, 1.0, 1.0 if int(_t * 1.5) % 6 != 0 else 0.6)
 
 
 ## The Markers plaque: brass on lacquer, a thin progress bar to the next unlock.
@@ -205,16 +220,27 @@ func _draw_board() -> void:
 	var c := board_view
 	var r := Rect2(Vector2.ZERO, PLAQUE)
 	var hot: bool = board_view.is_hovered()
-	Art.rbox(c, r.grow(1), Color(0, 0, 0, 0.5), Color(0, 0, 0, 0), 4)
-	Art.rbox(c, r, Color(0.07, 0.05, 0.07, 0.92), P.GOLD if hot else Color("#8a6a3a"), 3)
+	Art.rbox(c, r.grow(1), P.shade(0.5), Color(0, 0, 0, 0), 4)
+	Art.rbox(c, r, Color(P.PANEL, 0.92), P.GOLD if hot else P.BRASS, 3)
 	Art.icon(c, "cash", Vector2(12, 15), 1)
 	Art.text(c, P.font(), Vector2(24, 12), board_text[0], 8, P.GOLD)
 	Art.text(c, P.font(), Vector2(PLAQUE.x - 6 - P.font().get_string_size("PAWN SHOP >", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 12), "PAWN SHOP >", 8, P.GOLD if hot else P.DIM)
 	var bar := Rect2(24, 18, PLAQUE.x - 32, 4)
-	c.draw_rect(bar, Color("#0c0705"))
+	c.draw_rect(bar, P.PANEL_HI.darkened(0.1) if P.LIGHT else Color("#0c0705"))
 	c.draw_rect(Rect2(bar.position, Vector2(floor(bar.size.x * float(board_text[2])), bar.size.y)), P.GOLD.lerp(P.GOOD, float(board_text[2])))
 	if hot:
 		Art.text(c, P.font(), Vector2(4, PLAQUE.y + 10), board_text[1], 8, P.CREAM)
+
+
+## The one-time note: a small gold-edged card pointing at the new Theme option.
+func _draw_theme_note() -> void:
+	var c := theme_note
+	var r := Rect2(Vector2.ZERO, c.size)
+	var hot: bool = c.is_hovered()
+	var pulse: float = 0.5 + 0.5 * sin(_t * 3.0)
+	Art.rbox(c, r, Color(P.PANEL, 0.94), P.GOLD if hot else P.GOLD.lerp(P.BRASS, 0.6 * (1.0 - pulse)), 3)
+	Art.text(c, P.font(), Vector2(8, 12), "NEW: COLOUR THEMES", 8, P.GOLD)
+	Art.text(c, P.font(), Vector2(8, 23), "PICK ONE IN OPTIONS  >", 8, P.CREAM if hot else P.DIM)
 
 
 ## A cream ticket stub with a perforated edge, for the run waiting to be continued.
@@ -235,6 +261,7 @@ func refresh() -> void:
 	if p.was_reset and main.get("fx") != null:   # 0.3.15 started every profile over: say so, once
 		p.was_reset = false
 		main.fx.toast("FRESH START", "Everyone begins again with Uncle Wei and Auntie Mei.")
+	theme_note.visible = not bool(p.settings.get("theme_note", false))
 	var saved: bool = main.has_saved_run()
 	continue_btn.visible = saved
 	ticket_view.visible = false

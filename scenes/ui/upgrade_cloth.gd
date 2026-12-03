@@ -12,7 +12,7 @@ static var _tiles := {}
 
 
 static func colour(up: String) -> Color:
-	return P.UPGRADE_COLORS.get(up, P.CREAM)
+	return P.UPGRADE_COLORS.get(up, P.K_CREAM)
 
 
 ## Paint upgrade `up` over the cloth in `r` (the square's inner rect). `bg` is the cloth's colour,
@@ -66,7 +66,7 @@ static func paint(ci: CanvasItem, r: Rect2, up: String, bg: Color, level: int, t
 			_chain(ci, r, u)
 		"pinned":   # a pin in the top corner
 			var pp := Vector2(r.end.x - 5, r.position.y + 2)
-			ci.draw_rect(Rect2(pp + Vector2(1, 2), Vector2(1, 4)), P.CREAM)
+			ci.draw_rect(Rect2(pp + Vector2(1, 2), Vector2(1, 4)), P.K_CREAM)
 			ci.draw_rect(Rect2(pp, Vector2(3, 3)), u)
 			ci.draw_rect(Rect2(pp, Vector2(1, 1)), u.lightened(0.5))
 		"diamond":   # an argyle lattice, its crossings catching the light
@@ -108,7 +108,7 @@ static func paint(ci: CanvasItem, r: Rect2, up: String, bg: Color, level: int, t
 				ci.draw_rect(Rect2(cn, Vector2(5, 1)), Color(u.lightened(0.4), 0.85))
 	# Levels: one gold pip per level past the first, along the bottom edge.
 	for i in range(mini(level - 1, 5)):
-		ci.draw_rect(Rect2(r.position.x + 2 + i * 3, r.end.y - 3, 2, 2), P.GOLD)
+		ci.draw_rect(Rect2(r.position.x + 2 + i * 3, r.end.y - 3, 2, 2), P.K_GOLD)
 
 
 # --- The woven tiles ---------------------------------------------------------------------------

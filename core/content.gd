@@ -932,8 +932,8 @@ const FENCE_RUN_CASH := 10
 const STARTERS := {
 	"rich": {"name": "Rich Mode", "unlock": 3, "cash": 8, "interest": 2, "target_x": 1.15,
 		"desc": "Start with +$8, and interest pays up to $2 more. Payments +15%."},
-	"big_stack": {"name": "Big Stack", "unlock": 4, "stack": 5, "target_x": 1.25,
-		"desc": "+5 betting chips at every table. Payments +25%."},
+	"big_stack": {"name": "Big Stack", "unlock": 4, "stack": 5, "target_x": 1.15,
+		"desc": "+5 betting chips at every table. Payments +15%."},
 	"golden_cage": {"name": "Golden Cage", "unlock": 5, "discount": 1, "target_x": 1.2,
 		"desc": "Everything in the Cage costs $1 less (min $1). Payments +20%."},
 	"long_nights": {"name": "Long Nights", "unlock": 5, "spins": 1, "target_x": 1.3,
@@ -1146,7 +1146,7 @@ const CHIP_SKINS := {
 	"pastel": {"name": "Pastel Chips", "cols": ["#fff4e0", "#ffb8c8", "#b8e0ff", "#c8f0c0"], "unlock": 2,
 		"desc": "Sugared almonds: blush, sky and mint."},
 	"vaporwave": {"name": "Vaporwave Chips", "cols": ["#e0f8ff", "#ff71ce", "#01cdfe", "#b967ff"], "unlock": 3,
-		"desc": "Pink, cyan and violet, straight out of 1986."},
+		"desc": "Pink, cyan and violet, all neon."},
 	"mono": {"name": "Monochrome Chips", "cols": ["#f4f4f4", "#a8a8a8", "#585858", "#202020"], "unlock": 2,
 		"desc": "Four greys. Very serious money."},
 }

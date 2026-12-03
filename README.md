@@ -2,7 +2,7 @@
 
 A roulette roguelite. **The wheel is always fair, and the felt is what you build.**
 
-1974, the Gilded Ace. Every run you owe the owner, Mr. Vance, a $1,000,000 marker. Each night you face three tables, and each table has a payment due: reach its Take target before the balls run out, and that table's share of the marker is paid. Between tables you visit the Cage, where the Cashier, the Pit Boss, the Loan Shark, the Fence and the Dealer each sell different things for a different kind of money. Bend the payouts, never the wheel.
+The Gilded Ace casino. Every run you owe the owner, Mr. Vance, a $1,000,000 marker. Each night you face three tables, and each table has a payment due: reach its Take target before the balls run out, and that table's share of the marker is paid. Between tables you visit the Cage, where the Cashier, the Pit Boss, the Loan Shark, the Fence and the Dealer each sell different things for a different kind of money. Bend the payouts, never the wheel.
 
 The version is shown bottom-right on the title screen; see [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -29,4 +29,4 @@ Every push to `main` builds the web version and publishes it to GitHub Pages (`.
 
 Send testers [docs/playtest.md](docs/playtest.md). Every run's end screen has a **Copy report** button that copies the run as text (tables, bets, free picks, Cage buys, money and top chips) for them to paste back. The balance bot's view is in [docs/balance_report.md](docs/balance_report.md).
 
-Fonts: Silkscreen and Press Start 2P, both under the SIL Open Font License (see `fonts/`).
+Fonts: Silkscreen and Jersey 10 (re-gridded to a 600-unit em so it is pixel-exact at 8/16/24px), both under the SIL Open Font License (see `fonts/`).

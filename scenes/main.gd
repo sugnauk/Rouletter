@@ -75,7 +75,6 @@ var run_feats: Array = []          ## Feats earned during the current run (end s
 
 
 func _ready() -> void:
-	theme = P.make_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var game := get_node_or_null("/root/Game")
 	if game != null:
@@ -85,6 +84,8 @@ func _ready() -> void:
 	else:
 		run = RunState.new()
 		profile = Profile.new()
+	P.apply_theme(str(profile.settings.get("theme", P.DEFAULT_THEME)))
+	theme = P.make_theme()
 	P.text_level = int(profile.settings.get("text_size", 1))
 	apply_styles()
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
@@ -176,7 +177,13 @@ func _ready() -> void:
 	run.run_ended.connect(_on_run_ended)
 	# The home screen's live table is the title now: the game opens on it through a loading card.
 	_watch_page()
-	if fast_ui:
+	var reopen: String = str(game.reopen) if game != null else ""
+	if reopen != "":   # rebuilt for a new theme: straight back to where the player was
+		game.reopen = ""
+		show_screen("title")
+		if reopen == "options":
+			open_options()
+	elif fast_ui:
 		show_screen("title")
 	elif session_was_open() and has_saved_run():   # the app was closed mid-run: straight back in
 		show_screen("title")
@@ -186,7 +193,8 @@ func _ready() -> void:
 			fx.toast("WELCOME BACK", "Picked up where you left off.")).call_deferred()
 	else:
 		show_screen("title")
-		transition.cover_then_reveal("ROULETTER", "The Gilded Ace  -  1974")
+		transition.cover_then_reveal("ROULETTER", "The Gilded Ace")
+		transition.tip = "Shuffling the deck..."   # the boot splash's line, so the hand-over is seamless
 
 
 ## The part of the window that's really on screen, as fractions of it: {top, height, width}.
@@ -343,6 +351,9 @@ func _on_run_changed() -> void:
 
 
 func show_screen(n: String) -> void:
+	if n == "title" and P.theme_id != str(profile.settings.get("theme", P.DEFAULT_THEME)) and is_inside_tree():
+		rebuild_ui("")   # a theme picked mid-run takes over once you're home
+		return
 	for s in screens.values():
 		s.visible = false
 	var changed: bool = current != n
@@ -1140,6 +1151,9 @@ func open_pause() -> void:
 ## Options, remembering where to go back to.
 func open_options(from_run: bool = false) -> void:
 	options_return = current if from_run else "title"
+	if not bool(profile.settings.get("theme_note", false)):   # the home screen's theme note has done its job
+		profile.settings.theme_note = true
+		save_profile()
 	show_screen("options")
 
 
@@ -1267,6 +1281,11 @@ func set_option(key: String, value) -> void:
 		dialogue.relayout()
 	if key == "orientation":
 		lock_screen()
+	if key == "theme":
+		save_profile()
+		if not (options_return in ["table", "shop"]):   # mid-run it waits until you're back home
+			rebuild_ui("options")
+			return
 	_apply_motion()
 	crt.visible = profile.settings.crt
 	_recenter()
@@ -1275,6 +1294,19 @@ func set_option(key: String, value) -> void:
 	save_profile()
 	if screens.has(current) and screens[current].visible:
 		screens[current].call("refresh")
+
+
+## Rebuild the whole interface in the chosen theme (the screens bake their styles in when
+## they're made). The run and profile live on in the Game autoload; `reopen` names the screen
+## to come back to.
+func rebuild_ui(reopen: String) -> void:
+	var game := get_node_or_null("/root/Game")
+	if game == null:
+		P.apply_theme(str(profile.settings.get("theme", P.DEFAULT_THEME)))
+		return
+	game.reopen = reopen if reopen != "" else "title"
+	set_process_input(false)
+	get_tree().reload_current_scene.call_deferred()
 
 
 ## --- Game speed (the >> button) -------------------------------------------------------

@@ -111,10 +111,10 @@ static func draw(ci: CanvasItem, who: String, r: Rect2) -> void:
 	_u = r.size.x / 48.0
 	if who == "Narrator":
 		ci.draw_rect(r, P.BLACK)
-		ci.draw_circle(r.get_center() - Vector2(0, _u * 3), 10 * _u, P.GOLD.darkened(0.4), true, -1.0, false)
+		ci.draw_circle(r.get_center() - Vector2(0, _u * 3), 10 * _u, P.K_GOLD.darkened(0.4), true, -1.0, false)
 		ci.draw_circle(r.get_center() - Vector2(0, _u * 3), 6.5 * _u, P.BLACK, true, -1.0, false)
-		_px(21, 33, 6, 9, P.GOLD.darkened(0.5))
-		ci.draw_rect(r, P.GOLD, false, 1.0)
+		_px(21, 33, 6, 9, P.K_GOLD.darkened(0.5))
+		ci.draw_rect(r, P.K_GOLD, false, 1.0)
 		return
 	if who in [Guides.WEI, Guides.MEI, Guides.BOTH]:   # the guides: their own sprites, head and shoulders
 		_backdrop(Color("#2a1418") if who == Guides.MEI else Color("#14141c"))
@@ -125,7 +125,7 @@ static func draw(ci: CanvasItem, who: String, r: Rect2) -> void:
 			ci.draw_texture_rect_region(Guides.texture(Guides.MEI, "smile", false, false), Rect2(half.position + Vector2(half.size.x, 0), half.size), Rect2(18, 1, 20, 40))
 		else:
 			ci.draw_texture_rect_region(Guides.texture(who, "smile", false, false), r, crop)
-		ci.draw_rect(r, P.GOLD.darkened(0.1), false, 1.0)
+		ci.draw_rect(r, P.K_GOLD.darkened(0.1), false, 1.0)
 		return
 	var d: Dictionary = CAST.get(who, _fallback(who))
 	var ex: Array = d.get("extras", [])
@@ -139,7 +139,7 @@ static func draw(ci: CanvasItem, who: String, r: Rect2) -> void:
 	else:
 		_figure(d, 24, 0, false)
 	# A thin gold frame.
-	ci.draw_rect(r, P.GOLD.darkened(0.1), false, 1.0)
+	ci.draw_rect(r, P.K_GOLD.darkened(0.1), false, 1.0)
 
 
 ## The backdrop: a smoky vertical gradient, a soft spotlight behind the head and two bokeh dots.
@@ -228,7 +228,7 @@ static func _body(cx: float, dy: float, suit: Array, shirt: Array, ex: Array, d:
 			_px(cx - vw - 3, 38 + i + dy, 3, 1, Color("#1a1a1f"))
 			_px(cx + vw, 38 + i + dy, 3, 1, Color("#1a1a1f"))
 		for y in [41, 44, 47]:
-			_px(cx - 0.5, y + dy, 1, 1, P.GOLD)
+			_px(cx - 0.5, y + dy, 1, 1, P.K_GOLD)
 	if "lapels" in ex:
 		for i in range(9):
 			_px(cx - 9 + i * 0.5, 36 + i + dy, 2, 1, suit[2])
@@ -238,8 +238,8 @@ static func _body(cx: float, dy: float, suit: Array, shirt: Array, ex: Array, d:
 		_px(cx + 4, 33 + dy, 6, 4, suit[0])
 	if "braid" in ex:   # the Ringmaster's gold frogging
 		for y in [39, 42, 45]:
-			_px(cx - 8, y + dy, 5, 1, P.GOLD)
-			_px(cx + 3, y + dy, 5, 1, P.GOLD)
+			_px(cx - 8, y + dy, 5, 1, P.K_GOLD)
+			_px(cx + 3, y + dy, 5, 1, P.K_GOLD)
 	# Neckwear and chest details.
 	if "bowtie" in ex:
 		var bt := Color("#b8262d")
@@ -260,10 +260,10 @@ static func _body(cx: float, dy: float, suit: Array, shirt: Array, ex: Array, d:
 	if "chain" in ex:
 		for i in range(8):
 			var qx: float = cx - 7 + i * 2
-			_px(qx, 37 + (1 if absf(qx - cx) < 4 else 0) + dy, 1, 1, P.GOLD)
+			_px(qx, 37 + (1 if absf(qx - cx) < 4 else 0) + dy, 1, 1, P.K_GOLD)
 	if "badge" in ex:
-		_px(cx + 10, 40 + dy, 4, 4, P.GOLD)
-		_px(cx + 11, 41 + dy, 2, 2, P.GOLD.darkened(0.3))
+		_px(cx + 10, 40 + dy, 4, 4, P.K_GOLD)
+		_px(cx + 11, 41 + dy, 2, 2, P.K_GOLD.darkened(0.3))
 	if "armband" in ex:
 		_px(cx - 21, 42 + dy, 5, 3, Color("#b8262d"))
 		_px(cx + 16, 42 + dy, 5, 3, Color("#b8262d"))
@@ -510,11 +510,11 @@ static func _hat(cx: float, dy: float, d: Dictionary) -> void:
 ## Earrings and other head details.
 static func _extras_head(cx: float, dy: float, st: Array, h: Array, ex: Array) -> void:
 	if "earrings" in ex:
-		_px(cx - 10.5, 23 + dy, 1.5, 3, P.GOLD)
-		_px(cx + 9, 23 + dy, 1.5, 3, P.GOLD)
+		_px(cx - 10.5, 23 + dy, 1.5, 3, P.K_GOLD)
+		_px(cx + 9, 23 + dy, 1.5, 3, P.K_GOLD)
 	if "chip_earring" in ex:
 		# A tiny casino chip on a gold hoop.
-		_px(cx + 9, 23 + dy, 1, 2, P.GOLD)
+		_px(cx + 9, 23 + dy, 1, 2, P.K_GOLD)
 		_ci.draw_circle(_o + Vector2(cx + 9.5, 27 + dy) * _u, 1.8 * _u, Color("#b8262d"), true, -1.0, false)
 		_px(cx + 9, 26 + dy, 1, 1, Color("#f4efe6"))
 

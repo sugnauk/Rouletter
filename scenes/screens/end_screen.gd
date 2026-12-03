@@ -64,7 +64,7 @@ func setup() -> void:
 	P.place(share_lbl, Vector2(42, 330), Vector2(330, 24))
 	# Your build: the felt you finished with, your top chips and the best spin's breakdown.
 	build_panel = Panel.new()
-	build_panel.add_theme_stylebox_override("panel", P.box(Color("#120c08"), P.LINE, 1))
+	build_panel.add_theme_stylebox_override("panel", P.box(P.PANEL, P.LINE, 1))
 	P.place(build_panel, Vector2(392, 128), Vector2(240, 214))
 	add_child(build_panel)
 	var bt := P.label(build_panel, "YOUR BUILD", P.FONT_SMALL, P.GOLD)

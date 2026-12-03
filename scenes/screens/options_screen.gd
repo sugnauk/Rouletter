@@ -11,6 +11,7 @@ const Profile := preload("res://core/profile.gd")
 ## toggle (bool), "vol" for a volume, "fit" for Screen fit. "touch" rows only show on touch screens.
 const SECTIONS := [
 	["DISPLAY", [
+		["theme", "Theme", "The colours of the menus, panels and buttons. NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
 		["text_size", "Text size", "How big the reading text is: Options, the Casebook, item cards and hints. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read.", ["SMALL", "MEDIUM", "LARGE"]],
 		["orientation", "Orientation", "AUTO turns with your phone. LANDSCAPE or PORTRAIT keeps that layout however you hold it: the game turns to stay upright in your hand.", ["AUTO", "LANDSCAPE", "PORTRAIT"], "touch"],
 		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit"],
@@ -244,6 +245,8 @@ func _current(k: String, s: Dictionary) -> int:
 		return main.speed()
 	if k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH: shown from AUTO
 		return clampi(int(s.get(k, -1)) + 1, 0, 3)
+	if k == "theme":
+		return maxi(0, P.THEME_ORDER.find(str(s.get(k, P.DEFAULT_THEME))))
 	var v = s.get(k, Profile.DEFAULT_SETTINGS.get(k, 0))
 	if v is bool:
 		return 0 if v else 1
@@ -276,6 +279,13 @@ func _choose(key: String, i: int) -> void:
 		while main.speed() != i:
 			main.cycle_speed()
 		refresh()
+		return
+	if key == "theme":
+		if str(cur) != P.THEME_ORDER[i]:
+			main.set_option(key, P.THEME_ORDER[i])
+			if main.options_return in ["table", "shop"]:
+				detail.text = "%s it is. It takes over when you're back at the home screen." % ["Noir", "Green Baize", "Velvet", "Classic", "Ivory"][i]
+				refresh()
 		return
 	if key == "particles":
 		main.set_option(key, i - 1)

@@ -14,7 +14,6 @@ const BULB_GAP := 6.0
 const BULB_ON := Color("#ffe9a8")
 const BULB_WARM := Color("#c98a2e")
 const BULB_OFF := Color("#3a2a1a")
-const BRASS := Color("#8a6a3a")
 
 var accent: Color = P.GOLD     ## trim / lit-bulb colour (a "hero" button can use another)
 var pulse := false             ## the trim breathes gently even when not hovered
@@ -79,13 +78,13 @@ func _draw() -> void:
 			Art.rbox(self, r.grow(-1), Color(BULB_ON, 0.18 * _flash), Color(0, 0, 0, 0), 2)
 		return
 	# Everyday: soft bevel, brass trim warming to gold, a small notch when hovered.
-	var trim2: Color = BULB_OFF if disabled else (accent if hot else BRASS)
+	var trim2: Color = BULB_OFF if disabled else (accent if hot else P.BRASS)
 	if pulse and not hot and not disabled:
-		trim2 = BRASS.lerp(accent, 0.5 + 0.5 * sin(_t * 2.4))
+		trim2 = P.BRASS.lerp(accent, 0.5 + 0.5 * sin(_t * 2.4))
 	Art.rbox(self, r, Color(0, 0, 0, 0), trim2, 3)
 	if not disabled:
 		draw_rect(Rect2(3, 1, size.x - 6, 1), Color(1, 0.9, 0.7, 0.0 if down else (0.14 if hot else 0.07)))
-		draw_rect(Rect2(3, size.y - 2, size.x - 6, 1), Color(0, 0, 0, 0.45 if not down else 0.2))
+		draw_rect(Rect2(3, size.y - 2, size.x - 6, 1), P.shade(0.45 if not down else 0.2))
 	if hot and size.x >= 30.0:
 		var cy: float = floor(size.y / 2.0)
 		draw_rect(Rect2(3, cy - 2, 1, 5), accent)

@@ -43,7 +43,7 @@ var targets: Array = []          ## keys to highlight (upgrade placement)
 var legal: Dictionary = {}
 var twins: Dictionary = {}
 var ghost: String = ""
-var ghost_col: Color = P.GOLD
+var ghost_col: Color = P.K_GOLD
 var flashes: Dictionary = {}     ## key -> seconds left
 var held_bets: Array = []        ## copies of the bets on the felt as the ball was thrown, shown through the count
 var win_glow: Dictionary = {}    ## key -> seconds left: the winning spot keeps glowing after the spin
@@ -91,8 +91,8 @@ var press_t := 0.0
 
 ## This wheel's felt and rail colours (each wheel has its own table skin).
 var felt_col: Color = P.FELT
-var rail_col: Color = P.WOOD
-var trim_col: Color = P.GOLD     ## the felt's printed lines
+var rail_col: Color = P.K_WOOD
+var trim_col: Color = P.K_GOLD     ## the felt's printed lines
 var weave: String = "plain"     ## the cloth's pattern on the zero and outside boxes
 static var _weaves: Dictionary = {}
 var round_corners: Dictionary = {}   ## key -> Vector4 radii (tl, tr, br, bl) for the felt's outer corners
@@ -345,7 +345,7 @@ func show_lit(list: Array, secs: float = 4.0) -> void:
 	queue_redraw()
 
 
-func float_text(key: String, text: String, col: Color = P.GOLD) -> void:
+func float_text(key: String, text: String, col: Color = P.K_GOLD) -> void:
 	var r: Rect2 = rect_of(key)
 	floaters.append({"text": text, "pos": r.get_center(), "t": 1.2, "col": col})
 
@@ -530,18 +530,18 @@ func _draw_felt() -> void:
 		elif covered.has(k):
 			bg = bg.lightened(0.14)
 		if k in targets:
-			bg = bg.lerp(P.CYAN, 0.45)
+			bg = bg.lerp(P.K_CYAN, 0.45)
 		if preview.has(k):
 			bg = bg.lerp(preview[k], 0.8)
 		if legal.has(k) or twins.has(k):
-			bg = bg.lerp(P.GOOD if twins.has(k) else P.GOLD, 0.12 + 0.08 * glow)
+			bg = bg.lerp(P.K_GOOD if twins.has(k) else P.K_GOLD, 0.12 + 0.08 * glow)
 		if flashes.has(k):
-			bg = bg.lerp(P.GOLD, clampf(flashes[k], 0.0, 0.7))
+			bg = bg.lerp(P.K_GOLD, clampf(flashes[k], 0.0, 0.7))
 		if win_glow.has(k):   # the winning spot keeps a soft gold pulse after the spin
 			var wg: float = clampf(win_glow[k] / 0.6, 0.0, 1.0) * (0.32 + 0.18 * sin(Time.get_ticks_msec() / 150.0))
-			bg = bg.lerp(P.GOLD, wg)
+			bg = bg.lerp(P.K_GOLD, wg)
 		if nears.has(k):
-			bg = bg.lerp(P.DANGER, 0.5 * nears[k] / 0.5)
+			bg = bg.lerp(P.K_DANGER, 0.5 * nears[k] / 0.5)
 			r.position.x += round(sin(nears[k] * 60.0) * 1.5)
 		var inner := r.grow(-1.0)
 		var rc: Vector4 = round_corners.get(k, Vector4.ZERO)
@@ -582,12 +582,12 @@ func _draw_felt() -> void:
 		if win_glow.has(k):
 			var wa: float = clampf(win_glow[k] / 0.6, 0.0, 1.0)
 			var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
-			draw_rect(r.grow(-1.0), Color(P.GOLD, wa * pulse), false, 2.0)
-			draw_rect(r.grow(1.0), Color(P.CREAM, wa * pulse * 0.5), false, 1.0)
+			draw_rect(r.grow(-1.0), Color(P.K_GOLD, wa * pulse), false, 2.0)
+			draw_rect(r.grow(1.0), Color(P.K_CREAM, wa * pulse * 0.5), false, 1.0)
 		if marks and Board.is_straight(k) and B.is_red(Board.straight_number(k)):
 			var m := (r.position + Vector2(3, r.size.y - 4)).floor()
-			draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.CREAM)
-			draw_rect(Rect2(m + Vector2(0, 1), Vector2(3, 1)), P.CREAM)
+			draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.K_CREAM)
+			draw_rect(Rect2(m + Vector2(0, 1), Vector2(3, 1)), P.K_CREAM)
 		# The upgrade's badge: its own picture on a dark tile, in a corner clear of the label.
 		if up != "":
 			var bp: Vector2 = r.position + Vector2(1, 3) if Board.is_straight(k) else Vector2(r.end.x - 8, r.position.y + 3)
@@ -597,15 +597,15 @@ func _draw_felt() -> void:
 		if Board.is_straight(k):
 			var sn := Board.straight_number(k)
 			if run.felt.weight(sn) > 1:   # Crooked Wheel: a fat pocket
-				draw_rect(Rect2(r.end - Vector2(12, 8), Vector2(11, 7)), P.GOLD)
-				draw_string(font, r.end - Vector2(11, 2), "x%d" % run.felt.weight(sn), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.WOOD_DARK)
+				draw_rect(Rect2(r.end - Vector2(12, 8), Vector2(11, 7)), P.K_GOLD)
+				draw_string(font, r.end - Vector2(11, 2), "x%d" % run.felt.weight(sn), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_WOOD_DARK)
 			if sn in arc:   # Carousel: inside the hot arc (and, faintly, where it goes next)
-				draw_rect(Rect2(r.position.x + 1, r.end.y - 3, r.size.x - 2, 2), P.GOLD)
+				draw_rect(Rect2(r.position.x + 1, r.end.y - 3, r.size.x - 2, 2), P.K_GOLD)
 			elif sn in next_arc:
-				draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color(P.GOLD, 0.45))
+				draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color(P.K_GOLD, 0.45))
 		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
 		var ty: float = r.position.y + (8.0 if Board.is_straight(k) else r.size.y - 4.0)
-		var tcol: Color = P.CREAM if run.can_bet_on(k) or Board.is_straight(k) else P.DIM
+		var tcol: Color = P.K_CREAM if run.can_bet_on(k) or Board.is_straight(k) else P.K_DIM
 		if B.has_bet(k) and B.bet(k).type in Board.COLOURS and run.can_bet_on(k):   # a colour box reads in its colour
 			tcol = P.pocket(B.bet(k).type).lightened(0.45 if B.bet(k).type != "black" else 0.6)
 		var tx: float = floor(r.get_center().x - tw / 2.0)
@@ -618,9 +618,9 @@ func _draw_felt() -> void:
 			draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
 		_draw_chips(k, r, font)
 		if twins.has(k):
-			_cell(r.grow(-1.0), k, Color(0, 0, 0, 0), Color(P.GOOD, glow), 2)
+			_cell(r.grow(-1.0), k, Color(0, 0, 0, 0), Color(P.K_GOOD, glow), 2)
 		elif legal.has(k):
-			_cell(r.grow(-1.0), k, Color(0, 0, 0, 0), Color(P.GOLD, glow), 2)
+			_cell(r.grow(-1.0), k, Color(0, 0, 0, 0), Color(P.K_GOLD, glow), 2)
 		elif held:
 			_cell(r, k, Color(0, 0, 0, 0.55))
 	_draw_line_zones(font)
@@ -632,7 +632,7 @@ func _draw_felt() -> void:
 		var lr: Rect2 = rects[k]
 		var l: Dictionary = lit[k]
 		var la: float = clampf(l.t, 0.0, 1.0)
-		var lc: Color = P.GOLD if l.n == 1 else P.CYAN
+		var lc: Color = P.K_GOLD if l.n == 1 else P.K_CYAN
 		var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 90.0)
 		_cell(lr.grow(-1.0), k, Color(lc, 0.12 * la), Color(lc, la * pulse), 2)
 		var tag: String = str(l.n)
@@ -844,10 +844,10 @@ func _draw_ghost(font: Font) -> void:
 		draw_circle(c, 7.0, Color(0, 0, 0, 0.35), true, -1.0, false)
 		Art.chip(self, c, 6.0, Color(ghost_col, pulse), ghost)
 		if twins.has(hover_key):
-			draw_string(font, c + Vector2(-16, -9), "LEVEL UP", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.GOOD)
+			draw_string(font, c + Vector2(-16, -9), "LEVEL UP", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.K_GOOD)
 	else:
-		draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), P.DANGER, 2.0)
-		draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), P.DANGER, 2.0)
+		draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), P.K_DANGER, 2.0)
+		draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), P.K_DANGER, 2.0)
 
 
 ## Drag a chip from the rack (or an item off the Cage counter) onto the felt.
@@ -874,15 +874,15 @@ func _draw_line_zones(font: Font) -> void:
 	for k in line_rects:
 		var r: Rect2 = line_rects[k]
 		if legal.has(k) or twins.has(k):
-			draw_rect(r, Color(P.GOOD if twins.has(k) else P.GOLD, 0.35 * glow))
-			draw_rect(r, Color(P.GOOD if twins.has(k) else P.GOLD, glow), false, 1.0)
+			draw_rect(r, Color(P.K_GOOD if twins.has(k) else P.K_GOLD, 0.35 * glow))
+			draw_rect(r, Color(P.K_GOOD if twins.has(k) else P.K_GOLD, glow), false, 1.0)
 		if k == hover_key:
-			draw_rect(r, Color(P.GOLD, 0.45))
-			draw_rect(r, P.GOLD, false, 1.0)
+			draw_rect(r, Color(P.K_GOLD, 0.45))
+			draw_rect(r, P.K_GOLD, false, 1.0)
 		elif preview.has(k):
 			draw_rect(r, Color(preview[k], 0.85))
 		if flashes.has(k):
-			draw_rect(r, Color(P.GOLD, clampf(flashes[k], 0.0, 0.7)))
+			draw_rect(r, Color(P.K_GOLD, clampf(flashes[k], 0.0, 0.7)))
 	for k in line_rects:
 		_draw_chips(k, line_rects[k], font)
 
@@ -938,28 +938,28 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 	var fp := first.floor()
 	if ring_keys.has(k):
 		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
-		draw_arc(fp, rad + 2.5, 0, TAU, 18, Color(P.GOLD, 0.5 + 0.5 * g), 1.0, false)
+		draw_arc(fp, rad + 2.5, 0, TAU, 18, Color(P.K_GOLD, 0.5 + 0.5 * g), 1.0, false)
 	if pinned.has(k):
-		draw_rect(Rect2(fp + Vector2(rad - 2, -rad - 5), Vector2(1, 4)), P.CREAM)
+		draw_rect(Rect2(fp + Vector2(rad - 2, -rad - 5), Vector2(1, 4)), P.K_CREAM)
 		draw_circle(fp + Vector2(rad - 1.5, -rad - 5), 1.8, P.RED, true, -1.0, false)
 	for i in range(n):
 		var e: Dictionary = entries[i]
 		var p := (first + Vector2(i * spacing, 0)).floor()
 		if e.kind == "more":   # more chips than fit: hover the square for all of them
 			draw_circle(p, rad, Color("#120c0a"), true, -1.0, false)
-			draw_arc(p, rad, 0, TAU, 16, P.GOLD, 1.0, false)
+			draw_arc(p, rad, 0, TAU, 16, P.K_GOLD, 1.0, false)
 			var mt := "+%d" % e.value
-			draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.GOLD)
+			draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
 			continue
 		Art.chip(self, p, rad * scale, e.col, e.kind, 0, e.frozen)
 		if e.get("fresh", false):
 			# Placed since the last spin: still provisional, so a dashed cyan ring.
 			for a in range(8):
 				var ang := a * TAU / 8.0 + Time.get_ticks_msec() / 900.0
-				draw_rect(Rect2((p + Vector2(cos(ang), sin(ang)) * (rad + 2.0)).floor(), Vector2(1, 1)), P.CYAN)
+				draw_rect(Rect2((p + Vector2(cos(ang), sin(ang)) * (rad + 2.0)).floor(), Vector2(1, 1)), P.K_CYAN)
 		if e.get("mod", "") != "":
 			# A refined chip: a small diamond on its rim (cyan Focused, green Steady).
-			var mc: Color = P.CYAN if e.mod == "focused" else P.GOOD
+			var mc: Color = P.K_CYAN if e.mod == "focused" else P.K_GOOD
 			var mp := p + Vector2(-rad, -rad + 1)
 			draw_colored_polygon(PackedVector2Array([mp + Vector2(0, -2), mp + Vector2(2, 0), mp + Vector2(0, 2), mp + Vector2(-2, 0)]), mc)
 		# Shine, and a slow gold halo on legendary chips.
@@ -982,7 +982,7 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			var txt := str(v) if v < 100 else "99+"
 			var dark: bool = Color(e.col).get_luminance() > 0.45
 			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x
-			draw_string(font, p + Vector2(-floor(tw / 2.0), 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.BLACK if dark else P.CREAM)
+			draw_string(font, p + Vector2(-floor(tw / 2.0), 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.BLACK if dark else P.K_CREAM)
 
 
 ## The shine overlay: the faint band on the cloth, then each rare or legendary chip's glimmer
@@ -1058,11 +1058,11 @@ func _glint(ci: CanvasItem, g: Dictionary, k: float, d: float) -> void:
 	var rad: float = g.rad
 	var leg: bool = g.leg
 	var big: float = 1.0 + 0.6 * flare
-	var col: Color = Color(0.92, 0.95, 1.0) if not leg else P.GOLD.lerp(P.CREAM, 0.35)
+	var col: Color = Color(0.92, 0.95, 1.0) if not leg else P.K_GOLD.lerp(P.K_CREAM, 0.35)
 	if g.get("myth", false):
 		col = P.mythic(g.ph)
 	if leg:
-		ci.draw_circle(p, rad + 4.0 * big, Color(col if g.get("myth", false) else P.GOLD, 0.16 * k), true, -1.0, false)
+		ci.draw_circle(p, rad + 4.0 * big, Color(col if g.get("myth", false) else P.K_GOLD, 0.16 * k), true, -1.0, false)
 	# The streak: the band's centre line crossing the face (x + y = band), clipped to the chip.
 	var o: float = -d / 2.0   # the line is p + (o, o) + t(1, -1)
 	var dist: float = absf(o) * sqrt(2.0)
@@ -1097,7 +1097,7 @@ func _glint(ci: CanvasItem, g: Dictionary, k: float, d: float) -> void:
 ## and then a small star twinkles on it.
 func _aura(ci: CanvasItem, g: Dictionary, now: float) -> void:
 	var pulse: float = 0.5 + 0.5 * sin(now * TAU / 2.5 + g.ph * TAU)
-	ci.draw_arc(g.p, g.rad + 2.0, 0, TAU, 20, Color(P.mythic(g.ph) if g.get("myth", false) else P.GOLD, 0.12 + 0.28 * pulse), 2.0, false)
+	ci.draw_arc(g.p, g.rad + 2.0, 0, TAU, 20, Color(P.mythic(g.ph) if g.get("myth", false) else P.K_GOLD, 0.12 + 0.28 * pulse), 2.0, false)
 	var period: float = 3.0 + 3.0 * g.ph
 	var tw: float = fposmod(now + g.ph * 11.0, period)
 	if tw < 0.35:
@@ -1117,17 +1117,17 @@ func _coin(p: Vector2, rad: float, col: Color, frozen: bool) -> void:
 	draw_circle(p, rad, col, true, -1.0, false)
 	draw_circle(p, rad - 1.5, col.lightened(0.25), false, 1.0, false)
 	if frozen:
-		draw_line(p - Vector2(rad, rad), p + Vector2(rad, rad), P.CYAN, 1.0, false)
-		draw_line(p + Vector2(-rad, rad), p + Vector2(rad, -rad), P.CYAN, 1.0, false)
+		draw_line(p - Vector2(rad, rad), p + Vector2(rad, rad), P.K_CYAN, 1.0, false)
+		draw_line(p + Vector2(-rad, rad), p + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
 
 
 func _tiny(font: Font, p: Vector2, s: String) -> void:
 	draw_string(font, p.floor() + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(0, 0, 0, 0.8))
-	draw_string(font, p.floor(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.CREAM)
+	draw_string(font, p.floor(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_CREAM)
 
 
 func _upgrade_color(up: String) -> Color:
-	return P.UPGRADE_COLORS.get(up, P.CREAM)
+	return P.UPGRADE_COLORS.get(up, P.K_CREAM)
 
 
 func _outside_name(k: String) -> String:

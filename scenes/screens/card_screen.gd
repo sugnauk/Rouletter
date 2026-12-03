@@ -1,5 +1,5 @@
 extends Control
-## Opening title card: a dark street in 1974, the Gilded Ace's neon sign stuttering on, then
+## Opening title card: a dark street at night, the Gilded Ace's neon sign stuttering on, then
 ## "Mr. Vance presents ROULETTER". Any click or key skips straight to the title screen.
 
 const P := preload("res://scenes/ui/palette.gd")
@@ -90,7 +90,6 @@ func _draw() -> void:
 		var w := 60.0 + (i * 37) % 140
 		var x := 320.0 - w / 2.0 + sin(i * 1.7) * 90.0
 		draw_rect(Rect2(x, y, w, 1), Color(1.0, 0.31, 0.64, 0.05 + 0.10 * glow * (1.0 - i / 14.0)))
-	Art.text(self, P.font(), Vector2(320, 92), "1974", 8, Color(P.DIM, _fade(0.1)), true)
 	# The sign: a dark frame with the lettering inside.
 	var frame := Rect2(c.x - 180, c.y - 34, 360, 56)
 	draw_rect(frame, Color("#120a10"))

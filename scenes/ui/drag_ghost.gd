@@ -163,7 +163,7 @@ func _draw() -> void:
 	if outside:
 		glow = 1.0
 	if glow > 0.02:
-		var col: Color = P.GOOD.lerp(P.GOLD, 0.3) if outside else P.GOLD
+		var col: Color = P.K_GOOD.lerp(P.K_GOLD, 0.3) if outside else P.K_GOLD
 		for k in range(3):
 			var g: float = (3.0 + k * 3.0) * base
 			if morph_t > 0.5 and morph.has("chip"):   # it's a chip now: a round glow
@@ -175,7 +175,7 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for sp in _sparks:
 		var a: float = clampf(sp[2] / 0.4, 0.0, 1.0)
-		draw_rect(Rect2(sp[0] - Vector2(1.5, 1.5) * base, Vector2(3, 3) * base), Color(P.GOLD.lerp(P.CREAM, 1.0 - a), a), true)
+		draw_rect(Rect2(sp[0] - Vector2(1.5, 1.5) * base, Vector2(3, 3) * base), Color(P.K_GOLD.lerp(P.K_CREAM, 1.0 - a), a), true)
 
 
 ## The Sfx autoload, looked up at run time (so this script also loads where autoloads don't exist).
@@ -204,7 +204,7 @@ func _draw_morph() -> void:
 		var rad: float = _morph_size() * 0.5
 		Art.chip(morph_node, Vector2.ZERO, rad, P.chip_color(kind), kind, 0, false)
 		var g: float = 0.5 + 0.5 * sin(tm * 6.0)
-		morph_node.draw_arc(Vector2.ZERO, rad + 1.5, 0, TAU, 24, Color(P.GOLD, 0.35 + 0.4 * g), 1.0, false)
+		morph_node.draw_arc(Vector2.ZERO, rad + 1.5, 0, TAU, 24, Color(P.K_GOLD, 0.35 + 0.4 * g), 1.0, false)
 	elif morph.has("upgrade"):
 		var up: String = morph.upgrade
 		var sz := Vector2(30, 22) * base
@@ -212,7 +212,7 @@ func _draw_morph() -> void:
 		morph_node.draw_rect(r.grow(1.0), Color("#0a0606"), true)
 		morph_node.draw_rect(r, P.FELT, true)
 		UpgradeCloth.paint(morph_node, r.grow(-1.0), up, P.FELT, 1, tm)
-		morph_node.draw_rect(r.grow(1.0), Color(P.GOLD, 0.8 + 0.2 * sin(tm * 6.0)), false, 1.0)
+		morph_node.draw_rect(r.grow(1.0), Color(P.K_GOLD, 0.8 + 0.2 * sin(tm * 6.0)), false, 1.0)
 		var bp: Vector2 = (r.position + Vector2(2, 2)).floor()
 		morph_node.draw_rect(Rect2(bp, Vector2(7, 7)), Color(P.BLACK, 0.85))
 		Art.face(morph_node, up, bp + Vector2(3, 3))

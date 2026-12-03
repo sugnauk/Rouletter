@@ -291,10 +291,10 @@ func _draw_scene() -> void:
 
 ## The room behind: warm dark wall bands and out-of-focus lights (the logo names the place).
 func _draw_room(W: float, H: float) -> void:
-	# The same night as every other screen's backdrop: ink blue up top, burgundy low down.
+	# The same room as every other screen's backdrop, in the theme's colours.
 	var nb := 12
 	for i in range(nb):
-		var col := Color("#0b0e18").lerp(Color("#1a0a10"), float(i) / (nb - 1))
+		var col: Color = P.ROOM_TOP.lerp(P.ROOM_LOW, float(i) / (nb - 1))
 		canvas.draw_rect(Rect2(0, floor(H * i / nb), W, ceil(H / nb) + 1), col)
 	# The room's life (scenes/ui/ambience.gd); the table is drawn over the passers-by.
 	amb.draw_back(canvas, Vector2(W, H), maxf(level, 0.01), k * 0.9)
@@ -318,7 +318,7 @@ func _draw_table(ph: float) -> void:
 			var z0 := 1.6 + row * 0.45
 			var col: Color = RED if board.is_red(n) else BLACK
 			if n == _win and ph > T_SETTLE + 0.1:
-				col = col.lerp(P.GOLD, 0.5 + 0.4 * sin(t * 10.0))
+				col = col.lerp(P.K_GOLD, 0.5 + 0.4 * sin(t * 10.0))
 			_quad(Vector3(x0 + 0.04, 0.002, z0 + 0.03), Vector3(x0 + 0.76, 0.002, z0 + 0.03),
 				Vector3(x0 + 0.76, 0.002, z0 + 0.42), Vector3(x0 + 0.04, 0.002, z0 + 0.42), col)
 	_quad(Vector3(-1.16, 0.002, 7.03), Vector3(1.16, 0.002, 7.03), Vector3(1.16, 0.002, 7.5), Vector3(-1.16, 0.002, 7.5), GREEN)
@@ -326,7 +326,7 @@ func _draw_table(ph: float) -> void:
 		var z0 := 1.6 + d * 1.8
 		_quad(Vector3(1.28, 0.002, z0 + 0.04), Vector3(1.9, 0.002, z0 + 0.04), Vector3(1.9, 0.002, z0 + 1.74), Vector3(1.28, 0.002, z0 + 1.74), FELT.lightened(0.08))
 	# A gold line round the grid.
-	var gl := Color(P.GOLD, 0.5)
+	var gl := Color(P.K_GOLD, 0.5)
 	for e in [[Vector3(-1.2, 0.003, 1.6), Vector3(-1.2, 0.003, 7.5)], [Vector3(1.2, 0.003, 1.6), Vector3(1.2, 0.003, 7.5)],
 			[Vector3(-1.2, 0.003, 1.6), Vector3(1.9, 0.003, 1.6)]]:
 		canvas.draw_line(proj(e[0]), proj(e[1]), gl, 1.0)
@@ -379,7 +379,7 @@ func _draw_wheel(ph: float) -> void:
 		var p: int = order[i]
 		var col: Color = GREEN if p <= 0 else (RED if board.is_red(p) else BLACK)
 		if p == _win and ph > T_SETTLE + 0.1 and ph < 8.6:   # the pocket the ball sits in lights up
-			col = col.lerp(P.GOLD, 0.55 + 0.3 * sin(t * 8.0))
+			col = col.lerp(P.K_GOLD, 0.55 + 0.3 * sin(t * 8.0))
 		_quad(c + Vector3(cos(a0) * 1.3, 0.01, sin(a0) * 1.3), c + Vector3(cos(a1) * 1.3, 0.01, sin(a1) * 1.3),
 			c + Vector3(cos(a1) * 1.88, 0.01, sin(a1) * 1.88), c + Vector3(cos(a0) * 1.88, 0.01, sin(a0) * 1.88), col)
 		# Frets: thin brass dividers between the pockets.
@@ -424,9 +424,9 @@ func _draw_wheel(ph: float) -> void:
 		var lw := font.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var pad: float = 3.0 * k
 		var box := Rect2(up.x - lw / 2.0 - pad, up.y - fs, lw + pad * 2.0, fs + pad)
-		canvas.draw_rect(box.grow(maxf(1.0, k * 0.7)), P.GOLD)
+		canvas.draw_rect(box.grow(maxf(1.0, k * 0.7)), P.K_GOLD)
 		canvas.draw_rect(box, mc)
-		canvas.draw_string(font, Vector2(box.position.x + pad, box.end.y - pad * 0.7), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.CREAM)
+		canvas.draw_string(font, Vector2(box.position.x + pad, box.end.y - pad * 0.7), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.K_CREAM)
 
 
 func _square_centre(n: int) -> Vector3:
@@ -468,7 +468,7 @@ func _draw_chips(ph: float) -> void:
 		if s.win and ph > T_SETTLE + 0.1 and ph < 8.5:
 			var ts := proj(top + Vector3(0, 0.15, 0))
 			var g := 0.5 + 0.5 * sin(t * 8.0)
-			canvas.draw_rect(Rect2(ts - Vector2(0, (2 + g * 2) * k), Vector2(maxf(1.0, k), maxf(1.0, k))), Color(P.GOLD, 0.8))
+			canvas.draw_rect(Rect2(ts - Vector2(0, (2 + g * 2) * k), Vector2(maxf(1.0, k), maxf(1.0, k))), Color(P.K_GOLD, 0.8))
 
 
 ## The croupier's arm and rake, reaching in from the right.

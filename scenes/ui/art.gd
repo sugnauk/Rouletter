@@ -15,9 +15,9 @@ static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: Strin
 	for i in range(spots):
 		var a := TAU * i / spots + PI / spots
 		var p := (c + Vector2(cos(a), sin(a)) * (rad - 1.2)).round()
-		var spot: Color = P.CREAM if col.get_luminance() < 0.75 else P.RED
+		var spot: Color = P.K_CREAM if col.get_luminance() < 0.75 else P.RED
 		if kind != "" and kind != "bet":   # items have gold edge spots, money has cream ones
-			spot = P.GOLD if col.get_luminance() < 0.6 else P.WOOD_DARK
+			spot = P.K_GOLD if col.get_luminance() < 0.6 else P.K_WOOD_DARK
 		ci.draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), spot)
 	var has_face: bool = kind != "" and kind != "bet" and MINI.has(kind) and rad >= 5.0
 	var big: bool = rad >= 9.5   # big chips show their picture at double size
@@ -28,8 +28,8 @@ static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: Strin
 	if has_face:
 		face(ci, kind, c, 2 if big else 1)
 	if frozen:
-		ci.draw_line(c - Vector2(rad, rad), c + Vector2(rad, rad), P.CYAN, 1.0, false)
-		ci.draw_line(c + Vector2(-rad, rad), c + Vector2(rad, -rad), P.CYAN, 1.0, false)
+		ci.draw_line(c - Vector2(rad, rad), c + Vector2(rad, rad), P.K_CYAN, 1.0, false)
+		ci.draw_line(c + Vector2(-rad, rad), c + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
 
 
 ## Denomination colours like a real casino.
@@ -43,7 +43,7 @@ static func denom_color(v: int) -> Color:
 		return Color("#1c7ed6")
 	if v >= 5:
 		return P.RED
-	return P.CREAM
+	return P.K_CREAM
 
 
 ## Pixel sprites for items that used to be lettered tiles: 12 rows of 12 characters.
@@ -380,26 +380,26 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 		ci.draw_rect(Rect2(o + Vector2(x, y) * s, Vector2(w, h) * s), col)
 	match id:
 		"bet":
-			chip(ci, c, 5.5 * s, P.CREAM)
+			chip(ci, c, 5.5 * s, P.K_CREAM)
 		"loan":
 			# A banknote with an IOU stripe.
-			R.call(1, 3, 10, 6, P.GOOD.darkened(0.3))
-			R.call(2, 4, 8, 4, P.GOOD.darkened(0.1))
-			R.call(4, 5, 4, 2, P.WOOD_DARK)
-			R.call(1, 9, 10, 1, P.CYAN)
+			R.call(1, 3, 10, 6, P.K_GOOD.darkened(0.3))
+			R.call(2, 4, 8, 4, P.K_GOOD.darkened(0.1))
+			R.call(4, 5, 4, 2, P.K_WOOD_DARK)
+			R.call(1, 9, 10, 1, P.K_CYAN)
 		"reroll":
 			# Refresh symbol: an open circular arrow, arrowhead at the top right.
-			ci.draw_arc(c, 4 * s, -PI * 0.1, PI * 1.5, 16, P.CREAM, 2.0 * s, false)
+			ci.draw_arc(c, 4 * s, -PI * 0.1, PI * 1.5, 16, P.K_CREAM, 2.0 * s, false)
 			var e := c + Vector2(0, -4) * s
-			ci.draw_colored_polygon(PackedVector2Array([e + Vector2(0, -3) * s, e + Vector2(0, 3) * s, e + Vector2(3.5, 0) * s]), P.CREAM)
+			ci.draw_colored_polygon(PackedVector2Array([e + Vector2(0, -3) * s, e + Vector2(0, 3) * s, e + Vector2(3.5, 0) * s]), P.K_CREAM)
 		"stack":
 			for i in range(4):
-				R.call(2, 9 - i * 2, 8, 2, [P.CREAM, P.RED, P.CREAM, P.RED][i])
+				R.call(2, 9 - i * 2, 8, 2, [P.K_CREAM, P.RED, P.K_CREAM, P.RED][i])
 		"cash":
-			ci.draw_circle(c, 5.5 * s, P.GOLD, true, -1.0, false)
-			R.call(5, 3, 2, 6, P.WOOD_DARK)
+			ci.draw_circle(c, 5.5 * s, P.K_GOLD, true, -1.0, false)
+			R.call(5, 3, 2, 6, P.K_WOOD_DARK)
 		"spin":
-			ci.draw_circle(c, 4 * s, P.CREAM, true, -1.0, false)
+			ci.draw_circle(c, 4 * s, P.K_CREAM, true, -1.0, false)
 			ci.draw_circle(c - Vector2(1, 1) * s, 1.5 * s, Color.WHITE, true, -1.0, false)
 		_:
 			if SPRITES.has(id):
@@ -411,7 +411,7 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 						if ch != ".":
 							R.call(x, y, 1, 1, Color(SPRITE_COLOURS[ch]))
 			else:
-				ci.draw_circle(c, 5 * s, P.CREAM, true, -1.0, false)
+				ci.draw_circle(c, 5 * s, P.K_CREAM, true, -1.0, false)
 
 
 ## Every enchantment belongs to an element, and its ball wears that element, animated: on the
@@ -706,11 +706,11 @@ static func ball(ci: CanvasItem, c: Vector2, r: float, kind: String, eng: String
 	if el != "":   # ...and in front of it
 		_element(ci, c, r, el, tt, true)
 	if eng != "":   # an engraving: a little band in its element's colour, and on big balls its own mark
-		ci.draw_arc(c, r + 0.5, PI * 0.15, PI * 0.85, 8, ELEMENT_COL.get(el, P.GOLD), 1.0)
+		ci.draw_arc(c, r + 0.5, PI * 0.15, PI * 0.85, 8, ELEMENT_COL.get(el, P.K_GOLD), 1.0)
 		if r >= 7.0:
 			_eng_mark(ci, c, r, eng)
 		else:
-			ci.draw_rect(Rect2(c + Vector2(r * 0.45, r * 0.35), Vector2(2, 2)), P.GOLD.lightened(0.3))
+			ci.draw_rect(Rect2(c + Vector2(r * 0.45, r * 0.35), Vector2(2, 2)), P.K_GOLD.lightened(0.3))
 
 
 ## An engraving's mark, cut into a big ball (Cage tokens, the bag picker).
@@ -742,9 +742,9 @@ static func _eng_mark(ci: CanvasItem, c: Vector2, r: float, eng: String) -> void
 			R.call(2, -3, 1, 5, ink)
 			R.call(-2, 2, 4, 1, ink)
 		"crest":
-			R.call(-2, -3, 5, 4, P.GOLD.darkened(0.2))
-			R.call(-1, 1, 3, 1, P.GOLD.darkened(0.2))
-			R.call(0, 2, 1, 1, P.GOLD.darkened(0.2))
+			R.call(-2, -3, 5, 4, P.K_GOLD.darkened(0.2))
+			R.call(-1, 1, 3, 1, P.K_GOLD.darkened(0.2))
+			R.call(0, 2, 1, 1, P.K_GOLD.darkened(0.2))
 		"kiss":
 			R.call(-3, -1, 2, 2, Color("#d0304a"))
 			R.call(1, -1, 2, 2, Color("#d0304a"))
@@ -762,25 +762,25 @@ static func _eng_mark(ci: CanvasItem, c: Vector2, r: float, eng: String) -> void
 			R.call(-3, -1, 7, 3, Color("#4a4f58"))
 			R.call(-2, 0, 5, 1, Color("#9aa0aa"))
 		"golden_touch", "midas":
-			R.call(-2, -2, 4, 4, P.GOLD)
-			R.call(-1, -1, 2, 2, P.GOLD.lightened(0.5))
+			R.call(-2, -2, 4, 4, P.K_GOLD)
+			R.call(-1, -1, 2, 2, P.K_GOLD.lightened(0.5))
 		"lucky_zero":
-			ci.draw_arc(c, 2.5 * u, 0, TAU, 10, P.GOOD, 1.0 * u)
+			ci.draw_arc(c, 2.5 * u, 0, TAU, 10, P.K_GOOD, 1.0 * u)
 		"straight_shooter":
 			R.call(-3, 0, 7, 1, ink)
 			R.call(2, -1, 1, 3, ink)
 		"compound":   # Veteran: a little star medal
-			R.call(0, -3, 1, 1, P.GOLD)
-			R.call(-1, -2, 3, 1, P.GOLD)
-			R.call(-3, -1, 7, 1, P.GOLD)
-			R.call(-2, 0, 5, 1, P.GOLD)
-			R.call(-2, 1, 2, 1, P.GOLD)
-			R.call(1, 1, 2, 1, P.GOLD)
+			R.call(0, -3, 1, 1, P.K_GOLD)
+			R.call(-1, -2, 3, 1, P.K_GOLD)
+			R.call(-3, -1, 7, 1, P.K_GOLD)
+			R.call(-2, 0, 5, 1, P.K_GOLD)
+			R.call(-2, 1, 2, 1, P.K_GOLD)
+			R.call(1, 1, 2, 1, P.K_GOLD)
 		"infinity":
-			ci.draw_arc(c + Vector2(-1.5, 0) * u, 1.6 * u, 0, TAU, 8, P.GOLD, 1.0)
-			ci.draw_arc(c + Vector2(1.5, 0) * u, 1.6 * u, 0, TAU, 8, P.GOLD, 1.0)
+			ci.draw_arc(c + Vector2(-1.5, 0) * u, 1.6 * u, 0, TAU, 8, P.K_GOLD, 1.0)
+			ci.draw_arc(c + Vector2(1.5, 0) * u, 1.6 * u, 0, TAU, 8, P.K_GOLD, 1.0)
 		"gilded_ball":
-			R.call(-3, 1, 7, 2, P.GOLD)
+			R.call(-3, 1, 7, 2, P.K_GOLD)
 		"fever":
 			R.call(-1, -3, 2, 5, Color("#ff5d3d"))
 			R.call(-2, 0, 4, 2, Color("#ffb347"))
@@ -789,25 +789,25 @@ static func _eng_mark(ci: CanvasItem, c: Vector2, r: float, eng: String) -> void
 			R.call(-2, -2, 3, 2, Color("#ff8a3d"))
 			R.call(-2, 0, 4, 2, Color("#c0392b"))
 		"echo":
-			ci.draw_arc(c, 1.5 * u, 0, TAU, 8, P.CYAN, 1.0)
-			ci.draw_arc(c, 3.0 * u, -0.8, 0.8, 6, P.CYAN, 1.0)
+			ci.draw_arc(c, 1.5 * u, 0, TAU, 8, P.K_CYAN, 1.0)
+			ci.draw_arc(c, 3.0 * u, -0.8, 0.8, 6, P.K_CYAN, 1.0)
 		"hex":
-			R.call(-3, -3, 1, 1, P.VIOLET)
-			R.call(2, -3, 1, 1, P.VIOLET)
-			R.call(-1, -1, 2, 2, P.VIOLET)
-			R.call(-3, 2, 1, 1, P.VIOLET)
-			R.call(2, 2, 1, 1, P.VIOLET)
+			R.call(-3, -3, 1, 1, P.K_VIOLET)
+			R.call(2, -3, 1, 1, P.K_VIOLET)
+			R.call(-1, -1, 2, 2, P.K_VIOLET)
+			R.call(-3, 2, 1, 1, P.K_VIOLET)
+			R.call(2, 2, 1, 1, P.K_VIOLET)
 		"crowd":
 			for dx in [-2, 0, 2]:
 				R.call(dx, -1, 1, 2, ink)
 		"royal":
-			R.call(-3, 0, 7, 2, P.GOLD)
-			R.call(-3, -2, 1, 2, P.GOLD)
-			R.call(0, -3, 1, 3, P.GOLD)
-			R.call(3, -2, 1, 2, P.GOLD)
+			R.call(-3, 0, 7, 2, P.K_GOLD)
+			R.call(-3, -2, 1, 2, P.K_GOLD)
+			R.call(0, -3, 1, 3, P.K_GOLD)
+			R.call(3, -2, 1, 2, P.K_GOLD)
 		"jackpot_charm":
-			R.call(-1, -3, 2, 6, P.GOLD)
-			R.call(-3, -1, 6, 2, P.GOLD)
+			R.call(-1, -3, 2, 6, P.K_GOLD)
+			R.call(-3, -1, 6, 2, P.K_GOLD)
 
 
 static func _tiny(ci: CanvasItem, id: String, c: Vector2) -> void:
@@ -818,7 +818,7 @@ static func _tiny(ci: CanvasItem, id: String, c: Vector2) -> void:
 static func face(ci: CanvasItem, id: String, c: Vector2, s: int = 1) -> void:
 	var o := c.round() - (Vector2(5, 5) if s == 2 else Vector2(2, 2))
 	if not MINI.has(id):
-		ci.draw_rect(Rect2(o + Vector2(1, 1) * s, Vector2(3, 3) * s), P.CREAM)
+		ci.draw_rect(Rect2(o + Vector2(1, 1) * s, Vector2(3, 3) * s), P.K_CREAM)
 		return
 	var rows: Array = MINI[id]
 	for y in range(5):
@@ -837,17 +837,49 @@ static var _rbox_cache := {}
 ## The house card: a rounded dark plaque with a soft glow, an `accent` frame, a fine inner rule
 ## and a pip in each corner (red for hearts and diamonds, cream for spades and clubs). The
 ## loading card, the Cage's windows and the item cards all use it, so the game reads as one set.
-static func card(ci: CanvasItem, r: Rect2, accent: Color, a: float = 1.0, radius: int = 6, pips: bool = true, fill: Color = Color(0.05, 0.03, 0.04, 0.94)) -> void:
+static func card(ci: CanvasItem, r: Rect2, accent: Color, a: float = 1.0, radius: int = 6, pips: bool = true, fill = null) -> void:
+	if fill == null:
+		fill = P.CARD_FILL
 	for g in range(3):
 		rbox(ci, r.grow(5 - g * 2), Color(accent, 0.05 * a), Color(0, 0, 0, 0), radius + 2)
 	rbox(ci, r, Color(fill, fill.a * a), Color(accent, 0.9 * a), radius)
 	rbox(ci, r.grow(-3), Color(0, 0, 0, 0), Color(accent, 0.22 * a), maxi(2, radius - 2))
 	ci.draw_rect(Rect2(r.position.x + radius, r.position.y + 1, r.size.x - radius * 2, 1), Color(1, 1, 1, 0.06 * a))
-	if pips and r.size.x > 40 and r.size.y > 30:
+	if pips and r.size.x > 40 and r.size.y > 30 and P.DRESS == "hatch" and fill.a > 0.5:
+		_hatch(ci, r.grow(-4), Color(1, 1, 1, 0.022 * a))   # Noir: the fine diagonal of a card back
+	if pips and r.size.x > 40 and r.size.y > 30 and P.DRESS == "fans":
+		for k in range(4):   # Velvet: an art-deco fan in each corner
+			var corner: Vector2 = [r.position + Vector2(4, 4), Vector2(r.end.x - 5, r.position.y + 4), Vector2(r.position.x + 4, r.end.y - 5), r.end - Vector2(5, 5)][k]
+			_fan(ci, corner, Vector2(1.0 if k in [0, 2] else -1.0, 1.0 if k in [0, 1] else -1.0), Color(accent, 0.7 * a))
+	elif pips and r.size.x > 40 and r.size.y > 30 and P.DRESS == "pips":
 		var at := [r.position + Vector2(7, 7), Vector2(r.end.x - 8, r.position.y + 7), Vector2(r.position.x + 7, r.end.y - 8), r.end - Vector2(8, 8)]
+		var light: bool = fill.get_luminance() > 0.5
 		for k in range(4):
-			var pc: Color = P.RED if k in [1, 2] else P.CREAM
+			var pc: Color = P.RED if k in [1, 2] else (P.BLACK if light else P.K_CREAM)
 			ci.draw_rect(Rect2(at[k], Vector2(2, 2)), Color(pc, 0.6 * a))
+
+
+## Fine 45-degree hairlines every 4px across `r` (a card back's weave).
+static func _hatch(ci: CanvasItem, r: Rect2, col: Color) -> void:
+	var w: float = r.size.x
+	var h: float = r.size.y
+	var d := 0.0
+	while d < w + h:
+		# The line x - y = d - h, clipped to the rect.
+		var x0: float = maxf(0.0, d - h)
+		var x1: float = minf(w, d)
+		if x1 > x0:
+			ci.draw_line(r.position + Vector2(x0, h - (d - x0)) .round(), r.position + Vector2(x1, h - (d - x1)).round(), col, 1.0, false)
+		d += 4.0
+
+
+## An art-deco corner fan: three stepped quarter arcs opening away from the corner.
+static func _fan(ci: CanvasItem, corner: Vector2, dir: Vector2, col: Color) -> void:
+	for k in range(3):
+		var rr: float = 3.0 + k * 3.0
+		for i in range(8):
+			var t: float = i / 7.0 * PI / 2.0
+			ci.draw_rect(Rect2((corner + Vector2(cos(t) * rr * dir.x, sin(t) * rr * dir.y)).floor(), Vector2(1, 1)), Color(col, col.a * (1.0 - k * 0.25)))
 
 
 ## Give a Panel the house card look (instead of a flat stylebox).
@@ -899,9 +931,9 @@ static func rbox_corners(ci: CanvasItem, r: Rect2, fill: Color, border: Color, r
 
 ## A plaque: dark lacquer with a brass hairline and brass corner studs (`dark` = deeper still).
 static func plaque(ci: CanvasItem, r: Rect2, dark: bool = false) -> void:
-	var base := Color("#100d14") if dark else Color("#1a1520")
-	var brass := Color("#a07c42")
-	rbox(ci, r, Color(0, 0, 0, 0.85), Color(0, 0, 0, 0), 4)
+	var base: Color = (P.PANEL.darkened(0.25) if dark else P.PANEL) if P.theme_id != "mahogany" else (Color("#100d14") if dark else Color("#1a1520"))
+	var brass := P.BRASS.lerp(P.GOLD, 0.3)
+	rbox(ci, r, P.shade(0.85), Color(0, 0, 0, 0), 4)
 	rbox(ci, r.grow(-1), base, brass, 3)
 	ci.draw_rect(Rect2(r.position + Vector2(4, 2), Vector2(r.size.x - 8, 1)), Color(1, 0.9, 0.7, 0.08))
 	for p in [r.position + Vector2(3, 3), Vector2(r.end.x - 5, r.position.y + 3),
@@ -915,7 +947,9 @@ static func text(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int,
 	if centered:
 		p.x -= font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0
 	p = p.round()
-	ci.draw_string(font, p + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.7 * col.a))
+	# Dark ink (a light theme) gets a faint light drop instead of the black shadow.
+	var drop: Color = Color(1, 1, 1, 0.35 * col.a) if col.get_luminance() < 0.3 and P.LIGHT else Color(0, 0, 0, 0.7 * col.a)
+	ci.draw_string(font, p + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, drop)
 	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 

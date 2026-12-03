@@ -8,6 +8,7 @@ const Profile := preload("res://core/profile.gd")
 var run = RunState.new()
 var profile = Profile.new()
 var fast_ui := false   ## smoke runs: skip the title card and loading cards
+var reopen := ""       ## the UI was just rebuilt for a new theme: open this screen again (main)
 
 
 func _ready() -> void:
@@ -38,6 +39,9 @@ func _ready() -> void:
 			driver.set("wheelfx", "wheelfx" in OS.get_cmdline_user_args())
 			add_child(driver)
 	profile.load_from()
+	for a in OS.get_cmdline_user_args():   # `-- theme=ivory`: screenshot runs in a given UI theme
+		if a.begins_with("theme="):
+			profile.settings.theme = a.substr(6)
 	if profile.was_reset:   # a profile from before 0.3.15 started over: its run goes too, once
 		var run_path: String = profile.save_path.get_basename() + "_run.save"
 		if FileAccess.file_exists(run_path):

@@ -65,12 +65,12 @@ func _process(delta: float) -> void:
 		main.buzz("jackpot")
 		main.fx.flash(0.5)
 		main.fx.coin_rain(90)
-		main.fx.burst(_note_rect().get_center(), 40, [P.GOLD, P.CREAM, P.DANGER], 180.0)
+		main.fx.burst(_note_rect().get_center(), 40, [P.K_GOLD, P.K_CREAM, P.K_DANGER], 180.0)
 	if stamped and t >= next_pop and t < LENGTH - 0.6:
 		# Fireworks: a burst somewhere over the room every so often.
 		next_pop = t + randf_range(0.35, 0.6)
 		var at := Vector2(randf_range(0.15, 0.85) * P.W, randf_range(0.12, 0.45) * P.H)
-		main.fx.burst(at, 26, [[P.GOLD, P.CREAM], [P.VIOLET, P.CREAM], [P.CYAN, P.GOLD], [P.GOOD, P.CREAM]][randi() % 4], 140.0)
+		main.fx.burst(at, 26, [[P.K_GOLD, P.K_CREAM], [P.K_VIOLET, P.K_CREAM], [P.K_CYAN, P.K_GOLD], [P.K_GOOD, P.K_CREAM]][randi() % 4], 140.0)
 		Sfx.play("win", randf_range(1.3, 1.7))
 	if t >= LENGTH:
 		_finish()
@@ -108,8 +108,8 @@ func _draw() -> void:
 			var a2: float = a + TAU / 40.0
 			var far := 420.0
 			draw_colored_polygon(PackedVector2Array([c, c + Vector2(cos(a), sin(a)) * far, c + Vector2(cos(a2), sin(a2)) * far]),
-				Color(P.GOLD, 0.07 * k))
-		draw_circle(c, 120.0, Color(P.GOLD, 0.08 * k), true, -1.0, false)
+				Color(P.K_GOLD, 0.07 * k))
+		draw_circle(c, 120.0, Color(P.K_GOLD, 0.08 * k), true, -1.0, false)
 	# The goal ticket slides down into place.
 	var slide: float = clampf(t / 0.5, 0.0, 1.0)
 	slide = 1.0 - pow(1.0 - slide, 3.0)
@@ -145,8 +145,8 @@ func _draw() -> void:
 	# The headline under the note.
 	if stamped:
 		var hk: float = clampf((t - STAMP_AT - 0.25) / 0.3, 0.0, 1.0) * fade
-		var shimmer: Color = P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(t * 6.0))
+		var shimmer: Color = P.K_GOLD.lerp(P.K_CREAM, 0.5 + 0.5 * sin(t * 6.0))
 		Art.text(self, tf, Vector2(P.W / 2.0, r.end.y + 34), "YOU MADE IT", 24, Color(shimmer, hk), true)
-		Art.text(self, font, Vector2(P.W / 2.0, r.end.y + 52), line, 8, Color(P.CREAM, hk), true)
+		Art.text(self, font, Vector2(P.W / 2.0, r.end.y + 52), line, 8, Color(P.K_CREAM, hk), true)
 		if t > STAMP_AT + 0.8:
-			Art.text(self, font, Vector2(P.W / 2.0, P.H - 12), "tap to play on", 8, Color(P.DIM, hk * (0.6 + 0.4 * sin(t * 4.0))), true)
+			Art.text(self, font, Vector2(P.W / 2.0, P.H - 12), "tap to play on", 8, Color(P.K_DIM, hk * (0.6 + 0.4 * sin(t * 4.0))), true)

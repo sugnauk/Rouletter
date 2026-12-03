@@ -11,6 +11,8 @@ const Portraits := preload("res://scenes/ui/portraits.gd")
 const Ambience := preload("res://scenes/ui/ambience.gd")
 
 const FADE := 0.18
+const ROOM_TOP := Color("#0b0e18")
+const ROOM_LOW := Color("#1a0a10")
 const HOLD := 0.75
 const HOLD_BOSS := 1.6     ## Enforcer cards linger for the entrance
 
@@ -30,7 +32,7 @@ const TIPS := [
 var title := ""
 var subtitle := ""
 var tip := ""
-var accent: Color = P.GOLD
+var accent: Color = P.K_GOLD
 var who := ""           ## optional portrait on the card (Enforcers)
 var alpha := 0.0
 var t := 0.0
@@ -39,6 +41,7 @@ var mid: Callable
 var tip_i := 0
 var elapsed := 0.0      ## since the card started (drives the Enforcer entrance)
 var amb = Ambience.new(11, 26, 0.05, 0.9)
+var bare := false       ## just the card and the little wheel, no room behind (baking the boot splash)
 
 
 func _ready() -> void:
@@ -51,7 +54,7 @@ func _ready() -> void:
 func cover_then_reveal(title_in: String, subtitle_in: String) -> void:
 	title = title_in
 	subtitle = subtitle_in
-	accent = P.GOLD
+	accent = P.K_GOLD
 	who = ""
 	tip_i = (tip_i + 1) % TIPS.size()
 	tip = TIPS[tip_i]
@@ -70,7 +73,7 @@ func busy() -> bool:
 
 
 ## Show a card; `swap` runs while the screen is fully covered.
-func play(title_in: String, subtitle_in: String, swap: Callable, accent_in: Color = P.GOLD, who_in: String = "") -> void:
+func play(title_in: String, subtitle_in: String, swap: Callable, accent_in: Color = P.K_GOLD, who_in: String = "") -> void:
 	who = who_in
 	if stage != 0:
 		# Already covering: run the swap now and just update the card text.
@@ -147,26 +150,28 @@ func _draw() -> void:
 	var W := size.x
 	var H := size.y
 	# The room after dark: a deep gradient in bands, the bar's lights drifting out of focus.
-	for i in range(12):
-		var col := Color("#0b0e18").lerp(Color("#1a0a10"), i / 11.0)
-		draw_rect(Rect2(0, floor(H * i / 12.0), W, ceil(H / 12.0) + 1), Color(col, a))
-	amb.draw_back(self, size, 1.0)
-	amb.draw_front(self, size, 1.0)
-	# Vignette.
-	for i in range(6):
-		var va := (0.2 - i * 0.03) * a
-		draw_rect(Rect2(0, 0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
-		draw_rect(Rect2(0, H - (6 - i) * 6.0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
+	# (The web loading page paints the same gradient: ROOM_TOP / ROOM_LOW, see export_presets.cfg.)
+	if not bare:
+		for i in range(12):
+			var col := ROOM_TOP.lerp(ROOM_LOW, i / 11.0)
+			draw_rect(Rect2(0, floor(H * i / 12.0), W, ceil(H / 12.0) + 1), Color(col, a))
+		amb.draw_back(self, size, 1.0)
+		amb.draw_front(self, size, 1.0)
+		# Vignette.
+		for i in range(6):
+			var va := (0.2 - i * 0.03) * a
+			draw_rect(Rect2(0, 0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
+			draw_rect(Rect2(0, H - (6 - i) * 6.0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
 	var c := (size / 2.0).floor()
 	# The card: a rounded panel with a gold frame and a soft glow, like a felt-backed plaque.
 	var w := minf(344.0, W - 12.0)
 	var card := Rect2(c.x - w / 2.0, c.y - 58, w, 104)
-	Art.card(self, card, accent, a)
+	Art.card(self, card, accent, a, 6, true, Color(0.05, 0.03, 0.04, 0.94))   # the loading card stays a dark house card on every theme
 	Art.neon(self, Vector2(c.x, c.y - 26), title, 16, accent, a)
 	if subtitle != "":
-		Art.text(self, P.font(), Vector2(c.x, c.y + 4), subtitle.to_upper(), 8, Color(P.CREAM, a), true)
+		Art.text(self, P.font(), Vector2(c.x, c.y + 4), subtitle.to_upper(), 8, Color(P.K_CREAM, a), true)
 	draw_rect(Rect2(c.x - 60, c.y + 12, 120, 1), Color(accent, 0.35 * a))
-	Art.text(self, P.font(), Vector2(c.x, c.y + 28), tip.to_upper(), 8, Color(P.DIM.lightened(0.15), a), true)
+	Art.text(self, P.font(), Vector2(c.x, c.y + 28), tip.to_upper(), 8, Color(P.K_DIM.lightened(0.15), a), true)
 	# A little wheel spinning while the screen swaps: red and black pockets, a ball running round.
 	var wc := Vector2(c.x, card.end.y + 26)
 	var wr := 9.0
@@ -176,11 +181,11 @@ func _draw() -> void:
 		var col2: Color = P.GREEN if k == 0 else (P.RED if k % 2 == 1 else Color("#1a1a22"))
 		draw_colored_polygon(PackedVector2Array([wc + Vector2(cos(a0), sin(a0)) * wr, wc + Vector2(cos(a0 + TAU / 12.0), sin(a0 + TAU / 12.0)) * wr,
 			wc + Vector2(cos(a0 + TAU / 12.0), sin(a0 + TAU / 12.0)) * (wr * 0.55), wc + Vector2(cos(a0), sin(a0)) * (wr * 0.55)]), Color(col2, a))
-	draw_arc(wc, wr + 1.0, 0.0, TAU, 24, Color(P.GOLD.darkened(0.3), a), 1.0)
-	draw_circle(wc, wr * 0.5, Color(P.WOOD, a), true, -1.0, false)
-	draw_circle(wc, 1.5, Color(P.GOLD, a), true, -1.0, false)
+	draw_arc(wc, wr + 1.0, 0.0, TAU, 24, Color(P.K_GOLD.darkened(0.3), a), 1.0)
+	draw_circle(wc, wr * 0.5, Color(P.K_WOOD, a), true, -1.0, false)
+	draw_circle(wc, 1.5, Color(P.K_GOLD, a), true, -1.0, false)
 	var ba := -elapsed * 5.0
-	draw_circle(wc + Vector2(cos(ba), sin(ba)) * (wr + 3.5), 1.6, Color(P.CREAM, a), true, -1.0, false)
+	draw_circle(wc + Vector2(cos(ba), sin(ba)) * (wr + 3.5), 1.6, Color(P.K_CREAM, a), true, -1.0, false)
 	if who != "" and a > 0.05:
 		# The Enforcer's entrance: a spotlight snaps on, the portrait slides in from the dark,
 		# and a red bar sweeps under the name.
@@ -195,4 +200,4 @@ func _draw() -> void:
 		Art.rbox(self, pr.grow(2), Color(0, 0, 0, 0), Color(accent, 0.9 * a), 3)
 		Portraits.draw(self, who, pr)
 		var sweep: float = clampf((elapsed - 0.35) / 0.3, 0.0, 1.0)
-		draw_rect(Rect2(card.position.x + 10, c.y + 12, (w - 20) * sweep, 2), Color(P.DANGER, 0.9 * a))
+		draw_rect(Rect2(card.position.x + 10, c.y + 12, (w - 20) * sweep, 2), Color(P.K_DANGER, 0.9 * a))

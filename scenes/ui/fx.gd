@@ -118,7 +118,7 @@ func part_count() -> int:
 	return _pp.size()
 
 
-func burst(pos: Vector2, n: int, cols: Array = [P.GOLD, P.CREAM], speed: float = 110.0) -> void:
+func burst(pos: Vector2, n: int, cols: Array = [P.K_GOLD, P.K_CREAM], speed: float = 110.0) -> void:
 	n = _room(n)
 	for i in range(n):
 		var a := randf() * TAU
@@ -130,7 +130,7 @@ func coin_rain(n: int) -> void:
 	n = _room(n)
 	for i in range(n):
 		_spawn(Vector2(randf() * P.W, randf_range(-60, -4)), Vector2(randf_range(-15, 15), randf_range(40, 120)),
-			[P.GOLD, P.GOLD.lightened(0.3), P.CREAM][i % 3], 2.4, 3.0)
+			[P.K_GOLD, P.K_GOLD.lightened(0.3), P.K_CREAM][i % 3], 2.4, 3.0)
 
 
 ## Glints: bright specks that float up and twinkle out (a chip scoring, a win landing).
@@ -147,7 +147,7 @@ func coin_spill(pos: Vector2, power: float) -> void:
 	for i in range(n):
 		var a: float = randf_range(-PI * 0.85, -PI * 0.15)
 		var sp: float = randf_range(60.0, 110.0 + 25.0 * power)
-		_spawn(pos, Vector2(cos(a), sin(a)) * sp, [P.GOLD, P.GOLD.lightened(0.35), Color("#c9952f"), P.CREAM][i % 4], randf_range(0.7, 1.3), 2.0 if i % 3 else 3.0)
+		_spawn(pos, Vector2(cos(a), sin(a)) * sp, [P.K_GOLD, P.K_GOLD.lightened(0.35), Color("#c9952f"), P.K_CREAM][i % 4], randf_range(0.7, 1.3), 2.0 if i % 3 else 3.0)
 	glint(pos, int(4 + 2 * power), Color(1, 0.95, 0.7), 8.0)
 
 
@@ -156,7 +156,7 @@ func clatter(pos: Vector2, col: Color, n: int = 10) -> void:
 	n = _room(n)
 	for i in range(n):
 		var side: float = -1.0 if i % 2 == 0 else 1.0
-		_spawn(pos + Vector2(0, 2), Vector2(side * randf_range(30, 80), randf_range(-70, -30)), col if i % 3 else P.CREAM, randf_range(0.3, 0.55), 2.0)
+		_spawn(pos + Vector2(0, 2), Vector2(side * randf_range(30, 80), randf_range(-70, -30)), col if i % 3 else P.K_CREAM, randf_range(0.3, 0.55), 2.0)
 
 
 ## style: "" (plain), "wave" (letters ride a wave, shimmering), "legendary" (the works: rainbow
@@ -211,7 +211,7 @@ func _step_callouts(delta: float) -> void:
 		if callouts.size() > CALL_KEEP + 2:
 			callouts.pop_front()
 		_call_gap = call_beat * (0.55 if callq.size() > 3 else 1.0)   # a backlog lands quicker
-		burst(Vector2(P.W / 2.0, CALL_Y * P.H / 360.0 - c.size * 0.5), 6 + c.size / 4, [c.col, P.CREAM], 90.0)
+		burst(Vector2(P.W / 2.0, CALL_Y * P.H / 360.0 - c.size * 0.5), 6 + c.size / 4, [c.col, P.K_CREAM], 90.0)
 	var n := callouts.size()
 	for i in range(n):
 		var c: Dictionary = callouts[i]
@@ -283,7 +283,7 @@ func fly(from: Vector2, to: Vector2, col: Color, n: int = 4) -> void:
 
 
 ## A small label that floats up from `pos`.
-func pop_text(pos: Vector2, text: String, col: Color = P.GOLD, dur: float = 0.9) -> void:
+func pop_text(pos: Vector2, text: String, col: Color = P.K_GOLD, dur: float = 0.9) -> void:
 	texts.append({"text": text, "pos": pos, "col": col, "t": 0.0, "dur": dur})
 
 
@@ -309,7 +309,7 @@ func beam(from: Vector2, to: Vector2, col: Color = Color(1, 0.92, 0.6), dur: flo
 
 
 ## Payout chips dropping out of the air onto `to`, landing one on another into a little stack.
-func chip_drop(to: Vector2, n: int, col: Color = P.GOLD) -> void:
+func chip_drop(to: Vector2, n: int, col: Color = P.K_GOLD) -> void:
 	n = mini(clampi(n, 1, 8), MAX_FLYERS - drops.size())
 	for i in range(n):
 		drops.append({"to": to, "col": col, "t": -i * 0.07, "dur": 0.32, "h": i, "n": n})
@@ -326,7 +326,7 @@ func rake(pts: Array, to: Vector2) -> void:
 
 
 ## A ring of sparks bursting out of `p`.
-func ring(p: Vector2, col: Color = P.CYAN) -> void:
+func ring(p: Vector2, col: Color = P.K_CYAN) -> void:
 	rings.append({"p": p, "col": col, "t": 0.0, "dur": 0.5})
 
 
@@ -386,7 +386,7 @@ func _process(delta: float) -> void:
 			# Sparks shed from the letters as they bob.
 			var bw: float = P.title_font().get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fit(b)).x
 			var sp := Vector2(P.W / 2.0 + randf_range(-bw / 2.0, bw / 2.0), b.y * P.H / 360.0 - randf() * _fit(b))
-			burst(sp, 2, [Color.from_hsv(randf(), 0.7, 1.0), P.GOLD, P.CREAM], 90.0)
+			burst(sp, 2, [Color.from_hsv(randf(), 0.7, 1.0), P.K_GOLD, P.K_CREAM], 90.0)
 	banners = banners.filter(func(b): return b.t < b.dur)
 	for s in stamps:
 		s.t += delta
@@ -395,7 +395,7 @@ func _process(delta: float) -> void:
 		f.t += delta
 		if f.t >= f.dur and not f.has("done"):
 			f.done = true
-			burst(f.to, 3, [f.col, P.CREAM], 50.0)
+			burst(f.to, 3, [f.col, P.K_CREAM], 50.0)
 		elif f.t > 0.0 and randf() < 0.7 * quality:   # a sparkle trail behind each flying chip
 			_spawn(_flyer_pos(f) + Vector2(randf_range(-1, 1), randf_range(-1, 1)), Vector2(randf_range(-6, 6), randf_range(-6, 6)),
 				f.col.lightened(0.4) if randf() < 0.6 else Color(1, 1, 1), randf_range(0.2, 0.4), 1.0, 0.0)
@@ -412,7 +412,7 @@ func _process(delta: float) -> void:
 	for d in drops:
 		if d.t >= d.dur and not d.has("done"):
 			d.done = true
-			burst(d.to - Vector2(0, d.h * 2), 2, [d.col, P.CREAM], 40.0)
+			burst(d.to - Vector2(0, d.h * 2), 2, [d.col, P.K_CREAM], 40.0)
 	drops = drops.filter(func(x): return x.t < x.dur + 0.5)
 	rakes = rakes.filter(func(x): return x.t < x.dur + 0.35)
 	rings = rings.filter(func(x): return x.t < x.dur)
@@ -627,8 +627,8 @@ func _draw() -> void:
 		Portraits.draw(self, corner_who, pr)
 		var bw: float = small.get_string_size(corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10
 		var bub := Rect2(pr.end.x + 4, pr.position.y + 6, bw, 14)
-		Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.9 * e), Color(P.GOLD, e), 3)
-		draw_string(small, bub.position + Vector2(5, 10), corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.CREAM, e))
+		Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.9 * e), Color(P.K_GOLD, e), 3)
+		draw_string(small, bub.position + Vector2(5, 10), corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_CREAM, e))
 	if not quips.is_empty():
 		_draw_quip(quips[0], small)
 	var ty := 30.0
@@ -640,11 +640,11 @@ func _draw() -> void:
 		var box := Rect2(470, ty - 24.0 * (1.0 - slide), 162, 26).abs()
 		box.position = box.position.round()
 		draw_rect(box, Color(0.05, 0.03, 0.08, 0.92 * slide))
-		draw_rect(box, Color(P.VIOLET, slide), false, 2.0)
-		draw_string(small, box.position + Vector2(24, 11), x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.GOLD, slide))
-		draw_string(small, box.position + Vector2(24, 21), x.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.CREAM, slide))
-		draw_circle(box.position + Vector2(12, 13), 7, Color(P.GOLD, slide), true, -1.0, false)
-		draw_string(small, box.position + Vector2(9, 16), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.WOOD_DARK, slide))
+		draw_rect(box, Color(P.K_VIOLET, slide), false, 2.0)
+		draw_string(small, box.position + Vector2(24, 11), x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_GOLD, slide))
+		draw_string(small, box.position + Vector2(24, 21), x.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_CREAM, slide))
+		draw_circle(box.position + Vector2(12, 13), 7, Color(P.K_GOLD, slide), true, -1.0, false)
+		draw_string(small, box.position + Vector2(9, 16), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_WOOD_DARK, slide))
 		ty += 30.0
 	if not callouts.is_empty():
 		_draw_callouts(font)
@@ -683,8 +683,8 @@ func _draw_fancy(b: Dictionary, font: Font) -> void:
 		var band := Rect2(Vector2(0, y - size - 10), Vector2(P.W, size + 22))
 		draw_rect(band, Color(0, 0, 0, 0.7 * a))
 		var pulse: float = 0.5 + 0.5 * sin(now * 9.0)
-		draw_rect(Rect2(band.position, Vector2(P.W, 2)), Color(P.GOLD, a * (0.5 + 0.5 * pulse)))
-		draw_rect(Rect2(band.position + Vector2(0, band.size.y - 2), Vector2(P.W, 2)), Color(P.GOLD, a * (0.5 + 0.5 * pulse)))
+		draw_rect(Rect2(band.position, Vector2(P.W, 2)), Color(P.K_GOLD, a * (0.5 + 0.5 * pulse)))
+		draw_rect(Rect2(band.position + Vector2(0, band.size.y - 2), Vector2(P.W, 2)), Color(P.K_GOLD, a * (0.5 + 0.5 * pulse)))
 	else:
 		draw_rect(Rect2(Vector2(x - 8, y - size - 4), Vector2(w + 16, size + 12)), Color(0, 0, 0, 0.6 * a))
 	for i in range(b.text.length()):
@@ -696,11 +696,11 @@ func _draw_fancy(b: Dictionary, font: Font) -> void:
 		if legend:
 			col = Color.from_hsv(fmod(now * 0.9 + i * 0.08, 1.0), 0.75, 1.0)
 		else:
-			col = b.col.lerp(P.CREAM, 0.35 * (0.5 + 0.5 * sin(now * 7.0 + i * 0.9)))
+			col = b.col.lerp(P.K_CREAM, 0.35 * (0.5 + 0.5 * sin(now * 7.0 + i * 0.9)))
 		if legend:
 			for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(2, 2)]:
 				draw_string(font, p + o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
-			draw_string(font, p + Vector2(0, 1), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(P.GOLD, 0.6 * a))
+			draw_string(font, p + Vector2(0, 1), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(P.K_GOLD, 0.6 * a))
 		else:
 			draw_string(font, p + Vector2(2, 2), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
 		draw_string(font, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(col, a))
@@ -720,11 +720,11 @@ func _draw_quip(q: Dictionary, small: Font) -> void:
 		w = maxf(w, small.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
 	var h: float = 14.0 + 10.0 * q.lines.size()
 	var bub := Rect2(pr.end.x + 6, pr.end.y - h, w + 12, h)
-	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.92 * e), Color(P.GOLD, e), 3)
-	draw_colored_polygon(PackedVector2Array([Vector2(bub.position.x, bub.end.y - 10), Vector2(bub.position.x - 6, bub.end.y - 4), Vector2(bub.position.x, bub.end.y - 4)]), Color(P.GOLD, e))
-	draw_string(small, bub.position + Vector2(6, 10), q.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.GOLD, e))
+	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.92 * e), Color(P.K_GOLD, e), 3)
+	draw_colored_polygon(PackedVector2Array([Vector2(bub.position.x, bub.end.y - 10), Vector2(bub.position.x - 6, bub.end.y - 4), Vector2(bub.position.x, bub.end.y - 4)]), Color(P.K_GOLD, e))
+	draw_string(small, bub.position + Vector2(6, 10), q.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_GOLD, e))
 	for i in range(q.lines.size()):
-		draw_string(small, bub.position + Vector2(6, 20 + 10 * i), q.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.CREAM, e))
+		draw_string(small, bub.position + Vector2(6, 20 + 10 * i), q.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_CREAM, e))
 
 
 func _draw_tally(font: Font, small: Font) -> void:
@@ -734,13 +734,13 @@ func _draw_tally(font: Font, small: Font) -> void:
 	var box := Rect2(P.W / 2.0 - 120, P.H * 200.0 / 360.0 - h / 2.0, 240, h).abs()
 	box.position = box.position.round()
 	draw_rect(box, Color(0.04, 0.03, 0.02, 0.92 * a))
-	draw_rect(box, Color(P.GOLD, a), false, 2.0)
+	draw_rect(box, Color(P.K_GOLD, a), false, 2.0)
 	var tw := font.get_string_size(tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	draw_string(font, Vector2(P.W / 2.0 - tw / 2.0, box.position.y + 16).round(), tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.GOLD, a))
+	draw_string(font, Vector2(P.W / 2.0 - tw / 2.0, box.position.y + 16).round(), tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_GOLD, a))
 	for i in range(tally.shown):
 		var r: Array = tally.rows[i]
 		var y: float = box.position.y + 32.0 + i * 13.0
-		draw_string(small, Vector2(box.position.x + 10, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.DIM, a))
+		draw_string(small, Vector2(box.position.x + 10, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_DIM, a))
 		var vw := small.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		draw_string(small, Vector2(box.end.x - 10 - vw, y), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(r[2], a))
 
@@ -759,22 +759,22 @@ func _draw_rake(r: Dictionary) -> void:
 	var hx: float = lerpf(x0, x1, k)
 	var fade: float = 1.0 if r.t < r.dur else maxf(0.0, 1.0 - (r.t - r.dur) / 0.35)
 	var head := Vector2(hx, y + 6.0)
-	var glow := Color(P.GOLD.lightened(0.3), 0.8 * fade)
+	var glow := Color(P.K_GOLD.lightened(0.3), 0.8 * fade)
 	# The handle trails up and back; the head is a bar across the felt.
-	draw_line(head, head + Vector2(-26, -34), Color(P.WOOD.lightened(0.2), 0.9 * fade), 2.0)
+	draw_line(head, head + Vector2(-26, -34), Color(P.K_WOOD.lightened(0.2), 0.9 * fade), 2.0)
 	draw_line(head, head + Vector2(-26, -34), Color(glow, 0.25 * fade), 4.0)
-	draw_rect(Rect2(head - Vector2(1, 9), Vector2(3, 18)), Color(P.WOOD.lightened(0.35), fade))
+	draw_rect(Rect2(head - Vector2(1, 9), Vector2(3, 18)), Color(P.K_WOOD.lightened(0.35), fade))
 	draw_rect(Rect2(head - Vector2(2, 10), Vector2(5, 20)), Color(glow, 0.3 * fade), false, 1.0)
 	draw_rect(Rect2((head + Vector2(-26, -34)).round() - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 0.85, fade))
 	for i in range(3):
-		draw_rect(Rect2((head + Vector2(-4 - i * 7 - fmod(r.t * 40.0, 7.0), randf_range(-8, 8))).round(), Vector2(1, 1)), Color(P.GOLD, 0.6 * fade))
+		draw_rect(Rect2((head + Vector2(-4 - i * 7 - fmod(r.t * 40.0, 7.0), randf_range(-8, 8))).round(), Vector2(1, 1)), Color(P.K_GOLD, 0.6 * fade))
 	# The chips: still on their spot until the rake reaches them, then swept towards the wheel.
 	for p in pts:
 		var reached: float = clampf((hx - p.x + 6.0) / 30.0, 0.0, 1.0)
 		if reached >= 1.0 and r.t > r.dur:
 			continue
 		var cp: Vector2 = p.lerp(r.to, reached * reached)
-		_chip_dot(cp, 3.0 * (1.0 - reached * 0.6), Color(P.CREAM, 1.0 - reached * 0.8))
+		_chip_dot(cp, 3.0 * (1.0 - reached * 0.6), Color(P.K_CREAM, 1.0 - reached * 0.8))
 
 
 func _chip_dot(p: Vector2, rad: float, col: Color) -> void:

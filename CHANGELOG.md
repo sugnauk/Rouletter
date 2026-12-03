@@ -3,10 +3,37 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.39
+- **One loading screen on every platform.** The upright-phone loading card (ROULETTER on its plaque, the little wheel, the dark room) is now what you see everywhere:
+  - on the web page while the game downloads, in any window shape (laptops and phones held sideways no longer get the separate wheel-and-felt picture);
+  - on Godot's own start-up screen on Windows, macOS, Linux and the web;
+  - and the game's opening card then takes over in exactly the same place and size, saying the same "Shuffling the deck...", so there's no jump between them.
+- The web loader keeps its gold progress bar and rotating lines, now sitting just under the card's wheel.
+
+## 0.3.38
+- **Amounts stand out in item text.** On every item card, in the Casebook and in the Pawn Shop, the numbers that matter are coloured:
+  - **money** ($5, $2 off) in gold;
+  - **multipliers** (x1.5, x2 Mult) in pink (plum on the Ivory theme);
+  - **Take** (+6 Take, 20 Take) in green.
+- **No more 1974.** The game is simply set at the Gilded Ace now: the year is gone from the title screen sign, the opening card, the loading cards, the boot splash, the README and the design notes, and the Vaporwave chips' "straight out of 1986" line is gone too.
+
+## 0.3.37
+- **A new look: Noir.** The menus, panels and buttons are now black and charcoal with ivory text, and gold kept for what matters: headings, prices, the lit choice and NEW RUN. Item cards, Cage windows and offers carry a fine card-back hatch.
+- **Pick your colour theme in Options** (DISPLAY > Theme):
+  - **Noir** (the new default): black, ivory and a touch of gold.
+  - **Green Baize**: club green with brass lines and suit pips.
+  - **Velvet**: oxblood with antique gold, art-deco corner fans and emerald buttons.
+  - **Classic**: the old mahogany look.
+  - **Ivory**: a light theme, with dark text on cream panels and a pale room.
+  - Picked at home, it changes straight away. Picked mid-run, it switches once you're back at the home screen, so a table in play is never disturbed.
+  - The felt, wheel, chips, balls, portraits and the loading cards keep their own colours on every theme.
+- **A note on the home screen** points out the new themes the first time you open the game. Tap it (or open Options) and it goes away for good.
+- **New fonts.** Titles, scores, payments and multipliers use **Jersey 10**, a condensed pixel face that's crisp at every size. Reading text stays Silkscreen, a pixel tighter so it looks less airy. Press Start 2P is retired.
+
 ## 0.3.36
 - **Run modes replace the starter kits.** Buy them at the Pawn Shop (UNLOCKS, a new RUN MODES lane) and pick one on the wheel screen with the RUN MODE button. You always get the wheel's own kit; a mode adds a rule for the whole run. Every mode that helps also raises every table's payment, so the Take still bites:
   - **Rich Mode** (3 Markers): +$8 to start, and interest pays up to $2 more. Payments +15%.
-  - **Big Stack** (4): +5 betting chips at every table. Payments +25%.
+  - **Big Stack** (4): +5 betting chips at every table. Payments +15%.
   - **Golden Cage** (5): everything in the Cage costs $1 less (never below $1). Payments +20%.
   - **Long Nights** (5): +1 ball at every table. Payments +30%.
   - **Lucky Bag** (6): your bag starts with two random rare balls. Payments +20%.
@@ -16,6 +43,7 @@ the last number; a bigger change of direction bumps the middle one.
 - **About twice as many styles:** 6 new cloths, 4 wheel finishes, 4 chip sets, 4 ball trails (Gold Dust and Ember now throw sparks), 3 lamps and 6 table decorations (horseshoe, potted clover, money plant, crystal ball, champagne bucket, tiny slot machine).
 - **New: ball skins.** Pearl, Marble, Eight Ball, Gold-Plated and Glow restyle your plain ball on every wheel and on the home table. Special balls keep their own look.
 - **A tidier STYLES tab:** one shelf per kind, each showing how many you own. A tile you can afford now has a gold dot, and the one you wear is tagged. Run modes and wheels you can afford bob in the UNLOCKS tab.
+- **No more colour band at the bottom on iPhone.** Safari could report the screen as shorter than it is, so the game stopped short and a strip of bare page showed underneath. The game now fills the whole screen. The page behind it is also the room's own colour, so if any gap ever shows, it blends in.
 
 ## 0.3.35
 - **Cleaner wheel numbers.** The numbers on the wheel keep the game's pixel lettering and the same size, but are now drawn so their edges stay sharp and even at any angle as the wheel turns, instead of breaking up when rotated. The chunky pixel wheel itself is unchanged.
