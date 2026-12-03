@@ -1,40 +1,34 @@
 extends Node
-## Renders the boot splash (res://assets/splash.png): the ROULETTER loading card the game opens
-## on, drawn tall (640x1386, a phone held upright) so on a phone it fills the screen and the game's own card takes over
-## from it without a visible change. Runs inside the game (autoloads available); needs a real
-## renderer:
-##   godot --path . --resolution 640x1386 -- splash profile=user://smoke_profile.json
-## With `wide` it renders the landscape card instead (tools/splash_wide.gd, 640x360 drawn, saved
-## 3x as res://assets/splash_wide.png) for laptops and phones held sideways:
-##   godot --path . --resolution 640x360 -- splash wide profile=user://smoke_profile.json
+## Bakes the boot splash (res://assets/splash.png): the ROULETTER loading card on its own, on a
+## transparent 640x360 canvas at one pixel per game unit. The same image is every loading
+## screen before the game draws its own card:
+##   - Godot's boot screen on every platform (project.godot boot_splash: fullsize, no filter, the
+##     room's colour behind it). Fitting 640x360 to the window is exactly the game's own scale
+##     (canvas_items, expand), on any screen shape, so the card sits where the game's opening
+##     card then draws it and the hand-over doesn't move.
+##   - the web loading page (export_presets.cfg head_include), which shows it as index.png over
+##     the same room gradient, sized and placed by the same rule.
+## Needs a real renderer:
+##   godot --path . -- splash profile=user://smoke_profile.json
 
 const Transition := preload("res://scenes/ui/transition.gd")
-const SIZE := Vector2(640, 1386)   ## a phone held upright, in game units (the play area stays 640 wide)
+const SIZE := Vector2i(640, 360)   ## the play area: the game draws its opening card at this scale on every screen
 
 var frames := 0
+var vp: SubViewport
 var card
 
 
-var wide := false
-
-
 func _ready() -> void:
-	wide = "wide" in OS.get_cmdline_user_args()
-	if wide:
-		card = load("res://tools/splash_wide.gd").new()
-		var wl := CanvasLayer.new()
-		wl.layer = 100
-		wl.add_child(card)
-		add_child(wl)
-		return
+	vp = SubViewport.new()
+	vp.size = SIZE
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	add_child(vp)
 	card = Transition.new()
-	var layer := CanvasLayer.new()
-	layer.layer = 100
-	var holder := Control.new()
-	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(holder)
-	holder.add_child(card)
-	add_child(layer)
+	card.bare = true
+	vp.add_child(card)
 	card.cover_then_reveal("ROULETTER", "The Gilded Ace")
 	card.tip = "Shuffling the deck..."
 	card.set_process(false)   # hold the card still: no fade, no timer
@@ -42,39 +36,19 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	frames += 1
-	if wide:
-		_wide()
-		return
-	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	card.position = ((get_viewport().get_visible_rect().size - SIZE) / 2.0).floor()
-	card.size = SIZE
+	card.position = Vector2.ZERO
+	card.size = Vector2(SIZE)
 	card.alpha = 1.0
 	card.elapsed = 0.6
-	card.amb.update(0.05, 1.0)
 	card.queue_redraw()
-	if frames == 30:
-		var img := get_viewport().get_texture().get_image()
-		var vs := get_viewport().get_visible_rect().size
-		var scale: float = img.get_width() / vs.x
-		var crop := Rect2i((card.position * scale).round(), (SIZE * scale).round())
-		img = img.get_region(crop)
-		img.resize(int(SIZE.x), int(SIZE.y), Image.INTERPOLATE_NEAREST)
+	if frames == 10:
+		var img := vp.get_texture().get_image()
+		# Drawn over a clear viewport, soft pixels (the glow, the card's 94% face) come back
+		# premultiplied: undo that so they blend over the room like the game's own card.
+		for y in range(img.get_height()):
+			for x in range(img.get_width()):
+				var c := img.get_pixel(x, y)
+				if c.a > 0.0 and c.a < 1.0:
+					img.set_pixel(x, y, Color(minf(c.r / c.a, 1.0), minf(c.g / c.a, 1.0), minf(c.b / c.a, 1.0), c.a))
 		print("splash saved: ", img.save_png("res://assets/splash.png") == OK)
-		get_tree().quit()
-
-
-func _wide() -> void:
-	var sz := Vector2(640, 360)
-	var vs := get_viewport().get_visible_rect().size
-	card.position = ((vs - sz) / 2.0).floor()
-	card.size = sz
-	card.amb.update(0.05, 1.0)
-	card.queue_redraw()
-	if frames == 30:
-		var img := get_viewport().get_texture().get_image()
-		var scale: float = img.get_width() / vs.x
-		img = img.get_region(Rect2i((card.position * scale).round(), (sz * scale).round()))
-		img.resize(640, 360, Image.INTERPOLATE_NEAREST)
-		img.resize(1920, 1080, Image.INTERPOLATE_NEAREST)
-		print("wide splash saved: ", img.save_png("res://assets/splash_wide.png") == OK)
 		get_tree().quit()

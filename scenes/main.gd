@@ -194,6 +194,7 @@ func _ready() -> void:
 	else:
 		show_screen("title")
 		transition.cover_then_reveal("ROULETTER", "The Gilded Ace")
+		transition.tip = "Shuffling the deck..."   # the boot splash's line, so the hand-over is seamless
 
 
 ## The part of the window that's really on screen, as fractions of it: {top, height, width}.

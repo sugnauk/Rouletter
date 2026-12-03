@@ -11,6 +11,8 @@ const Portraits := preload("res://scenes/ui/portraits.gd")
 const Ambience := preload("res://scenes/ui/ambience.gd")
 
 const FADE := 0.18
+const ROOM_TOP := Color("#0b0e18")
+const ROOM_LOW := Color("#1a0a10")
 const HOLD := 0.75
 const HOLD_BOSS := 1.6     ## Enforcer cards linger for the entrance
 
@@ -39,6 +41,7 @@ var mid: Callable
 var tip_i := 0
 var elapsed := 0.0      ## since the card started (drives the Enforcer entrance)
 var amb = Ambience.new(11, 26, 0.05, 0.9)
+var bare := false       ## just the card and the little wheel, no room behind (baking the boot splash)
 
 
 func _ready() -> void:
@@ -147,16 +150,18 @@ func _draw() -> void:
 	var W := size.x
 	var H := size.y
 	# The room after dark: a deep gradient in bands, the bar's lights drifting out of focus.
-	for i in range(12):
-		var col := Color("#0b0e18").lerp(Color("#1a0a10"), i / 11.0)
-		draw_rect(Rect2(0, floor(H * i / 12.0), W, ceil(H / 12.0) + 1), Color(col, a))
-	amb.draw_back(self, size, 1.0)
-	amb.draw_front(self, size, 1.0)
-	# Vignette.
-	for i in range(6):
-		var va := (0.2 - i * 0.03) * a
-		draw_rect(Rect2(0, 0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
-		draw_rect(Rect2(0, H - (6 - i) * 6.0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
+	# (The web loading page paints the same gradient: ROOM_TOP / ROOM_LOW, see export_presets.cfg.)
+	if not bare:
+		for i in range(12):
+			var col := ROOM_TOP.lerp(ROOM_LOW, i / 11.0)
+			draw_rect(Rect2(0, floor(H * i / 12.0), W, ceil(H / 12.0) + 1), Color(col, a))
+		amb.draw_back(self, size, 1.0)
+		amb.draw_front(self, size, 1.0)
+		# Vignette.
+		for i in range(6):
+			var va := (0.2 - i * 0.03) * a
+			draw_rect(Rect2(0, 0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
+			draw_rect(Rect2(0, H - (6 - i) * 6.0, W, (6 - i) * 6.0), Color(0, 0, 0, va))
 	var c := (size / 2.0).floor()
 	# The card: a rounded panel with a gold frame and a soft glow, like a felt-backed plaque.
 	var w := minf(344.0, W - 12.0)

@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.39
+- **One loading screen on every platform.** The upright-phone loading card (ROULETTER on its plaque, the little wheel, the dark room) is now what you see everywhere:
+  - on the web page while the game downloads, in any window shape (laptops and phones held sideways no longer get the separate wheel-and-felt picture);
+  - on Godot's own start-up screen on Windows, macOS, Linux and the web;
+  - and the game's opening card then takes over in exactly the same place and size, saying the same "Shuffling the deck...", so there's no jump between them.
+- The web loader keeps its gold progress bar and rotating lines, now sitting just under the card's wheel.
+
 ## 0.3.38
 - **Amounts stand out in item text.** On every item card, in the Casebook and in the Pawn Shop, the numbers that matter are coloured:
   - **money** ($5, $2 off) in gold;
