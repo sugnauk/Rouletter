@@ -557,7 +557,7 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	for i in range(4):
 		c.draw_circle(Vector2(w.get_center().x, w.position.y + 4), 46.0 - i * 11.0, Color(1, 0.85, 0.5, 0.02 + i * 0.008), true, -1.0, false)
 	Art.text(c, P.title_font(), Vector2(w.get_center().x, w.position.y + 14), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
-	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25), {"cash": "CASH", "stack": "PAY IN CHIPS", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
+	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25), {"cash": "CASH", "stack": "PAY IN CHIPS (NEXT TABLE)", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
 	# The counter: an oxblood baize inset the stock sits on (warm, like the rest of the room).
 	var counter_r := Rect2(w.position.x + 5, w.position.y + 31, w.size.x - 10, w.size.y - 36)
 	Art.rbox(c, counter_r, P.PANEL_HI, Color(accent, 0.3), 4)
@@ -731,14 +731,25 @@ func refresh() -> void:
 			Sfx.play("buy")
 			main.fx.burst(Vector2(152, 110), 14, [P.GOLD, P.CREAM]))
 	service_box.add_child(rr)
-	var sb = Token.new("stack", Vector2(40, 44))
-	sb.price = "$%d" % run.stack_price()
-	sb.dim = run.cash < run.stack_price()
-	sb.hover_target = func(_s): _describe("Bigger Stack  $%d" % run.stack_price(), "+%d betting chips at every table from now on (you have %d)." % [Content.STACK_UPGRADE, run.stack_size])
-	sb.pressed.connect(func():
-		if run.buy_stack():
-			Sfx.play("buy"))
-	service_box.add_child(sb)
+	# A bigger hand: one more inside or outside chip in every spin's hand, for the rest of the run.
+	for kind in ["inside", "outside"]:
+		var k: String = kind
+		var hb = Token.new("", Vector2(40, 44))
+		hb.art = func(ci: CanvasItem, c: Vector2):
+			Art.chip(ci, c + Vector2(0, -2), 10.0, Color("#c0392b") if k == "inside" else Color("#3f6fd1"))
+			Art.text(ci, P.font(), c + Vector2(0, 1), "+1", P.FONT_SMALL, P.CREAM, true)
+			Art.text(ci, P.font(), c + Vector2(0, 14), "IN" if k == "inside" else "OUT", P.FONT_SMALL, P.CREAM, true)
+		var maxed: bool = int(run.hand_size.get(k, 0)) >= Content.HAND_MAX
+		hb.price = "MAX" if maxed else "$%d" % run.hand_price(k)
+		hb.dim = not run.can_buy_hand(k)
+		hb.hover_target = func(_s): _describe("+1 %s CHIP  %s" % [k.to_upper(), "(maxed)" if maxed else "$%d" % run.hand_price(k)],
+			"One more %s chip in every spin's hand, all run (you get %d; up to %d). %s" % [k, int(run.hand_size.get(k, 0)), Content.HAND_MAX,
+			"Inside chips go on numbers, splits, streets, corners and lines." if k == "inside" else "Outside chips go on columns, dozens and the even-money boxes."])
+		hb.pressed.connect(func():
+			if run.buy_hand(k):
+				Sfx.play("buy")
+				main.fx.burst(hb.get_global_transform() * (hb.size / 2.0), 14, [P.GOLD, P.CREAM]))
+		service_box.add_child(hb)
 	var rules := shop_rules
 	var rl := []
 	for r in run.felt.house_rules:
@@ -756,8 +767,8 @@ func refresh() -> void:
 			vn.append(Content.FAVOURS[f].name + " (next)")
 		rules.text += "\nPERKS: " + ", ".join(vn)
 	var nxt := "NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.night_plan()[run.table_idx].target)]
-	if run.stack_owed > 0:
-		nxt += "  (stack %d, -%d to the Pit Boss)" % [run.stack_size - run.stack_owed, run.stack_owed]
+	nxt += "  (hand %d+%d%s" % [run.hand_size.inside, run.hand_size.outside, ("+%d wild" % run.hand_size.wild) if int(run.hand_size.wild) > 0 else ""]
+	nxt += (", -%d a spin to the Pit Boss)" % run.hand_owed) if run.hand_owed > 0 else ")"
 	for l in run.next_table_lines():
 		nxt += "\n" + l
 	next_lbl.text = nxt
@@ -825,7 +836,7 @@ func _light_next(run) -> void:
 			if not item.sold and run.can_afford(item) and run.buy_block(i) == "":
 				done = false
 				break
-	if done and (run.shop.get("free_rerolls", 0) > 0 or run.cash >= run.shop.reroll or run.cash >= run.stack_price()):
+	if done and (run.shop.get("free_rerolls", 0) > 0 or run.cash >= run.shop.reroll or run.can_buy_hand("inside") or run.can_buy_hand("outside")):
 		done = false
 	nb.marquee = done
 	nb.pulse = done
@@ -1410,7 +1421,7 @@ func _describe_stock(i: int) -> void:
 	if v != "cashier" and v != "pit_boss" and item.type != "loan":
 		body += "\n" + Content.VENDORS[v].blurb
 	if item.currency == "stack":
-		body += "\n%s takes %s off your next stack (you can spare %d)." % [vname, run.price_text(item).to_lower(), maxi(0, run.stack_spare())]
+		body += "\n%s takes %s off every spin's hand at the next table (you can spare %d)." % [vname, run.price_text(item).to_lower(), maxi(0, run.stack_spare())]
 	var mk: int = run.price_markup(item)
 	if mk > 0 and not item.sold:
 		var why := []
@@ -1573,7 +1584,7 @@ func _buy(i: int) -> void:
 		elif item.get("currency", "cash") == "take":
 			_describe("Not enough spare Take", "The Dealer takes what you scored past each payment. You have %s." % P.num(run.overflow))
 		elif item.get("currency", "cash") == "stack":
-			_describe("Can't buy that", "The Pit Boss won't leave you fewer than %d betting chips, or your House Rule slots are full." % Content.MIN_STACK)
+			_describe("Can't buy that", "The Pit Boss won't leave you a hand smaller than %d chips, or your House Rule slots are full." % Content.MIN_HAND)
 		else:
 			_describe("Can't buy that", "Not enough cash, or your House Rule slots are full.")
 

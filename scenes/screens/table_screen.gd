@@ -28,7 +28,13 @@ const LEFT_W := 180
 const MID_X := 188
 const RIGHT_X := 524
 const RIGHT_W := 112
-const DENOMS := [1, 5, 10]
+## The hand's three kinds of betting chip, as the tray shows them.
+const HAND_KINDS := ["inside", "outside", "wild"]
+const HAND_COL := {"inside": Color("#c0392b"), "outside": Color("#3f6fd1"), "wild": Color("#e8b33e")}
+const HAND_TAG := {"inside": "IN", "outside": "OUT", "wild": "ANY"}
+const HAND_HELP := {"inside": "Inside chips: numbers, splits, streets, corners and lines.",
+	"outside": "Outside chips: columns, dozens, red/black, odd/even, high/low.",
+	"wild": "Wild chips: any bet. They fill in when a kind runs out."}
 
 var main
 var felt_view
@@ -90,7 +96,6 @@ var boss_who := ""
 var boss_name: Label
 var log_box: RichTextLabel
 
-var bet_size := 1
 var selected_item := -1
 var spinning := false
 var shown_take := 0.0
@@ -231,15 +236,15 @@ func setup() -> void:
 	denom_box.add_theme_constant_override("separation", 4)
 	P.place(denom_box, Vector2(RIGHT_X, 36))
 	add_child(denom_box)
-	for v in DENOMS:
+	for kind in HAND_KINDS:   # this spin's hand: a pile of each kind, with how many are left
 		var t = Token.new("", Vector2(34, 28))
-		t.chip_value = v
-		t.hover_text = "Bet %d chip%s per click (the badge: how many such bets you have left). Right-click a spot to take bets back." % [v, "" if v == 1 else "s"]
+		var k: String = kind
+		t.art = func(ci: CanvasItem, c: Vector2):
+			Art.chip(ci, c, 9.0, HAND_COL[k])
+			Art.text(ci, P.font(), c + Vector2(0, 3), HAND_TAG[k], P.FONT_SMALL, P.CREAM if k != "wild" else P.BLACK, true)
+		t.hover_text = HAND_HELP[kind] + " A fresh hand every spin: unplaced chips are lost."
 		t.hover_target = _status
-		t.pressed.connect(func():
-			bet_size = v
-			Sfx.play("click")
-			_refresh_tokens())
+		t.pressed.connect(func(): _status(HAND_HELP[k]))
 		denom_box.add_child(t)
 	rack_lbl = P.label(self, "RACK", P.FONT_SMALL, P.DIM)
 	P.place(rack_lbl, Vector2(RIGHT_X, 70))
@@ -451,8 +456,8 @@ func _hint() -> String:
 		var kind: String = main.run.inventory[selected_item].kind
 		return "Holding %s. %s" % [Content.CHIPS[kind].name, Content.place_hint(kind)]
 	if DisplayServer.is_touchscreen_available():
-		return "Tap: bet %d   Hold: edit (take back, -chip, pin, clear area)" % bet_size
-	return "Click: bet %d  Right: take back  Shift: -%d  Ctrl: clear area  Alt: pin" % [bet_size, bet_size]
+		return "Tap: bet a chip   Hold: edit (take back, -chip, pin, clear area)"
+	return "Click: bet a chip  Right: take back  Shift: -1  Ctrl: clear area  Alt: pin"
 
 
 func _has_bets() -> bool:
@@ -820,8 +825,6 @@ func refresh() -> void:
 	# Guided run: a spin that needs a bet goes back to the betting step if they all came off.
 	if main.tutorial_on() and main.tutorial.want() == "spin" and not spinning and main.tutorial.step().has("back") and not _has_bets():
 		main.tutorial.back_to(str(main.tutorial.step().back))
-	if main.tutorial_on() and main.tutorial.want() == "bet_one":   # the first bet: one chip
-		bet_size = 1
 	# Guided run: the chip this step wants placed is already in your hand.
 	if main.tutorial_on() and main.tutorial.want() in ["place_even", "place_perm"] and not spinning:
 		var want_kind: String = "even_stevens" if main.tutorial.want() == "place_even" else "perm"
@@ -829,8 +832,6 @@ func refresh() -> void:
 			if run.inventory[i].kind == want_kind:
 				selected_item = i
 				break
-	if main.tutorial_on() and not spinning and not run.table.is_empty():   # the stack nearly spent: a word from Mei
-		main.tutorial_says(main.tutorial.nudge(int(run.table.get("stack", 99))))
 	_sync_wheel(run)
 	main.tutorial_prompt.call_deferred()
 	felt_view.queue_redraw()
@@ -902,13 +903,18 @@ func refresh() -> void:
 
 func _refresh_tokens() -> void:
 	var run = main.run
+	var hand: Dictionary = run.table.get("hand", {}) if not run.table.is_empty() else {}
+	var base: Dictionary = run.table.get("hand_base", run.hand_size) if not run.table.is_empty() else run.hand_size
 	for i in range(denom_box.get_child_count()):
 		var t = denom_box.get_child(i)
-		t.selected = DENOMS[i] == bet_size and selected_item < 0
-		# Three piles: how many bets of this size your chips still make (tap one to bet in it).
-		var left: int = int(run.table.get("stack", 0)) / DENOMS[i] if not run.table.is_empty() else 0
+		var kind: String = HAND_KINDS[i]
+		var left: int = int(hand.get(kind, 0))
+		# Wild chips only show when you have some (this spin or every spin).
+		t.visible = kind != "wild" or left > 0 or int(base.get("wild", 0)) > 0
+		t.selected = false
 		t.badge = "x%d" % left
 		t.dim = left <= 0
+		t.wobble = left > 0 and _has_bets() and not spinning   # some placed, some still in hand
 		t.queue_redraw()
 	for c in rack_grid.get_children():
 		c.queue_free()
@@ -1185,30 +1191,35 @@ func _bag_card() -> Dictionary:
 	return d
 
 
-## The betting-chip stack, lying on its side under the felt: one sliver per chip, in casino
-## denominations (blue 10, red 5, white 1), with the count.
+## This spin's hand, lying on its side under the felt: one sliver per chip still to place (red
+## inside, blue outside, gold wild), an empty slot for each one already on the felt.
 func _draw_stack(c: Control) -> void:
 	var run = main.run
 	if run.table.is_empty():
 		return
-	var stack: int = run.table.stack
+	var hand: Dictionary = run.table.get("hand", {})
+	var base: Dictionary = run.table.get("hand_base", {})
+	var left: int = int(run.table.stack)
 	var font := P.font()
-	Art.text(c, P.title_font(), Vector2(0, 11), "%d" % stack, 8, P.CREAM if stack > 0 else P.DANGER)
-	Art.text(c, font, Vector2(4 + P.title_font().get_string_size("%d" % stack, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 10), "CHIPS", 8, P.DIM)
-	var x := 54.0
-	var counts := {10: stack / 10, 5: (stack % 10) / 5, 1: stack % 5}
-	for d in [10, 5, 1]:
-		for j in range(counts[d]):
+	Art.text(c, P.title_font(), Vector2(0, 11), "%d" % left, 8, P.CREAM if left > 0 else P.GOOD)
+	Art.text(c, font, Vector2(4 + P.title_font().get_string_size("%d" % left, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 10), "LEFT", 8, P.DIM)
+	var x := 44.0
+	for kind in HAND_KINDS:
+		var have: int = int(hand.get(kind, 0))
+		var slots: int = maxi(have, int(base.get(kind, 0)))
+		for j in range(slots):
 			if x > c.size.x - 3:
 				break
-			var col: Color = Art.denom_color(d)
-			c.draw_rect(Rect2(x, 1, 3, 12), col.darkened(0.5))
-			c.draw_rect(Rect2(x, 2, 3, 10), col)
-			c.draw_rect(Rect2(x, 6, 3, 2), Color(1, 1, 1, 0.3))
+			var col: Color = HAND_COL[kind]
+			if j < have:
+				c.draw_rect(Rect2(x, 1, 3, 12), col.darkened(0.5))
+				c.draw_rect(Rect2(x, 2, 3, 10), col)
+				c.draw_rect(Rect2(x, 6, 3, 2), Color(1, 1, 1, 0.3))
+			else:
+				c.draw_rect(Rect2(x, 2, 3, 10), Color(col, 0.25), false, 1.0)
 			x += 4.0
-		x += 4.0
-	if stack == 0:
-		Art.text(c, font, Vector2(54, 10), "EMPTY", 8, P.DANGER)
+		if slots > 0:
+			x += 4.0
 
 
 func _draw_gauges(c: Control) -> void:
@@ -1571,19 +1582,19 @@ func _on_bet_clicked(key: String, button: int) -> void:
 		_refuse(key, main.tutorial.refusal("bet", key, main.run.felt.board))
 		main.tutorial_says(main.tutorial.refusal("bet", key, main.run.felt.board))
 		return
-	var amt: int = mini(bet_size, run.table.stack)
+	var amt: int = mini(1, run.hand_for(key))
 	if run.place_bet(key, amt):
 		main.tutorial_did("bet", key)
 		bet_history.append({"key": key, "amount": amt})
 		undo_btn.disabled = false   # placing the bet refreshed the screen before it was in the history
 		felt_view.pop(key)
-		main.fx.fly(stack_at(), main.fx.local(felt_view.key_global(key)), Art.denom_color(amt), 1)
+		main.fx.fly(stack_at(), main.fx.local(felt_view.key_global(key)), HAND_COL[run.bet_type(key)], 1)
 		# Each chip on a pile clinks a little higher.
 		Sfx.play("chip_place", 1.0 + 0.06 * mini(10, run.felt.bet_value_on(key) / maxi(1, amt) - 1))
 	elif run.is_called_spin():
 		_refuse(key, "Big Sal calls this spin. No new bets.")
-	elif run.table.stack <= 0:
-		_refuse(key, "Your stack is empty.")
+	elif run.can_bet_on(key) and run.hand_for(key) <= 0:
+		_refuse(key, "No %s chips left this spin." % run.bet_type(key) if run.table.stack > 0 else "Your hand is all on the felt. SPIN!")
 	else:
 		var why: String = run.bet_block_reason(key)
 		_refuse(key, why if why != "" else "Closed tonight.")
@@ -1602,11 +1613,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_rebet()
 		elif event.keycode == KEY_Z or event.keycode == KEY_BACKSPACE:
 			_on_undo()
-		elif event.keycode in [KEY_1, KEY_2, KEY_3]:
-			bet_size = DENOMS[event.keycode - KEY_1]
-			Sfx.play("click")
-			_refresh_tokens()
-			_status("")
 		elif event.keycode == KEY_L:
 			log_box.visible = not log_box.visible
 
@@ -1766,7 +1772,14 @@ func _on_spin() -> void:
 			refresh()
 			main.tutorial_did("demo")
 			return
-		if run.rebet(run.last_won) > 0:   # winners go back where they were; losers stay gone
+		# A fresh hand every spin: the felt starts clear. AUTO lays the same layout again, and the
+		# guided night's first spins put the winning chip back for you (REBET is taught later).
+		var again: Array = []
+		if auto_spin:
+			again = run.last_bets.keys()
+		elif main.tutorial_on() and main.tutorial.want() in ["talk", "place_even", "place_perm", "spin"] and main.tutorial.idx < Tutorial.spread_idx():
+			again = run.last_won
+		if not again.is_empty() and run.rebet(again) > 0:
 			Sfx.play("chip_place")
 		main.save_run()
 		refresh()

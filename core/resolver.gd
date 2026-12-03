@@ -25,7 +25,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	var w = felt.copy()
 	var B = w.board
 	var res := {
-		"pocket": pocket, "take": 0.0, "gross": 0.0, "lost": 0, "stack": 0, "cash": 0, "respins": 0,
+		"pocket": pocket, "take": 0.0, "gross": 0.0, "lost": 0, "stack": 0, "bonus": 0, "cash": 0, "respins": 0,
 		"zero_tax": false, "zero_sweep": false, "red_streak": felt.red_streak, "hit_streak": felt.hit_streak, "effects": [], "events": [],
 		"log": {"base": [], "upgrades": [], "chips": [], "rules": []},
 		"felt_after": w,
@@ -94,7 +94,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				_event(res, "push", c.bet, 0.0, "push")
 				_remove(res, w, c, "push")
 			elif zero_hit and B.is_even_money(c.bet) and w.has_rule("en_prison"):
-				res.stack += w.rule_level("en_prison") - 1   # levels above 1: chips back on top
+				res.bonus += w.rule_level("en_prison") - 1   # levels above 1: extra chips next spin
 				res.log.rules.append("En Prison: %s bet stays for the next spin" % c.bet)
 				_event(res, "push", c.bet, 0.0, "en prison")
 			elif zero_hit and B.is_even_money(c.bet) and w.has_rule("la_partage"):
@@ -105,13 +105,14 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				_event(res, "loss", c.bet, -(c.value - back), "half back")
 				_remove(res, w, c, "half")
 			elif zero_hit and w.has_rule("zero_tolerance"):
-				res.stack += c.value + w.rule_level("zero_tolerance") - 1   # levels above 1: chips back on top
-				res.log.rules.append("Zero Tolerance: %s bet goes back to the stack" % c.bet)
+				res.stack += c.value
+				res.bonus += w.rule_level("zero_tolerance") - 1   # levels above 1: extra chips next spin
+				res.log.rules.append("Zero Tolerance: %s bet doesn't count as lost" % c.bet)
 				_event(res, "push", c.bet, 0.0, "zero tolerance")
 				_remove(res, w, c, "push")
 			elif w.bet_upgrades.get(c.bet, "") == "silk":
 				res.stack += c.value
-				res.log.upgrades.append("Silk Box: %s bet goes back to the stack" % c.bet)
+				res.log.upgrades.append("Silk Box: %s bet doesn't count as lost" % c.bet)
 				_event(res, "push", c.bet, 0.0, "silk")
 				_remove(res, w, c, "push")
 			else:
@@ -281,7 +282,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					take += dp
 					_bonus(res, c, dp, "deep pockets")
 			"chip_leader":
-				var cl: float = float(w.hoard) * c.value
+				var cl: float = float(w.hoard) * Content.HOARD_X * c.value
 				if cl > 0.0:
 					take += cl
 					_bonus(res, c, cl, "chip leader")
@@ -622,7 +623,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		for bc in felt.chips:
 			if bc.is_bet():
 				riding += bc.value
-		if riding >= Content.HIGH_STAKES_CHIPS:
+		if riding >= maxi(Content.HIGH_STAKES_CHIPS, w.hoard):   # every chip of the hand down
 			take *= 1.5
 			res.log.rules.append("High Stakes: %d chips riding, x1.5" % riding)
 			_mult(res, 1.5, "High Stakes")
@@ -685,8 +686,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				take *= cm
 				res.log.chips.append("Nest Egg x%s" % _fmt(cm))
 				_mult(res, cm, "Nest Egg")
-			elif sc.kind == "whale" and w.hoard > 0:   # any win: +2% per betting chip, per level
-				var whm: float = 1.0 + 0.02 * w.hoard * sc.value
+			elif sc.kind == "whale" and w.hoard > 0:   # any win: +6% per chip in your hand, per level
+				var whm: float = 1.0 + 0.02 * Content.HOARD_X * w.hoard * sc.value
 				take *= whm
 				res.log.chips.append("Whale (%d chips) x%s" % [w.hoard, _fmt(whm)])
 				_mult(res, whm, "Whale")
@@ -756,16 +757,16 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				_value(res, wc, res.respins * wc.copies)
 				res.log.chips.append("Wind-Up on %s grows to %d" % [wc.bet, wc.value])
 	if w.has_rule("velvet_rope"):
-		res.stack += Content.VELVET_ROPE_CHIPS * w.rule_level("velvet_rope")
-		res.log.rules.append("Velvet Rope: +%d chips to your stack" % (Content.VELVET_ROPE_CHIPS * w.rule_level("velvet_rope")))
+		res.bonus += Content.VELVET_ROPE_CHIPS * w.rule_level("velvet_rope")
+		res.log.rules.append("Velvet Rope: +%d wild chip next spin" % (Content.VELVET_ROPE_CHIPS * w.rule_level("velvet_rope")))
 	if w.has_rule("accountants_book") and res.events.any(func(e): return e.kind == "win" and e.key != "" and B.is_outside(e.key)):
 		var ab: int = w.rule_level("accountants_book")
 		res.cash += ab
 		res.log.rules.append("Accountant's Book: +$%d" % ab)
 		_event(res, "cash", "", ab, "accountant's book")
 	if w.has_rule("bankroll"):
-		res.stack += w.rule_level("bankroll")
-		res.log.rules.append("Bankroll: +%d chip to your stack" % w.rule_level("bankroll"))
+		res.bonus += w.rule_level("bankroll")
+		res.log.rules.append("Bankroll: +%d wild chip next spin" % w.rule_level("bankroll"))
 	if w.has_rule("rainy_day") and take - lost <= 0.0:
 		var rd: int = Content.RAINY_DAY_CASH * w.rule_level("rainy_day")
 		res.cash += rd
@@ -1320,6 +1321,7 @@ static func combine_twin(felt, r1: Dictionary, r2: Dictionary) -> Dictionary:
 	for st in STAGES:
 		res.log[st] = r1.log[st] + r2.log[st]
 	res.stack = r1.stack + r2.stack - stack_fix
+	res.bonus = r1.get("bonus", 0) + r2.get("bonus", 0)
 	res.cash = r1.cash + r2.cash
 	res.respins = r1.respins + r2.respins
 	res.zero_tax = r1.zero_tax or r2.zero_tax

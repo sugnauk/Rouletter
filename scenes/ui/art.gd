@@ -164,6 +164,7 @@ const SPRITES := {
 	"fuse": ["............", ".pp.p...r.rr", "ppppp...rrrr", ".ppppp.rrrrr", "pppp.p.r.rrr", ".pppp...rrr.", "..pp.....rr.", "...b.....b..", "...b.....b..", "...b.....b..", "...b.....b..", "............"],
 	"perk_comp_card": ["............", "wwwwwwwwwwww", "wGGGGGGGGGGw", "wGyyGGGGGGGw", "wGyyGGGGGGGw", "wGGGGGGGGGGw", "wGGGGGyyyyGw", "wGGGGGGGGGGw", "wwwwwwwwwwww", "............", "............", "............"],
 	"perk_house_credit": ["..wwwwwwww..", "..wkkkkkkw..", "..wwwwwwww..", "..wkkkkkww..", "..wwwwwwww..", "..wkkkwwww..", "..wwwwwwww..", "..wwwwwyyw..", "..wwwwyrry..", "..wwwwwyyw..", "..wwwwwwww..", "............"],
+	"perk_wild_card": ["..kkkkkkkk..", ".kwwwwwwwwk.", ".kwvvwwvvwk.", ".kwvVvvVvwk.", ".kwwvVVvwwk.", ".kwwwvvwwwk.", ".kwwvVVvwwk.", ".kwvVvvVvwk.", ".kwvvwwvvwk.", ".kwwwwwwwwk.", "..kkkkkkkk..", "............"],
 	"perk_vip_rack": ["............", "..r.r.B.B.w.", "..r.r.B.B.w.", "..r.r.B.B.w.", "bbbbbbbbbbbb", "byyyyyyyyyyb", "bykykyyykkyb", "byyyyyyyyyyb", "bbbbbbbbbbbb", "............", "............", "............"],
 	"perk_patience": ["gggggggggggg", ".wwwwwwwwww.", "..wyyyyyyw..", "...wyyyyw...", "....wyyw....", ".....yy.....", ".....ww.....", "....w..w....", "...w.yy.w...", "..wyyyyyyw..", ".wwwwwwwwww.", "gggggggggggg"],
 	"perk_loyalty_card": ["............", "pppppppppppp", "pkpkpkpkpppp", "pppppppppppp", "pwwwwwwwwwwp", "pwkkkkkkkkwp", "pwwwwwwwwwwp", "pppppppppppp", "............", "............", "............", "............"],

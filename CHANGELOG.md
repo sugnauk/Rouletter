@@ -3,6 +3,23 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.44
+- **Betting chips are now a hand, dealt fresh every spin.** Each spin you get **3 inside chips** (numbers, splits, streets, corners, lines) and **3 outside chips** (columns, dozens, red/black, odd/even, high/low). Every chip is a 1-chip stake, and you can still pile several on one spot.
+  - **Use them or lose them:** chips you don't place are gone when the ball drops.
+  - **The felt clears after every spin**, winners too. **REBET** lays your last layout again from the new hand.
+  - **Wild chips** go on anything, and fill in when one kind runs out. If an Enforcer closes inside or outside bets, those chips come as wild.
+  - There's no more going bust on chips: only running out of balls loses a table.
+  - The 1/5/10 chip sizes are gone. On a controller, **LB** undoes and **RB** clears your bets.
+- **Grow your hand in the Cage:** **+1 INSIDE** and **+1 OUTSIDE**, $4 each plus $2 per earlier buy of that kind, up to 8 of each. Clearing a table no longer adds chips.
+- **New perk: Wild Card** (rare): +1 wild chip every spin, all run. The Dealer's Fat Stack is now **Wild Hand**: +2 wild chips every spin of the next table.
+- **Chip effects moved onto the hand:**
+  - The **Pit Boss** charges 1 chip off every hand at the next table per House Rule (outside chips first), +1 per 3 rules you own, and never leaves you fewer than 2.
+  - **Bankroll** adds outside chips to the next hand; **Velvet Rope** and Zero Tolerance's extras add wild chips.
+  - **Velvet** takes an inside and an outside chip off every hand. **Thin Stack** means -1 of each. **Short Stack** (grade 2) means -1 outside.
+  - **Shoestring** plays with a 2+2 hand. **Big Stack** and **Sandbox** give +1/+1 and +3/+3.
+  - **Chip Leader** and **Whale** read your hand size (and count each chip three times). **High Stakes** fires when the whole hand is down. **The Duchess** halves piles of 3 or more.
+- Old saves carry over: each 5 chips of stack you bought becomes one hand chip.
+
 ## 0.3.43
 - **Every item picture is now drawn to the gold coin's standard.** All 163 item pictures went from flat 12x12 sprites to detailed 24x24 ones:
   - each colour shaded on its own ramp, lit from the top left;

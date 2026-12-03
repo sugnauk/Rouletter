@@ -9,7 +9,7 @@ extends RefCounted
 const TUTORIAL := {
 	"table": {"id": "tut_table", "title": "How to Play: The Table", "lines": [
 		{"speaker": "Uncle Wei", "text": "First time at a wheel? I'm Uncle Wei. Black, always black."},
-		{"speaker": "Auntie Mei", "text": "And I'm Auntie Mei. Red, because I can count. Tap a square to bet chips from your stack. Splits and corners sit on the lines."},
+		{"speaker": "Auntie Mei", "text": "And I'm Auntie Mei. Red, because I can count. Tap a square to bet a chip from your hand. Splits and corners sit on the lines."},
 		{"speaker": "Uncle Wei", "text": "Winning bets add to your Take, losing ones come off it. Reach the payment before your balls run out."},
 		{"speaker": "Auntie Mei", "text": "After a spin, winning bets stay where they are and losing ones are gone. REBET puts your last layout back. Right-click takes one back; on a phone, hold a bet."},
 		{"speaker": "Uncle Wei", "text": "In a hurry? The > button by MENU (or F) speeds the wheel up. The big moments still get their due."}]},

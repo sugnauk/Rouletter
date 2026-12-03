@@ -335,35 +335,49 @@ func bot_bet(run) -> void:
 	place_inventory(run)
 	if run.is_called_spin():
 		return
-	var per: int = maxi(1, run.table.stack / maxi(1, run.table.spins_left))
-	var need: float = run.table.target - run.table.take
 	# On pace (the stack could cover the need at dozen odds)? Play low variance; else go for straights.
 	# Losses now come off each spin's Take, so concentrate: one outside box when on pace,
 	# a couple of numbers when behind.
 	var keys := []
-	if need <= run.table.stack * 1.2 and run.can_bet_on("DOZ1"):
+	if run.can_bet_on("DOZ1"):
 		keys = ["DOZ1"]
 		for c in run.felt.perm_chips():   # an Odds Maker's box pays better: bet there
 			if c.kind == "odds_maker" and run.can_bet_on(c.bet):
 				keys = [c.bet]
-	else:
+	if true:
 		# Novel wheels: a crooked wheel's fat pockets, or the Carousel's hot arc, come first.
 		var fav := []
 		for n in run.felt.weights.keys() + run.felt.arc_pockets():
 			if n > 0 and n not in fav:
 				fav.append(n)
 		fav += favourite_numbers(run).filter(func(n): return n not in fav)
-		keys = []
 		for n in fav:
-			if keys.size() < 2 and run.can_bet_on(Board.straight_key(n)):
+			if keys.size() < 3 and run.can_bet_on(Board.straight_key(n)):
 				keys.append(Board.straight_key(n))
-	if keys.is_empty():
-		return
-	var i := 0
-	while per > 0 and run.table.stack > 0 and i < 40:
-		run.place_bet(keys[i % keys.size()], 1)
-		per -= 1
-		i += 1
+	spend_hand(run, keys)
+
+
+## Lay the whole hand (unplaced chips are lost): round-robin over the keys of each chip's type,
+## and a key of the other type for any chip whose own type has nowhere to go (wild chips last).
+func spend_hand(run, keys: Array) -> void:
+	var inside: Array = keys.filter(func(k): return run.bet_type(k) == "inside")
+	var outside: Array = keys.filter(func(k): return run.bet_type(k) == "outside")
+	if outside.is_empty():
+		for k in ["RED", "BLACK", "DOZ1", "DOZ2"]:
+			if run.can_bet_on(k):
+				outside = [k]
+				break
+	if inside.is_empty():
+		for c in run.felt.perm_chips():
+			if Board.is_straight(c.bet) and run.can_bet_on(c.bet):
+				inside = [c.bet]
+				break
+	for pool in [[inside, "inside"], [outside, "outside"], [inside + outside, "wild"]]:
+		var ks: Array = pool[0]
+		var i := 0
+		while not ks.is_empty() and int(run.table.hand.get(pool[1], 0)) > 0 and i < 60:
+			run.place_bet(ks[i % ks.size()], 1)
+			i += 1
 
 
 func favourite_numbers(run) -> Array:
@@ -579,7 +593,7 @@ func bot_shop(run) -> void:
 		# and rules that level what it owns or play off what it has.
 		if smart and item.type == "chip" and val.get(i, 0.0) <= 0.002 and run.felt.perm_chips().size() >= 3:
 			continue
-		if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 6:
+		if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 2:
 			continue
 		# Like a player: box chips are the reliable start; past night 2 they can't keep up, so skip them.
 		if item.type == "chip" and run.night >= 2 and "box" in Content.tags_of(item.id):
@@ -617,8 +631,9 @@ func bot_shop(run) -> void:
 				run.apply_upgrade(pick)
 			if not run.pending_ball().is_empty():
 				run.apply_ball(bot_bag_slot(run))
-	if run.cash >= run.stack_price() + 4:
-		run.buy_stack()
+	var hk: String = "inside" if run.hand_size.inside <= run.hand_size.outside else "outside"
+	if run.cash >= run.hand_price(hk) + 4:
+		run.buy_hand(hk)
 	place_inventory(run)
 
 
@@ -742,7 +757,7 @@ func _build_snapshot(run) -> Dictionary:
 	for r in run.felt.house_rules:
 		rl += run.felt.rule_level(r)
 	return {"night": run.night, "chips": run.felt.perm_chips().size(), "levels": lv, "rules": run.felt.house_rules.size(), "rule_levels": rl,
-		"upgrades": run.felt.square_upgrades.size() + run.felt.bet_upgrades.size(), "cash": run.cash, "stack": run.stack_size}
+		"upgrades": run.felt.square_upgrades.size() + run.felt.bet_upgrades.size(), "cash": run.cash, "stack": RunState.hand_count(run.hand_size)}
 
 
 func _pick_offer(run) -> int:
@@ -806,7 +821,6 @@ func _build_bet(run) -> void:
 	_build_place(run)
 	if run.is_called_spin():
 		return
-	var per: int = maxi(1, run.table.stack / maxi(1, run.table.spins_left))
 	var keys := []
 	var spec = BUILDS[_bot].bets
 	if spec is Array:
@@ -825,6 +839,9 @@ func _build_bet(run) -> void:
 					best = k
 		if best != "":
 			keys = [best]
+		for n in _theme_numbers(run):   # the inside chips still go on the build's numbers
+			if keys.size() < 3 and run.can_bet_on(Board.straight_key(n)):
+				keys.append(Board.straight_key(n))
 	elif spec == "zero":
 		for n in _theme_numbers(run).slice(0, 2):
 			if run.can_bet_on(Board.straight_key(n)):
@@ -835,13 +852,7 @@ func _build_bet(run) -> void:
 				keys.append(Board.straight_key(n))
 	if keys.is_empty():
 		keys = ["DOZ1"] if run.can_bet_on("DOZ1") else []
-	if keys.is_empty():
-		return
-	var i := 0
-	while per > 0 and run.table.stack > 0 and i < 40:
-		run.place_bet(keys[i % keys.size()], 1)
-		per -= 1
-		i += 1
+	spend_hand(run, keys)
 
 
 ## How many of the build's wanted chips are on the felt.
@@ -896,7 +907,7 @@ func _build_shop(run) -> void:
 			var item: Dictionary = run.shop.stock[i]
 			if not run.can_afford(item) or run.buy_block(i) != "":
 				continue
-			if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 6:
+			if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 2:
 				continue
 			if item.type == "rule" and run.can_swap_rule(item.id):
 				var drop := ""

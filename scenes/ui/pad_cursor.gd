@@ -5,7 +5,7 @@ extends Node
 ##
 ##   Left stick / D-pad  move the cursor        A  click (hold and move: drag)
 ##   Right stick         scroll                  B  take back (right-click); closes the menu / info
-##   X  spin, next line      Y  rebet            LB / RB  bet size down / up
+##   X  spin, next line      Y  rebet            LB undo   RB clear bets
 ##   LT undo   RT game speed   START menu   SELECT/BACK run info
 ##
 ## The cursor shows on the first pad input and hides when the mouse or a finger is used again.
@@ -129,9 +129,12 @@ func _button(b: int, pressed: bool) -> void:
 		JOY_BUTTON_Y:
 			if pressed:
 				_key(KEY_R)
-		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+		JOY_BUTTON_LEFT_SHOULDER:
 			if pressed:
-				_bet_size(-1 if b == JOY_BUTTON_LEFT_SHOULDER else 1)
+				_key(KEY_Z)
+		JOY_BUTTON_RIGHT_SHOULDER:
+			if pressed:
+				_key(KEY_C)
 		JOY_BUTTON_START:
 			if pressed:
 				_key(KEY_ESCAPE)
@@ -152,15 +155,6 @@ func _let_go() -> void:
 		await get_tree().process_frame
 	_held_a = false
 	_mouse_button(MOUSE_BUTTON_LEFT, false)
-
-
-## LB / RB: the next bet size down or up (the table's 1/2/3 keys).
-func _bet_size(step: int) -> void:
-	if main == null or main.current != "table":
-		return
-	var t = main.screens.table
-	var i: int = clampi(t.DENOMS.find(t.bet_size) + step, 0, t.DENOMS.size() - 1)
-	_key(KEY_1 + i)
 
 
 func _wake() -> void:

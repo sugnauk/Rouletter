@@ -139,9 +139,9 @@ func _process(delta: float) -> void:
 				g += 1
 				if not run.place_chip(0, "S30"):
 					run.inventory.remove_at(0)
-			run.place_bet("S17", 5)
-			run.place_bet("DOZ2", 5)
-			run.place_bet("RED", 3)],
+			run.place_bet("S17", 3)
+			run.place_bet("DOZ2", 2)
+			run.place_bet("RED", 1)],
 		[2.5, func():
 			_close_dialogue()
 			main.profile.settings.cb_marks = true
@@ -199,7 +199,7 @@ func _process(delta: float) -> void:
 			var guard := 0
 			while run.phase == 0 and guard < 20:
 				guard += 1
-				run.place_bet("S17", mini(5, run.table.stack))
+				run.place_bet("S17", maxi(1, run.hand_for("S17")))
 				run.spin(17)
 			run.cash = 40
 			main.route()],
@@ -354,8 +354,9 @@ func _process(delta: float) -> void:
 			shot("08c_bag_card")
 			main.hide_card(true)
 			var t = main.screens.table
-			for k in ["RED", "DOZ1", "DOZ2", "S17"]:
-				run.place_bet(k, 2)
+			for k in ["RED", "DOZ1", "DOZ2"]:
+				run.place_bet(k, 1)
+			run.place_bet("S17", 2)
 			t.refresh()
 			t._on_spin()],
 		[16.9, func(): shot("08d_bomb_ball")],
@@ -502,7 +503,7 @@ func _process(delta: float) -> void:
 			var guard := 0
 			while r.phase == 0 and guard < 20:
 				guard += 1
-				r.place_bet("S17", mini(5, r.table.stack))
+				r.place_bet("S17", maxi(1, r.hand_for("S17")))
 				r.spin(17)
 			r.shop.offer = []
 			r.shop.bonus = []
@@ -590,7 +591,7 @@ func _process(delta: float) -> void:
 			var guard := 0
 			while r.phase == 0 and guard < 20:
 				guard += 1
-				r.place_bet("S17", mini(5, r.table.stack))
+				r.place_bet("S17", maxi(1, r.hand_for("S17")))
 				r.spin(17)
 			r.shop.bonus = []
 			r.shop.routes = []
@@ -609,8 +610,8 @@ func _process(delta: float) -> void:
 			main.hide_card()
 			main.run.start_run(9, "mini", main.profile.unlocked)
 			main.run.table_offer = []
-			main.run.place_bet("S5", 3)
-			main.run.place_bet("SP1_2", 2)
+			main.run.place_bet("S5", 2)
+			main.run.place_bet("SP1_2", 1)
 			main.run.place_bet("DOZ1", 1)
 			main.show_screen("table")],
 		[58.8, func(): shot("37_mini_felt")],
@@ -740,9 +741,9 @@ func _process(delta: float) -> void:
 			main.run.start_run(12, "twin", main.profile.unlocked)
 			main.run.table_offer = []
 			main.run.inventory = []
-			main.run.place_bet("RED", 3)
+			main.run.place_bet("RED", 2)
 			main.run.place_bet("S17", 2)
-			main.run.place_bet("DOZ2", 2)
+			main.run.place_bet("DOZ2", 1)
 			main.show_screen("table")],
 		[67.1, func():
 			_close_dialogue()
@@ -1187,9 +1188,7 @@ func _pad_plan() -> Array:
 			_joy_button(JOY_BUTTON_RIGHT_SHOULDER, true)
 			_joy_button(JOY_BUTTON_RIGHT_SHOULDER, false)],
 		[3.8, func():
-			print("SMOKE CHECK PAD RB CHIP SIZE: ", "PASS" if tb.call().bet_size == tb.call().DENOMS[1] else "FAIL %d" % tb.call().bet_size)
-			_joy_button(JOY_BUTTON_LEFT_SHOULDER, true)
-			_joy_button(JOY_BUTTON_LEFT_SHOULDER, false)
+			print("SMOKE CHECK PAD RB CLEARS: ", "PASS" if not main.run.felt.chips.any(func(c): return c.is_bet()) else "FAIL")
 			aim.call("S17")],
 		[4.0, func():
 			_joy_button(JOY_BUTTON_A, true)
@@ -1521,7 +1520,8 @@ func _features_plan() -> Array:
 			r.felt.add_chip("crown", "S17", 3)
 			r.felt.add_chip("hinge", "SP17_20", 2)
 			r.table.target = 999999
-			r.table.stack = 40
+			r.table.hand_base = {"inside": 8, "outside": 8, "wild": 0}
+			r.deal_hand()
 			for k in ["S17", "BLACK", "DOZ2", "COL2", "ODD", "SP17_20", "ST16"]:
 				r.place_bet(k, 2)
 			r.table_offer = []
@@ -1802,7 +1802,7 @@ func _items_plan() -> Array:
 		[2.8, func():
 			main.hide_card()
 			var r = main.run
-			r.stack_size = 99
+			r.hand_size = {"inside": 8, "outside": 8, "wild": 0}
 			print("ITEMS buy upgrade: ", "OK" if r.buy(2) else "FAIL")
 			main.screens.shop.refresh()],
 		[3.2, func(): shot("i3_upgrade_targets")],
@@ -2058,7 +2058,7 @@ func _gallery_plan() -> Array:
 			r.skip_table_offer()
 			for k in r.felt.board.colour_keys():
 				r.place_bet(k, 1)
-			r.place_bet("DOZ2", 2)
+			r.place_bet("DOZ2", 1)
 			main.screens.table.refresh()])
 		plan.append([t0 + 1.3, func():
 			print("GALLERY: ", id, " ", "OK" if main.run.felt.board.wheel_id == id else "FAIL")
@@ -2085,8 +2085,8 @@ func _portrait_plan() -> Array:
 			r.skip_table_offer()
 			r.place_chip(0, "DOZ1")
 			r.place_chip(0, "S17")
-			r.place_bet("S17", 3)
-			r.place_bet("RED", 4)
+			r.place_bet("S17", 2)
+			r.place_bet("RED", 3)
 			r.place_bet("SP1_2", 1)
 			main.screens.table.refresh()
 			main.screens.table._on_hover("S17")],
@@ -2098,7 +2098,7 @@ func _portrait_plan() -> Array:
 			var guard := 0
 			while r.phase == 0 and guard < 20:
 				guard += 1
-				r.place_bet("S17", mini(5, r.table.stack))
+				r.place_bet("S17", maxi(1, r.hand_for("S17")))
 				r.spin(17)
 			r.shop.bonus = []
 			r.shop.routes = []

@@ -9,19 +9,19 @@ The Gilded Ace casino. **Each run is one marker**: you start it owing Mr. Vance 
 ## Run loop
 - **4 Nights × 3 tables:** Floor, then High Roller, then Enforcer. Clearing Night 4 wins the run.
 - **Act II, the Floor Above** (opens after your first Act I win): pick ACT II on the wheel screen and the run carries on upstairs for nights 5-8 (Private Room, Velvet Room, Enforcer), against three new Enforcers and finally the Owner, Mr. Vance, at his own table. Act II runs carry a $5M marker.
-- **Table:** reach the **Take** target within **6 spins**. Each table hands you a **betting stack** (25 chips, which you can upgrade).
-  - Winning bets score `value × payout` and the stake returns to your stack.
+- **Table:** reach the **Take** target within **6 spins**. Every spin deals you a fresh **hand**: **3 inside chips** (numbers, splits, streets, corners, lines) and **3 outside chips** (columns, dozens, colours, odd/even, high/low). **Wild chips** go anywhere, and fill in when a kind runs out. Unplaced chips are lost when the ball drops.
+  - Winning bets score `value × payout`; each lost chip costs 1 Take.
   - Losing bets are gone, and **their value comes off that spin's Take** (floored at 0). A spin scores what it paid minus what it cost, so hedging (red + black, or covering the board) scores nothing.
   - After each spin the UI plays "the count": wins and bonuses pop in turn with rising coin sounds, then multipliers stamp, then losses tick off, and the total slams into the Take meter.
   - **Permanent chips** from the shop sit on the felt and score every time they hit.
   - **Bets:** every square and outside box, plus inside bets on the felt's lines: splits (edges), corners (where four squares meet), streets and six-lines (the edge against the dozens strip) and zero splits. Hovering a line highlights the numbers it covers.
-  - **Layout repeats:** after each spin the bets you spun with go back on the felt, as far as the stack allows. **Clear** (`C`) takes every bet back, **Undo** (`Z`) takes back the last bet, `1`/`2`/`3` pick the chip size. On touch screens a tap bets and a hold takes the bet back, and line zones are wider.
+  - **The felt clears every spin.** **REBET** (`R`) lays last spin's layout again from the new hand. **Clear** (`C`) takes every bet back, **Undo** (`Z`) takes back the last bet. On touch screens a tap bets and a hold takes the bet back, and line zones are wider. If an Enforcer closes a kind of bet, that kind's chips come as wild.
   - Chips in the rack must be placed before you can spin or leave the Cage.
 - **Score vs cash:** Take is the score. Cash ($) is separate and buys things at the shop. You earn it on a clear (base + $1 per unused spin + comps of $1 per $5 held, max $5) and from Mint chips.
-- **Lose** if the spins run out below the target, or you're bust (no stack and nothing on the felt).
+- **Lose** if the spins run out below the target.
 - **The Cage (shop):** a row of **vendor windows**, each selling different things for a different currency. The Cashier is always open; the others rotate.
-  - **Cashier** (cash): 2 chips and 1 felt upgrade. Reroll, a bigger stack, move a chip ($2) and sell a chip are cash services too.
-  - **Pit Boss** (stack chips): 2 House Rules (5 relic slots). His price is taken off your betting stack at the next table, rises by 2 per rule you own, and never leaves you under 10 chips.
+  - **Cashier** (cash): 2 chips and 1 felt upgrade. Reroll, **+1 INSIDE** / **+1 OUTSIDE** (a chip more in every hand: $4, +$2 per earlier buy of that kind, up to 8 of each), move a chip ($2) and sell a chip are cash services too.
+  - **Pit Boss** (chips): 2 House Rules (5 relic slots). Each costs 1 chip off every hand at the next table (outside first), +1 per 3 rules owned, and never leaves a hand under 2 chips.
   - **Loan Shark** (pay later): $5 or $10 now; the next table's payment grows by 15% or 35%.
   - **Fence** (cash, unlocked with Markers): chips at half price, each with a flaw: Cracked (scores half), Hot (confiscated the first time a zero hits) or Sticky (can't be moved or sold).
   - Each visit the Cashier works with **one other vendor** drawn from the unlocked pool; rerolls refresh their stock, not the staff. Vendors live in `VENDORS` in `core/content.gd`.
@@ -54,7 +54,7 @@ Every entry has an originality `note` in `core/content.gd`.
   - Madame Oro: each zero costs 10% of your Take.
   - Vic "The Rake": your biggest chip is frozen.
   - Big Sal: every 3rd spin is called, so no new bets on it.
-  - Act II: The Inspector (no inside bets), Velvet (each spin costs 2 stack chips), Mr. Kline (4 spins only), and the Owner (zero tax + called spins).
+  - Act II: The Inspector (no inside bets), Velvet (an inside and an outside chip fewer in every hand), Mr. Kline (4 spins only), and the Owner (zero tax + called spins).
 
 \* Unlocked with Markers at the **Pawn Shop**. You earn 1 Marker per night cleared, plus 3 for a win.
 
@@ -102,7 +102,7 @@ Full-run win rate: French 14%, European 18%, American 7%, Mini 17%, Triple Zero 
 CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots on every non-main push and PR (screenshots are the run's artifact); `deploy-web.yml` publishes `main` to Pages.
 
 ## Marker grades (difficulty)
-`Content.GRADES` (9 grades). Winning at grade N opens N+1 (`profile.best_grade`); grades are cumulative: 2 Short Stack (-5 chips), 3 Tight Cage (+$1 cash prices), 4 Heavy Payments (+10%), 5 No Tips (no cash for spare spins), 6 Fast Tables (-1 spin at High Roller/Enforcer), 7 Mean Enforcers (+10% at boss tables), 8 Pricey Rerolls (start at $4), 9 Vance's Own (+10% more). The marker's face value grows 25% per grade. Sim (European, bot): ~18% / 11% (G3) / 6% (G4) / ~0% from G5; humans should go much further. `tools/sim.gd -- grade=N`.
+`Content.GRADES` (9 grades). Winning at grade N opens N+1 (`profile.best_grade`); grades are cumulative: 2 Short Stack (-1 outside chip a spin), 3 Tight Cage (+$1 cash prices), 4 Heavy Payments (+10%), 5 No Tips (no cash for spare spins), 6 Fast Tables (-1 spin at High Roller/Enforcer), 7 Mean Enforcers (+10% at boss tables), 8 Pricey Rerolls (start at $4), 9 Vance's Own (+10% more). The marker's face value grows 25% per grade. Sim (European, bot): ~18% / 11% (G3) / 6% (G4) / ~0% from G5; humans should go much further. `tools/sim.gd -- grade=N`.
 
 ## Polish pass (after the roadmap)
 - **Per-run marker** (see Story): HUD marker bar, loading cards, end-screen "paid / left".

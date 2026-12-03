@@ -806,8 +806,8 @@ func tutorial_prompt() -> void:
 	_tut_idle = 0.0
 	var st: Dictionary = tutorial.step()
 	var B = run.felt.board
-	var stack: int = run.table.get("stack", Content.START_STACK) if run != null and not run.table.is_empty() else Content.START_STACK
-	var said: Array = tutorial.lines(run.stack_size if run != null else Content.START_STACK, stack, B)
+	var stack: int = run.table.get("stack", 6) if run != null and not run.table.is_empty() else 6
+	var said: Array = tutorial.lines(stack, stack, B, run.hand_size if run != null else Content.HAND_START)
 	var lines := []
 	for l in said:
 		lines.append({"speaker": l.who, "text": l.text, "target": coach_rect.bind(l.get("target", "")), "mood": l.get("mood", "talk"),

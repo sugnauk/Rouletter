@@ -23,10 +23,10 @@ const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["titles", "TIT
 const LIST_W := 372.0
 
 ## How to Play pages: [title, text, story keys the guides can replay (TUTORIAL.<k> or TIPS.<k>),
-## or "reel" for Wei's highlight reel]. {stack}, {per} and {max} are the betting-chip numbers.
+## or "reel" for Wei's highlight reel]. {inside}, {outside} and {max} are the betting-chip numbers.
 const GUIDE := [
 	["Roulette in a minute", "The wheel has 37 pockets: 1 to 36, each red or black, and a green 0. A ball lands in one: that's the winning number. The felt has the same numbers; put chips where you think it'll land. One number pays 35 for 1; outside bets cover more and pay less: RED or BLACK 1 for 1, a dozen or a column 2 for 1. Wins add to your Take, and each table wants a set Take before its balls (usually 6) run out.", ["tut_table"]],
-	["Betting chips", "You get {stack} betting chips at each table. They're for that table only: lost bets are gone and leftovers don't carry over. Clear a table and the next gives you {per} more, up to {max}. After a spin your winning bets stay where they are and the losers are gone; REBET (or R) lays your whole last layout again. Undo or Clear to change bets, Alt (or hold) to pin one.", []],
+	["Betting chips", "Every spin deals a fresh hand: {inside} inside chips for numbers, splits, streets, corners and lines, {outside} outside chips for the boxes (columns, dozens, colours, odd/even, high/low). Wild chips go anywhere. Unplaced chips are lost when the ball drops, and the felt clears every spin: REBET (R) lays your last bets again. The Cage sells +1 INSIDE and +1 OUTSIDE, up to {max} of each.", []],
 	["Boxes first", "Red or black, odd or even and high or low win about half the time; dozens and columns a third. A single number pays 35 to 1 but lands once in 37. Uncle Wei and Auntie Mei always bet against each other, so one of them wins every spin, but that only breaks even. The money is in what you put on top.", ["odds"]],
 	["Felt chips and levels", "Chips you buy stay on the felt all run and score every time their spot hits. Drop one on its twin and it levels up: a level 3 chip pays three times a level 1, and past level 3 every level multiplies again. Rare chips arrive at level 2, legendary at 3, mythic at 4. No twin? The Cashier's Chip Polish puts one level on any chip of yours.", ["level"]],
 	["Builds that win", "Runs that win commit to a build. All Reds and All Blacks stack one colour; a Column Tower or Dozen Block stacks one box; a Number Stack piles chips on a few numbers for rare, huge hits. Pick a style after Wei's reel and Auntie Mei tags the pieces that fit it in the Cage (PICK, and BEST for the one to buy).", ["reel"]],
@@ -39,7 +39,7 @@ const GUIDE := [
 	["Perks", "Perks are one-off services from the Cage that last the run: an extra reroll, a cheaper High Roller table, a bigger Cashier, cash for unused balls and more. They don't take a felt slot.", ["event"]],
 	["The goal and playing on", "Every run chases 1,000,000 Take (5,000,000 in Act II), usually around night 10. Reach it and you've won. The run goes on until a table beats you, each asking more than the last, and still counts as a win.", ["spare"]],
 	["Reading a hit", "When the ball lands, the words stack up on a steady beat: the pocket, streaks, each multiplier slamming in on top, then the titles as the score climbs (NOT BAD, JACKPOT, MONSTER and beyond). The list beside the wheel shows every line of the count.", []],
-	["Speed, controls and saving", "The > button by MENU (or F) cycles Normal, Fast and Fastest. Right-click takes a bet back, Shift takes one chip, Ctrl clears an area, R rebets; on a phone, hold a bet. With a controller, the stick moves a cursor: A clicks (hold to drag), B takes a bet back, X spins, Y rebets, LB/RB change chip size, START opens the menu. The run saves every spin, and if the app closes mid-run it picks straight back up next time.", []],
+	["Speed, controls and saving", "The > button by MENU (or F) cycles the speed. Right-click takes a bet back, Shift takes one chip, Ctrl clears an area, R rebets; on a phone, hold a bet. With a controller, the stick moves a cursor: A clicks (hold to drag), B takes a bet back, X spins, Y rebets, LB undoes, RB clears your bets, START opens the menu. The run saves every spin, and if the app closes mid-run it picks straight back up next time.", []],
 ]
 
 var main
@@ -360,7 +360,7 @@ func _guide() -> void:
 
 ## A page's text with the run's numbers filled in.
 static func guide_text(g: Array) -> String:
-	return str(g[1]).format({"stack": Content.START_STACK, "per": Content.STACK_PER_TABLE, "max": Content.MAX_STACK})
+	return str(g[1]).format({"inside": Content.HAND_START.inside, "outside": Content.HAND_START.outside, "max": Content.HAND_MAX})
 
 
 func _guide_page(g: Array) -> void:

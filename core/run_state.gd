@@ -499,8 +499,8 @@ func _vendor_stock(v: String) -> Array:
 
 ## What an item costs right now, in its vendor's currency.
 func price_of(item: Dictionary) -> int:
-	if item.get("vendor", "") == "pit_boss":
-		return item.price + Content.PIT_BOSS_STEP * felt.house_rules.size()
+	if item.get("vendor", "") == "pit_boss":   # chips off every spin's hand at the next table
+		return 1 + felt.house_rules.size() / Content.PIT_BOSS_STEP
 	if item.get("currency", "cash") == "take":
 		return int(minf(ceil(item.price * Content.targets_for(night)[0] / float(Content.targets_for(0)[0])), 4.0e18))
 	var p: int = item.price + price_markup(item)
@@ -545,9 +545,9 @@ func owned_chips() -> int:
 	return n
 
 
-## Chips you could still hand the Pit Boss without dropping below the minimum stack.
+## Chips you could still hand the Pit Boss without the next table's hand dropping below the minimum.
 func stack_spare() -> int:
-	return stack_size - stack_owed - Content.MIN_STACK
+	return hand_count(hand_size) - hand_owed - Content.MIN_HAND
 
 
 func can_afford(item: Dictionary) -> bool:
@@ -563,7 +563,7 @@ func price_text(item: Dictionary) -> String:
 	if item.get("currency", "cash") == "take":
 		return "%d TAKE" % price_of(item)
 	if item.get("currency", "cash") == "stack":
-		return "%d CHIPS" % price_of(item)
+		return "%d CHIP%s" % [price_of(item), "" if price_of(item) == 1 else "S"]
 	return "$%d" % price_of(item)
 
 
@@ -709,7 +709,7 @@ func buy(i: int) -> bool:
 		return false
 	match item.get("currency", "cash"):
 		"stack":
-			stack_owed += price_of(item)
+			hand_owed += price_of(item)
 		"take":
 			overflow -= price_of(item)
 		_:
@@ -941,16 +941,22 @@ func reroll() -> bool:
 	return true
 
 
-func stack_price() -> int:
-	return Content.STACK_UPGRADE_PRICE + 2 * stack_buys
+## The Cage's +1 INSIDE / +1 OUTSIDE: one more chip of that kind in every spin's hand.
+func hand_price(kind: String) -> int:
+	return Content.HAND_PRICE + Content.HAND_PRICE_STEP * int(hand_buys.get(kind, 0))
 
 
-func buy_stack() -> bool:
-	if phase != Phase.SHOP or cash < stack_price() or stack_size >= Content.MAX_STACK:
+func can_buy_hand(kind: String) -> bool:
+	return phase == Phase.SHOP and kind in ["inside", "outside"] and cash >= hand_price(kind) and int(hand_size.get(kind, 0)) < Content.HAND_MAX
+
+
+func buy_hand(kind: String) -> bool:
+	if not can_buy_hand(kind):
 		return false
-	cash -= stack_price()
-	stack_buys += 1
-	stack_size = mini(Content.MAX_STACK, stack_size + Content.STACK_UPGRADE)
+	cash -= hand_price(kind)
+	hand_buys[kind] = int(hand_buys.get(kind, 0)) + 1
+	hand_size[kind] = int(hand_size.get(kind, 0)) + 1
+	note("Cage: +1 %s chip per spin (now %d)" % [kind, hand_size[kind]])
 	changed.emit()
 	return true
 

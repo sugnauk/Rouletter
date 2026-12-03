@@ -44,9 +44,12 @@ var best_spin_info: Dictionary = {}   ## run summary: the biggest spin's breakdo
 var vendor_cycle: Array = []   ## merchants still to take their turn in the Cage (see _pick_vendors)
 var last_vendor := ""          ## ...and who worked the last visit
 var table_offer: Array = []      ## the free pick-1-of-3 special chip waiting at this table
-var stack_size: int = Content.START_STACK
-var stack_buys: int = 0
-var stack_owed: int = 0        ## betting chips owed to the Pit Boss, docked at the next table
+## Betting chips: a fresh hand every spin, of inside chips (numbers, splits, streets, corners,
+## lines), outside chips (columns, dozens, colours, odd/even, high/low) and wild chips (either).
+## Chips left unplaced when the ball drops are gone; nothing carries over.
+var hand_size: Dictionary = Content.HAND_START.duplicate()   ## the hand dealt each spin
+var hand_buys: Dictionary = {"inside": 0, "outside": 0}       ## Cage buys of each (they get dearer)
+var hand_owed: int = 0         ## chips owed to the Pit Boss: off every spin's hand at the next table
 var loan_pct: float = 0.0      ## Loan Shark: the next table's payment grows by this much
 var last_bets: Dictionary = {}   ## bet layout at the last real spin: key -> chips (for rebet)
 var last_won: Array = []         ## bet keys that won (or pushed) on the last spin: they go back where they were
@@ -128,12 +131,17 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	fresh = {}
 	for r in def.get("house", []):
 		felt.house_rules.append(r)
-	stack_size = Content.START_STACK - (5 if graded(1) else 0)
+	hand_size = Content.HAND_START.duplicate()
+	if graded(1):
+		hand_size.outside -= 1   # Short Stack
 	if challenge == "shoestring":
-		stack_size = Content.SHOESTRING_STACK
-	stack_size += int(mode().get("stack", 0))
-	stack_buys = 0
-	stack_owed = 0
+		hand_size.inside = Content.SHOESTRING_HAND
+		hand_size.outside = Content.SHOESTRING_HAND
+	var mh: int = int(mode().get("hand", 0))
+	hand_size.inside += mh
+	hand_size.outside += mh
+	hand_buys = {"inside": 0, "outside": 0}
+	hand_owed = 0
 	loan_pct = 0.0
 	overflow = 0
 	favours = []
@@ -224,14 +232,14 @@ static func parse_seed(text: String) -> int:
 	return absi(t.hash())
 
 
-const SAVE_VERSION := 4   ## run save format (see migrate())
+const SAVE_VERSION := 5   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0}
-const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "stack_size", "stack_buys",
-	"stack_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
+const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "hand_size", "hand_buys",
+	"hand_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
 
 
@@ -282,6 +290,31 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 				bag.append(Balls.ivory())
 			d["balls"] = bag
 		v = 4
+	if v == 4:
+		# 4 -> 5 (0.3.44): the stack became a hand dealt every spin. Every Bigger Stack bought
+		# becomes one more chip in the hand (outside, inside, outside...); the Pit Boss's debt
+		# becomes 1 chip off each hand; a table in play gets its hand dealt fresh.
+		var hs: Dictionary = Content.HAND_START.duplicate()
+		var hb := {"inside": 0, "outside": 0}
+		for i in range(int(d.get("stack_buys", 0))):
+			var k: String = "outside" if i % 2 == 0 else "inside"
+			if hs[k] < Content.HAND_MAX:
+				hs[k] += 1
+				hb[k] += 1
+		d["hand_size"] = hs
+		d["hand_buys"] = hb
+		d["hand_owed"] = 1 if int(d.get("stack_owed", 0)) > 0 else 0
+		for k in ["stack_size", "stack_buys", "stack_owed"]:
+			d.erase(k)
+		var t: Dictionary = d.get("table", {})
+		if not t.is_empty():
+			t["hand_base"] = hs.duplicate()
+			t["hand"] = hs.duplicate()
+			t["bonus"] = 0
+			t["spent"] = {}
+			t["stack"] = int(hs.inside) + int(hs.outside) + int(hs.wild)
+			t["docked"] = 0
+		v = 5
 	d["version"] = v
 	return d
 
@@ -500,7 +533,8 @@ func _start_table() -> void:
 	if felt.has_rule("klines_watch"):
 		spins += felt.rule_level("klines_watch")
 	table = {"target": target, "take": 0.0, "spins_left": spins, "spins_used": 0, "base_spins": spins,
-		"stack": stack_size - stack_owed, "boss": boss, "enforcer": enforcer, "docked": stack_owed, "loan": loan,
+		"stack": 0, "hand": {}, "hand_base": hand_size.duplicate(), "bonus": 0, "spent": {},
+		"boss": boss, "enforcer": enforcer, "docked": hand_owed, "loan": loan,
 		"favours": favours.duplicate(), "base_target": target, "route": shop.get("route", ""),
 		"lou_bet": shop.get("lou_bet", false), "quick_bet": shop.get("quick_bet", false), "rigged": shop.get("rigged", false), "condition": "", "objective": "", "obj_ok": true, "obj_hits": 0, "obj_spins": 0,
 		"prev_keys": []}
@@ -511,8 +545,9 @@ func _start_table() -> void:
 	table.condition = cond
 	felt.condition = cond
 	_strike()
-	if cond == "short_stack":
-		table.stack = maxi(Content.MIN_STACK, table.stack - 4)
+	if cond == "short_stack":   # Thin Stack: one chip fewer of each
+		table.hand_base.inside = maxi(1, table.hand_base.inside - 1)
+		table.hand_base.outside = maxi(1, table.hand_base.outside - 1)
 	table.objective = shop.get("next_objective", _roll_objective())
 	if table.rigged:   # the Pit Boss's special table asks more
 		table.target = Content.big_ceil(table.target * Content.RIGGED_TARGET)
@@ -522,12 +557,14 @@ func _start_table() -> void:
 		match f:
 			"extra_spin":
 				table.spins_left += 1
-			"fat_stack":
-				table.stack += Content.FAT_STACK
+			"fat_stack":   # Wild Hand
+				table.hand_base.wild += Content.FAT_STACK
 			"head_start":
 				table.take = floor(target * Content.HEAD_START)
 	favours = []
-	stack_owed = 0
+	_settle_hand_base()
+	hand_owed = 0
+	deal_hand()
 	last_result = {}
 	last_bets = {}
 	last_won = []
@@ -537,7 +574,7 @@ func _start_table() -> void:
 	else:
 		message = "Night %d, %s table. Payment due: %s." % [night + 1, table_name(), Num.num(target)]
 	if table.docked > 0:
-		message += " The Pit Boss takes %d chips off your stack." % table.docked
+		message += " The Pit Boss takes %d chip%s off every spin's hand." % [table.docked, "" if table.docked == 1 else "s"]
 	# Cracked Luck (grade 5): from night 2, each night one permanent chip cracks.
 	if graded(4) and night >= 1 and table_idx == 0:
 		var whole: Array = felt.perm_chips().filter(func(c): return c.flaw == "")
@@ -624,11 +661,75 @@ func bet_block_reason(key: String) -> String:
 	return ""
 
 
+## Which of the hand's chips a spot takes: "outside" for columns, dozens and the even-money boxes,
+## "inside" for numbers and line bets.
+func bet_type(key: String) -> String:
+	return "outside" if felt.board.has_bet(key) and felt.board.is_outside(key) else "inside"
+
+
+## Chips in the hand right now that could go on `key` (its own type, then wild).
+func hand_for(key: String) -> int:
+	if table.is_empty():
+		return 0
+	var h: Dictionary = table.get("hand", {})
+	return int(h.get(bet_type(key), 0)) + int(h.get("wild", 0))
+
+
+## How many chips the hand holds (all types).
+static func hand_count(h: Dictionary) -> int:
+	return int(h.get("inside", 0)) + int(h.get("outside", 0)) + int(h.get("wild", 0))
+
+
+## This table's hand, once: the run's hand less the Pit Boss's cut (outside first), never under
+## 2 chips; a closed bet type (the Accountant, the Inspector, the No Outside challenge) turns wild.
+func _settle_hand_base() -> void:
+	var hb: Dictionary = table.hand_base
+	var owed: int = hand_owed
+	while owed > 0 and hand_count(hb) > 2:
+		if hb.outside > 0 and hb.outside >= hb.inside:
+			hb.outside -= 1
+		elif hb.inside > 0:
+			hb.inside -= 1
+		else:
+			hb.wild -= 1
+		owed -= 1
+	if "wild_card" in vouchers:
+		hb.wild += 1
+	if felt.boss_is("no_outside") or challenge == "no_outside":
+		hb.wild += hb.outside
+		hb.outside = 0
+	if felt.boss_is("no_inside"):
+		hb.wild += hb.inside
+		hb.inside = 0
+	if felt.boss_is("drain"):   # Velvet's minimum: a chip of each kind off every hand
+		hb.inside = maxi(1, hb.inside - Content.DRAIN_PER_SPIN / 2) if hb.inside > 0 else 0
+		hb.outside = maxi(1, hb.outside - Content.DRAIN_PER_SPIN / 2) if hb.outside > 0 else 0
+	table.hand_base = hb
+
+
+## Deal the next spin's hand: this table's hand plus any bonus chips (as wild ones).
+func deal_hand() -> void:
+	var h: Dictionary = table.hand_base.duplicate()
+	h.wild = int(h.get("wild", 0)) + int(table.get("bonus", 0))
+	table.bonus = 0
+	table.hand = h
+	table.spent = {}
+	table.stack = hand_count(h)
+
+
 func place_bet(key: String, amount: int) -> bool:
-	if phase != Phase.TABLE or is_called_spin() or amount <= 0 or table.stack < amount or not can_bet_on(key):
+	if phase != Phase.TABLE or is_called_spin() or amount <= 0 or hand_for(key) < amount or not can_bet_on(key):
 		return false
-	table.stack -= amount
-	if felt.board.is_outside(key):
+	var ty := bet_type(key)
+	var own: int = mini(amount, int(table.hand.get(ty, 0)))
+	table.hand[ty] -= own
+	table.hand.wild -= amount - own
+	var sp: Dictionary = table.spent.get(key, {})
+	sp[ty] = int(sp.get(ty, 0)) + own
+	sp.wild = int(sp.get("wild", 0)) + amount - own
+	table.spent[key] = sp
+	table.stack = hand_count(table.hand)
+	if ty == "outside":
 		used_outside = true
 	for c in felt.chips_on(key):
 		if c.is_bet():
@@ -640,6 +741,19 @@ func place_bet(key: String, amount: int) -> bool:
 	return true
 
 
+## Put up to `n` of the chips placed on `key` back in the hand (wild ones first, so the hand keeps
+## its flexible chips). Chips that weren't from this hand (an En Prison bet) just leave.
+func _return_chips(key: String, n: int) -> void:
+	var sp: Dictionary = table.get("spent", {}).get(key, {})
+	for ty in ["wild", "inside", "outside"]:
+		var b: int = mini(n, int(sp.get(ty, 0)))
+		if b > 0:
+			sp[ty] -= b
+			table.hand[ty] = int(table.hand.get(ty, 0)) + b
+			n -= b
+	table.stack = hand_count(table.hand)
+
+
 ## Take `amount` betting chips back off one bet (for Undo). Returns how many came back.
 func unbet(key: String, amount: int) -> int:
 	if phase != Phase.TABLE or amount <= 0:
@@ -648,7 +762,7 @@ func unbet(key: String, amount: int) -> int:
 		if c.is_bet():
 			var back: int = mini(amount, c.value)
 			c.value -= back
-			table.stack += back
+			_return_chips(key, back)
 			if c.value <= 0:
 				felt.remove(c.id)
 			changed.emit()
@@ -663,7 +777,7 @@ func clear_bets(keep: Array = []) -> bool:
 	var got := false
 	for c in felt.chips.duplicate():
 		if c.is_bet() and not c.bet in keep:
-			table.stack += c.value
+			_return_chips(c.bet, c.value)
 			felt.remove(c.id)
 			got = true
 	if got:
@@ -671,10 +785,8 @@ func clear_bets(keep: Array = []) -> bool:
 	return got
 
 
-## Lay the previous spin's bets again, as far as the stack allows (bets already out count).
-## `only` limits it to some keys: after a spin the winners go back where they were (last_won)
-## and the losers stay gone; the REBET button lays the whole layout. Returns the chips placed.
-## Does nothing on a called spin.
+## Lay the previous spin's bets again, as far as the hand allows (bets already out count).
+## `only` limits it to some keys. Returns the chips placed. Does nothing on a called spin.
 func rebet(only: Array = []) -> int:
 	if phase != Phase.TABLE or is_called_spin():
 		return 0
@@ -686,7 +798,7 @@ func rebet(only: Array = []) -> int:
 		for c in felt.chips_on(key):
 			if c.is_bet():
 				have += c.value
-		var amt: int = mini(last_bets[key] - have, table.stack)
+		var amt: int = mini(last_bets[key] - have, hand_for(key))
 		if amt > 0 and place_bet(key, amt):
 			placed += amt
 	return placed
@@ -699,7 +811,7 @@ func take_back(key: String) -> bool:
 	var got := false
 	for c in felt.chips_on(key):
 		if c.is_bet():
-			table.stack += c.value
+			_return_chips(key, c.value)
 			felt.remove(c.id)
 			got = true
 	if got:
@@ -954,7 +1066,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	felt.final_spin = table.spins_left <= 1
 	felt.spin_no = table.spins_used + 1
 	felt.purse = cash
-	felt.hoard = stack_size
+	felt.hoard = hand_count(table.get("hand_base", hand_size))
 	felt.bought = items_bought
 	felt.extra_ball = table.spins_used >= table.get("base_spins", 99)
 	var keys := {}
@@ -1056,17 +1168,13 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		for k in keys:
 			ab = [ab[0] + (1 if Coach.in_area(aim, felt.board, k) else 0), ab[1] + 1]
 		table.aim_bets = ab
-	table.stack += res.stack
+	table.bonus = int(table.get("bonus", 0)) + int(res.get("bonus", 0))
 	if not is_called_spin():
 		var won := {}
 		for e in res.events:
 			if e.get("kind", "") in ["win", "push"] and last_bets.has(str(e.get("key", ""))):
 				won[str(e.key)] = true
 		last_won = won.keys()
-	if felt.boss_is("drain") and table.stack > 0:
-		var d: int = mini(Content.DRAIN_PER_SPIN, table.stack)
-		table.stack -= d
-		res.log.rules.append("Velvet's minimum: -%d chips from your stack" % d)
 	cash += res.cash
 	if res.cash > 0:
 		var from_events := 0
@@ -1087,6 +1195,7 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 			var rest: Array = _ball_rng(200 + t0).shuffle(order.slice(t0))
 			table.ball_order = order.slice(0, t0) + rest
 	_ready_ball()
+	deal_hand()   # unplaced chips are gone: a fresh hand for the next spin
 	last_result = res
 	if felt.boss_is("clock") and table.take < table.target:
 		var grow: float = Content.big_ceil(table.get("base_target", table.target) * Content.CLOCK_STEP)
@@ -1096,14 +1205,12 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		pass   # a demo felt only shows off: no clear, no bust
 	elif table.take >= table.target:
 		_clear_table()
-	elif safety_net and (table.spins_left <= 0 or (table.stack <= 0 and felt.chips.is_empty())):
+	elif safety_net and table.spins_left <= 0:
 		res.spotted = true   # the guided night: Uncle Wei covers the rest (main says so)
 		table.take = table.target
 		_clear_table()
 	elif table.spins_left <= 0:
 		_lose("Payment missed: %s of %s. Mr. Vance's men walk you out back." % [Num.num(table.take), Num.num(table.target)])
-	elif table.stack <= 0 and felt.chips.is_empty():
-		_lose("Out of chips with nothing on the felt. Bust.")
 	changed.emit()
 	return res
 
@@ -1162,7 +1269,6 @@ func _after_throw(ball: Dictionary, res: Dictionary) -> void:
 
 
 func _clear_table() -> void:
-	stack_size = mini(Content.MAX_STACK, stack_size + Content.STACK_PER_TABLE)   # a bigger stack for every table cleared
 	var t: float = table.take
 	var comps := mini(cash / Content.COMPS_PER, Content.COMPS_MAX + int(mode().get("interest", 0)))
 	# Cleared with balls to spare: the balls-left cash becomes one option of a bonus pick.
