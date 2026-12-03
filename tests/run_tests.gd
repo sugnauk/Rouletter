@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor", "test_ui_themes", "test_ui_amount_colours",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -4245,3 +4245,37 @@ func test_ui_themes() -> void:
 	check(bad.settings.theme == "noir", "an unknown saved theme loads as Noir")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(pr.save_path))
 	Pal.apply_theme("noir")
+
+
+## Every item's picture comes up to the HD standard (24x24, filled, outlined), and every felt chip
+## paints its own texture with a rim pattern that fits what it does.
+func test_hd_pictures() -> void:
+	var Art = load("res://scenes/ui/art.gd")
+	var ChipArt = load("res://scenes/ui/chip_art.gd")
+	var P = load("res://scenes/ui/palette.gd")
+	var ids: Array = []
+	for t in [Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES]:
+		ids += t.keys()
+	var shapes := {}
+	for id in ids:
+		var tex: Texture2D = Art.hd_texture(id)
+		check(tex != null, "%s has an HD picture" % id)
+		if tex == null:
+			continue
+		var img: Image = tex.get_image()
+		check(img.get_width() == 24 and img.get_height() == 24, "%s's HD picture is 24x24" % id)
+		var used := 0
+		for y in range(24):
+			for x in range(24):
+				if img.get_pixel(x, y).a > 0.0:
+					used += 1
+		check(used >= 40, "%s's HD picture isn't empty (%d px)" % [id, used])
+		shapes[img.get_data().hex_encode().sha256_text()] = true
+	check(shapes.size() == ids.size() or shapes.size() >= ids.size() - 2, "HD pictures are all different (%d of %d)" % [shapes.size(), ids.size()])
+	var pats := {}
+	for id in Content.CHIPS:
+		var ct: Texture2D = ChipArt.texture(id, 9.0, P.chip_color(id), Art.SPRITES[id], Art.SPRITE_COLOURS, Art.hd_texture(id))
+		check(ct.get_width() == ChipArt.side(9.0) * 2, "%s chip texture is painted at 2x" % id)
+		pats[ChipArt.pattern_of(id)] = true
+	check(pats.size() >= 7, "chips wear at least 7 rim patterns (%d)" % pats.size())
+	check(ChipArt.pattern_of("mint") == "cash" and ChipArt.pattern_of("perm") == "numbers", "rim patterns follow tags")

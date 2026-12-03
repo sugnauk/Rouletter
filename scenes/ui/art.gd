@@ -3,11 +3,16 @@ extends RefCounted
 ## rects/circles onto any CanvasItem, so it stays crisp at the 640x360 base resolution.
 
 const P := preload("res://scenes/ui/palette.gd")
+const ChipArt := preload("res://scenes/ui/chip_art.gd")
+const Content := preload("res://core/content.gd")
 
 
 ## A casino chip: rim with edge spots, inner inlay, optional icon or value.
 static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String = "", value: int = 0, frozen: bool = false) -> void:
 	c = c.round()
+	if kind != "" and kind != "bet" and rad >= 4.5 and SPRITES.has(kind) and SPRITES[kind].size() == 12 and col.a >= 0.99:
+		_item_chip(ci, c, rad, col, kind, frozen)
+		return
 	ci.draw_circle(c + Vector2(0, 1), rad, col.darkened(0.55), true, -1.0, false)
 	ci.draw_circle(c, rad, col, true, -1.0, false)
 	# Edge spots: the stripes every real chip has.
@@ -27,6 +32,25 @@ static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: Strin
 	ci.draw_circle(c, inlay, col.lightened(0.35), false, 1.0, false)
 	if has_face:
 		face(ci, kind, c, 2 if big else 1)
+	if frozen:
+		ci.draw_line(c - Vector2(rad, rad), c + Vector2(rad, rad), P.K_CYAN, 1.0, false)
+		ci.draw_line(c + Vector2(-rad, rad), c + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
+
+
+## An item chip: its own painted texture (scenes/ui/chip_art.gd), a shadow under it, and the
+## live bits on top (a mythic's colour-cycling rim, the frozen cross).
+static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String, frozen: bool) -> void:
+	# Painted at whole-pixel sizes up to 12 (a chip popping bigger just stretches the 12).
+	var tr: float = clampf(round(rad), 5.0, 12.0)
+	var sd: float = ChipArt.side(tr) * rad / tr
+	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, hd_texture(kind))
+	ci.draw_circle(c + Vector2(0, 1), rad, Color(0, 0, 0, 0.45), true, -1.0, false)
+	ci.draw_texture_rect(tex, Rect2(c - Vector2(sd, sd) / 2.0, Vector2(sd, sd)), false)
+	if Content.rarity_of(kind) == "mythic":
+		var segs := 12
+		for i in range(segs):
+			var a0: float = TAU * i / segs
+			ci.draw_arc(c, rad - 0.6, a0, a0 + TAU / segs, 3, Color(P.mythic(float(i) / segs), 0.85), 1.2, false)
 	if frozen:
 		ci.draw_line(c - Vector2(rad, rad), c + Vector2(rad, rad), P.K_CYAN, 1.0, false)
 		ci.draw_line(c + Vector2(-rad, rad), c + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
@@ -348,6 +372,16 @@ static func is_live_icon(id: String) -> bool:
 	return id.begins_with("eng:") or (id.begins_with("ball:") and id.count(":") >= 2)
 
 
+## An item's 24x24 picture: hand-painted where there is one, else its 12x12 sprite brought up to
+## the same standard (scenes/ui/hd_icons.gd). Null for the few drawn by hand below (bet, loan, spin).
+static func hd_texture(id: String) -> Texture2D:
+	if HdIcons.has(id):
+		return HdIcons.texture(id)
+	if SPRITES.has(id) and SPRITES[id].size() == 12:
+		return HdIcons.sprite_texture(id, SPRITES[id], SPRITE_COLOURS)
+	return null
+
+
 static func has_picture(id: String) -> bool:
 	return SPRITES.has(id) or id in DRAWN
 
@@ -365,8 +399,11 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 		_tiny(ci, id, c)
 		return
 	var o := c - Vector2(6, 6) * s
-	if s >= 2 and HdIcons.has(id):   # shown big: the detailed 24x24 version, same size on screen
-		ci.draw_texture_rect(HdIcons.texture(id), Rect2(o, Vector2(12, 12) * s), false)
+	# The detailed 24x24 version, drawn at the 12x12 size: twice the detail on any window 2x or
+	# more (which is every window bigger than the 640x360 canvas).
+	var hd: Texture2D = hd_texture(id)
+	if hd != null:
+		ci.draw_texture_rect(hd, Rect2(o, Vector2(12, 12) * s), false)
 		return
 	if SPRITES.has(id):
 		var rows: Array = SPRITES[id]
@@ -812,6 +849,19 @@ static func _eng_mark(ci: CanvasItem, c: Vector2, r: float, eng: String) -> void
 
 static func _tiny(ci: CanvasItem, id: String, c: Vector2) -> void:
 	face(ci, id, c)
+
+
+## A felt upgrade's badge: its HD picture (12x12 on the canvas) on a dark tile with a coloured
+## frame, its top left at `pos`. Falls back to the 5x5 face where there's no picture.
+static func badge(ci: CanvasItem, id: String, pos: Vector2, frame: Color) -> void:
+	pos = pos.floor()
+	ci.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(14, 14)), Color(P.BLACK, 0.85))
+	ci.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(14, 14)), frame, false, 1.0)
+	var hd: Texture2D = hd_texture(id)
+	if hd != null:
+		ci.draw_texture_rect(hd, Rect2(pos, Vector2(12, 12)), false)
+	else:
+		face(ci, id, pos + Vector2(6, 6))
 
 
 ## An item's 5x5 felt-size picture (MINI), centred on `c`. Anything without one gets a dot.

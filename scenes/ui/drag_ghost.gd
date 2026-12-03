@@ -214,6 +214,5 @@ func _draw_morph() -> void:
 		UpgradeCloth.paint(morph_node, r.grow(-1.0), up, P.FELT, 1, tm)
 		morph_node.draw_rect(r.grow(1.0), Color(P.K_GOLD, 0.8 + 0.2 * sin(tm * 6.0)), false, 1.0)
 		var bp: Vector2 = (r.position + Vector2(2, 2)).floor()
-		morph_node.draw_rect(Rect2(bp, Vector2(7, 7)), Color(P.BLACK, 0.85))
-		Art.face(morph_node, up, bp + Vector2(3, 3))
+		Art.badge(morph_node, up, bp + Vector2(1, 1), P.K_GOLD)
 	morph_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

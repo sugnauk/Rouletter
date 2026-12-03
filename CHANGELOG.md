@@ -3,6 +3,22 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.43
+- **Every item picture is now drawn to the gold coin's standard.** All 163 item pictures went from flat 12x12 sprites to detailed 24x24 ones:
+  - each colour shaded on its own ramp, lit from the top left;
+  - smooth curves and one-pixel outlines;
+  - inside lines engraved, metals and glass glinting.
+
+  They show everywhere items do: the Cage, cards, the rack, the run info and the felt.
+- **New felt chips.** Every special chip is redrawn so it reads as its own thing:
+  - a shaded body with a bevelled rim;
+  - its item's detailed picture in a recessed dish;
+  - a rim pattern that says what kind of chip it is: studs for numbers, stripes for outside bets, a split rim for even money, chevrons for inside bets, a milled edge for cash, star inserts for multipliers, growing ticks for growers, links for neighbours, sweeps for spins. The pattern uses colours from the chip's own picture.
+- **Rarity shows on the chip itself:** a silver ring round the dish (rare), a gold outer rim (legendary), and a gold rim with a colour-cycling edge (mythic).
+- **Felt upgrades** show their detailed picture in a bigger badge, moved clear of the number.
+- **Speech bubbles float.** The guides' bubbles no longer have a tail, which often pointed at the wrong thing. The spotlight still marks what they're talking about.
+- `tools/sprite_sheet.gd` renders a contact sheet of every picture (old beside new) and every chip.
+
 ## 0.3.42
 - **Controller support.** Plug in a gamepad (Xbox, PlayStation, Switch Pro, Steam Deck) and a gold cursor appears:
   - **left stick or D-pad** moves it (a light touch aims, full tilt crosses the screen);

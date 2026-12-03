@@ -590,10 +590,9 @@ func _draw_felt() -> void:
 			draw_rect(Rect2(m + Vector2(0, 1), Vector2(3, 1)), P.K_CREAM)
 		# The upgrade's badge: its own picture on a dark tile, in a corner clear of the label.
 		if up != "":
-			var bp: Vector2 = r.position + Vector2(1, 3) if Board.is_straight(k) else Vector2(r.end.x - 8, r.position.y + 3)
-			draw_rect(Rect2(bp.floor(), Vector2(7, 7)), Color(P.BLACK, 0.85))
-			draw_rect(Rect2(bp.floor(), Vector2(7, 7)), _upgrade_color(up), false, 1.0)
-			Art.face(self, up, bp.floor() + Vector2(3, 3))
+			# (numbers: the left edge, between the number and the chips; boxes: the top right)
+			var bp: Vector2 = r.position + Vector2(2, floor(r.size.y / 2.0) - 9) if Board.is_straight(k) else Vector2(r.end.x - 14, r.position.y + 2)
+			Art.badge(self, up, bp, _upgrade_color(up))
 		if Board.is_straight(k):
 			var sn := Board.straight_number(k)
 			if run.felt.weight(sn) > 1:   # Crooked Wheel: a fat pocket
