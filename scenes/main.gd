@@ -200,21 +200,23 @@ func _ready() -> void:
 ## The part of the window that's really on screen, as fractions of it: {top, height, width}.
 ## On phones the browser can make the page taller than what's visible (iPhone Safari's bars);
 ## the web build measures window.visualViewport to find out. 1.0 everywhere else.
-var visible_frac := {"top": 0.0, "height": 1.0, "width": 1.0}
+var visible_frac := {"top": 0.0, "height": 1.0, "width": 1.0, "safe_top": 0.0, "safe_bottom": 0.0}   ## safe_*: status bar / home indicator
 var _view_poll := 0.0
 
 
-## Fit the 640x360 play area into the visible part of the window. It's centred, as before,
-## unless the screen is cut off (or the player asked for Screen fit), when it shrinks to fit and
-## sits at the top of what's visible, so nothing ends up under a toolbar or off the bottom.
+## Fit the 640x360 play area into the visible part of the window, clear of the phone's status
+## bar and home indicator, and centre it there. Only a Screen fit below 100% pins it to the top
+## (the player asked for room underneath). The room behind still fills the whole screen.
 ## Options > Screen orientation can lock a phone to one layout: held the other way, everything
 ## (the room, the play area and the loading cards) turns a quarter so it stays upright in the hand.
 func _recenter() -> void:
 	if rotor == null:
 		return
 	var fit: float = clampf(float(profile.settings.get("fit", 1.0)), Profile.FIT_MIN, 1.0) if profile != null else 1.0
-	var vis_pos := Vector2(0, size.y * visible_frac.top)
-	var vis_size := Vector2(size.x * visible_frac.width, size.y * visible_frac.height)
+	var st: float = float(visible_frac.get("safe_top", 0.0))
+	var sb: float = float(visible_frac.get("safe_bottom", 0.0))
+	var vis_pos := Vector2(0, size.y * (visible_frac.top + st))
+	var vis_size := Vector2(size.x * visible_frac.width, size.y * maxf(0.5, visible_frac.height - st - sb))
 	var device_tall: bool = vis_size.y > vis_size.x * 1.05
 	var lock := orientation_lock()
 	var tall: bool = (device_tall if lock == 0 else lock == 2) and _screen_has_portrait()
@@ -231,11 +233,10 @@ func _recenter() -> void:
 	var s: float = minf(vis_size.x / dim.x, vis_size.y / dim.y) * fit
 	if not P.portrait and turned == 0:
 		s = minf(1.0, s)
-	var clipped: bool = turned == 0 and (visible_frac.height < 0.999 or visible_frac.top > 0.001)
 	frame.scale = Vector2(s, s)
 	var used := dim * s
 	var x: float = vis_pos.x + (vis_size.x - used.x) / 2.0
-	var y: float = vis_pos.y + ((vis_size.y - used.y) / 2.0 if not (clipped or fit < 0.999) else 0.0)
+	var y: float = vis_pos.y + ((vis_size.y - used.y) / 2.0 if fit >= 0.999 else 0.0)
 	frame.position = Vector2(x, y).floor()
 	if home_scene != null:
 		home_scene.fill(rotor.size, Rect2(frame.position, dim * s), s, P.portrait)
@@ -331,18 +332,35 @@ func _upright_tip() -> void:
 func _measure_view() -> void:
 	if not OS.has_feature("web"):
 		return
-	# JavaScriptBridge only hands back plain values, so the page answers with "height,top,width".
-	var raw = JavaScriptBridge.eval("(function(){var v=window.visualViewport;var h=window.innerHeight||1,w=window.innerWidth||1;" +
+	# JavaScriptBridge only hands back plain values, so the page answers with
+	# "height,top,width[,safeTop,safeBottom]". The page's rlView (export_presets.cfg) knows about
+	# Home Screen apps and the safe areas; older pages fall back to the visual viewport.
+	var raw = JavaScriptBridge.eval("(function(){if(window.rlView)return window.rlView();var v=window.visualViewport;var h=window.innerHeight||1,w=window.innerWidth||1;" +
 		"if(!v)return '1,0,1';return [Math.min(1,v.height/h),Math.max(0,v.offsetTop/h),Math.min(1,v.width/w)].join(',');})()", true)
 	if not (raw is String):
 		return
 	var r: PackedStringArray = raw.split(",")
 	if r.size() < 3:
 		return
-	var nf := {"top": clampf(float(r[1]), 0.0, 0.5), "height": clampf(float(r[0]), 0.5, 1.0), "width": clampf(float(r[2]), 0.5, 1.0)}
-	if absf(nf.height - visible_frac.height) > 0.005 or absf(nf.top - visible_frac.top) > 0.005 or absf(nf.width - visible_frac.width) > 0.005:
+	var nf := {"top": clampf(float(r[1]), 0.0, 0.5), "height": clampf(float(r[0]), 0.5, 1.0), "width": clampf(float(r[2]), 0.5, 1.0),
+		"safe_top": clampf(float(r[3]), 0.0, 0.15) if r.size() > 3 else 0.0, "safe_bottom": clampf(float(r[4]), 0.0, 0.15) if r.size() > 4 else 0.0}
+	var moved := false
+	for k in nf:
+		moved = moved or absf(float(nf[k]) - float(visible_frac.get(k, 0.0))) > 0.005
+	if moved:
 		visible_frac = nf
 		_recenter()
+
+
+## A line of screen measurements for the title screen's version tap (web only): what the page
+## reports, so a phone that still doesn't fit can be diagnosed from a screenshot.
+func screen_info() -> String:
+	var page := ""
+	if OS.has_feature("web"):
+		var r = JavaScriptBridge.eval("window.rlInfo ? window.rlInfo() : ''", true)
+		page = str(r) if r is String else ""
+	return "%s  game %dx%d  vis %.2f/%.2f safe %.3f/%.3f" % [page, int(size.x), int(size.y), visible_frac.top, visible_frac.height,
+		float(visible_frac.get("safe_top", 0.0)), float(visible_frac.get("safe_bottom", 0.0))]
 
 
 func _on_run_changed() -> void:
