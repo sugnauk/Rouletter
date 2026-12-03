@@ -160,7 +160,7 @@ func edit_take_back(key: String) -> void:
 
 
 func edit_minus(key: String) -> void:
-	if t.main.run.unbet(key, t.bet_size) > 0:
+	if t.main.run.unbet(key, 1) > 0:
 		t.bet_history = t.bet_history.filter(func(h): return h.key != key)
 		t._chips_home(key)
 		Sfx.play("refund")
@@ -245,7 +245,7 @@ func on_bet_held(key: String) -> void:
 	var items := []
 	if has_bet:
 		items.append(["Take back", func(): edit_take_back(key)])
-		items.append(["-%d chip%s" % [t.bet_size, "" if t.bet_size == 1 else "s"], func(): edit_minus(key)])
+		items.append(["-1 chip", func(): edit_minus(key)])
 		items.append(["Unpin" if t.pinned.has(key) else "Pin", func(): edit_pin(key)])
 	if outside:
 		items.append(["Clear inside", func(): edit_clear_area(key)])

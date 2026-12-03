@@ -339,12 +339,14 @@ func bot_bet(run) -> void:
 	# Losses now come off each spin's Take, so concentrate: one outside box when on pace,
 	# a couple of numbers when behind.
 	var keys := []
+	var need: float = run.table.target - run.table.take
+	var on_pace: bool = need <= run.table.stack * run.table.spins_left * 0.5
 	if run.can_bet_on("DOZ1"):
 		keys = ["DOZ1"]
 		for c in run.felt.perm_chips():   # an Odds Maker's box pays better: bet there
 			if c.kind == "odds_maker" and run.can_bet_on(c.bet):
 				keys = [c.bet]
-	if true:
+	if not on_pace or keys.is_empty():
 		# Novel wheels: a crooked wheel's fat pockets, or the Carousel's hot arc, come first.
 		var fav := []
 		for n in run.felt.weights.keys() + run.felt.arc_pockets():
@@ -357,8 +359,9 @@ func bot_bet(run) -> void:
 	spend_hand(run, keys)
 
 
-## Lay the whole hand (unplaced chips are lost): round-robin over the keys of each chip's type,
-## and a key of the other type for any chip whose own type has nowhere to go (wild chips last).
+## Lay the hand on the given keys, round-robin per chip type (wild chips last). Outside chips
+## always go down (a box is near break-even); inside chips only where the keys ask for them,
+## since a lost chip costs Take: keeping them in hand is the on-pace play.
 func spend_hand(run, keys: Array) -> void:
 	var inside: Array = keys.filter(func(k): return run.bet_type(k) == "inside")
 	var outside: Array = keys.filter(func(k): return run.bet_type(k) == "outside")
@@ -366,11 +369,6 @@ func spend_hand(run, keys: Array) -> void:
 		for k in ["RED", "BLACK", "DOZ1", "DOZ2"]:
 			if run.can_bet_on(k):
 				outside = [k]
-				break
-	if inside.is_empty():
-		for c in run.felt.perm_chips():
-			if Board.is_straight(c.bet) and run.can_bet_on(c.bet):
-				inside = [c.bet]
 				break
 	for pool in [[inside, "inside"], [outside, "outside"], [inside + outside, "wild"]]:
 		var ks: Array = pool[0]
@@ -825,7 +823,7 @@ func _build_bet(run) -> void:
 	var spec = BUILDS[_bot].bets
 	if spec is Array:
 		keys = spec.filter(func(k): return run.can_bet_on(k))
-	elif run.night < 3 or _theme_chips(run) < 3 or (run.table.target - run.table.take) <= run.table.stack * 1.2:
+	elif run.night < 3 or _theme_chips(run) < 3 or (run.table.target - run.table.take) <= run.table.stack * run.table.spins_left * 0.5:
 		# Number builds (straights, areas, zero, a wheel slice) bet their tokens on the
 		# even-money boxes for the first nights, and whenever the table is on pace; what they buy
 		# still goes on their numbers. The box that shares the most of their numbers.
@@ -839,9 +837,6 @@ func _build_bet(run) -> void:
 					best = k
 		if best != "":
 			keys = [best]
-		for n in _theme_numbers(run):   # the inside chips still go on the build's numbers
-			if keys.size() < 3 and run.can_bet_on(Board.straight_key(n)):
-				keys.append(Board.straight_key(n))
 	elif spec == "zero":
 		for n in _theme_numbers(run).slice(0, 2):
 			if run.can_bet_on(Board.straight_key(n)):
