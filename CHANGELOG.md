@@ -3,6 +3,19 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.42
+- **Controller support.** Plug in a gamepad (Xbox, PlayStation, Switch Pro, Steam Deck) and a gold cursor appears:
+  - **left stick or D-pad** moves it (a light touch aims, full tilt crosses the screen);
+  - **A** clicks, and holding **A** while moving drags, so buying in the Cage and taking free chips work too;
+  - **B** takes a bet back, or closes the menu and run info;
+  - **X** spins (and moves the guides' lines on), **Y** rebets;
+  - **LB / RB** change chip size, **LT** undoes, **RT** changes game speed;
+  - **right stick** scrolls, **START** opens the menu, **SELECT / BACK** opens run info.
+- The cursor hides as soon as you touch the mouse or the screen, and comes back with the pad. A note pops up when a controller connects.
+- The controls are listed in Options and in the Casebook.
+- The upright-phone guided night was checked: every bubble and pointer fits.
+- **SKIP TUTORIAL now skips all of it:** the first-time tips go quiet too (no odds lecture the moment you skip). Turn them back on in Options.
+
 ## 0.3.41
 - **A new guided first night, one thing at a time.** Uncle Wei and Auntie Mei no longer open with three big demo tables and six lines in a row. Now:
   - **Spin 1:** bet one chip on RED or BLACK and spin. It wins, and they explain the Take (your score) once you've seen it.

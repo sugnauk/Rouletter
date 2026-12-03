@@ -86,6 +86,9 @@ func _process(delta: float) -> void:
 	if features:
 		_run_plan(_features_plan())
 		return
+	if "gamepad" in OS.get_cmdline_user_args():
+		_run_plan(_pad_plan())
+		return
 	if coach:
 		_run_plan(_coach_plan())
 		return
@@ -1059,8 +1062,7 @@ func _coach_plan() -> Array:
 			print("SMOKE CHECK BUY WITH NO CASH DOESN'T LOCK: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "leave" and main.tutorial.allows("leave") else "FAIL want=%s" % main.tutorial.want())
 			shot("c13b_nothing_to_buy")
 			_close_dialogue()
-			while not main.run.inventory.is_empty():
-				main.run.place_chip(0, "S11")
+			_place_rack()
 			main.screens.shop._next()],
 		[11.0, func(): await _tut_to("bet_area", "table")],
 		[11.1, func():
@@ -1093,8 +1095,7 @@ func _coach_plan() -> Array:
 			print("SMOKE CHECK TUTORIAL STEP ADVANCES (buy): ", "PASS" if main.tutorial.want() == "leave" else "FAIL want=%s (item %d)" % [main.tutorial.want(), i])],
 		[14.5, func():
 			_close_dialogue()
-			while not main.run.inventory.is_empty():
-				main.run.place_chip(0, "S11")
+			_place_rack()
 			main.screens.shop._next()],
 		[17.0, func(): await _tut_to("talk", "table")],
 		[17.1, func():
@@ -1130,11 +1131,13 @@ func _coach_plan() -> Array:
 			shot("c20_skip_sure")],
 		[25.6, func():
 			main.tut_skip.pressed.emit()
-			print("SMOKE CHECK SKIP TUTORIAL ENDS IT: ", "PASS" if not main.tutorial_on() and not main.dialogue.is_open() and "tutorial_done" in main.profile.seen_beats and main.run.phase == RunState.Phase.TABLE else "FAIL")
+			print("SMOKE CHECK SKIP TUTORIAL ENDS IT: ", "PASS" if not main.tutorial_on() and not main.dialogue.is_open() and "tutorial_done" in main.profile.seen_beats and main.run.phase == RunState.Phase.TABLE else "FAIL on=%s dlg=%s done=%s phase=%s cur=%s line=%s" % [main.tutorial_on(), main.dialogue.is_open(), "tutorial_done" in main.profile.seen_beats, main.run.phase, main.current, main.dialogue.lines[main.dialogue.idx] if main.dialogue.is_open() else ""])
 			tb.call()._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)],
 		[25.9, func():
 			print("SMOKE CHECK free play after skip: ", "PASS" if main.run.felt.bet_value_on("S17") > 0 else "FAIL")
+			print("SMOKE CHECK skip turns the tips off: ", "PASS" if not main.tutorial_enabled() else "FAIL")
 			shot("c20b_skipped")
+			main.set_option("tutorial", true)
 			main.lesson("house_rules")],
 		[26.6, func(): shot("c21_lesson")],
 		[26.7, func():
@@ -1146,6 +1149,154 @@ func _coach_plan() -> Array:
 			shot("c22_faces")
 			get_tree().quit()],
 	]
+
+
+## Controller play (scenes/ui/pad_cursor.gd), fed real joypad events: the stick wakes and moves
+## the cursor, A bets where it points, B takes it back, LB/RB change the chip size, Y rebets,
+## X spins, START opens the menu and B closes it, and A held while moving drags.
+func _pad_plan() -> Array:
+	var tb = func(): return main.screens.table
+	var pad = func(): return main.pad
+	var aim := func(key: String):
+		pad.call().pos = tb.call().felt_view.key_global(key)
+		pad.call()._motion()
+	return [
+		[0.6, func():
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			main.start_run("european")],
+		[2.4, func():
+			_close_dialogue()
+			main.run.table_offer = []
+			tb.call().refresh()
+			_joy_axis(JOY_AXIS_LEFT_X, 1.0)],
+		[2.8, func():
+			_joy_axis(JOY_AXIS_LEFT_X, 0.0)
+			var p = pad.call()
+			print("SMOKE CHECK PAD STICK MOVES CURSOR: ", "PASS" if p.active and p.pos.x > 330.0 else "FAIL active=%s pos=%s" % [p.active, p.pos])
+			shot("g1_cursor")
+			aim.call("S5")],
+		[3.0, func(): _joy_button(JOY_BUTTON_A, true)],
+		[3.05, func(): _joy_button(JOY_BUTTON_A, false)],
+		[3.3, func():
+			print("SMOKE CHECK PAD A BETS: ", "PASS" if main.run.felt.chips.any(func(c): return c.is_bet()) else "FAIL sel=%d card=%s dlg=%s hint=%s" % [tb.call().selected_item, main.card.visible, main.dialogue.is_open(), tb.call()._hint()])
+			_joy_button(JOY_BUTTON_B, true)
+			_joy_button(JOY_BUTTON_B, false)],
+		[3.6, func():
+			print("SMOKE CHECK PAD B TAKES BACK: ", "PASS" if not main.run.felt.chips.any(func(c): return c.is_bet()) else "FAIL")
+			_joy_button(JOY_BUTTON_RIGHT_SHOULDER, true)
+			_joy_button(JOY_BUTTON_RIGHT_SHOULDER, false)],
+		[3.8, func():
+			print("SMOKE CHECK PAD RB CHIP SIZE: ", "PASS" if tb.call().bet_size == tb.call().DENOMS[1] else "FAIL %d" % tb.call().bet_size)
+			_joy_button(JOY_BUTTON_LEFT_SHOULDER, true)
+			_joy_button(JOY_BUTTON_LEFT_SHOULDER, false)
+			aim.call("S17")],
+		[4.0, func():
+			_joy_button(JOY_BUTTON_A, true)
+			_joy_button(JOY_BUTTON_A, false)],
+		[4.2, func():
+			shot("g2_bet")
+			main.run.inventory.clear()   # (a full rack would block the spin)
+			tb.call().refresh()
+			_joy_button(JOY_BUTTON_X, true)
+			_joy_button(JOY_BUTTON_X, false)
+			wait_idle = true],
+		[4.3, func():
+			print("SMOKE CHECK PAD X SPINS: ", "PASS" if main.run.table.spins_left < main.run.table.base_spins or main.run.phase != RunState.Phase.TABLE else "FAIL")
+			_close_dialogue()
+			if main.run.phase == RunState.Phase.TABLE:
+				_joy_button(JOY_BUTTON_Y, true)
+				_joy_button(JOY_BUTTON_Y, false)],
+		[4.5, func():
+			if main.run.phase == RunState.Phase.TABLE:
+				print("SMOKE CHECK PAD Y REBETS: ", "PASS" if main.run.felt.bet_value_on("S17") > 0 or main.run.table.stack == 0 else "FAIL")
+			_joy_button(JOY_BUTTON_START, true)
+			_joy_button(JOY_BUTTON_START, false)],
+		[4.7, func():
+			print("SMOKE CHECK PAD START MENU: ", "PASS" if main.pause.visible else "FAIL")
+			shot("g3_menu")
+			_joy_button(JOY_BUTTON_B, true)
+			_joy_button(JOY_BUTTON_B, false)],
+		[4.9, func():
+			print("SMOKE CHECK PAD B CLOSES MENU: ", "PASS" if not main.pause.visible else "FAIL")
+			var m := InputEventMouseMotion.new()   # a real mouse: the cursor goes
+			m.position = Vector2(5, 5)
+			Input.parse_input_event(m)],
+		[5.1, func():
+			print("SMOKE CHECK MOUSE HIDES PAD CURSOR: ", "PASS" if not main.pad.active else "FAIL")
+			_close_dialogue()
+			_finish_table()],
+		[7.5, func():   # the Cage's free chip: hold A on one, steer it out of the box, let go
+			_close_dialogue()],
+		[7.8, func():
+			_close_dialogue()
+			var fb = main.screens.shop.free_box
+			var tok: Control = null
+			if fb != null:
+				for n in fb.box.find_children("*", "Control", true, false):
+					if n.get("drag_data") != null:
+						tok = n
+						break
+			_pad_drag_from = tok.get_global_rect().get_center() if tok != null else Vector2.ZERO
+			_pad_drag_to = fb.box.get_global_rect().position + Vector2(fb.box.size.x / 2.0, -30.0) if fb != null else Vector2.ZERO
+			_pad_inv = main.run.inventory.size() + main.run.felt.perm_chips().size()
+			_pad_cash = -1 if fb == null else 0
+			_joy_axis(JOY_AXIS_LEFT_X, 0.3)   # (wakes the cursor)
+			_joy_axis(JOY_AXIS_LEFT_X, 0.0)
+			main.pad.pos = _pad_drag_from
+			main.pad._motion()],
+		[7.9, func(): _joy_button(JOY_BUTTON_A, true)],
+		[8.0, func():
+			_busy = true
+			for i in range(1, 21):   # held A, the cursor moves (a frame at a time): a drag
+				main.pad.pos = _pad_drag_from.lerp(_pad_drag_to, i / 20.0)
+				main.pad._motion()
+				await get_tree().process_frame
+			_busy = false],
+		[8.1, func(): shot("g4_drag")],
+		[8.2, func(): _joy_button(JOY_BUTTON_A, false)],
+		[8.5, func():
+			var now: int = main.run.inventory.size() + main.run.felt.perm_chips().size()
+			print("SMOKE CHECK PAD DRAG TAKES THE FREE CHIP: ", "PASS" if _pad_cash == 0 and now > _pad_inv and main.screens.shop.free_box == null else "FAIL box=%s items %d->%d open=%s dragging=%s" % [_pad_cash, _pad_inv, now, main.screens.shop.free_box != null, get_viewport().gui_is_dragging()])
+			shot("g5_bought")
+			get_tree().quit()],
+	]
+
+
+## Put everything in the rack down somewhere it's allowed (or drop it), so NEXT TABLE can go.
+func _place_rack() -> void:
+	var guard := 0
+	while not main.run.inventory.is_empty() and guard < 20:
+		guard += 1
+		var ok := false
+		for k in ["S11", "S14", "S20", "RED", "BLACK", "COL2", "DOZ2", "ODD"]:
+			if main.run.place_chip(0, k):
+				ok = true
+				break
+		if not ok:
+			main.run.inventory.remove_at(0)
+
+
+var _pad_drag_from := Vector2.ZERO
+var _pad_drag_to := Vector2.ZERO
+var _pad_inv := 0
+var _pad_cash := 0
+
+
+func _joy_button(b: int, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = down
+	e.device = 0
+	Input.parse_input_event(e)
+
+
+func _joy_axis(a: int, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = a
+	e.axis_value = v
+	e.device = 0
+	Input.parse_input_event(e)
 
 
 ## The guided night: talk on (closing the guides' lines) until the step that wants `w` is up on

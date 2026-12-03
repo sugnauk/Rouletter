@@ -39,7 +39,7 @@ const GUIDE := [
 	["Perks", "Perks are one-off services from the Cage that last the run: an extra reroll, a cheaper High Roller table, a bigger Cashier, cash for unused balls and more. They don't take a felt slot.", ["event"]],
 	["The goal and playing on", "Every run chases 1,000,000 Take (5,000,000 in Act II), usually around night 10. Reach it and you've won. The run goes on until a table beats you, each asking more than the last, and still counts as a win.", ["spare"]],
 	["Reading a hit", "When the ball lands, the words stack up on a steady beat: the pocket, streaks, each multiplier slamming in on top, then the titles as the score climbs (NOT BAD, JACKPOT, MONSTER and beyond). The list beside the wheel shows every line of the count.", []],
-	["Speed, controls and saving", "The > button by MENU (or F) cycles Normal, Fast and Fastest. Right-click takes a bet back, Shift takes one chip, Ctrl clears an area, R rebets; on a phone, hold a bet. The run saves every spin, and if the app closes mid-run it picks straight back up next time.", []],
+	["Speed, controls and saving", "The > button by MENU (or F) cycles Normal, Fast and Fastest. Right-click takes a bet back, Shift takes one chip, Ctrl clears an area, R rebets; on a phone, hold a bet. With a controller, the stick moves a cursor: A clicks (hold to drag), B takes a bet back, X spins, Y rebets, LB/RB change chip size, START opens the menu. The run saves every spin, and if the app closes mid-run it picks straight back up next time.", []],
 ]
 
 var main

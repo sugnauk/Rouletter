@@ -11,6 +11,7 @@ const Backdrop := preload("res://scenes/ui/backdrop.gd")
 const TableScene := preload("res://scenes/ui/table_scene.gd")
 const FxLayer := preload("res://scenes/ui/fx.gd")
 const Payoff := preload("res://scenes/ui/payoff.gd")
+const PadCursor := preload("res://scenes/ui/pad_cursor.gd")
 const CoachPointer := preload("res://scenes/ui/coach_pointer.gd")
 const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
@@ -57,6 +58,7 @@ var fx
 var crt: CanvasLayer
 var transition
 var payoff               ## the "you made it" ceremony when the run's goal is reached (scenes/ui/payoff.gd)
+var pad                  ## the controller cursor (scenes/ui/pad_cursor.gd)
 var pointer              ## the guided run's pulsing frame on the thing to touch (scenes/ui/coach_pointer.gd)
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
@@ -134,6 +136,9 @@ func _ready() -> void:
 	frame.add_child(dialogue)
 	pointer.dialogue = dialogue
 	_make_tut_skip()
+	pad = PadCursor.new()   # controller play: a cursor the stick drives (scenes/ui/pad_cursor.gd)
+	pad.main = self
+	add_child(pad)
 	info_panel = RunInfo.new()
 	info_panel.main = self
 	info_panel.z_index = 60
@@ -672,10 +677,10 @@ func _vendor_quip(vendors: Array) -> void:
 		quip(Content.VENDORS[pick].name, lines[randi() % lines.size()], 1.0)
 
 
-## Queue a one-time tip (Story.TIPS) if it hasn't been shown before.
+## Queue a one-time tip (Story.TIPS) if it hasn't been shown before and the tutorial option is on.
 func tip(key: String, now: bool = false) -> void:
 	var t: Dictionary = Story.TIPS[key]
-	if t.id in profile.seen_beats:
+	if t.id in profile.seen_beats or not tutorial_enabled():   # (tips are part of the tutorial option)
 		return
 	if now:
 		profile.seen_beats.append(t.id)
@@ -850,11 +855,17 @@ var _tut_idle := 0.0     ## seconds an action step has waited on you (the hint c
 var _tut_skip_t := 0.0
 
 
-## Skip the guided night from the pause menu (one tap there: the menu is the "are you sure").
+## Skip the guided night (the bubble's two-tap button, or the pause menu: one tap there, the menu
+## is the "are you sure"), and the first-time tips with it.
 func skip_tutorial() -> void:
 	if dialogue.is_open():
 		dialogue.close()
+	# "Skip the tutorial" means all of it: the first-time tips go quiet too (Options turns them back
+	# on). Off first, so the screen refresh as the night ends doesn't open a tip straight away.
+	profile.settings["tutorial"] = false
 	end_tutorial()
+	save_profile()
+	fx.toast("TUTORIAL OFF", "Turn it back on in Options")
 
 
 func _make_tut_skip() -> void:
