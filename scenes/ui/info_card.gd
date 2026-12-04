@@ -217,13 +217,19 @@ static func chip_detail(kind: String) -> String:
 			out.append(t)
 	if Content.arrival_level(kind) > 1:
 		out.append("%s: arrives at level %d." % [Content.rarity_of(kind).capitalize(), Content.arrival_level(kind)])
-	# Every chip on a single number is also a straight-up bet worth its level.
-	if Content.CHIPS.has(kind) and kind != "perm" and (Content.place_hint(kind).contains("number") or Content.place_hint(kind).contains("zero")):
-		var on: String = spec.get("trigger", {}).get("on", "")
-		if on in ["dozen", "column", "grid", "wheel", "digit", "opposite"]:
-			out.append("Its bonus fires on other numbers; its own number pays as a straight bet of its level.")
-		else:
-			out.append("Its own number also pays as a straight bet of its level (35 to 1).")
+	# Every chip is also a bet worth its level on its own spot (unless it never pays odds).
+	if Content.CHIPS.has(kind) and kind != "perm":
+		var hint: String = Content.place_hint(kind)
+		if not spec.get("pays_odds", true):
+			out.append("It isn't a bet: it never pays odds itself.")
+		elif hint.contains("number") or hint.contains("zero"):
+			var on: String = spec.get("trigger", {}).get("on", "")
+			if on in ["dozen", "column", "grid", "wheel", "digit", "opposite"]:
+				out.append("Its bonus fires on other numbers. Its own number pays 35 to 1 x its level.")
+			else:
+				out.append("Its own number also pays 35 to 1 x its level.")
+		elif hint != "":
+			out.append("When its bet wins, it also pays that bet's odds x its level.")
 	var pals := works_with(kind)
 	if not pals.is_empty():
 		out.append("Works well with: %s." % ", ".join(pals))
@@ -444,7 +450,10 @@ static func for_id(id: String, sub: String = "") -> Dictionary:
 static func for_rule(id: String, built_in: bool = false) -> Dictionary:
 	var r: Dictionary = Content.HOUSE_RULES[id]
 	var sub := "BUILT INTO THE WHEEL" if built_in else ("TROPHY HOUSE RULE" if r.get("trophy", false) else "HOUSE RULE")
-	return {"icon": id, "title": r.name, "sub": sub, "body": r.desc, "col": _rar_col(id), "detail": str(r.get("more", ""))}
+	var detail := str(r.get("more", ""))
+	if not built_in and id in Content.LEVELLING_RULES:
+		detail = (detail + "\n" if detail != "" else "") + "Buy it again to level it: a bonus counts once more per level; a x multiplies again."
+	return {"icon": id, "title": r.name, "sub": sub, "body": r.desc, "col": _rar_col(id), "detail": detail}
 
 
 static func for_voucher(id: String) -> Dictionary:

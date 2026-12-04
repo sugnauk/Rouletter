@@ -29,7 +29,7 @@ func _initialize() -> void:
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
-		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
+		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size",
 	]:
 		call(t)
@@ -1687,7 +1687,7 @@ func test_concise_text() -> void:
 	check(Content.scale_hint("black_cat") != "" and Content.scale_hint("magnet") == "", "scale hints come from data")
 	# Chips whose effect grows with their level say so.
 	for k in ["croupier", "mint", "bridge", "fuse"]:
-		check(Content.scale_hint(k) == "Scales with its level.", "%s says it scales with its level" % k)
+		check(Content.scale_hint(k).begins_with("Each level adds it again"), "%s says how its level scales it" % k)
 
 
 func test_drag_buy() -> void:
@@ -2696,7 +2696,7 @@ func test_pattern_placement() -> void:
 	check(not run.can_place_chip("teen_idol", "S12") and run.can_place_chip("teen_idol", "S13"), "Teen Idol only on 13-19")
 	check(run.can_place_chip("doorbell", "S4"), "positional chips still go on any number")
 	check(Content.place_hint("seventh_heaven").contains("7, 17 or 27"), "place hint lists the numbers")
-	check(InfoCard.chip_detail("seventh_heaven").contains("straight bet"), "card says its number is also a bet")
+	check(InfoCard.chip_detail("seventh_heaven").contains("Its own number also pays 35 to 1"), "card says its number is also a bet")
 	check(InfoCard.chip_detail("doorbell").contains("other numbers"), "positional card says its bonus fires elsewhere")
 	# A board with none of its numbers (Mini Wheel, Teen Idol): any number will do.
 	var mini = new_run("mini")
@@ -4372,3 +4372,122 @@ func test_label_size_follows_text_size() -> void:
 	PP.touch = keep[1]
 	PP.portrait = keep[2]
 	PP.menu_cap = keep[3]
+
+
+## Chip texts match the code (0.3.48): the numbers in each text are the constants the resolver
+## uses, "per level" chips really scale with their level, and the tricky ones do what they say.
+func _txt_felt(kind: String, key: String, value: int, copies: int):
+	var f = FeltState.new("european")
+	f.add_chip("bet", "RED", 2)
+	f.add_chip("perm", "S14", 1)
+	f.add_chip("perm", "S20", 1)
+	f.purse = 12
+	f.hoard = 6
+	f.bought = 4
+	if value > 0:
+		f.add_chip(kind, key, value).copies = copies
+	return f
+
+
+func test_text_matches_code() -> void:
+	var C := Content
+	var D := func(k: String) -> String: return C.CHIPS[k].desc + " " + str(C.CHIPS[k].get("more", ""))
+	var nums := {
+		"wildcard_zero": ["+%d Take" % int(C.WILDCARD_BONUS)], "penny": ["+$%d" % C.PENNY_CASH],
+		"snowball": ["up to %d" % C.SNOWBALL_CAP], "compounding": ["up to %d" % C.COMPOUNDING_CAP],
+		"landslide": ["up to %d" % C.LANDSLIDE_CAP], "street_light": ["+%d Take" % int(C.STREET_LIGHT_BONUS)],
+		"hedge": ["+%d Take" % int(C.HEDGE_BONUS)], "wheel_spoke": ["+%d Take" % int(C.SPOKE_CHIP_BONUS)],
+		"bridge": ["+%d Take" % int(C.BRIDGE_PER_NUMBER)], "tip_jar": ["max %d" % C.TIP_JAR_CAP],
+		"signpost": ["+$%d" % C.SIGNPOST_CASH], "sentinel": ["+%d Take" % int(C.SENTINEL_BONUS), "x%d" % int(C.SENTINEL_MULT)],
+		"crown": ["x%s" % str(C.CROWN_MULT)], "kingmaker": ["x%s" % str(C.KINGMAKER_MULT)], "ace": ["x%d" % int(C.ACE_MULT)],
+		"keystone": ["+%d Take" % int(C.KEYSTONE_BONUS)], "crescendo": ["+%d%%" % int(round(C.CRESCENDO_STEP * 100)), "max %d" % C.CRESCENDO_CAP],
+		"block_party": ["+%d%%" % int(round(C.BLOCK_STEP * 100)), "max %d" % C.BLOCK_CAP],
+		"true_colours": ["x%s" % str(1.0 + C.TRUE_COLOURS_STEP), "+%s" % str(C.TRUE_COLOURS_STEP)],
+		"fuse": ["+%d Take" % int(C.FUSE_BONUS)], "war_chest": ["/ %d" % int(C.WAR_CHEST_PER)],
+		"jackpot_bell": ["level/%d" % int(1.0 / C.BELL_STEP)], "compound": ["+%d%%" % int(round(C.COMPOUND_STEP * 100))],
+		"chip_leader": ["+%d Take" % C.HOARD_X], "whale": ["+%d%%" % int(round(0.02 * C.HOARD_X * 100))],
+		"block_captain": ["+%d Take" % int(C.CAPTAIN_BONUS)], "packed_house": ["x%s" % str(C.PACKED_STEP)],
+		"tower": ["%s per chip" % str(C.TOWER_STEP)], "tall_stack": ["+%d Take" % int(C.TALL_STACK_STEP)],
+		"porch_light": ["half"], "relay": ["half"],
+	}
+	for k in nums:
+		for want in nums[k]:
+			check(D.call(k).contains(want), "%s's text says %s" % [k, want])
+	# Chips that fire from a trigger state its exact amount, cash or cap.
+	for k in C.CHIPS:
+		var t: Dictionary = C.CHIPS[k].get("trigger", {})
+		if t.has("take"):
+			check(C.CHIPS[k].desc.contains("+%d Take" % int(t.take)), "%s's text says +%d Take" % [k, int(t.take)])
+		if t.has("cash"):
+			check(C.CHIPS[k].desc.contains("+$%d" % int(t.cash)), "%s's text says +$%d" % [k, int(t.cash)])
+		if t.has("cap"):
+			check(C.CHIPS[k].desc.contains("up to %d" % int(t.cap)), "%s's text says up to %d" % [k, int(t.cap)])
+		if t.has("take") or t.has("cash"):
+			check(C.CHIPS[k].desc.contains("per level") or C.CHIPS[k].desc.contains("/level"), "%s's text says it pays per level" % k)
+	# "Per level" chips: level 2 adds exactly twice what level 1 adds, on every pocket (Take and $).
+	var run = new_run()
+	var B = run.felt.board
+	var bad := []
+	for k in C.CHIPS:
+		if C.CHIPS[k].get("per", "") != "level":
+			continue
+		var key := ""
+		for p in ["S17", "S26", "S0", "SP17_20", "ST16", "CO17", "SL16", "RED", "BLACK", "COL2", "DOZ2", "EVEN", "ODD", "S19", "S13", "S7"]:
+			if run.can_place_chip(k, p):
+				key = p
+				break
+		if key == "":
+			continue
+		for p in B.pockets:
+			if B.bet(key).numbers.has(p) and k in ["crescendo", "block_party", "whale", "gallery", "war_chest", "odds_maker"]:
+				continue   # a chip that also boosts its own pay when it hits (a multiplier, Odds Maker)
+			var r0 := Resolver.resolve_spin(_txt_felt(k, key, 0, 1), p)
+			var r1 := Resolver.resolve_spin(_txt_felt(k, key, 1, 1), p)
+			var r2 := Resolver.resolve_spin(_txt_felt(k, key, 2, 1), p)
+			var g1: float = r1.gross - r0.gross
+			var g2: float = r2.gross - r0.gross
+			if absf(g2 - 2.0 * g1) > 1e-6 * maxf(1.0, absf(g2)) or (r2.cash - r0.cash) != 2 * (r1.cash - r0.cash):
+				bad.append("%s@%d" % [k, p])
+				break
+	check(bad.is_empty(), "every 'per level' chip pays twice as much at level 2 %s" % [bad])
+	# The tricky ones, as their texts now read.
+	var T := func(spec: Array, p: int) -> Dictionary: return Resolver.resolve_spin(felt("european", spec), p)
+	near(T.call([["croupier", "S17", 2], ["bet", "S5", 3]], 17).gross, 70.0 + 6.0, "Croupier level 2: +2 per lost chip")
+	check(T.call([["tip_jar", "S17", 2], ["bet", "S5", 7]], 17).cash == 10, "Tip Jar level 2: $2 a lost chip, counting up to 5 chips")
+	var jr: Dictionary = T.call([["jar", "S17", 4]], 17)
+	near(jr.take, 140.0 * pow(C.LEVEL_COMPOUND, 1), "Jackpot Jar pays its odds x its level")
+	check(jr.felt_after.chips.filter(func(c): return c.kind == "jar")[0].value == 1, "...then drops back to level 1")
+	var base: float = T.call([["bet", "S6", 1]], 6).take
+	near(T.call([["bet", "S6", 1], ["ace", "S6", 4]], 6).take / (base + 140.0 * C.LEVEL_COMPOUND), 6.0, "Ace level 4 is x6", 1e-6)
+	near(T.call([["bet", "S6", 1], ["kingmaker", "S6", 4]], 6).take / (base + 140.0 * C.LEVEL_COMPOUND), 10.0 / 3.0, "Kingmaker level 4 is x3.33", 1e-6)
+	var sz: Dictionary = T.call([["sentinel", "S0", 2]], 0)
+	near(sz.take, (70.0 + 36.0) * 3.0, "Sentinel level 2: +18 per level, then x3")
+	var hm: Dictionary = T.call([["sentinel", "S0", 1], ["hall_of_mirrors", "S5", 1]], 0)
+	near(hm.take, (35.0 + 18.0) * 3.0, "Hall of Mirrors doubles Sentinel's bonus too (x2 -> x3)")
+	var fr: Dictionary = T.call([["fractal", "S6", 1], ["kingmaker", "S9", 1]], 6)
+	check(fr.felt_after.chips.filter(func(c): return c.kind == "kingmaker")[0].value == 1, "Fractal doesn't change a multiplier's real level")
+	near(T.call([["keystone", "S17", 3]], 17).take - T.call([["perm", "S17", 3]], 17).take, C.KEYSTONE_BONUS, "Keystone: levels don't raise its bonus")
+	var lf = felt("european", [])
+	lf.add_chip("landslide", "S17", 2).copies = 2
+	check(Resolver.resolve_spin(lf, 17).felt_after.chips[0].value == 6, "Landslide stacked twice: its level triples")
+	near(T.call([["hedge", "RED", 2]], 0).take, 2.0 * C.HEDGE_BONUS, "Hedge pays on 0 too, per level")
+	near(T.call([["wheel_spoke", "S17", 1]], 17).take, 35.0, "Wheel Spoke: its own number doesn't fire it")
+	var gw: Dictionary = T.call([["gravity_well", "S17", 1], ["perm", "S17", 2]], _wheel(Board.new("european"), 17, 2))
+	near(gw.take, 35.0 + 70.0, "Gravity Well: chips on its number pay their odds")
+	var gwk: Dictionary = T.call([["gravity_well", "S17", 1], ["kingmaker", "S17", 1]], _wheel(Board.new("european"), 17, 1))
+	near(gwk.take, 70.0, "...but their on-hit effects don't fire")
+	near(T.call([["packed_house", "S5", 1], ["perm", "S20", 1], ["perm", "S23", 1]], 20).take, 35.0 * pow(C.PACKED_STEP, 2), "Packed House counts chips on and next to the ball's number")
+	near(T.call([["tall_stack", "S17", 2], ["perm", "S20", 1]], 5).take, 2.0 * 2.0 * C.TALL_STACK_STEP, "Skyline: per chip in its column, per level, every spin")
+	check(Content.scale_hint("keystone") != "" and Content.scale_hint("ace") == "" and Content.scale_hint("jar") == "", "multipliers and resetting chips explain their own levels")
+	check(InfoCard.chip_detail("shopaholic").contains("never pays odds") and not InfoCard.chip_detail("shopaholic").contains("35 to 1"), "a chip that isn't a bet doesn't claim 35 to 1")
+	check(InfoCard.chip_detail("hedge").contains("never pays odds"), "Hedge's card says it isn't a bet")
+	check(InfoCard.chip_detail("coin_purse").contains("that bet's odds"), "a box chip's card says it pays its box's odds")
+	# Guides and tutorial: the facts they state.
+	var Story = load("res://core/story.gd")
+	check(not str(Story.TUTORIAL.table.lines).contains("winning bets stay"), "How to Play no longer says winning bets stay on the felt")
+	check(str(Story.TIPS.free_chip.lines).contains("after the first table"), "the free chip tip says when it comes")
+	var CB = load("res://scenes/screens/casebook_screen.gd")
+	check(not str(CB.GUIDE).contains(" for 1"), "odds are written 'to 1'")
+	check(str(CB.GUIDE).contains("up to $%d" % C.COMPS_MAX), "the guide gives the interest cap")
+	var won = felt("european", [["bet", "RED", 2]])
+	check(Resolver.resolve_spin(won, 1).felt_after.chips.is_empty(), "a winning bet is cleared after the spin (as the guide says)")

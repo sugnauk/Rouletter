@@ -11,7 +11,7 @@ const TUTORIAL := {
 		{"speaker": "Uncle Wei", "text": "First time at a wheel? I'm Uncle Wei. Black, always black."},
 		{"speaker": "Auntie Mei", "text": "And I'm Auntie Mei. Red, because I can count. Tap a square to bet a chip from your hand. Splits and corners sit on the lines."},
 		{"speaker": "Uncle Wei", "text": "Winning bets add to your Take, losing ones come off it. Reach the payment before your balls run out."},
-		{"speaker": "Auntie Mei", "text": "After a spin, winning bets stay where they are and losing ones are gone. REBET puts your last layout back. Right-click takes one back; on a phone, hold a bet."},
+		{"speaker": "Auntie Mei", "text": "Every spin clears your bets: winners are paid, losers are gone, and you get a fresh hand. REBET lays your last bets again. Before the spin, right-click takes a bet back; on a phone, hold it."},
 		{"speaker": "Uncle Wei", "text": "In a hurry? The > button by MENU (or F) speeds the wheel up. The big moments still get their due."}]},
 	"shop": {"id": "tut_shop", "title": "How to Play: The Cage", "lines": [
 		{"speaker": "Auntie Mei", "text": "Between tables you visit the Cage. Every window takes a different kind of money."},
@@ -28,7 +28,7 @@ const TIPS := {
 	"spare": {"id": "tip_spare", "lines": [
 		{"speaker": "Auntie Mei", "text": "You scored past the payment. That extra is spare Take: the Dealer takes it as payment, when he's working."}]},
 	"free_chip": {"id": "tip_free_chip", "lines": [
-		{"speaker": "Uncle Wei", "text": "Each night, at the first table, the house slips you a chip. Pick one of three: each pushes your build a different way."},
+		{"speaker": "Uncle Wei", "text": "Each night, in the Cage after the first table, the house slips you a free chip. Pick one of three: each pushes your build a different way."},
 		{"speaker": "Auntie Mei", "text": "The Cage gets dearer as the night goes on, so make them count."}]},
 	"job": {"id": "tip_job", "lines": [
 		{"speaker": "Uncle Wei", "text": "See the side job over the felt? Optional. Pull it off before you clear and you pocket a little extra."}]},
@@ -47,5 +47,5 @@ const TIPS := {
 		{"speaker": "Auntie Mei", "text": "A word on the odds: red, black or a column comes in about half the time, or a third. One number, once in thirty-seven."},
 		{"speaker": "Wei & Mei", "text": "Start steady on the boxes and build them up. Numbers pay big, but they want spins and backing."}]},
 	"level": {"id": "tip_level", "lines": [
-		{"speaker": "Auntie Mei", "text": "You've already got one of those on the felt. Stack this right on top and it levels up. A stack does what both chips would do apart."}]},
+		{"speaker": "Auntie Mei", "text": "You've already got one of those on the felt. Stack this right on top and it levels up: two level 1 chips make one level 2. The card says what each level adds."}]},
 }

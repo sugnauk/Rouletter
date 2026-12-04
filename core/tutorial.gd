@@ -67,7 +67,7 @@ const STEPS := [
 	{"screen": "table", "want": "spin_open", "point": "spin", "status": "Press SPIN.", "say": []},
 	{"screen": "table", "want": "talk", "point": "", "say": [
 		{"who": "Auntie Mei", "text": "Each spin clears the felt and deals a fresh hand. REBET lays your bets again.", "target": "rebet", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "That's CASH, for the shop. The Take resets each table; cash you keep.", "target": "cash", "mood": "talk", "key": true}]},
+		{"who": "Uncle Wei", "text": "That's CASH, for the Cage, and you keep it. Your Take starts at 0 each table.", "target": "cash", "mood": "talk", "key": true}]},
 	{"screen": "table", "want": "spin_free", "point": "", "say": []},
 	# --- Cage 1: the shop ---------------------------------------------------------------------------
 	{"screen": "shop", "want": "talk", "point": "", "say": [

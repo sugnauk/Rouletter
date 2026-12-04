@@ -63,6 +63,8 @@ static func ball_desc(ball: Dictionary) -> String:
 		var ed: String = Content.ENGRAVINGS[e].desc
 		if e == "number":
 			ed = "Landing on %d: Take x3." % int(ball.get("num", -1))
+		if e in ["seven", "chalk", "golden_touch", "lucky_zero"]:
+			ed += " (The + Take grows with each night's payments.)"
 		lines.append(engraving_name(e, int(ball.get("num", -1))) + ": " + ed)
 	if k == "glass":
 		lines.append("Cracks: %d of %d." % [int(ball.get("hits", 0)), Content.GLASS_HITS])
