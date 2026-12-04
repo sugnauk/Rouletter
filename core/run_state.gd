@@ -941,6 +941,20 @@ func reroll() -> bool:
 	return true
 
 
+## Move the ball in bag slot `from` to slot `to` (the rest shift along): the bag is the throw
+## order, slot 1 first. Free, in the Cage, with nothing waiting to be placed.
+func move_ball(from: int, to: int) -> bool:
+	if phase != Phase.SHOP or not shop.get("pending_ball", {}).is_empty() or from == to:
+		return false
+	if from < 0 or to < 0 or from >= balls.size() or to >= balls.size():
+		return false
+	var b: Dictionary = balls[from]
+	balls.remove_at(from)
+	balls.insert(to, b)
+	changed.emit()
+	return true
+
+
 ## The Cage's +1 INSIDE / +1 OUTSIDE: one more chip of that kind in every spin's hand.
 func hand_price(kind: String) -> int:
 	return Content.HAND_PRICE + Content.HAND_PRICE_STEP * int(hand_buys.get(kind, 0))

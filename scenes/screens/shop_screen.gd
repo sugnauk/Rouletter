@@ -177,10 +177,12 @@ func setup() -> void:
 	bag_box = Control.new()
 	bag_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	bag_box.draw.connect(_draw_bag_box)
-	bag_box.set_drag_forwarding(Callable(), func(at, data): return _bag_can_drop(at, data),
+	bag_box.set_drag_forwarding(func(at): return _bag_drag_data(at), func(at, data): return _bag_can_drop(at, data),
 		func(at, data): _bag_drop(at, data))
 	bag_box.gui_input.connect(_bag_input)
-	bag_box.mouse_exited.connect(func(): main.hide_card())
+	bag_box.mouse_exited.connect(func():
+		_bag_hover_to = -1
+		main.hide_card())
 	add_child(bag_box)
 	rack_lbl = P.label(self, "RACK", P.FONT_SMALL, P.DIM)
 	P.place(rack_lbl, Vector2(304, 188))
@@ -233,8 +235,8 @@ func relayout(tall: bool) -> void:
 		CHOICE = Rect2(8, 28, 470 + ex, 150)
 		P.place(service_box, Vector2(488 + ex, 30))
 		# Beside the counter: your bag of balls, then your rack. Purchases are a short drag away.
-		P.place(bag_box, Vector2(488 + ex, 76), Vector2(146, 18))
-		P.place(rack_box, Vector2(488 + ex, 96), Vector2(146, 34))
+		P.place(bag_box, Vector2(488 + ex, 74), Vector2(146, 25))
+		P.place(rack_box, Vector2(488 + ex, 101), Vector2(146, 30))
 		P.place(dp, Vector2(8, 132), Vector2(624 + ex, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
@@ -255,17 +257,17 @@ func relayout(tall: bool) -> void:
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = -1
 		rack_lbl.visible = false
-		P.place(rack, Vector2(522 + ex, 100), Vector2(110, 0))
+		P.place(rack, Vector2(522 + ex, 103), Vector2(110, 0))
 		P.place(shop_rules, Vector2(346, by), Vector2(288 + ex, 356 - by))
-		P.place(buy_zones[0], Vector2(488 + ex, 96), Vector2(146, 34))
+		P.place(buy_zones[0], Vector2(488 + ex, 101), Vector2(146, 30))
 		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294 + ex, 358 - by))
 	else:
 		CAGE = Rect2(8, 28, 344, 100)
 		CHOICE = Rect2(8, 28, 344, 150)
 		P.place(service_box, Vector2(8, 134))
 		# Reroll, +1 IN and +1 OUT, then the bag and rack beside them.
-		P.place(bag_box, Vector2(144, 134), Vector2(208, 18))
-		P.place(rack_box, Vector2(144, 154), Vector2(208, 28))
+		P.place(bag_box, Vector2(144, 132), Vector2(208, 25))
+		P.place(rack_box, Vector2(144, 158), Vector2(208, 24))
 		P.place(dp, Vector2(8, 182), Vector2(344, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(232, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(232, 10))
@@ -276,7 +278,7 @@ func relayout(tall: bool) -> void:
 		var by: float = 184 + fs.y + 4
 		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
 		rack_lbl.visible = false
-		P.place(rack, Vector2(178, 156), Vector2(172, 0))
+		P.place(rack, Vector2(178, 158), Vector2(172, 0))
 		P.place(shop_rules, Vector2(8, by), Vector2(344, 540 + ey - by))
 		P.place(status_lbl, Vector2(8, 542 + ey), Vector2(344, 40))
 		P.read_style(status_lbl)   # the reading size fits here on a phone
@@ -287,7 +289,7 @@ func relayout(tall: bool) -> void:
 		P.place(next_lbl, Vector2(54, 584 + ey), Vector2(154, 18))
 		P.place(mode_box, Vector2(8, 610 + ey), Vector2(200, 0))
 		P.place(nb, Vector2(272, 606 + ey), Vector2(84, 28))
-		P.place(buy_zones[0], Vector2(144, 154), Vector2(208, 28))
+		P.place(buy_zones[0], Vector2(144, 158), Vector2(208, 24))
 		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
 		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
 		P.place(buy_zones[1], Vector2(4, by - 2), Vector2(352, 542 + ey - by))
@@ -308,28 +310,49 @@ func _draw_rack_box() -> void:
 		Art.text(c, P.font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 7), "DRAG HERE TO BUY", 8, Color(P.CREAM, 0.55), true)
 
 
-## The bag: one slot per throw, each showing its ball. While a ball or an engraving is dragged
-## from the Ballmaker, the slots glow: drop it on the ball it should replace (or engrave).
+var drag_bag := -1        ## the bag slot whose ball is being dragged along the bag (-1: none)
+var _bag_hover_to := -1   ## where a dragged bag ball would land (for the insertion marker)
+
+
+## The bag: one slot per throw, in throw order (slot 1 is thrown first). Drag a ball along it to
+## change when it's thrown. While a Ballmaker ball is dragged, the slots glow: drop it on the ball
+## it should replace. Slots the next table won't reach (a short table) are dimmed: SITS OUT.
 func _draw_bag_box() -> void:
 	var c := bag_box
 	var r := Rect2(Vector2.ZERO, c.size)
 	var run = main.run
 	var held: bool = drag_stock >= 0 and drag_stock < run.shop.stock.size() and run.shop.stock[drag_stock].type in ["ball", "engraving"]
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0)
-	Art.rbox(c, r, Color(P.PANEL, 0.85), Color(P.GOLD, glow) if held else Color(P.GOLD, 0.55), 4, 1)
-	Art.text(c, P.font(), Vector2(6, 9), "BAG", 8, P.GOLD, false)
+	var font := P.font()
+	Art.rbox(c, r, Color(P.PANEL, 0.85), Color(P.GOLD, glow) if held or drag_bag >= 0 else Color(P.GOLD, 0.55), 4, 1)
+	Art.text(c, font, Vector2(5, 10), "BAG", 8, P.GOLD, false)
+	Art.text(c, font, Vector2(5, 20), "1ST>", P.FONT_SMALL, P.DIM, false)
+	var throws: int = run.throws_next_table()
 	for k in range(run.balls.size()):
 		var sr: Rect2 = _bag_slot_rect(k)
+		var out: bool = k >= throws
 		if held:
 			c.draw_rect(sr.grow(-1), Color(P.GOLD, 0.12 + 0.12 * glow))
 		var b: Dictionary = run.balls[k]
-		Art.ball(c, sr.get_center(), minf(sr.size.x, sr.size.y) * 0.32, b.get("kind", "ivory"), b.get("eng", ""), t)
+		var p := Vector2(sr.get_center().x, 9).floor()
+		if k == drag_bag:
+			c.draw_circle(p, 5.0, P.DIM.darkened(0.4), false, 1.0, false)
+		else:
+			Art.ball(c, p, 5.0, b.get("kind", "ivory"), b.get("eng", ""), t)
+			if out:
+				c.draw_circle(p, 5.5, Color(P.PANEL, 0.6))
+		Art.text(c, font, Vector2(p.x, 21), "OUT" if out else str(k + 1), P.FONT_SMALL, P.DANGER if out else P.CREAM, true)
+	# Where the dragged ball would land.
+	if drag_bag >= 0 and _bag_hover_to >= 0 and _bag_hover_to != drag_bag:
+		var tr: Rect2 = _bag_slot_rect(_bag_hover_to)
+		var x: float = tr.position.x + 1.0 if _bag_hover_to < drag_bag else tr.end.x - 1.0
+		c.draw_rect(Rect2(x - 1.0, 2.0, 2.0, r.size.y - 4.0), Color(P.GOLD, glow))
 
 
 func _bag_slot_rect(k: int) -> Rect2:
 	var n: int = maxi(1, main.run.balls.size())
-	var x0: float = 30.0
-	var w: float = (bag_box.size.x - x0 - 4.0) / n
+	var x0: float = 28.0
+	var w: float = (bag_box.size.x - x0 - 3.0) / n
 	return Rect2(x0 + k * w, 2.0, w, bag_box.size.y - 4.0)
 
 
@@ -340,7 +363,40 @@ func _bag_slot_at(at: Vector2) -> int:
 	return -1
 
 
+## Pick a ball up off the bag to move it along (only while nothing's waiting to go in).
+func _bag_drag_data(at: Vector2):
+	var run = main.run
+	var k: int = _bag_slot_at(at)
+	if k < 0 or run.phase != RunState.Phase.SHOP or not run.shop.get("pending_ball", {}).is_empty():
+		return null
+	drag_bag = k
+	_bag_hover_to = k
+	var b: Dictionary = run.balls[k]
+	var ghost := Control.new()
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.draw.connect(func():
+		ghost.draw_circle(Vector2(1, 2), 7.0, Color(0, 0, 0, 0.35))
+		Art.ball(ghost, Vector2.ZERO, 7.0, b.get("kind", "ivory"), b.get("eng", ""), t))
+	var holder := Control.new()
+	holder.add_child(ghost)
+	holder.scale = bag_box.get_global_transform().get_scale()
+	if get_viewport().gui_is_dragging():   # (a real drag; the smoke test calls this directly)
+		bag_box.set_drag_preview(holder)
+	else:
+		holder.free()
+	Sfx.play("click")
+	main.hide_card()
+	bag_box.queue_redraw()
+	return {"bag": k}
+
+
 func _bag_can_drop(at: Vector2, data) -> bool:
+	if data is Dictionary and data.has("bag"):
+		var to: int = _bag_slot_at(at)
+		if to != _bag_hover_to:
+			_bag_hover_to = to
+			bag_box.queue_redraw()
+		return to >= 0
 	if not (data is Dictionary and data.has("stock")):
 		return false
 	var i: int = int(data.stock)
@@ -348,11 +404,35 @@ func _bag_can_drop(at: Vector2, data) -> bool:
 	return i >= 0 and i < run.shop.stock.size() and run.shop.stock[i].type in ["ball", "engraving"] and _bag_slot_at(at) >= 0
 
 
-## A ball (or engraving) dropped on a bag slot: bought and put there in one go.
+## "1st", "2nd", "3rd", "4th"...
+static func ordinal(n: int) -> String:
+	var suf := "th"
+	if n % 100 < 11 or n % 100 > 13:
+		suf = ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][n % 10]
+	return "%d%s" % [n, suf]
+
+
+## A ball dropped on a bag slot: moved there (from the bag), or bought and put there (from the
+## Ballmaker) in one go.
 func _bag_drop(at: Vector2, data) -> void:
 	var run = main.run
-	var i: int = int(data.stock)
 	var slot: int = _bag_slot_at(at)
+	if data.has("bag"):
+		var from: int = int(data.bag)
+		_end_bag_drag()
+		if slot < 0 or slot == from or not run.move_ball(from, slot):
+			refresh()
+			return
+		Sfx.play("chip_place")
+		var b: Dictionary = run.balls[slot]
+		var throws: int = run.throws_next_table()
+		status_lbl.text = ("%s now throws %s." % [Balls.ball_name(b), ordinal(slot + 1)]) if slot < throws \
+			else "%s sits out the next table (it only throws %d balls)." % [Balls.ball_name(b), throws]
+		var at_g: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
+		main.fx.burst(at_g, 8, [P.CREAM], 50.0)
+		refresh()
+		return
+	var i: int = int(data.stock)
 	var item: Dictionary = run.shop.stock[i]
 	var block: String = run.buy_block(i)
 	var ok: bool = run.buy_ball_onto(i, slot)
@@ -365,22 +445,31 @@ func _bag_drop(at: Vector2, data) -> void:
 	main.profile.note_used(item.id)
 	main.tutorial_did("buy")
 	Sfx.play("buy")
-	var at_g: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
-	main.fx.burst(at_g, 22, [P.GOLD, P.CREAM], 110.0)
-	main.fx.pop_text(at_g - Vector2(0, 14), "IN THE BAG!", P.GOLD)
+	var at_g2: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
+	main.fx.burst(at_g2, 22, [P.GOLD, P.CREAM], 110.0)
+	main.fx.pop_text(at_g2 - Vector2(0, 14), "IN THE BAG!", P.GOLD)
 	refresh()
 
 
-## Tap a ball in the bag: its card.
+func _end_bag_drag() -> void:
+	drag_bag = -1
+	_bag_hover_to = -1
+	if bag_box != null:
+		bag_box.queue_redraw()
+
+
+## Tap a ball in the bag: its card, with when it's thrown at the next table.
 func _bag_input(e: InputEvent) -> void:
 	var slot := -1
 	if e is InputEventMouseMotion or (e is InputEventMouseButton and e.pressed):
 		slot = _bag_slot_at(e.position)
-	if slot < 0:
+	if slot < 0 or drag_bag >= 0:
 		return
 	var b: Dictionary = main.run.balls[slot]
 	var icon: String = "ball:" + str(b.get("kind", "ivory")) + ((":" + str(b.eng)) if str(b.get("eng", "")) != "" else "")
-	main.card_near(bag_box, InfoCard.for_text(Balls.ball_name(b), "IN YOUR BAG  -  THROW %d OF %d" % [slot + 1, main.run.balls.size()], Balls.ball_desc(b), icon))
+	var throws: int = main.run.throws_next_table()
+	var when: String = ("THROWN %s AT THE NEXT TABLE" % ordinal(slot + 1).to_upper()) if slot < throws else "SITS OUT THE NEXT TABLE"
+	main.card_near(bag_box, InfoCard.for_text(Balls.ball_name(b), when, Balls.ball_desc(b) + "\nDrag it along the bag to change when it's thrown.", icon))
 
 
 func _draw_buy_zone(z: Control) -> void:
@@ -411,6 +500,8 @@ func _draw_buy_zone(z: Control) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END and drag_stock >= 0:
 		_end_stock_drag()
+	if what == NOTIFICATION_DRAG_END and drag_bag >= 0:
+		_end_bag_drag()
 
 
 func _end_stock_drag() -> void:
@@ -852,7 +943,8 @@ func _light_next(run) -> void:
 func _first_time_tips(run) -> void:
 	if main.dialogue.is_open() or main.tutorial_on():
 		return
-	for pair in [["event", run.shop.get("event", "") != ""]]:
+	var timed: bool = run.balls.any(func(b): return b.get("kind", "") == "avalanche" or b.get("eng", "") in ["kiss", "fever", "on_fire"])
+	for pair in [["event", run.shop.get("event", "") != ""], ["bag_order", timed]]:
 		if pair[1] and Story.TIPS[pair[0]].id not in main.profile.seen_beats:
 			main.tip(pair[0], true)
 			return
@@ -1026,7 +1118,7 @@ func _refresh_choice(run) -> void:
 					main.fx.burst(CHOICE.get_center(), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
 					main.fx.pop_text(CHOICE.get_center() - Vector2(0, 30), ("IN THE BAG!" if is_ball else "ENGRAVED!"), P.GOLD)
 					refresh(), InfoCard.for_text(nm, head, body, icon), 46.0)
-		var sub := P.label(choice, "Your bag is shuffled at every table and thrown one ball a spin.", P.FONT_SMALL, P.DIM)
+		var sub := P.label(choice, "Your bag is thrown in order, slot 1 first, one ball a spin.", P.FONT_SMALL, P.DIM)
 		P.place(sub, Vector2(8, CHOICE.size.y - 20))
 	elif refine_id >= 0:
 		var rc = run.felt.find(refine_id)

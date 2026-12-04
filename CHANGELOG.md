@@ -3,6 +3,18 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.45
+- **You set the throw order.** Your bag is thrown **left to right, slot 1 first**, at every table. There's no more shuffle.
+  - **In the Cage, drag a ball along your bag** to change when it's thrown. The others shift along to make room. It's free and as often as you like.
+  - Timing now matters: put **Kissed for Luck** first, **Avalanche** last, and **Fever** and **On Fire** where they'll build.
+  - **Short tables** (Mr. Kline, Fast Tables) never reach the last slots. The bag marks those balls **OUT**.
+  - **The Juggler** now really bites: he hides your order and reshuffles it after every throw.
+- **Clearer bag on screen:**
+  - **Table:** the balls row shows every throw in order. Thrown balls get a **tick** (scored) or a **cross** (missed). The next ball is bigger and ringed, with a **NEXT** line underneath giving its name and what it does. Tap or hover any ball for its own card.
+  - **Cage:** the bag has numbered slots, and each ball's card says when it's thrown at the next table.
+  - A one-time tip from Auntie Mei the first time you hold a ball whose timing matters. The Casebook's Ball Bag page is updated.
+- Fixed: three default-smoke checks (bet after a House Rule, undo the first bet, stale state) were betting from an inside hand that was already spent.
+
 ## 0.3.44
 - **Betting chips are now a hand, dealt fresh every spin.** Each spin you get **3 inside chips** (numbers, splits, streets, corners, lines) and **3 outside chips** (columns, dozens, red/black, odd/even, high/low). Every chip is a 1-chip stake, and you can still pile several on one spot.
   - **Use them or lose them:** chips you don't place are gone when the ball drops.

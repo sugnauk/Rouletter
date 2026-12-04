@@ -153,7 +153,8 @@ const PIT_BOSS_STEP := 3                  ## a House Rule costs 1 chip off every
 const MIN_HAND := 2                       ## the Pit Boss never leaves a hand smaller than this
 
 # --- The Ball Bag ----------------------------------------------------------------------------
-## You own a bag of balls (run.balls). Each table the bag is shuffled and thrown in order, one
+## You own a bag of balls (run.balls). Each table throws them in bag order (slot 1 first; the
+## player arranges it in the Cage), one
 ## ball per spin. Every ball lands with a fair roll: no ball steers where it goes. A ball either
 ## changes what its throw pays ("payout") or lights more pockets ("multi"): each extra pocket
 ## scores the whole felt again, as if it were its own throw, at a share. See core/balls.gd.
@@ -1428,7 +1429,7 @@ const ENFORCERS := {
 		"intro": "The same bet twice? How dreadfully dull. I won't allow it.",
 		"defeat": "At least you were never boring."},
 	"juggler": {"name": "The Juggler", "rule": "juggle", "trophy": "klines_watch",
-		"desc": "Juggles your bag: the order is hidden, reshuffled every throw, and extra pockets score half.",
+		"desc": "Scrambles your bag: the order is hidden and reshuffled every throw; extra pockets score half.",
 		"intro": "Watch the balls, friend. No, the other ones. Keep watching.",
 		"defeat": "You kept your eye on them. Nobody does that."},
 	"collector": {"name": "The Collector", "rule": "deposit", "trophy": "oros_coin",

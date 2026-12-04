@@ -519,19 +519,7 @@ func _start_table() -> void:
 	var route: Dictionary = Content.ROUTES.get(shop.get("route", ""), {}) if not boss else {}
 	if not route.is_empty():
 		target = Content.big_ceil(target * route.target)
-	# The last night of the run's first act, and every table upstairs, run an extra ball.
-	var late: bool = night >= Content.NIGHTS - 1
-	var base_spins: int = felt.board.def.get("spins", Content.SPINS) + (Content.UPSTAIRS_SPINS - Content.SPINS if late else 0)
-	var spins: int = Content.SHORT_SPINS if felt.boss_is("short") else route.get("spins", base_spins)
-	if graded(5) and table_idx >= 1:
-		spins -= 1
-	if boss and felt.has_rule("patron"):
-		spins += felt.rule_level("patron")
-	if "patience" in vouchers:
-		spins += 1
-	spins += int(mode().get("spins", 0))
-	if felt.has_rule("klines_watch"):
-		spins += felt.rule_level("klines_watch")
+	var spins: int = table_spins()
 	table = {"target": target, "take": 0.0, "spins_left": spins, "spins_used": 0, "base_spins": spins,
 		"stack": 0, "hand": {}, "hand_base": hand_size.duplicate(), "bonus": 0, "spent": {},
 		"boss": boss, "enforcer": enforcer, "docked": hand_owed, "loan": loan,
@@ -586,6 +574,35 @@ func _start_table() -> void:
 	# Each night's first table opens with a free pick (not in the Fence's Run).
 	table_offer = [] if challenge == "fence_run" or not table_idx in Content.FREE_PICK_TABLES else _opening_offer(true)
 	changed.emit()
+
+
+## How many balls a table throws (before Dealer favours): the wheel's count, an extra ball late
+## in the act, Mr. Kline's four, Fast Tables, Patron, Patience, the run mode and Kline's Watch.
+func table_spins(idx: int = -1) -> int:
+	var i: int = table_idx if idx < 0 else idx
+	var boss := table_is_boss(i)
+	var enforcer: String = table_enforcer(i) if boss else ""
+	var short: bool = boss and Content.ENFORCERS[enforcer].rule == "short" and not mode().get("no_twists", false)
+	var route: Dictionary = Content.ROUTES.get(shop.get("route", ""), {}) if not boss else {}
+	# The last night of the run's first act, and every table upstairs, run an extra ball.
+	var late: bool = night >= Content.NIGHTS - 1
+	var base_spins: int = felt.board.def.get("spins", Content.SPINS) + (Content.UPSTAIRS_SPINS - Content.SPINS if late else 0)
+	var spins: int = Content.SHORT_SPINS if short else route.get("spins", base_spins)
+	if graded(5) and i >= 1:
+		spins -= 1
+	if boss and felt.has_rule("patron"):
+		spins += felt.rule_level("patron")
+	if "patience" in vouchers:
+		spins += 1
+	spins += int(mode().get("spins", 0))
+	if felt.has_rule("klines_watch"):
+		spins += felt.rule_level("klines_watch")
+	return spins
+
+
+## Balls the next table will throw (from the Cage): its count plus any Extra Spin favour.
+func throws_next_table() -> int:
+	return table_spins() + favours.count("extra_spin")
 
 
 func table_name(idx: int = -1) -> String:
@@ -948,11 +965,11 @@ func _ball_rng(salt: int):
 	return GameRng.new(hash([run_seed, night, table_idx, salt]))
 
 
-## Shuffle the bag for a new table. Enforcers who mind your balls bench the fanciest ones
-## (they throw as Ivory); Weighted balls can't be touched.
+## Deal the bag for a new table: thrown in bag order, slot 1 first (the player sets it in the
+## Cage). Enforcers who mind your balls bench the fanciest ones (they throw as Ivory); Weighted
+## balls can't be touched.
 func _deal_balls(boss: bool, enforcer: String) -> void:
-	var order := range(balls.size())
-	table.ball_order = _ball_rng(0).shuffle(order)
+	table.ball_order = range(balls.size())
 	table.thrown = 0
 	table.chalk = -99
 	table.once = {}
@@ -1127,6 +1144,9 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		table.streak = 0
 		table.cold = int(table.get("cold", 0)) + 1
 	res.streak = table.streak
+	var tl: Array = table.get("throw_log", [])
+	tl.append(res.take > 0.0)   # the balls row ticks or crosses each throw
+	table.throw_log = tl
 	# Side objective bookkeeping.
 	if not keys.is_empty():
 		table.obj_spins = table.get("obj_spins", 0) + 1

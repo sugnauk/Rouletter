@@ -541,6 +541,25 @@ func synergy_score(run, id: String) -> int:
 	return sc
 
 
+## The bot sets its throw order: Kissed for Luck first, then the fanciest balls (so a short
+## table still throws them), Avalanche and Ivory last.
+func bot_order_bag(run) -> void:
+	var Balls = load("res://core/balls.gd")
+	var rank := func(b: Dictionary) -> int:
+		if b.get("eng", "") == "kiss":
+			return 1000
+		if b.get("kind", "") == "avalanche":
+			return -1 if b.get("eng", "") == "" else 0
+		return Balls.fanciness(b)
+	for to in range(run.balls.size()):
+		var best: int = to
+		for j in range(to + 1, run.balls.size()):
+			if rank.call(run.balls[j]) > rank.call(run.balls[best]):
+				best = j
+		if best != to:
+			run.move_ball(best, to)
+
+
 ## Where the bot puts a new ball (over an Ivory one, else the plainest) or an engraving (on
 ## the fanciest ball without one).
 func bot_bag_slot(run) -> int:
@@ -629,6 +648,7 @@ func bot_shop(run) -> void:
 				run.apply_upgrade(pick)
 			if not run.pending_ball().is_empty():
 				run.apply_ball(bot_bag_slot(run))
+				bot_order_bag(run)
 	var hk: String = "inside" if run.hand_size.inside <= run.hand_size.outside else "outside"
 	if run.cash >= run.hand_price(hk) + 4:
 		run.buy_hand(hk)
@@ -937,6 +957,7 @@ func _build_shop(run) -> void:
 					run.apply_upgrade(pick)
 				if not run.pending_ball().is_empty():
 					run.apply_ball(bot_bag_slot(run))
+					bot_order_bag(run)
 		# Nothing it wants on the counter and money to spare: one reroll.
 		if pass_i == 0 and not any and run.cash >= run.shop.get("reroll", 99) + 8 and run.reroll():
 			continue

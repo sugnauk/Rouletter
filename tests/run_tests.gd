@@ -2837,10 +2837,41 @@ func test_ball_bag() -> void:
 	check(run.table.ball_order.size() == Content.BAG_SIZE, "the bag is dealt for the table")
 	check(run.next_ball().kind == "ivory" and run.felt.ball.is_empty(), "an Ivory ball leaves the felt plain")
 	check(run.upcoming_balls().size() == run.table.spins_left, "the BALLS row has one ball per spin left")
-	# The same seed deals the same order.
+	# The bag is the throw order: slot 1 first, no shuffle.
 	var a = new_run("european", 9)
-	var b = new_run("european", 9)
-	check(a.table.ball_order == b.table.ball_order, "the bag shuffle is seeded")
+	check(a.table.ball_order == range(a.balls.size()), "the bag throws in slot order")
+	# Reordering in the Cage: the ball moves, the rest shift along, counters go with it.
+	a.balls[5] = Balls.make("glass")
+	a.balls[5].hits = 2
+	a.balls[2] = Balls.make("piggy")
+	a.balls[2].piggy = 4
+	check(not a.move_ball(5, 0), "no reordering at the table")
+	a.phase = RunState.Phase.SHOP
+	check(a.move_ball(5, 0) and a.balls[0].kind == "glass" and a.balls[0].hits == 2, "a ball moves to the front with its cracks")
+	check(a.balls[3].kind == "piggy" and a.balls[3].piggy == 4, "...and the rest shift along with their savings")
+	check(not a.move_ball(0, 9) and not a.move_ball(-1, 2) and not a.move_ball(1, 1), "bad moves are refused")
+	a.shop.pending_ball = {"type": "ball", "id": "gold"}
+	check(not a.move_ball(0, 3), "not while a new ball waits for its slot")
+	a.shop.pending_ball = {}
+	a._start_table()
+	check(a.next_ball().kind == "glass", "the new order holds at the next table")
+	# Order matters: Kissed for Luck first, Avalanche last.
+	var ka = new_run()
+	ka.balls[0].eng = "kiss"
+	ka._deal_balls(false, "")
+	check(ka.next_ball().get("eng", "") == "kiss", "a ball in slot 1 is the table's first throw")
+	var av = new_run()
+	av.balls[5] = Balls.make("avalanche")
+	av._deal_balls(false, "")
+	check(av.ball_at(5).kind == "avalanche" and av.upcoming_balls()[5].kind == "avalanche", "slot 6 is the sixth throw")
+	# A short table leaves the last slots out; the Cage knows the count beforehand.
+	var kl = new_run()
+	kl.phase = RunState.Phase.SHOP
+	check(kl.throws_next_table() == kl.table_spins(), "the Cage reads the next table's balls")
+	kl.favours = ["extra_spin"]
+	check(kl.throws_next_table() == kl.table_spins() + 1, "...counting an Extra Spin")
+	kl.vouchers = ["patience"]
+	check(kl.table_spins() == Content.SPINS + 1, "...and Patience")
 	# Balls never change where the wheel's ball lands.
 	var iv = new_run("european", 5)
 	var bm = new_run("european", 5)

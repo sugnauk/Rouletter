@@ -40,6 +40,9 @@ const TIPS := {
 		{"speaker": "Auntie Mei", "text": "People talk to you in the Cage now. Offers come and go: take what helps, pass on the rest."}]},
 	"refine": {"id": "tip_refine", "lines": [
 		{"speaker": "Uncle Wei", "text": "One of your number chips has some levels on it. The Cashier can REFINE it ($6) for a second act. TRADE swaps a chip for a cousin."}]},
+	"bag_order": {"id": "tip_bag_order", "lines": [
+		{"speaker": "Auntie Mei", "text": "That ball cares when it's thrown. Your bag goes left to right, slot 1 first: drag it along the bag to set its turn."},
+		{"speaker": "Uncle Wei", "text": "Kisses up front, avalanches at the back. Everybody knows that."}]},
 	"odds": {"id": "tip_odds", "lines": [
 		{"speaker": "Auntie Mei", "text": "A word on the odds: red, black or a column comes in about half the time, or a third. One number, once in thirty-seven."},
 		{"speaker": "Wei & Mei", "text": "Start steady on the boxes and build them up. Numbers pay big, but they want spins and backing."}]},

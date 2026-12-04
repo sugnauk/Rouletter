@@ -165,10 +165,16 @@ func setup() -> void:
 	add_child(spot_cone)
 	balls_view.mouse_filter = Control.MOUSE_FILTER_PASS
 	balls_view.mouse_entered.connect(func(): main.card_near(balls_view, _bag_card()))
-	balls_view.mouse_exited.connect(func(): main.hide_card())
+	balls_view.mouse_exited.connect(func():
+		_ball_hover = -2
+		main.hide_card())
 	balls_view.gui_input.connect(func(e):
-		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
-			main.card_near(balls_view, _bag_card()))
+		# Each ball in the row has its own card; anywhere else on the row, the next ball's.
+		if e is InputEventMouseMotion or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			var i: int = _ball_index_at(e.position)
+			if i != _ball_hover or not e is InputEventMouseMotion:
+				_ball_hover = i
+				main.card_near(balls_view, _bag_card(i)))
 	add_child(wheel_view)
 	spin_btn = P.button(self, "SPIN", _on_spin, Vector2(168, 22), P.FONT)
 	spin_btn.add_theme_font_override("font", P.title_font())
@@ -334,8 +340,8 @@ func relayout(tall: bool) -> void:
 	var fs: Vector2 = felt_view.size
 	if not tall:
 		P.place(hud, Vector2.ZERO, Vector2(P.W, 24))
-		P.place(wheel_view, Vector2(4, 26), Vector2(176, 176))
-		P.place(balls_view, Vector2(4, 204), Vector2(176, 13))
+		P.place(wheel_view, Vector2(10, 26), Vector2(164, 164))
+		P.place(balls_view, Vector2(4, 192), Vector2(176, 25))
 		P.place(spin_btn, Vector2(8, 219), Vector2(168, 24))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		P.place(gauge_view, Vector2(4, 250), Vector2(176, 56))
@@ -372,11 +378,11 @@ func relayout(tall: bool) -> void:
 		P.place(hud, Vector2.ZERO, Vector2(360, 44))
 		# The wheel as big as the column allows, so its numbers read on a phone.
 		P.place(wheel_view, Vector2(2, 44), Vector2(142, 142))
-		P.place(balls_view, Vector2(148, 48), Vector2(208, 13))
-		P.place(spin_btn, Vector2(150, 64), Vector2(204, 24))
+		P.place(balls_view, Vector2(148, 46), Vector2(208, 25))
+		P.place(spin_btn, Vector2(150, 72), Vector2(204, 24))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
-		P.place(gauge_view, Vector2(148, 92), Vector2(208, 56))
-		P.place(history_view, Vector2(148, 148), Vector2(208, 20))
+		P.place(gauge_view, Vector2(148, 99), Vector2(208, 56))
+		P.place(history_view, Vector2(148, 156), Vector2(208, 20))
 		P.place(boss_panel, Vector2(4, 188), Vector2(352, 20))
 		P.place(job_panel, Vector2(4, 188), Vector2(352, 20))
 		P.place(boss_lbl, Vector2(146, 5), Vector2(202, 10))
@@ -1151,47 +1157,113 @@ func _draw_hud(c: Control) -> void:
 
 ## The balls left at this table, as a row under the wheel: each one from your bag in its own
 ## look, next ball first (ringed). Used balls are empty rings. The Juggler hides the order.
+var _ball_xs: Array = []   ## where each throw's ball sits in the BALLS row (for its card)
+var _ball_hover := -2
+
+
+## The BALLS row: the table's throws in order, left to right (the bag's order, set in the Cage).
+## Thrown balls are dimmed and ticked (scored) or crossed (missed); the next one is bigger and
+## breathes. Under it, the next ball's name and what it does.
 func _draw_balls(c: Control) -> void:
 	var run = main.run
+	_ball_xs = []
 	if run.table.is_empty():
 		return
 	var td: Dictionary = run.table
-	var total: int = td.spins_used + td.spins_left
+	var used: int = int(td.get("thrown", td.spins_used))
+	var total: int = used + int(td.spins_left)
 	var font := P.font()
 	var label := "BALLS %d/%d" % [td.spins_left, total]
 	Art.text(c, font, Vector2(4, 10), label, 8, P.DANGER if td.spins_left <= 1 else P.CREAM)
 	var x0: float = 8.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var step: float = minf(10.0, (c.size.x - x0 - 4.0) / maxf(1.0, total))
+	var step: float = minf(12.0, (c.size.x - x0 - 6.0) / maxf(1.0, total))
 	var hidden: bool = run.felt.boss_is("juggle")
-	var up: Array = run.upcoming_balls()
+	var log: Array = td.get("throw_log", [])
 	var t := Time.get_ticks_msec() / 1000.0
 	# Balls past the table's usual count (respins, Second Wind) are gold-ringed: Encore doubles them.
-	var extra_left: int = mini(td.spins_left, maxi(0, total - maxi(td.get("base_spins", total), td.spins_used)))
+	var extra_from: int = maxi(int(td.get("base_spins", total)), used)
 	for i in range(total):
-		var p := Vector2(x0 + 4 + i * step, 6).floor()
-		if i < td.spins_left:
-			var b: Dictionary = up[i] if i < up.size() else Balls.ivory()
-			if i == 0 and not spinning:
-				c.draw_circle(p, 5.0, Color(P.GOLD, 0.35 + 0.25 * sin(t * 4.0)), false, 1.0, false)
-			if hidden:
-				Art.ball(c, p, 3.5, "ivory")
-				Art.text(c, font, p + Vector2(0, 3), "?", P.FONT_SMALL, P.WOOD_DARK, true)
+		var p := Vector2(x0 + 5 + i * step, 6).floor()
+		_ball_xs.append(p.x)
+		var b: Dictionary = run.ball_at(i)
+		if i < used:   # thrown
+			Art.ball(c, p, 3.0, "ivory" if hidden else b.kind, "" if hidden else b.get("eng", ""), 0.0)
+			c.draw_circle(p, 3.6, Color(P.BG, 0.6))
+			var ok: bool = log[i] if i < log.size() else false
+			if ok:
+				c.draw_line(p + Vector2(-2, 0), p + Vector2(-0.5, 1.5), P.GOOD, 1.0)
+				c.draw_line(p + Vector2(-0.5, 1.5), p + Vector2(2.5, -2), P.GOOD, 1.0)
 			else:
-				Art.ball(c, p, 3.5, b.kind, b.get("eng", ""), t)
-			if i >= td.spins_left - extra_left:
-				c.draw_circle(p, 4.0, P.GOLD, false, 1.0, false)
+				c.draw_line(p + Vector2(-2, -2), p + Vector2(2, 2), P.DANGER.darkened(0.1), 1.0)
+				c.draw_line(p + Vector2(2, -2), p + Vector2(-2, 2), P.DANGER.darkened(0.1), 1.0)
+			continue
+		var nxt: bool = i == used
+		var r: float = 4.5 if nxt else 3.5
+		if nxt and not spinning:
+			c.draw_circle(p, 6.0, Color(P.GOLD, 0.35 + 0.25 * sin(t * 4.0)), false, 1.0, false)
+		if hidden:
+			Art.ball(c, p, r, "ivory")
+			Art.text(c, font, p + Vector2(0, 3), "?", P.FONT_SMALL, P.WOOD_DARK, true)
 		else:
-			c.draw_circle(p, 3.5, P.DIM.darkened(0.4), false, 1.0, false)
+			Art.ball(c, p, r, b.kind, b.get("eng", ""), t)
+			if b.has("benched"):   # held by the Enforcer: a little lock bar
+				c.draw_rect(Rect2(p + Vector2(-3, -1), Vector2(6, 2)), P.DANGER)
+		if i >= extra_from:
+			c.draw_circle(p, r + 0.5, P.GOLD, false, 1.0, false)
+	# The next ball, in words.
+	if c.size.y >= 20.0 and int(td.spins_left) > 0:
+		var nb: Dictionary = run.ball_at(used)
+		var name: String = "?" if hidden else Balls.ball_name(nb)
+		var what: String = "the Juggler has your bag" if hidden else ("held by the Enforcer: throws plain" if nb.has("benched") else ("plain ball" if Balls.is_plain(nb) else Balls.spec(nb.kind).desc))
+		if not hidden and nb.kind == "ivory" and nb.get("eng", "") != "":
+			what = str(Content.ENGRAVINGS.get(nb.eng, {}).get("desc", ""))
+		var head := "NEXT "
+		Art.text(c, font, Vector2(4, 21), head, P.FONT_SMALL, P.GOLD)
+		var x: float = 4.0 + font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x
+		var line: String = _fit(font, (name + ": " + what).to_upper(), c.size.x - x - 2.0)
+		Art.text(c, font, Vector2(x, 21), line, P.FONT_SMALL, P.CREAM)
 
 
-## The card for the BALLS row: the next ball and what's coming.
-func _bag_card() -> Dictionary:
+## `s` cut to fit `w` pixels at the small size, with "..." when it doesn't.
+func _fit(font: Font, s: String, w: float) -> String:
+	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x <= w:
+		return s
+	var out := s
+	while out.length() > 1 and font.get_string_size(out + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x > w:
+		out = out.substr(0, out.length() - 1)
+	return out.strip_edges() + "..."
+
+
+## Which throw's ball is under `at` in the BALLS row (-1: none).
+func _ball_index_at(at: Vector2) -> int:
+	if at.y > 13.0:
+		return -1
+	for i in range(_ball_xs.size()):
+		if absf(at.x - float(_ball_xs[i])) <= 5.0:
+			return i
+	return -1
+
+
+## The card for the BALLS row: the ball under the pointer (throw `idx`), else the next ball and
+## what's coming.
+func _bag_card(idx: int = -1) -> Dictionary:
 	var run = main.run
 	if run.table.is_empty():
 		return {}
 	var up: Array = run.upcoming_balls()
 	if run.felt.boss_is("juggle"):
 		return InfoCard.for_text("Your bag", "JUGGLED", "The Juggler has your balls: the order is hidden and reshuffled every throw.", "ball:ivory")
+	var used: int = int(run.table.get("thrown", run.table.spins_used))
+	if idx >= 0 and idx != used:
+		var b: Dictionary = run.ball_at(idx)
+		var log: Array = run.table.get("throw_log", [])
+		var state: String = ("THROWN - " + ("SCORED" if idx < log.size() and log[idx] else "MISSED")) if idx < used else "COMING UP"
+		var body: String = Balls.ball_desc(b)
+		if b.has("benched"):
+			body = "Your %s is held by the Enforcer: it throws as Ivory." % Balls.ball_name(run.balls[b.benched])
+		var dc := InfoCard.for_text(Balls.ball_name(b), "BALL %d OF %d  -  %s" % [idx + 1, used + int(run.table.spins_left), state], body, "ball:" + str(b.kind))
+		dc.col = P.CYAN
+		return dc
 	var nb: Dictionary = up[0] if not up.is_empty() else Balls.ivory()
 	var body: String = Balls.ball_desc(nb)
 	if nb.has("benched"):

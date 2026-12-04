@@ -7,6 +7,7 @@ const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
 const DragGhostRef := preload("res://scenes/ui/drag_ghost.gd")
+const Balls := preload("res://core/balls.gd")
 ## Scripted UI smoke test with screenshots. Runs inside the real game (autoloads included):
 ##   godot --path . -- smoke=<out_dir> profile=user://smoke_profile.json
 ## Walks title -> intro dialogue -> wheel select -> table -> spin -> shop -> upgrade ->
@@ -159,6 +160,7 @@ func _process(delta: float) -> void:
 		[3.01, func():   # hover a House Rule, then bet with the real mouse: the felt still takes it
 			var t = main.screens.table
 			main.run.felt.house_rules.append("crowd_pleaser")
+			main.run.table.hand["inside"] = 3   # (17 spent this spin's inside chips: deal more to tap with)
 			t.refresh()],
 		[3.03, func():
 			var t = main.screens.table
@@ -682,6 +684,17 @@ func _process(delta: float) -> void:
 		[62.6, func():
 			var sh = main.screens.shop
 			sh._end_stock_drag()
+			# Drag the ball in slot 4 to slot 1: it's thrown first now, and the rest shift along.
+			main.run.balls[3] = Balls.make("gold")
+			var before: Array = main.run.balls.map(func(b): return b.kind)
+			var from_at: Vector2 = sh._bag_slot_rect(3).get_center()
+			var data = sh._bag_drag_data(from_at)
+			var to_at: Vector2 = sh._bag_slot_rect(0).get_center()
+			var can: bool = data != null and sh._bag_can_drop(to_at, data)
+			if can:
+				sh._bag_drop(to_at, data)
+			var after: Array = main.run.balls.map(func(b): return b.kind)
+			print("SMOKE CHECK BAG REORDER: ", "PASS" if can and after[0] == "gold" and after.size() == before.size() and sh.drag_bag == -1 else "FAIL %s -> %s" % [before, after])
 			main.run.inventory = [{"kind": "ace", "value": 1}]
 			sh.selected_item = 0
 			sh.mode = "place"
@@ -2083,6 +2096,12 @@ func _portrait_plan() -> Array:
 		[2.0, func():
 			var r = main.run
 			r.skip_table_offer()
+			# A bag worth showing: thrown left to right (Kissed Gold first, Avalanche last).
+			var kg: Dictionary = Balls.make("gold")
+			kg.eng = "kiss"
+			r.balls = [kg, Balls.make("comet"), Balls.ivory(), Balls.make("glass"), Balls.ivory(), Balls.make("avalanche")]
+			if "tip_bag_order" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tip_bag_order")
 			r.place_chip(0, "DOZ1")
 			r.place_chip(0, "S17")
 			r.place_bet("S17", 2)
