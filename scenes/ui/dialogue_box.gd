@@ -424,13 +424,13 @@ func _draw_bubble() -> void:
 	var tx: float = b_rect.position.x + 10.0
 	for nm in ([Guides.WEI, Guides.MEI] if both else [front]):
 		var label: String = str(nm).to_upper()
-		var tw: float = P.font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12.0
+		var tw: float = P.font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 12.0
 		var tag := Rect2(Vector2(tx, b_rect.position.y - 7), Vector2(tw, 12))
 		Art.rbox(ci, tag, Guides.tag_col(nm), ink, 3, 1)
 		ci.draw_string(P.font(), tag.position + Vector2(6, 9), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
 		tx += tw + 4.0
 	if is_key():   # a line that matters: a gold KEY tag beside the names
-		var kw: float = P.font().get_string_size("KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10.0
+		var kw: float = P.font().get_string_size("KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0
 		var kt := Rect2(Vector2(tx, b_rect.position.y - 7), Vector2(kw, 12))
 		Art.rbox(ci, kt, P.GOLD, ink, 3, 1)
 		ci.draw_string(P.font(), kt.position + Vector2(5, 9), "KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)

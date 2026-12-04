@@ -2081,6 +2081,8 @@ func _gallery_plan() -> Array:
 
 
 func _portrait_plan() -> Array:
+	if "large" in OS.get_cmdline_user_args():   # `-- tour large`: the tour at LARGE text
+		main.set_option("text_size", 2)
 	return [
 		[0.6, func():
 			shot("p01_title")

@@ -250,7 +250,11 @@ func _draw_board() -> void:
 	Art.rbox(c, r, Color(P.PANEL, 0.92), P.GOLD if hot else P.BRASS, 3)
 	Art.icon(c, "cash", Vector2(12, 15), 1)
 	Art.text(c, P.font(), Vector2(24, 12), board_text[0], 8, P.GOLD)
-	Art.text(c, P.font(), Vector2(PLAQUE.x - 6 - P.font().get_string_size("PAWN SHOP >", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 12), "PAWN SHOP >", 8, P.GOLD if hot else P.DIM)
+	var go: String = "PAWN SHOP >"
+	var mw: float = 24.0 + P.font().get_string_size(board_text[0], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 6.0
+	if mw + P.font().get_string_size(go, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > PLAQUE.x - 6:
+		go = "SHOP >"   # bigger text: the short word, so it doesn't run into the count
+	Art.text(c, P.font(), Vector2(PLAQUE.x - 6 - P.font().get_string_size(go, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, 12), go, 8, P.GOLD if hot else P.DIM)
 	var bar := Rect2(24, 18, PLAQUE.x - 32, 4)
 	c.draw_rect(bar, P.PANEL_HI.darkened(0.1) if P.LIGHT else Color("#0c0705"))
 	c.draw_rect(Rect2(bar.position, Vector2(floor(bar.size.x * float(board_text[2])), bar.size.y)), P.GOLD.lerp(P.GOOD, float(board_text[2])))

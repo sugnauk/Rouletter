@@ -50,7 +50,26 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+## Small (8px) button text follows Options > Text size: the biggest size that fits the button.
+var fit_text := false
+
+
+func _fit_font() -> void:
+	if not fit_text or text == "":
+		return
+	var f: Font = get_theme_font("font")
+	var want: int = P.FONT
+	for cand in [P.label_size(), 12]:
+		if cand <= P.label_size() and cand > P.FONT and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, cand).x <= size.x - 6.0 and cand <= size.y:
+			want = cand
+			break
+	if get_theme_font_size("font_size") != want:
+		add_theme_font_size_override("font_size", want)
+		queue_redraw.call_deferred()   # the label was already drawn this frame at the old size
+
+
 func _draw() -> void:
+	_fit_font()
 	var r := Rect2(Vector2.ZERO, size)
 	var hot: bool = is_hovered() and not disabled
 	var down: bool = button_pressed or _flash > 0.5

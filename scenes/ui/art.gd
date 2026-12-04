@@ -993,7 +993,15 @@ static func plaque(ci: CanvasItem, r: Rect2, dark: bool = false) -> void:
 
 
 ## Text with a 1px drop shadow.
+## Small (8px) text follows Options > Text size: see P.label_size().
 static func text(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int, col: Color, centered: bool = false) -> void:
+	if size == P.FONT:
+		size = P.label_size()
+	text8(ci, font, pos, s, size, col, centered)
+
+
+## Text at exactly `size`, whatever the Text size option says.
+static func text8(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int, col: Color, centered: bool = false) -> void:
 	var p := pos
 	if centered:
 		p.x -= font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0

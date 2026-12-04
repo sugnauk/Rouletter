@@ -161,7 +161,7 @@ func _draw() -> void:
 	var bw := 0.0
 	if rar in ["rare", "legendary", "mythic"]:   # a RARE / LEGENDARY / MYTHIC badge at the header's right
 		var bt: String = rar.to_upper()
-		bw = font.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 6
+		bw = font.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 6
 		var bc: Color = P.rarity_col(rar)
 		Art.rbox(self, Rect2(w - PAD - bw, PAD, bw, 10), bc, bc.lightened(0.4), 2)
 		draw_string(font, Vector2(w - PAD - bw + 3, PAD + 8), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#120a06"))

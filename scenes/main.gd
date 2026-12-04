@@ -89,6 +89,7 @@ func _ready() -> void:
 	P.apply_theme(str(profile.settings.get("theme", P.DEFAULT_THEME)))
 	theme = P.make_theme()
 	P.text_level = int(profile.settings.get("text_size", 1))
+	P.touch = DisplayServer.is_touchscreen_available() or "touch" in OS.get_cmdline_user_args()
 	apply_styles()
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
 	rotor = Control.new()
@@ -322,6 +323,14 @@ func _fit_screens() -> void:
 			s.size = b
 
 
+## Small labels (P.label at 8px) follow the text size, which depends on the option and the shape.
+func resize_labels() -> void:
+	if not is_inside_tree():
+		return
+	for l in get_tree().get_nodes_in_group("label_text"):
+		l.add_theme_font_size_override("font_size", P.label_size())
+
+
 ## Switch the play area between 640x360 and 360x640, and re-lay out everything on it.
 func _set_portrait(on: bool, long_side: float = 640.0) -> void:
 	var want := Vector2(360.0, long_side) if on else Vector2(long_side, 360.0)
@@ -332,6 +341,7 @@ func _set_portrait(on: bool, long_side: float = 640.0) -> void:
 	P.H = want.y
 	frame.size = want
 	_fit_screens()
+	resize_labels()
 	for k in screens:
 		if screens[k].has_method("relayout"):
 			screens[k].relayout(on)
@@ -406,6 +416,8 @@ func show_screen(n: String) -> void:
 		s.visible = false
 	var changed: bool = current != n
 	current = n
+	P.menu_cap = not (n in ["table", "shop"])
+	resize_labels()
 	if home_scene != null:
 		home_scene.visible = n == "title"
 	_apply_motion()
@@ -1427,6 +1439,7 @@ func set_option(key: String, value) -> void:
 		end_tutorial()
 	if key == "text_size":
 		P.text_level = int(value)
+		resize_labels()
 		for k in screens:
 			if screens[k].has_method("relayout"):
 				screens[k].relayout(P.portrait)

@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.46
+- **LARGE text now makes everything bigger, not just the reading text.** Options > Text size now also scales:
+  - every small label: the HUD, the gauges, the balls row, prices, the felt's box labels, tray headings and the Cage;
+  - the hands-on pieces: rack chips, House Rules, betting chips, the Cage's stock, its service buttons, the bag and the rack box.
+  - The layouts make room: the tray and the Cage grow, and the felt shrinks to fit. Labels that won't fit are shortened ("CHANCE", "GOAL", "DRAG HERE").
+- **Phones never show tiny text.** On touch screens, labels are at least 12px at every text size, and 16px in portrait at LARGE. Menus (home, wheel pick, Pawn Shop, Casebook, run summary) stop at 12px so they still fit.
+- Small button text grows as far as each button allows.
+- Desktop SMALL and MEDIUM look exactly as before.
+
 ## 0.3.45
 - **You set the throw order.** Your bag is thrown **left to right, slot 1 first**, at every table. There's no more shuffle.
   - **In the Cage, drag a ball along your bag** to change when it's thrown. The others shift along to make room. It's free and as often as you like.

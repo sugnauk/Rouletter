@@ -190,12 +190,18 @@ func refresh() -> void:
 ## A section header with a label, a count and a thin progress bar.
 func _header(title: String, count: String, k: float, col: Color = P.GOOD) -> void:
 	var head := Control.new()
-	head.custom_minimum_size = Vector2(list_w - 12, 16)
+	var ls: int = P.label_size()
+	var two_rows: bool = ls > P.FONT   # bigger text: the counts go under the family name
+	head.custom_minimum_size = Vector2(list_w - 12, 16 + (ls + 2 if two_rows else 0))
 	list.add_child(head)
 	P.place(P.label(head, title, P.FONT, P.GOLD if k >= 1.0 else P.MONO_TEXT), Vector2(0, 4))
 	var cnt := P.label(head, count, P.FONT_SMALL, P.GOOD if k >= 1.0 else P.MONO_DIM)
 	cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	P.place(cnt, Vector2(list_w - 12 - 300, 5), Vector2(200, 10))
+	if two_rows:
+		cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		P.place(cnt, Vector2(0, 6 + ls), Vector2(list_w - 12, ls + 2))
+	else:
+		P.place(cnt, Vector2(list_w - 12 - 300, 5), Vector2(200, 10))
 	var bar := Control.new()
 	P.place(bar, Vector2(list_w - 12 - 92, 8), Vector2(92, 4))
 	bar.draw.connect(func():
@@ -318,10 +324,10 @@ func _faces() -> void:
 				cell.draw_rect(r, P.GOLD if face[3] else P.MONO_LINE.darkened(0.3), false, 1.0)
 				var nm: String = face[0] if face[3] else "? ? ?"
 				var fnt := P.font()
-				var w: float = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+				var w: float = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 				if w > 52.0:
 					nm = nm.split(" ")[nm.split(" ").size() - 1]
-					w = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+					w = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 				Art.text(cell, fnt, Vector2(26 - w / 2.0, 56), nm, 8, P.MONO_TEXT if face[3] else P.MONO_DIM))
 			cell.mouse_entered.connect(func():
 				if face[3]:
@@ -409,10 +415,10 @@ func _titles() -> void:
 			if reached and id == "legendary":
 				col = Color.from_hsv(fmod(Time.get_ticks_msec() / 1500.0, 1.0), 0.7, 1.0)
 			Art.text(row, tf, Vector2(8, 20), txt, 16, col)
-			Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(from, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 11), from, 8, P.MONO_DIM)
+			Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(from, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, 11), from, 8, P.MONO_DIM)
 			if reached and got.has(id):
 				var best := "best +" + P.num(float(got[id].get("take", 0.0)))
-				Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(best, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 21), best, 8, P.GOLD))
+				Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(best, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, 21), best, 8, P.GOLD))
 		if id == "legendary" and reached:
 			row.set_process(true)
 			var tick := Timer.new()

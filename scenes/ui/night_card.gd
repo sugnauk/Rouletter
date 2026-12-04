@@ -142,7 +142,7 @@ func _card(i: int, e: Dictionary, font: Font, tf: Font, k: float) -> void:
 	var y: float = r.position.y
 	# The ribbon: which table of the night it is.
 	var tag: String = ["FIRST TABLE", "SECOND TABLE", "BOSS"][i] if not (boss and i < 2) else "BOSS"
-	var tw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12
+	var tw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 12
 	var rib := Rect2(Vector2(cx - tw / 2.0, y - 6), Vector2(tw, 12))
 	Art.rbox(self, rib, Color(P.DANGER if boss else P.WOOD_DARK, a), Color(P.GOLD if boss else P.LINE, a), 3)
 	Art.text(self, font, Vector2(cx, y + 3), tag, 8, Color(P.CREAM, a), true)
@@ -195,7 +195,7 @@ func _card_body_wide(r: Rect2, e: Dictionary, font: Font, tf: Font, a: float) ->
 		nm = en.name.to_upper()
 	Art.text(self, tf, Vector2(x, y + 14), nm, 16 if tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < r.end.x - x - 70 else 8, Color(P.GOLD if not e.boss else P.CREAM, a))
 	var pay := "PAY " + P.num(e.target)
-	Art.text(self, font, Vector2(r.end.x - 10 - font.get_string_size(pay, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, y + 12), pay, 8, Color(P.GOLD, a))
+	Art.text(self, font, Vector2(r.end.x - 10 - font.get_string_size(pay, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, y + 12), pay, 8, Color(P.GOLD, a))
 	y += 26
 	for line in _notes(e):
 		for wl in _wrap(line, font, r.end.x - x - 10):
@@ -224,7 +224,7 @@ func _wrap(s: String, font: Font, w: float) -> Array:
 	var line := ""
 	for word in s.split(" "):
 		var tryl: String = word if line == "" else line + " " + word
-		if font.get_string_size(tryl, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > w and line != "":
+		if font.get_string_size(tryl, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > w and line != "":
 			out.append(line)
 			line = word
 		else:

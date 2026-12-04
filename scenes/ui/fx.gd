@@ -355,7 +355,7 @@ func quip(who: String, text: String) -> void:
 	var cur := ""
 	for w in text.split(" "):
 		var trial: String = w if cur == "" else cur + " " + w
-		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > QUIP_W:
+		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > QUIP_W:
 			lines.append(cur)
 			cur = w
 		else:
@@ -614,7 +614,7 @@ func _draw() -> void:
 	for x in texts:
 		var k: float = x.t / x.dur
 		var a := 1.0 if k < 0.7 else (1.0 - k) / 0.3
-		var w := small.get_string_size(x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var w := small.get_string_size(x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		var pos: Vector2 = (x.pos - Vector2(w / 2.0, k * 18.0)).round()
 		draw_string(small, pos + Vector2(1, 1), x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0, a))
 		draw_string(small, pos, x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(x.col, a))
@@ -625,7 +625,7 @@ func _draw() -> void:
 		var pr := Rect2(Vector2(6 - 50.0 * (1.0 - e), P.H - 46), Vector2(40, 40))
 		draw_rect(pr.grow(2), Color(0, 0, 0, 0.5 * e))
 		Portraits.draw(self, corner_who, pr)
-		var bw: float = small.get_string_size(corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10
+		var bw: float = small.get_string_size(corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10
 		var bub := Rect2(pr.end.x + 4, pr.position.y + 6, bw, 14)
 		Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.9 * e), Color(P.K_GOLD, e), 3)
 		draw_string(small, bub.position + Vector2(5, 10), corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_CREAM, e))
@@ -717,7 +717,7 @@ func _draw_quip(q: Dictionary, small: Font) -> void:
 	Portraits.draw(self, q.who, pr)
 	var w := 0.0
 	for ln in q.lines:
-		w = maxf(w, small.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+		w = maxf(w, small.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
 	var h: float = 14.0 + 10.0 * q.lines.size()
 	var bub := Rect2(pr.end.x + 6, pr.end.y - h, w + 12, h)
 	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.92 * e), Color(P.K_GOLD, e), 3)
@@ -735,13 +735,13 @@ func _draw_tally(font: Font, small: Font) -> void:
 	box.position = box.position.round()
 	draw_rect(box, Color(0.04, 0.03, 0.02, 0.92 * a))
 	draw_rect(box, Color(P.K_GOLD, a), false, 2.0)
-	var tw := font.get_string_size(tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var tw := font.get_string_size(tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 	draw_string(font, Vector2(P.W / 2.0 - tw / 2.0, box.position.y + 16).round(), tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_GOLD, a))
 	for i in range(tally.shown):
 		var r: Array = tally.rows[i]
 		var y: float = box.position.y + 32.0 + i * 13.0
 		draw_string(small, Vector2(box.position.x + 10, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_DIM, a))
-		var vw := small.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var vw := small.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		draw_string(small, Vector2(box.end.x - 10 - vw, y), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(r[2], a))
 
 
