@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.49
+- **Every Take is shown in full: 1,000,000, not 1.00M.** The run goal, payments, the meter, the spin tally, spare Take, the end screen and the records all count every digit, up to 999,999,999,999,999. Only past a quadrillion do numbers switch to the short form (1.00Q ... Dc), where exact digits stop meaning anything.
+- **Long numbers fit.**
+  - The big spin tally steps its lettering down rather than shorten.
+  - The Take meter drops "NEED" before it ever falls back to the short form.
+  - Small slots (the goal line, spare Take, night cards) use the short form only when the full number won't fit.
+
 ## 0.3.48
 - **Every chip text now says exactly what the chip does.** We checked each one against the game's code, and rewrote the ones that were vague or wrong. Each text now starts with when it fires ("Every spin", "Ball lands on it", "Its box wins"), then what it gives:
   - **+ Take** is score;

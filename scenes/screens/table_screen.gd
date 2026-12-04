@@ -1239,7 +1239,7 @@ func _draw_hud(c: Control) -> void:
 		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
 		c.draw_rect(mr.grow(1), Color(P.GOLD, 0.5 + 0.5 * g), false, 2.0)
 		c.draw_rect(mr.grow(3), Color(P.GOLD, 0.25 * g), false, 1.0)
-	var mtxt: String = ("PAID!  %s / %s" % [P.num(shown_take), P.num(t.target)]) if shown_take >= t.target else ("TAKE %s / %s   NEED %s" % [P.num(floor(shown_take)), P.num(t.target), P.num(ceil(t.target - shown_take))])
+	var mtxt: String = _meter_text(font, shown_take, t.target, mr.size.x - 6.0)
 	# Past the payment: the spare Take spills into a little jar at the meter's end.
 	var spare: float = shown_take - t.target
 	if spare > 0.0:
@@ -1250,10 +1250,30 @@ func _draw_hud(c: Control) -> void:
 		c.draw_rect(Rect2(jar.position.x, jar.end.y - jar.size.y * jk, jar.size.x, jar.size.y * jk), Color(P.VIOLET.lightened(0.2), 0.95))
 		c.draw_rect(Rect2(jar.position.x - 1, jar.position.y - 2, jar.size.x + 2, 2), P.GOLD)
 		c.draw_rect(Rect2(jar.position.x + 1, jar.position.y + 1, 1, jar.size.y - 2), Color(1, 1, 1, 0.5))
-		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size("+" + P.num(spare), HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, jar.end.y - 1), "+" + P.num(spare), P.FONT_SMALL, P.VIOLET.lightened(0.4))
+		var sp_txt: String = P.num_fit(spare, mr.size.x * 0.3, -1, "+")
+		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size(sp_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, jar.end.y - 1), sp_txt, P.FONT_SMALL, P.VIOLET.lightened(0.4))
 	Art.text(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt, 8, P.K_CREAM if k < 0.55 else P.K_WOOD_DARK, true)
 	# Cash.
 	Art.text(c, font, Vector2(212, _base(3, bh)) if portrait else Vector2(RIGHT_X + _ex() + 2, _base(3, bh)), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
+
+
+## The meter line in full digits (TAKE 1,250 / 8,000   NEED 6,750), dropping NEED and then
+## going to the short form (1.25M) only when it won't fit the meter.
+func _meter_text(font: Font, take: float, target: float, w: float) -> String:
+	var fits := func(s: String) -> bool: return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= w
+	for f in [P.num, P.num_short]:
+		if take >= target:
+			var paid := "PAID!  %s / %s" % [f.call(take), f.call(target)]
+			if fits.call(paid):
+				return paid
+		else:
+			var full := "TAKE %s / %s   NEED %s" % [f.call(floor(take)), f.call(target), f.call(ceil(target - take))]
+			if fits.call(full):
+				return full
+			var part := "TAKE %s / %s" % [f.call(floor(take)), f.call(target)]
+			if fits.call(part):
+				return part
+	return ("PAID!  %s" % P.num_short(take)) if take >= target else ("TAKE %s / %s" % [P.num_short(floor(take)), P.num_short(target)])
 
 
 ## The balls left at this table, as a row under the wheel: each one from your bag in its own
@@ -1439,7 +1459,7 @@ func _draw_gauges(c: Control) -> void:
 	else:
 		Art.text(c, font, Vector2(4, b2), "TAKE/SPIN", 8, P.DIM)
 		var tx: float = maxf(84.0, 12.0 + font.get_string_size("TAKE/SPIN", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
-		Art.text(c, font, Vector2(tx, b2), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num(take_per_spin), 8, P.CREAM)
+		Art.text(c, font, Vector2(tx, b2), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num_fit(take_per_spin, bw + 4.0 - tx), 8, P.CREAM)
 	# The run's goal: Take scored across every table, against what wins the run. The bar fills on a
 	# log scale, so the early nights still move it.
 	var mt: float = run.goal_total()
@@ -1452,6 +1472,8 @@ func _draw_gauges(c: Control) -> void:
 		glabel = "GOAL"
 		if not fits.call(glabel, owed) and mp < mt:
 			owed = P.num(mt - mp) + " LEFT" if fits.call(glabel, P.num(mt - mp) + " LEFT") else P.num(mt - mp)
+			if not fits.call(glabel, owed):   # full digits too wide: the short form
+				owed = "%s TO GO" % P.num_short(mt - mp) if fits.call(glabel, "%s TO GO" % P.num_short(mt - mp)) else P.num_short(mt - mp)
 	Art.text(c, font, Vector2(4, b3), glabel, 8, P.DIM)
 	Art.text(c, font, Vector2(4 + bw - font.get_string_size(owed, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, b3), owed, 8, P.DANGER.lerp(P.GOLD, gk) if mp < mt else P.GOOD)
 	c.draw_rect(Rect2(4, b3 + 3, bw, 4), P.BLACK)
@@ -1609,6 +1631,12 @@ func _draw_score(c: Control) -> void:
 	var tier: int = Moments.win_tier(shown_score) if spin_score > 0 else 0
 	if tier >= 3:
 		sz = 24
+	# Every digit, always: a long Take steps the type down rather than shortening to 1.25M.
+	var tally_room: float = c.size.x - x - 76.0
+	while sz > 8 and tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > tally_room:
+		sz -= 4 if sz > 16 else 2
+	if tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > tally_room:
+		big = "+" + P.num_short(round(shown_score))
 	var bw: float
 	if tier >= 1:
 		bw = _draw_wild_score(c, tfont, Vector2(x + 4, 33 if sz == 24 else 29), big, sz, tier)
