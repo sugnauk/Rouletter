@@ -3,6 +3,52 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.49
+- **Every Take is shown in full: 1,000,000, not 1.00M.** The run goal, payments, the meter, the spin tally, spare Take, the end screen and the records all count every digit, up to 999,999,999,999,999. Only past a quadrillion do numbers switch to the short form (1.00Q ... Dc), where exact digits stop meaning anything.
+- **Long numbers fit.**
+  - The big spin tally steps its lettering down rather than shorten.
+  - The Take meter drops "NEED" before it ever falls back to the short form.
+  - Small slots (the goal line, spare Take, night cards) use the short form only when the full number won't fit.
+
+## 0.3.48
+- **Every chip text now says exactly what the chip does.** We checked each one against the game's code, and rewrote the ones that were vague or wrong. Each text now starts with when it fires ("Every spin", "Ball lands on it", "Its box wins"), then what it gives:
+  - **+ Take** is score;
+  - **+$** is cash;
+  - **x** multiplies the whole spin, before lost bets come off.
+- **Each text says how the chip grows.** "Per level" is in the sentence itself. The card adds what a level or a stacked twin does: "Each level adds it again", or the exact steps for multipliers (Kingmaker: x1.5, x2, x2.5, then x1.33 more per level). Chips that grow say that their levels last the rest of the run, or when they reset.
+- **Fixes to texts that didn't match the game:**
+  - Kingmaker level 4 is x3.33, not x3.
+  - Ace of Spades and Sentinel multiply x1.5 more per level from level 4.
+  - Sentinel's +18 is per level.
+  - Tip Jar pays +$1 per lost chip per level (counting up to 5 chips).
+  - Jackpot Jar pays its odds x its level, then drops back to level 1.
+  - Fractal's extra level lasts that spin only.
+  - Gravity Well pays odds only, not on-hit effects.
+  - Hall of Mirrors also doubles Sentinel.
+  - Packed House counts chips around the ball's number.
+  - Skyline, Dozen Watch and Pillar now say "per level".
+  - Last Digit, Street Light, Wheel Spoke and Clover say their own number doesn't fire them.
+- **Chip cards:**
+  - A chip that isn't a bet (Hedge, Shopaholic, the mythics) no longer claims "35 to 1".
+  - Chips on boxes and lines say they also pay that bet's odds x their level.
+- **House Rules, felt upgrades, balls and perks get the same pass.**
+  - Thirteen, Red Streak, Momentum, Colour Coded, Inside Track, House Odds and others now say exactly when they fire.
+  - A House Rule card says what buying it again does.
+  - Ball enchantments with a flat bonus say that the bonus grows with the night.
+  - Perks and favours say "ball", not "spin".
+- **Tutorial and How to Play fixes:**
+  - "Winning bets stay on the felt" is gone: every spin clears your bets.
+  - The free chip comes in the Cage after the first table.
+  - Odds are written "35 to 1".
+  - Lost bets come off your Take.
+  - Interest is capped at $5.
+  - Stacking a twin is explained.
+  - Two new How to Play pages: **How a spin scores** (pays, then + bonuses, then x multipliers, then losses) and **Take, cash and levels**.
+- New tests tie the texts to the code:
+  - every number in a chip text matches the game's own value;
+  - every "per level" chip really pays twice as much at level 2;
+  - about twenty behaviour checks on the trickiest chips.
+
 ## 0.3.47
 - **SPIN and NEXT TABLE are now big gold buttons, and the loudest things on screen.**
   - **SPIN** is half as tall again, with big title lettering.

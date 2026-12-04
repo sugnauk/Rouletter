@@ -685,7 +685,7 @@ func _draw_cage() -> void:
 	if run.overflow > 0 or "dealer" in run.shop.get("vendors", []):
 		var sx: float = maxf(222.0, 178.0 + font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
 		Art.text(c, P.font(), Vector2(sx, 2 + lh), "SPARE TAKE" if dy <= 0.0 or not portrait else "SPARE", 8, P.DIM)
-		Art.text(c, P.font(), Vector2(sx, 4 + 2.0 * lh), P.num(run.overflow), 8, P.VIOLET)
+		Art.text(c, P.font(), Vector2(sx, 4 + 2.0 * lh), P.num_fit(run.overflow, maxf(48.0, c.size.x * 0.12)), 8, P.VIOLET)
 	for win in windows:
 		_draw_window(c, win.rect, win.vendor)
 

@@ -181,7 +181,7 @@ static func cage_advice(run) -> Array:
 	elif not r.is_empty() and r[0][1] >= 50.0:
 		lines.append({"who": "Uncle Wei" if run.aim in ["all_black", "straights", "columns"] else "Auntie Mei", "text": str(r[0][2]), "target": "counter"})
 	else:
-		lines.append({"who": "Auntie Mei", "text": "Nothing here for your %s. Reroll, or save it: interest is +$1 per $%d." % [bname, INTEREST_STEP], "target": "counter"})
+		lines.append({"who": "Auntie Mei", "text": "Nothing here for your %s. Reroll, or save it: interest is +$1 per $%d, up to $%d." % [bname, INTEREST_STEP, Content.COMPS_MAX], "target": "counter"})
 	var w: String = warning(run)
 	if w != "":
 		lines.append({"who": "Uncle Wei", "text": w, "target": "rack"})

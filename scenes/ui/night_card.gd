@@ -173,7 +173,11 @@ func _card_body_tall(r: Rect2, e: Dictionary, font: Font, tf: Font, a: float) ->
 	Art.text(self, tf, Vector2(cx, y + 10), nm, 16 if tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < r.size.x - 10 else 8, Color(P.GOLD if not e.boss else P.CREAM, a), true)
 	y += 24
 	Art.text(self, font, Vector2(cx, y), "PAY", 8, Color(P.DIM, a), true)
-	Art.text(self, tf, Vector2(cx, y + 20), P.num(e.target), 16, Color(P.GOLD, a), true)
+	var pay_s: String = P.num(e.target)
+	var pay_z := 16 if tf.get_string_size(pay_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < r.size.x - 10 else 8
+	if tf.get_string_size(pay_s, HORIZONTAL_ALIGNMENT_LEFT, -1, pay_z).x >= r.size.x - 10:
+		pay_s = P.num_short(e.target)
+	Art.text(self, tf, Vector2(cx, y + 20), pay_s, pay_z, Color(P.GOLD, a), true)
 	y += 30
 	for line in _notes(e):
 		for wl in _wrap(line, font, r.size.x - 14):
@@ -194,7 +198,7 @@ func _card_body_wide(r: Rect2, e: Dictionary, font: Font, tf: Font, a: float) ->
 		x += 56
 		nm = en.name.to_upper()
 	Art.text(self, tf, Vector2(x, y + 14), nm, 16 if tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < r.end.x - x - 70 else 8, Color(P.GOLD if not e.boss else P.CREAM, a))
-	var pay := "PAY " + P.num(e.target)
+	var pay := P.num_fit(e.target, r.size.x * 0.4, -1, "PAY ")
 	Art.text(self, font, Vector2(r.end.x - 10 - font.get_string_size(pay, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, y + 12), pay, 8, Color(P.GOLD, a))
 	y += 26
 	for line in _notes(e):

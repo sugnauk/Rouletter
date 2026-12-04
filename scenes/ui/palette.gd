@@ -403,9 +403,22 @@ static func _pixel(path: String) -> FontFile:
 	return f
 
 
-## A Take for display, short enough for the meter and the pills: 950, 12,400, 45.3K, 1.25M ... 4.20Dc.
+## A Take for display, every digit: 950, 12,400, 1,000,000 (short form past a quadrillion).
 static func num(x: float) -> String:
 	return preload("res://core/num.gd").num(x)
+
+
+## The compact form for tight slots: 453.0K, 1.25M ... 4.20Dc.
+static func num_short(x: float) -> String:
+	return preload("res://core/num.gd").short(x)
+
+
+## `x` in full if it fits `w` pixels at `size`, else the short form.
+static func num_fit(x: float, w: float, size: int = -1, prefix: String = "", suffix: String = "") -> String:
+	var full: String = prefix + num(x) + suffix
+	if font().get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size() if size < 0 else size).x <= w:
+		return full
+	return prefix + num_short(x) + suffix
 
 
 static func money(n: int) -> String:

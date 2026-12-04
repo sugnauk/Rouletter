@@ -125,7 +125,10 @@ func _draw() -> void:
 	var ink := Color(Color("#3a2414"), fade)
 	Art.text(self, tf, Vector2(0, lr.position.y + 22), "THE GOAL", 16, ink, true)
 	Art.text(self, font, Vector2(0, lr.position.y + 40), "Tonight I will take the house for", 8, ink, true)
-	Art.text(self, tf, Vector2(0, lr.position.y + 60), P.num(amount) + " TAKE", 16, Color(Color("#6b1a14"), fade), true)
+	var goal_s: String = P.num(amount) + " TAKE"
+	if tf.get_string_size(goal_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > lr.size.x - 12:
+		goal_s = P.num_short(amount) + " TAKE"
+	Art.text(self, tf, Vector2(0, lr.position.y + 60), goal_s, 16, Color(Color("#6b1a14"), fade), true)
 	Art.text(self, font, Vector2(0, lr.position.y + 78), wheel, 8, ink, true)
 	draw_line(Vector2(lr.position.x + 40, lr.end.y - 18), Vector2(lr.end.x - 40, lr.end.y - 18), ink, 1.0)
 	Art.text(self, font, Vector2(0, lr.end.y - 8), "signed, you", 8, Color(ink, 0.6 * fade), true)
