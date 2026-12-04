@@ -2113,6 +2113,7 @@ func _portrait_plan() -> Array:
 			main.screens.table._on_hover("S17")],
 		[2.3, func(): shot("p03_table_bets")],
 		[2.4, func(): main.screens.table._on_spin()],
+		[2.47, func(): shot("p03b_spin_pop")],   # the SPIN press: punch, sparks, coins
 		[4.6, func(): shot("p04_counting")],
 		[7.0, func():
 			var r = main.run
@@ -2134,7 +2135,13 @@ func _portrait_plan() -> Array:
 		[8.2, func():
 			main.screens.shop._start_stock_drag(0)
 			main.screens.shop.felt_view.hover_key = "RED"],
-		[8.5, func(): shot("p06_cage_drag")],
+		[8.5, func():
+			shot("p06_cage_drag")
+			main.screens.shop._end_stock_drag()
+			var nb = main.screens.shop.nb   # NEXT TABLE's press look (just the look: the tour moves on itself)
+			nb.punch()
+			main.fx.hero_pop(nb.get_global_rect())],
+		[8.56, func(): shot("p06b_next_pop")],
 		[8.6, func():
 			main.screens.shop._end_stock_drag()
 			main.run.start_run(12, "twin", main.profile.unlocked)

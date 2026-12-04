@@ -56,6 +56,8 @@ var speed_btn: Button   ## fast-forward: > / >> / >>>
 var portrait := false
 var dp: Panel           ## the description panel
 var nb                  ## NEXT TABLE
+const NB_W := 150.0      ## NEXT TABLE's width in landscape
+var _leaving := false    ## NEXT TABLE was pressed: its pop is playing before the table loads
 var mb                  ## MENU
 var chips_lbl: Label
 var rack_lbl: Label
@@ -134,6 +136,9 @@ func setup() -> void:
 			main.show_night())
 	add_child(night_track)
 	nb = P.button(self, "NEXT TABLE >", _next, Vector2(84, 30), P.FONT_SMALL)
+	nb.hero = true
+	nb.fit_text = false
+	nb.add_theme_font_override("font", P.title_font())
 	mb = P.button(self, "MENU", func(): main.open_pause(), Vector2(40, 14), P.FONT_SMALL)
 	P.place(mb, Vector2(594, 6))
 	speed_btn = P.button(self, ">", func():
@@ -142,6 +147,8 @@ func setup() -> void:
 	P.place(speed_btn, Vector2(564, 6))
 	nb.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
 	nb.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
+	nb.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
+	nb.add_theme_stylebox_override("disabled", P.box(Color("#4a3a1c"), P.BLACK, 1))
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		nb.add_theme_color_override(s, P.K_WOOD_DARK)
 	P.place(nb, Vector2(212, 322))
@@ -267,8 +274,10 @@ func relayout(tall: bool) -> void:
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
 		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
 		P.place(night_track, Vector2(276 + ex, 4), Vector2(44, 20))
-		P.place(next_lbl, Vector2(322 + ex, 4), Vector2(136, 20))
-		P.place(nb, Vector2(462 + ex, 4), Vector2(96, 20))
+		P.place(next_lbl, Vector2(322 + ex, 4), Vector2(238, 20))
+		# NEXT TABLE: a big hero button in the bottom-right corner, where your eye ends up.
+		var nbh: float = 34.0 + 4.0 * dy
+		P.place(nb, Vector2(P.W - 8 - NB_W, 354 - nbh), Vector2(NB_W, nbh))
 		P.place(mb, Vector2(594 + ex, 6))
 		P.place(speed_btn, Vector2(564 + ex, 6))
 		P.place(felt_view, Vector2(floor(8 + (624 + ex - fs.x) / 2.0), felt_y))
@@ -283,9 +292,9 @@ func relayout(tall: bool) -> void:
 		status_lbl.max_lines_visible = -1
 		rack_lbl.visible = false
 		P.place(rack, Vector2(522 + ex + dy * 2.0, 103 + dy * 1.5), Vector2(110 - dy * 2.0, 0))
-		P.place(shop_rules, Vector2(346, by), Vector2(288 + ex, 356 - by))
+		P.place(shop_rules, Vector2(346, by), Vector2(288 + ex - NB_W - 8, 356 - by))
 		P.place(buy_zones[0], rack_box.position, rack_box.size)
-		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294 + ex, 358 - by))
+		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294 + ex - NB_W - 8, 358 - by))
 	else:
 		CAGE = Rect2(8, 28 + dy, 344, cage_h)
 		CHOICE = Rect2(8, 28 + dy, 344, 150 + dy)
@@ -320,7 +329,7 @@ func relayout(tall: bool) -> void:
 		P.place(night_track, Vector2(8, 584 + ey), Vector2(44, 18))
 		P.place(next_lbl, Vector2(54, 584 + ey), Vector2(154, 18))
 		P.place(mode_box, Vector2(8, 610 + ey), Vector2(200, 0))
-		P.place(nb, Vector2(272, 606 + ey), Vector2(84, 28))
+		P.place(nb, Vector2(212, 584 + ey), Vector2(144, 52))   # the biggest thing under your thumb
 		P.place(buy_zones[0], rack_box.position, rack_box.size)
 		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
 		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
@@ -802,6 +811,35 @@ func _set_mode(m: String) -> void:
 
 
 func _next() -> void:
+	if _leaving:
+		return
+	_next_try()
+	if not _leaving:
+		nb.refuse()   # a refused press shakes its head; the status line says why
+
+
+## Off to the next table: the button punches, sparks and coins burst out, a bell rings, and a
+## short beat later the table loads (no beat when the UI runs fast).
+func _leave_pop() -> void:
+	_leaving = true
+	nb.disabled = true
+	nb.punch()
+	main.fx.hero_pop(nb.get_global_rect())
+	main.shake(2.0, 0.15)
+	main.buzz("big")
+	Sfx.play("bell")
+	Sfx.play("whoosh")
+	var go := func():
+		_leaving = false
+		nb.disabled = false
+		main.route()
+	if main.fast_ui or main.speed() >= 2:
+		go.call()
+	else:
+		get_tree().create_timer(0.4).timeout.connect(go)
+
+
+func _next_try() -> void:
 	if main.tutorial_on() and not main.tutorial.allows("leave"):
 		status_lbl.text = main.tutorial.status(main.run.felt.board) if main.tutorial.status(main.run.felt.board) != "" else "Hear Wei and Mei out first."
 		Sfx.play("click")
@@ -818,8 +856,8 @@ func _next() -> void:
 		Sfx.play("click")
 	elif main.run.leave_shop():
 		main.tutorial_did("leave")
-		Sfx.play("click")
-		main.route()
+		_leave_pop()
+		return
 	elif main.run.shop.get("pending_upgrade", "") != "":
 		status_lbl.text = "Lay your %s first: click a glowing spot on the felt." % Content.UPGRADES[main.run.shop.pending_upgrade].name
 		Sfx.play("click")
@@ -979,8 +1017,8 @@ func _light_next(run) -> void:
 				break
 	if done and (run.shop.get("free_rerolls", 0) > 0 or run.cash >= run.shop.reroll or run.can_buy_hand("inside") or run.can_buy_hand("outside")):
 		done = false
-	nb.marquee = done
-	nb.pulse = done
+	nb.marquee = done   # (read by the smoke: "lit")
+	nb.hot_ready = done
 	nb.queue_redraw()
 	if done and selected_item < 0 and drag_stock < 0:
 		status_lbl.text = "All set. NEXT TABLE when you're ready."

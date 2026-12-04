@@ -3,6 +3,19 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.47
+- **SPIN and NEXT TABLE are now big gold buttons, and the loudest things on screen.**
+  - **SPIN** is half as tall again, with big title lettering.
+  - **NEXT TABLE** has moved out of the cramped top bar. It's now a big button in the bottom-right corner (landscape) or a big thumb button in the bottom bar (phones).
+  - Both have a ring of marquee bulbs, a soft glow and a shine that sweeps across. When you're ready (bets down, or nothing left to do in the Cage), the bulbs chase and the button hops now and then.
+- **Pressing them feels great:**
+  - The button squashes and springs back with a white flash.
+  - Sparks and coins burst out of it, rings go out and the screen jolts. This follows the Screen shake option.
+  - Your phone gives a strong buzz.
+  - SPIN also whooshes, clicks up a quick chip run, and every bet on the felt sparkles.
+  - NEXT TABLE rings a bell and holds a beat before the next table loads. There's no beat at the fastest speed.
+  - A press that can't go yet (chips still in your rack, and so on) makes the button shake its head, and the status line says why.
+
 ## 0.3.46
 - **LARGE text now makes everything bigger, not just the reading text.** Options > Text size now also scales:
   - every small label: the HUD, the gauges, the balls row, prices, the felt's box labels, tray headings and the Cage;

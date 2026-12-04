@@ -72,6 +72,7 @@ var info_btn   ## opens the run at a glance: rules, felt, bag
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
 var spin_btn: Button
+const SPIN_H := 36.0   ## the SPIN button's height: big, the loudest thing on the table
 var auto_btn: Button        ## AUTO spin (from night 8): keeps spinning the same bets until you stop it
 var auto_spin := false
 var _spin_full := Rect2()   ## where SPIN sits at full width (AUTO takes its right end when it shows)
@@ -178,6 +179,8 @@ func setup() -> void:
 	add_child(wheel_view)
 	spin_btn = P.button(self, "SPIN", _on_spin, Vector2(168, 22), P.FONT)
 	spin_btn.add_theme_font_override("font", P.title_font())
+	spin_btn.set("hero", true)
+	spin_btn.set("fit_text", false)
 	spin_btn.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
 	spin_btn.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
 	spin_btn.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
@@ -349,9 +352,9 @@ func relayout(tall: bool) -> void:
 		var by: float = top0 + ws + 2
 		P.place(balls_view, Vector2(4, by), Vector2(176, 25 + 2 * dy))
 		by += 27 + 2 * dy
-		P.place(spin_btn, Vector2(8, by), Vector2(168, 24))
+		P.place(spin_btn, Vector2(8, by), Vector2(168, SPIN_H))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
-		by += 31
+		by += SPIN_H + 7
 		P.place(gauge_view, Vector2(4, by), Vector2(176, 56 + 3 * dy))
 		by += 60 + 3 * dy
 		P.place(history_view, Vector2(4, by), Vector2(176, maxf(20 + dy, 350 - by)))
@@ -399,9 +402,9 @@ func relayout(tall: bool) -> void:
 		var y: float = top0 + 2
 		P.place(balls_view, Vector2(148, y), Vector2(208, 25 + 2 * dy))
 		y += 26 + 2 * dy
-		P.place(spin_btn, Vector2(150, y), Vector2(204, 24))
+		P.place(spin_btn, Vector2(150, y), Vector2(204, SPIN_H))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
-		y += 27
+		y += SPIN_H + 3
 		P.place(gauge_view, Vector2(148, y), Vector2(208, _gauge_h()))
 		y += _gauge_h() + 1
 		P.place(history_view, Vector2(148, y), Vector2(208, 20 + dy))
@@ -859,11 +862,8 @@ func _process(delta: float) -> void:
 	else:
 		Sfx.set_tension(0.0)
 	# The SPIN button breathes while it's ready and bets are down.
-	if not spin_btn.disabled and _has_bets():
-		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
-		spin_btn.modulate = Color(1, 1, 1).lerp(Color(1.25, 1.18, 0.9), g)
-	else:
-		spin_btn.modulate = Color.WHITE
+	# The SPIN button glows hot (chasing bulbs, a hop now and then) while it's ready and bets are down.
+	spin_btn.set("hot_ready", not spin_btn.disabled and _has_bets())
 	hud.queue_redraw()
 	stack_view.queue_redraw()
 	balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
@@ -1834,6 +1834,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- The spin and the count ------------------------------------------------------------
 
+## The SPIN press: the button punches, sparks and coins burst out of it, the screen jolts, and
+## every bet on the felt flashes so the table answers back.
+func _spin_pop(run) -> void:
+	spin_btn.call("punch")
+	main.fx.hero_pop(spin_btn.get_global_rect())
+	main.shake(2.0, 0.15)
+	main.buzz("big")
+	Sfx.play("whoosh")
+	for i in range(3):
+		get_tree().create_timer(0.04 * i).timeout.connect(func(): Sfx.play("chip_place", 1.2 + 0.25 * i))
+	var seen := {}
+	for c in run.felt.chips:
+		if c.is_bet() and not seen.has(c.bet):
+			seen[c.bet] = true
+			var gp: Vector2 = main.fx.local(felt_view.key_global(c.bet))
+			main.fx.glint(gp, 6, Color(1, 0.95, 0.7), 6.0)
+			main.fx.ring(gp, P.K_GOLD)
+
+
 func _on_spin() -> void:
 	var run = main.run
 	if spinning or run.phase != RunState.Phase.TABLE or main.dialogue.is_open():
@@ -1869,7 +1888,7 @@ func _on_spin() -> void:
 	run.safety_net = main.tutorial_on() and not main.in_demo()   # the guided night can't be lost
 	spinning = true
 	main.hide_card(true)
-	main.buzz("tick")
+	_spin_pop(run)
 	bet_history.clear()
 	spin_btn.disabled = true
 	selected_item = -1

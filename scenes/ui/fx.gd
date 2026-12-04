@@ -330,6 +330,20 @@ func ring(p: Vector2, col: Color = P.K_CYAN) -> void:
 	rings.append({"p": p, "col": col, "t": 0.0, "dur": 0.5})
 
 
+## The big "go" buttons' press: sparks and coins burst out of `rect` (global coordinates), two
+## rings go out and the screen flashes a little.
+func hero_pop(rect: Rect2, cols: Array = [P.K_GOLD, P.K_CREAM, Color(1, 1, 1)]) -> void:
+	var c: Vector2 = local(rect.get_center())
+	var half: float = local(rect.end).x - c.x
+	for k in range(5):
+		burst(c + Vector2(lerpf(-half, half, k / 4.0), 0), 8, cols, 150.0)
+	coin_spill(c, 1.5)
+	ring(c, P.K_GOLD)
+	ring(c + Vector2(-half * 0.6, 0), P.K_CREAM)
+	ring(c + Vector2(half * 0.6, 0), P.K_CREAM)
+	flash(0.12)
+
+
 ## A ball (Art.ball `kind`) rolling from `from` to `to`, hopping as it goes.
 func roll(from: Vector2, to: Vector2, kind: String, dur: float = 0.6) -> void:
 	rolls.append({"from": from, "to": to, "kind": kind, "t": 0.0, "dur": dur})
