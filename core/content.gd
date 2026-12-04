@@ -42,9 +42,13 @@ const ARC_MULT := 2.0                   ## ...and what a ball inside it does to 
 const CROOKED_FAT := 4                  ## Crooked Wheel: fat pockets per table...
 const CROOKED_WIDTH := 3                ## ...and how much wider they are
 const UPSTAIRS_SPINS := 7               ## Act II tables (the floor above) and endless: room to hunt numbers
-const START_STACK := 18                 ## betting chips handed out at each table, at the start of a run...
-const STACK_PER_TABLE := 2              ## ...+2 for every table cleared...
-const MAX_STACK := 50                   ## ...up to this many (Cage upgrades stop here too)
+## Betting chips: a fresh hand every spin (run_table.gd). Inside chips go on numbers and line
+## bets, outside chips on the boxes, wild chips anywhere. Unplaced chips are gone after the spin.
+const HAND_START := {"inside": 3, "outside": 3, "wild": 0}
+const HAND_MAX := 8                     ## inside or outside chips per hand, at most (Cage buys stop here)
+const HAND_PRICE := 4                   ## the Cage's +1 INSIDE / +1 OUTSIDE: $4...
+const HAND_PRICE_STEP := 2              ## ...+$2 for each one of that kind bought before
+const HOARD_X := 3                      ## Chip Leader and Whale read the hand (6-19), x3 to match the old stack
 const START_CASH := 4
 const CLEAR_CASH := [3, 4, 6]            ## base cash for clearing each table type
 const CLEAR_CASH_STEP := 1               ## ...plus this much per night after the first, so pay keeps pace with prices
@@ -53,8 +57,6 @@ const COMPS_PER := 5                     ## +$1 per $5 held when a table clears.
 const COMPS_MAX := 5                     ## ...up to $5
 const RELIC_SLOTS := 5
 const REROLL_BASE := 2
-const STACK_UPGRADE := 5                 ## +betting chips per stack upgrade
-const STACK_UPGRADE_PRICE := 5
 const RELOCATE_PRICE := 2
 const CONVERT_PRICE := 3                ## Cashier trade-in: swap a placed chip for a related one
 const EARLY_CLEAR_SPINS := 3            ## clear with this many balls left to pick a bonus
@@ -91,8 +93,8 @@ const VENDORS := {
 const FAVOURS := {
 	"extra_spin": {"name": "Extra Spin", "icon": "respin", "price": 4,
 		"desc": "+1 spin at the next table."},
-	"fat_stack": {"name": "Fat Stack", "icon": "stack", "price": 3,
-		"desc": "+8 betting chips at the next table."},
+	"fat_stack": {"name": "Wild Hand", "icon": "stack", "price": 3,
+		"desc": "+2 wild chips every spin at the next table.", "more": "Wild chips go on any bet."},
 	"head_start": {"name": "Head Start", "icon": "momentum", "price": 6,
 		"desc": "Next table starts with 20% already paid."},
 }
@@ -113,9 +115,11 @@ const VOUCHERS := {
 		"desc": "Balls left when you clear pay double cash, all run."},
 	"back_room": {"name": "Back Room", "icon": "perk_back_room", "rarity": "legendary", "price": 15,
 		"desc": "The Cashier sells 1 more chip every visit, all run."},
+	"wild_card": {"name": "Wild Card", "icon": "perk_wild_card", "rarity": "rare", "price": 10,
+		"desc": "+1 wild chip every spin, all run.", "more": "Wild chips go on any bet, inside or outside."},
 }
 const HIGH_ROLLER_PASS := 0.9
-const FAT_STACK := 8
+const FAT_STACK := 2   ## Wild Hand: wild chips per spin
 const HEAD_START := 0.2
 const COMP_CARD_CASH := 2
 ## Flaws on the Fence's chips (`short` is the badge on the token).
@@ -145,11 +149,12 @@ const VENDOR_QUIPS := {
 		"If the house finds a hot one, it was never mine."],
 }
 const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one merchant, in rotation
-const PIT_BOSS_STEP := 2                  ## +chips per House Rule already owned
-const MIN_STACK := 6                      ## the Pit Boss never leaves you fewer betting chips than this
+const PIT_BOSS_STEP := 3                  ## a House Rule costs 1 chip off every hand next table, +1 per 3 rules owned
+const MIN_HAND := 2                       ## the Pit Boss never leaves a hand smaller than this
 
 # --- The Ball Bag ----------------------------------------------------------------------------
-## You own a bag of balls (run.balls). Each table the bag is shuffled and thrown in order, one
+## You own a bag of balls (run.balls). Each table throws them in bag order (slot 1 first; the
+## player arranges it in the Cage), one
 ## ball per spin. Every ball lands with a fair roll: no ball steers where it goes. A ball either
 ## changes what its throw pays ("payout") or lights more pockets ("multi"): each extra pocket
 ## scores the whole felt again, as if it were its own throw, at a share. See core/balls.gd.
@@ -641,11 +646,11 @@ const CHIPS := {
 	"deep_pockets": {"name": "Deep Pockets", "desc": "Ball lands on it: +1 Take per $3 you hold, per level.", "per": "level",
 		"more": "Counts your cash as the ball is thrown.", "price": 5, "tier": 0,
 		"note": "Money talks, louder the more of it you carry."},
-	"chip_leader": {"name": "Chip Leader", "desc": "Ball lands on it: +1 Take per betting chip, per level.", "per": "level",
-		"more": "Counts your stack: the betting chips you get at each table.", "price": 5, "tier": 0,
+	"chip_leader": {"name": "Chip Leader", "desc": "Ball lands on it: +3 Take per chip in your hand, per level.", "per": "level",
+		"more": "Counts the betting chips you're dealt each spin.", "price": 5, "tier": 0,
 		"note": "The tallest stack at the table sets the tone."},
-	"whale": {"name": "Whale", "desc": "Any win: Take +2% per betting chip you have, per level.", "per": "level",
-		"more": "A 30-chip stack at level 1 is x1.6.", "price": 8, "tier": 1,
+	"whale": {"name": "Whale", "desc": "Any win: Take +6% per chip in your hand, per level.", "per": "level",
+		"more": "A 10-chip hand at level 1 is x1.6.", "price": 8, "tier": 1,
 		"note": "Casinos roll out the carpet for whales."},
 	"full_felt": {"name": "Full Felt", "desc": "Ball lands on it: +2 Take per chip on your felt, per level.", "per": "level",
 		"more": "Counts every permanent chip you have on the felt (stacked twins count once each).", "price": 5, "tier": 1,
@@ -726,8 +731,8 @@ const CROWD_STEP := 0.1   ## Crowd Pleaser: +10% per chip of yours on the winnin
 const SKIM_CUT := 0.15
 const OROS_COIN_TAKE := 10.0
 const OROS_COIN_MULT := 2.0   ## ...and then the zero's spin doubles (a flat +10 was worth less than a $5 chip on 0)
-const VELVET_ROPE_CHIPS := 2
-const HIGH_STAKES_CHIPS := 15
+const VELVET_ROPE_CHIPS := 1
+const HIGH_STAKES_CHIPS := 6   ## ...and every chip of the hand placed
 const RELAY_SHARE := 0.5
 const FUSE_BONUS := 2.0
 ## Refine: a second act for a levelled-up number chip (one path per chip, at the Cashier).
@@ -857,11 +862,11 @@ const CONDITIONS := {
 	"regions": {"name": "Spread Out", "desc": "Spins where your bets cover all three dozens score +25%."},
 	"scarce": {"name": "Tight Felt", "desc": "At most 6 bet spots at once."},
 	"early": {"name": "Early Bird", "desc": "Clear by the 3rd ball: +$2."},
-	"short_stack": {"name": "Thin Stack", "desc": "4 fewer betting chips, but +$2 when you clear."},
+	"short_stack": {"name": "Thin Stack", "desc": "1 fewer inside and outside chip each spin, but +$2 when you clear."},
 }
 const REGIONS_MULT := 1.25
 const SCARCE_SPOTS := 6
-const CROWD_PILE := 5
+const CROWD_PILE := 3
 const TEMPO_CUT := 0.1
 const CLOCK_STEP := 0.05
 ## Side objectives: one optional job per table, paid on the clear.
@@ -920,10 +925,10 @@ const CHALLENGES := {
 	"gauntlet": {"name": "Enforcer Gauntlet", "wheel": "french",
 		"desc": "Every table is an Enforcer table."},
 	"shoestring": {"name": "Shoestring", "wheel": "european",
-		"desc": "A 12-chip stack, and no Pit Boss to lean on."},
+		"desc": "A hand of 2 inside and 2 outside chips, and no Pit Boss to lean on."},
 }
 const CHALLENGE_LEVELS := 3            ## each level adds two marker grades (I: base, II: grade 3, III: grade 5)
-const SHOESTRING_STACK := 12
+const SHOESTRING_HAND := 2
 const FENCE_RUN_CASH := 10
 ## Run modes: whole-run rules bought at the Pawn Shop and picked on the wheel screen (the run's
 ## `starter`). The wheel's own kit is always given; a mode only adds a rule. Every mode that helps
@@ -932,16 +937,16 @@ const FENCE_RUN_CASH := 10
 const STARTERS := {
 	"rich": {"name": "Rich Mode", "unlock": 3, "cash": 8, "interest": 2, "target_x": 1.15,
 		"desc": "Start with +$8, and interest pays up to $2 more. Payments +15%."},
-	"big_stack": {"name": "Big Stack", "unlock": 4, "stack": 5, "target_x": 1.15,
-		"desc": "+5 betting chips at every table. Payments +15%."},
+	"big_stack": {"name": "Big Stack", "unlock": 4, "hand": 1, "target_x": 1.15,
+		"desc": "+1 inside and +1 outside chip every spin. Payments +15%."},
 	"golden_cage": {"name": "Golden Cage", "unlock": 5, "discount": 1, "target_x": 1.2,
 		"desc": "Everything in the Cage costs $1 less (min $1). Payments +20%."},
 	"long_nights": {"name": "Long Nights", "unlock": 5, "spins": 1, "target_x": 1.3,
 		"desc": "+1 ball at every table. Payments +30%."},
 	"lucky_bag": {"name": "Lucky Bag", "unlock": 6, "rare_balls": 2, "target_x": 1.2,
 		"desc": "Your bag starts with two random rare balls. Payments +20%."},
-	"sandbox": {"name": "Sandbox", "unlock": 2, "cash": 46, "stack": 20, "spins": 2, "no_twists": true, "practice": true,
-		"desc": "Practice: $50 to start, +20 chips, +2 balls, no Enforcer twists. Earns no Markers, Feats or records."},
+	"sandbox": {"name": "Sandbox", "unlock": 2, "cash": 46, "hand": 3, "spins": 2, "no_twists": true, "practice": true,
+		"desc": "Practice: $50 to start, +3 inside and +3 outside chips, +2 balls, no Enforcer twists. Earns no Markers, Feats or records."},
 }
 ## Old starter kits (before 0.3.36): kept ones become a mode, the rest refund their Markers.
 const RETIRED_STARTERS := {"banker_kit": "rich", "collector_kit": 5, "high_roller_kit": 6}
@@ -1007,7 +1012,7 @@ const ALMANAC := [
 	["SCALING RULES", "HOUSE_RULES", ["crowd_pleaser", "purist", "high_stakes", "high_rise", "encore", "second_wind", "standing_ovation", "house_odds"]],
 	["TROPHIES", "HOUSE_RULES", ["sals_whistle", "oros_coin", "accountants_book", "velvet_rope", "klines_watch"]],
 	["DEALER FAVOURS", "FAVOURS", ["extra_spin", "fat_stack", "head_start"]],
-	["DEALER PERKS", "VOUCHERS", ["comp_card", "vip_rack", "patience", "house_credit", "loyalty_card", "high_roller_pass", "night_cap", "back_room"]],
+	["DEALER PERKS", "VOUCHERS", ["comp_card", "vip_rack", "patience", "house_credit", "loyalty_card", "high_roller_pass", "night_cap", "back_room", "wild_card"]],
 ]
 
 
@@ -1300,9 +1305,9 @@ const HOUSE_RULES := {
 		"price": 8, "tier": 2, "note": "The high-limit room's better odds on the long boxes."},
 	"black_tie": {"name": "Black Tie", "desc": "Straight bets on black numbers score x1.5.",
 		"price": 7, "tier": 0, "note": "A dress code for the felt: black is formal, and it pays."},
-	"zero_tolerance": {"name": "Zero Tolerance", "desc": "Ball lands on 0: losing bets go back to your stack.",
+	"zero_tolerance": {"name": "Zero Tolerance", "desc": "Ball lands on 0: losing bets don't count as lost.",
 		"price": 9, "tier": 2, "note": "A house that forgives the green pocket."},
-	"bankroll": {"name": "Bankroll", "desc": "+1 betting chip back to your stack every spin.",
+	"bankroll": {"name": "Bankroll", "desc": "+1 wild chip in your next hand, every spin.",
 		"price": 5, "tier": 0, "note": "The house tops up your rack."},
 	"compound_interest": {"name": "Compound Interest", "desc": "Clear a table: +$1 for every $10 you hold.",
 		"price": 5, "tier": 0, "note": "Your cash earns interest in the Cage."},
@@ -1334,7 +1339,7 @@ const HOUSE_RULES := {
 		"note": "Madame Oro's lucky green coin."},
 	"accountants_book": {"name": "Accountant's Book", "desc": "+$1 each spin an outside bet wins.", "price": 12, "tier": 0, "trophy": true,
 		"note": "Balanced books, in your favour for once."},
-	"velvet_rope": {"name": "Velvet Rope", "desc": "+2 betting chips to your stack every spin.", "price": 12, "tier": 0, "trophy": true,
+	"velvet_rope": {"name": "Velvet Rope", "desc": "+1 wild chip in your next hand, every spin.", "price": 12, "tier": 0, "trophy": true,
 		"note": "The VIP line moves fast."},
 	"klines_watch": {"name": "Kline's Watch", "desc": "+1 spin at every table.", "price": 12, "tier": 0, "trophy": true,
 		"note": "He was always early. Now you are too."},
@@ -1354,7 +1359,7 @@ const HOUSE_RULES := {
 	"house_odds": {"name": "House Odds", "desc": "With 3+ chips on outside boxes, those boxes pay +1.",
 		"more": "Outside boxes: red/black, odd/even, 1-18/19-36, dozens, columns.",
 		"price": 13, "tier": 0, "note": "Own enough of the outside and the house starts paying like it's yours."},
-	"high_stakes": {"name": "High Stakes", "desc": "Take x1.5 on spins with 15+ betting chips down.",
+	"high_stakes": {"name": "High Stakes", "desc": "Take x1.5 on spins with every chip of your hand down (6+).",
 		"price": 8, "tier": 0, "note": "Push the pile in and the house pays attention."},
 	"rainy_day": {"name": "Rainy Day Fund", "desc": "A spin that scores no Take pays +$2.",
 		"price": 5, "tier": 0, "note": "Bridges a cautious layout and a cash build: even bad spins pay."},
@@ -1408,7 +1413,7 @@ const ENFORCERS := {
 		"intro": "I call the spins at my table. You just watch.",
 		"defeat": "Huh. Didn't call that one."},
 	"duchess": {"name": "The Duchess", "rule": "crowd", "trophy": "oros_coin",
-		"desc": "Piles are vulgar: any bet of 5 or more chips on one spot pays half.",
+		"desc": "Piles are vulgar: any bet of 3 or more chips on one spot pays half.",
 		"intro": "Darling, nobody needs that many chips in one place. Spread them out or pay for it.",
 		"defeat": "How very... democratic of you."},
 	"tempo": {"name": "Miss Tempo", "rule": "tempo", "trophy": "sals_whistle",
@@ -1424,7 +1429,7 @@ const ENFORCERS := {
 		"intro": "The same bet twice? How dreadfully dull. I won't allow it.",
 		"defeat": "At least you were never boring."},
 	"juggler": {"name": "The Juggler", "rule": "juggle", "trophy": "klines_watch",
-		"desc": "Juggles your bag: the order is hidden, reshuffled every throw, and extra pockets score half.",
+		"desc": "Scrambles your bag: the order is hidden and reshuffled every throw; extra pockets score half.",
 		"intro": "Watch the balls, friend. No, the other ones. Keep watching.",
 		"defeat": "You kept your eye on them. Nobody does that."},
 	"collector": {"name": "The Collector", "rule": "deposit", "trophy": "oros_coin",
@@ -1437,7 +1442,7 @@ const ENFORCERS := {
 		"intro": "Gaming commission. Routine check. Keep your chips in the middle of the squares, please.",
 		"defeat": "Everything appears to be... in order. How irritating."},
 	"velvet": {"name": "Velvet", "rule": "drain", "trophy": "velvet_rope", "act": 2,
-		"desc": "The room has a minimum: every spin costs 2 chips from your stack.",
+		"desc": "The room has a minimum: every hand is 1 inside and 1 outside chip short.",
 		"intro": "Upstairs, darling, we don't count chips. We just watch them leave.",
 		"defeat": "You kept some. How quaint."},
 	"kline": {"name": "Mr. Kline", "rule": "short", "trophy": "klines_watch", "act": 2,

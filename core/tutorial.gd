@@ -15,7 +15,7 @@ extends RefCounted
 ##   The end   one rigged late-game felt (core/showcase.gd) to show where it's heading, then four
 ##             rules. Steps with a "board" keep that demo felt on the table.
 ## Every action step says what to do ("DO THIS"); main adds the idle hint and SKIP TUTORIAL, and a
-## guided table can't be lost (RunState.safety_net). Lines fill in {stack} {colour} {area} {build}.
+## guided table can't be lost (RunState.safety_net). Lines fill in {stack} {inside} {outside} {colour} {area} {build}.
 
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
@@ -49,11 +49,11 @@ const STEPS := [
 		{"who": "Auntie Mei", "text": "I'm Auntie Mei. Pick a colour: if the ball lands on it, your chip wins.", "target": "felt:RED", "mood": "point", "key": true}]},
 	{"screen": "table", "want": "spin", "back": "bet_one", "point": "spin", "status": "Press SPIN.", "say": []},
 	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Uncle Wei", "text": "{colour}! Your chip won and stays put. What it won goes in your TAKE: your score.", "target": "hud", "mood": "surprised", "key": true}]},
+		{"who": "Uncle Wei", "text": "{colour}! Your chip won. What it won goes in your TAKE: your score.", "target": "hud", "mood": "surprised", "key": true}]},
 	# --- The HUD, one thing each --------------------------------------------------------------------
 	{"screen": "table", "want": "talk", "point": "", "say": [
 		{"who": "Auntie Mei", "text": "Get your Take up to this TARGET before your balls run out. One ball is one spin.", "target": "hud", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "You get {stack} chips to bet at each table. Bet them 1 at a time, or 5s and 10s.", "target": "stack", "mood": "talk", "key": true}]},
+		{"who": "Uncle Wei", "text": "Each spin: {inside} inside chips for numbers, {outside} outside for boxes. Use them or lose them.", "target": "stack", "mood": "talk", "key": true}]},
 	# --- Spin 2: the felt chips ---------------------------------------------------------------------
 	{"screen": "table", "want": "place_even", "point": "felt:{colour}", "status": "Put Even Stevens on {colour}.", "say": [
 		{"who": "Uncle Wei", "text": "Felt chips, like Even Stevens, aren't bets. They stay all run and pay for free.", "target": "rack", "mood": "point", "key": true}]},
@@ -66,7 +66,7 @@ const STEPS := [
 		{"who": "Uncle Wei", "text": "No more help from us. Bet on four or more spots, any mix.", "target": "felt", "mood": "wink", "key": true}]},
 	{"screen": "table", "want": "spin_open", "point": "spin", "status": "Press SPIN.", "say": []},
 	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Losing chips go to the house. Winners stay put. REBET lays your last bets again.", "target": "rebet", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "Each spin clears the felt and deals a fresh hand. REBET lays your bets again.", "target": "rebet", "mood": "point", "key": true},
 		{"who": "Uncle Wei", "text": "That's CASH, for the shop. The Take resets each table; cash you keep.", "target": "cash", "mood": "talk", "key": true}]},
 	{"screen": "table", "want": "spin_free", "point": "", "say": []},
 	# --- Cage 1: the shop ---------------------------------------------------------------------------
@@ -111,7 +111,6 @@ const REFUSE_EVEN := "Even Stevens goes on {colour}, with your bet."
 const REFUSE_PERM := "Stack the Number Chip on {colour}, with Even Stevens."
 const REFUSE_SPIN := "Press SPIN first."
 const REFUSE_AREA := "Not there! Bet on some of {area}, the lit spots."
-const NUDGE_LOW := "Running low! When your bets are gone, only your felt chips can score."
 const NUDGE_WHO := "Auntie Mei"
 const SPOT_LINE := "Short? Not on our first night. Uncle Wei spots you the rest. Just this once!"
 
@@ -193,21 +192,20 @@ static func box_name(key: String) -> String:
 
 
 ## Fill a line's placeholders.
-func fill(text: String, board, stack: int = Content.START_STACK, left: int = Content.START_STACK) -> String:
-	var per: int = Content.STACK_PER_TABLE
+func fill(text: String, board, stack: int = 6, left: int = 6, hand: Dictionary = Content.HAND_START) -> String:
 	var hk: String = hedge(board)
-	return text.format({"stack": stack, "per": per, "left": left,
+	return text.format({"stack": stack, "left": left, "inside": hand.get("inside", 3), "outside": hand.get("outside", 3),
 		"build": Builds.name_of(aim), "colour": colour(), "hedge": hk, "hedge_name": box_name(hk), "box": hk,
 		"box_name": box_name(hk), "area": AREA_TEXT.get(aim, "your numbers")})
 
 
 ## The guides' lines for this step, with the run's numbers and build filled in.
-func lines(stack: int, left: int, board = null) -> Array:
+func lines(stack: int, left: int, board = null, hand: Dictionary = Content.HAND_START) -> Array:
 	var out := []
 	for l in step().get("say", []):
 		var d: Dictionary = l.duplicate()
-		d.text = fill(str(l.text), board, stack, left)
-		d.target = fill(str(l.get("target", "")), board, stack, left)
+		d.text = fill(str(l.text), board, stack, left, hand)
+		d.target = fill(str(l.get("target", "")), board, stack, left, hand)
 		out.append(d)
 	return out
 
@@ -357,9 +355,10 @@ func lit_keys(board) -> Array:
 	return []
 
 
-## A one-off nudge while playing a table out: the stack is nearly spent.
-func nudge(stack_left: int) -> String:
-	if want() == "spin_free" and not nudged and stack_left <= 5:
-		nudged = true
-		return NUDGE_LOW
-	return ""
+## Where the guided night stops putting your winning chip back for you (the spread-out spin,
+## where REBET is taught).
+static func spread_idx() -> int:
+	for i in range(STEPS.size()):
+		if STEPS[i].want == "bet_spread":
+			return i
+	return STEPS.size()

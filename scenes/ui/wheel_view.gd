@@ -567,7 +567,7 @@ func _draw_fg() -> void:
 	if result != -99:
 		var font := P.title_font()
 		var txt: String = board.label(result)
-		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		var box := Rect2((c - Vector2(w / 2.0 + 3, 7)).floor(), Vector2(w + 6, 13))
 		ci.draw_rect(box, P.pocket_of(board, result))
 		ci.draw_rect(box, P.K_GOLD, false, 1.0)
@@ -619,7 +619,7 @@ func _draw_ball_layer(ci: CanvasItem, c: Vector2, r: float) -> void:
 	if result2 != -99 and result2 != result:
 		var font2 := P.title_font()
 		var t2: String = board.label(result2)
-		var w2 := font2.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var w2 := font2.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		var box2 := Rect2((c + Vector2(-w2 / 2.0 - 3, 9)).floor(), Vector2(w2 + 6, 13))
 		ci.draw_rect(box2, P.pocket_of(board, result2))
 		ci.draw_rect(box2, P.K_GOLD.lightened(0.3), false, 1.0)

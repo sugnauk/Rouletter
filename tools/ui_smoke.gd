@@ -7,6 +7,7 @@ const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
 const DragGhostRef := preload("res://scenes/ui/drag_ghost.gd")
+const Balls := preload("res://core/balls.gd")
 ## Scripted UI smoke test with screenshots. Runs inside the real game (autoloads included):
 ##   godot --path . -- smoke=<out_dir> profile=user://smoke_profile.json
 ## Walks title -> intro dialogue -> wheel select -> table -> spin -> shop -> upgrade ->
@@ -86,6 +87,9 @@ func _process(delta: float) -> void:
 	if features:
 		_run_plan(_features_plan())
 		return
+	if "gamepad" in OS.get_cmdline_user_args():
+		_run_plan(_pad_plan())
+		return
 	if coach:
 		_run_plan(_coach_plan())
 		return
@@ -136,9 +140,9 @@ func _process(delta: float) -> void:
 				g += 1
 				if not run.place_chip(0, "S30"):
 					run.inventory.remove_at(0)
-			run.place_bet("S17", 5)
-			run.place_bet("DOZ2", 5)
-			run.place_bet("RED", 3)],
+			run.place_bet("S17", 3)
+			run.place_bet("DOZ2", 2)
+			run.place_bet("RED", 1)],
 		[2.5, func():
 			_close_dialogue()
 			main.profile.settings.cb_marks = true
@@ -156,6 +160,7 @@ func _process(delta: float) -> void:
 		[3.01, func():   # hover a House Rule, then bet with the real mouse: the felt still takes it
 			var t = main.screens.table
 			main.run.felt.house_rules.append("crowd_pleaser")
+			main.run.table.hand["inside"] = 3   # (17 spent this spin's inside chips: deal more to tap with)
 			t.refresh()],
 		[3.03, func():
 			var t = main.screens.table
@@ -196,7 +201,7 @@ func _process(delta: float) -> void:
 			var guard := 0
 			while run.phase == 0 and guard < 20:
 				guard += 1
-				run.place_bet("S17", mini(5, run.table.stack))
+				run.place_bet("S17", maxi(1, run.hand_for("S17")))
 				run.spin(17)
 			run.cash = 40
 			main.route()],
@@ -351,8 +356,9 @@ func _process(delta: float) -> void:
 			shot("08c_bag_card")
 			main.hide_card(true)
 			var t = main.screens.table
-			for k in ["RED", "DOZ1", "DOZ2", "S17"]:
-				run.place_bet(k, 2)
+			for k in ["RED", "DOZ1", "DOZ2"]:
+				run.place_bet(k, 1)
+			run.place_bet("S17", 2)
 			t.refresh()
 			t._on_spin()],
 		[16.9, func(): shot("08d_bomb_ball")],
@@ -499,7 +505,7 @@ func _process(delta: float) -> void:
 			var guard := 0
 			while r.phase == 0 and guard < 20:
 				guard += 1
-				r.place_bet("S17", mini(5, r.table.stack))
+				r.place_bet("S17", maxi(1, r.hand_for("S17")))
 				r.spin(17)
 			r.shop.offer = []
 			r.shop.bonus = []
@@ -587,7 +593,7 @@ func _process(delta: float) -> void:
 			var guard := 0
 			while r.phase == 0 and guard < 20:
 				guard += 1
-				r.place_bet("S17", mini(5, r.table.stack))
+				r.place_bet("S17", maxi(1, r.hand_for("S17")))
 				r.spin(17)
 			r.shop.bonus = []
 			r.shop.routes = []
@@ -606,8 +612,8 @@ func _process(delta: float) -> void:
 			main.hide_card()
 			main.run.start_run(9, "mini", main.profile.unlocked)
 			main.run.table_offer = []
-			main.run.place_bet("S5", 3)
-			main.run.place_bet("SP1_2", 2)
+			main.run.place_bet("S5", 2)
+			main.run.place_bet("SP1_2", 1)
 			main.run.place_bet("DOZ1", 1)
 			main.show_screen("table")],
 		[58.8, func(): shot("37_mini_felt")],
@@ -678,6 +684,17 @@ func _process(delta: float) -> void:
 		[62.6, func():
 			var sh = main.screens.shop
 			sh._end_stock_drag()
+			# Drag the ball in slot 4 to slot 1: it's thrown first now, and the rest shift along.
+			main.run.balls[3] = Balls.make("gold")
+			var before: Array = main.run.balls.map(func(b): return b.kind)
+			var from_at: Vector2 = sh._bag_slot_rect(3).get_center()
+			var data = sh._bag_drag_data(from_at)
+			var to_at: Vector2 = sh._bag_slot_rect(0).get_center()
+			var can: bool = data != null and sh._bag_can_drop(to_at, data)
+			if can:
+				sh._bag_drop(to_at, data)
+			var after: Array = main.run.balls.map(func(b): return b.kind)
+			print("SMOKE CHECK BAG REORDER: ", "PASS" if can and after[0] == "gold" and after.size() == before.size() and sh.drag_bag == -1 else "FAIL %s -> %s" % [before, after])
 			main.run.inventory = [{"kind": "ace", "value": 1}]
 			sh.selected_item = 0
 			sh.mode = "place"
@@ -737,9 +754,9 @@ func _process(delta: float) -> void:
 			main.run.start_run(12, "twin", main.profile.unlocked)
 			main.run.table_offer = []
 			main.run.inventory = []
-			main.run.place_bet("RED", 3)
+			main.run.place_bet("RED", 2)
 			main.run.place_bet("S17", 2)
-			main.run.place_bet("DOZ2", 2)
+			main.run.place_bet("DOZ2", 1)
 			main.show_screen("table")],
 		[67.1, func():
 			_close_dialogue()
@@ -1059,8 +1076,7 @@ func _coach_plan() -> Array:
 			print("SMOKE CHECK BUY WITH NO CASH DOESN'T LOCK: ", "PASS" if main.tutorial_on() and main.tutorial.want() == "leave" and main.tutorial.allows("leave") else "FAIL want=%s" % main.tutorial.want())
 			shot("c13b_nothing_to_buy")
 			_close_dialogue()
-			while not main.run.inventory.is_empty():
-				main.run.place_chip(0, "S11")
+			_place_rack()
 			main.screens.shop._next()],
 		[11.0, func(): await _tut_to("bet_area", "table")],
 		[11.1, func():
@@ -1093,8 +1109,7 @@ func _coach_plan() -> Array:
 			print("SMOKE CHECK TUTORIAL STEP ADVANCES (buy): ", "PASS" if main.tutorial.want() == "leave" else "FAIL want=%s (item %d)" % [main.tutorial.want(), i])],
 		[14.5, func():
 			_close_dialogue()
-			while not main.run.inventory.is_empty():
-				main.run.place_chip(0, "S11")
+			_place_rack()
 			main.screens.shop._next()],
 		[17.0, func(): await _tut_to("talk", "table")],
 		[17.1, func():
@@ -1130,11 +1145,13 @@ func _coach_plan() -> Array:
 			shot("c20_skip_sure")],
 		[25.6, func():
 			main.tut_skip.pressed.emit()
-			print("SMOKE CHECK SKIP TUTORIAL ENDS IT: ", "PASS" if not main.tutorial_on() and not main.dialogue.is_open() and "tutorial_done" in main.profile.seen_beats and main.run.phase == RunState.Phase.TABLE else "FAIL")
+			print("SMOKE CHECK SKIP TUTORIAL ENDS IT: ", "PASS" if not main.tutorial_on() and not main.dialogue.is_open() and "tutorial_done" in main.profile.seen_beats and main.run.phase == RunState.Phase.TABLE else "FAIL on=%s dlg=%s done=%s phase=%s cur=%s line=%s" % [main.tutorial_on(), main.dialogue.is_open(), "tutorial_done" in main.profile.seen_beats, main.run.phase, main.current, main.dialogue.lines[main.dialogue.idx] if main.dialogue.is_open() else ""])
 			tb.call()._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)],
 		[25.9, func():
 			print("SMOKE CHECK free play after skip: ", "PASS" if main.run.felt.bet_value_on("S17") > 0 else "FAIL")
+			print("SMOKE CHECK skip turns the tips off: ", "PASS" if not main.tutorial_enabled() else "FAIL")
 			shot("c20b_skipped")
+			main.set_option("tutorial", true)
 			main.lesson("house_rules")],
 		[26.6, func(): shot("c21_lesson")],
 		[26.7, func():
@@ -1146,6 +1163,152 @@ func _coach_plan() -> Array:
 			shot("c22_faces")
 			get_tree().quit()],
 	]
+
+
+## Controller play (scenes/ui/pad_cursor.gd), fed real joypad events: the stick wakes and moves
+## the cursor, A bets where it points, B takes it back, LB/RB change the chip size, Y rebets,
+## X spins, START opens the menu and B closes it, and A held while moving drags.
+func _pad_plan() -> Array:
+	var tb = func(): return main.screens.table
+	var pad = func(): return main.pad
+	var aim := func(key: String):
+		pad.call().pos = tb.call().felt_view.key_global(key)
+		pad.call()._motion()
+	return [
+		[0.6, func():
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			main.start_run("european")],
+		[2.4, func():
+			_close_dialogue()
+			main.run.table_offer = []
+			tb.call().refresh()
+			_joy_axis(JOY_AXIS_LEFT_X, 1.0)],
+		[2.8, func():
+			_joy_axis(JOY_AXIS_LEFT_X, 0.0)
+			var p = pad.call()
+			print("SMOKE CHECK PAD STICK MOVES CURSOR: ", "PASS" if p.active and p.pos.x > 330.0 else "FAIL active=%s pos=%s" % [p.active, p.pos])
+			shot("g1_cursor")
+			aim.call("S5")],
+		[3.0, func(): _joy_button(JOY_BUTTON_A, true)],
+		[3.05, func(): _joy_button(JOY_BUTTON_A, false)],
+		[3.3, func():
+			print("SMOKE CHECK PAD A BETS: ", "PASS" if main.run.felt.chips.any(func(c): return c.is_bet()) else "FAIL sel=%d card=%s dlg=%s hint=%s" % [tb.call().selected_item, main.card.visible, main.dialogue.is_open(), tb.call()._hint()])
+			_joy_button(JOY_BUTTON_B, true)
+			_joy_button(JOY_BUTTON_B, false)],
+		[3.6, func():
+			print("SMOKE CHECK PAD B TAKES BACK: ", "PASS" if not main.run.felt.chips.any(func(c): return c.is_bet()) else "FAIL")
+			_joy_button(JOY_BUTTON_RIGHT_SHOULDER, true)
+			_joy_button(JOY_BUTTON_RIGHT_SHOULDER, false)],
+		[3.8, func():
+			print("SMOKE CHECK PAD RB CLEARS: ", "PASS" if not main.run.felt.chips.any(func(c): return c.is_bet()) else "FAIL")
+			aim.call("S17")],
+		[4.0, func():
+			_joy_button(JOY_BUTTON_A, true)
+			_joy_button(JOY_BUTTON_A, false)],
+		[4.2, func():
+			shot("g2_bet")
+			main.run.inventory.clear()   # (a full rack would block the spin)
+			tb.call().refresh()
+			_joy_button(JOY_BUTTON_X, true)
+			_joy_button(JOY_BUTTON_X, false)
+			wait_idle = true],
+		[4.3, func():
+			print("SMOKE CHECK PAD X SPINS: ", "PASS" if main.run.table.spins_left < main.run.table.base_spins or main.run.phase != RunState.Phase.TABLE else "FAIL")
+			_close_dialogue()
+			if main.run.phase == RunState.Phase.TABLE:
+				_joy_button(JOY_BUTTON_Y, true)
+				_joy_button(JOY_BUTTON_Y, false)],
+		[4.5, func():
+			if main.run.phase == RunState.Phase.TABLE:
+				print("SMOKE CHECK PAD Y REBETS: ", "PASS" if main.run.felt.bet_value_on("S17") > 0 or main.run.table.stack == 0 else "FAIL")
+			_joy_button(JOY_BUTTON_START, true)
+			_joy_button(JOY_BUTTON_START, false)],
+		[4.7, func():
+			print("SMOKE CHECK PAD START MENU: ", "PASS" if main.pause.visible else "FAIL")
+			shot("g3_menu")
+			_joy_button(JOY_BUTTON_B, true)
+			_joy_button(JOY_BUTTON_B, false)],
+		[4.9, func():
+			print("SMOKE CHECK PAD B CLOSES MENU: ", "PASS" if not main.pause.visible else "FAIL")
+			var m := InputEventMouseMotion.new()   # a real mouse: the cursor goes
+			m.position = Vector2(5, 5)
+			Input.parse_input_event(m)],
+		[5.1, func():
+			print("SMOKE CHECK MOUSE HIDES PAD CURSOR: ", "PASS" if not main.pad.active else "FAIL")
+			_close_dialogue()
+			_finish_table()],
+		[7.5, func():   # the Cage's free chip: hold A on one, steer it out of the box, let go
+			_close_dialogue()],
+		[7.8, func():
+			_close_dialogue()
+			var fb = main.screens.shop.free_box
+			var tok: Control = null
+			if fb != null:
+				for n in fb.box.find_children("*", "Control", true, false):
+					if n.get("drag_data") != null:
+						tok = n
+						break
+			_pad_drag_from = tok.get_global_rect().get_center() if tok != null else Vector2.ZERO
+			_pad_drag_to = fb.box.get_global_rect().position + Vector2(fb.box.size.x / 2.0, -30.0) if fb != null else Vector2.ZERO
+			_pad_inv = main.run.inventory.size() + main.run.felt.perm_chips().size()
+			_pad_cash = -1 if fb == null else 0
+			_joy_axis(JOY_AXIS_LEFT_X, 0.3)   # (wakes the cursor)
+			_joy_axis(JOY_AXIS_LEFT_X, 0.0)
+			main.pad.pos = _pad_drag_from
+			main.pad._motion()],
+		[7.9, func(): _joy_button(JOY_BUTTON_A, true)],
+		[8.0, func():
+			_busy = true
+			for i in range(1, 21):   # held A, the cursor moves (a frame at a time): a drag
+				main.pad.pos = _pad_drag_from.lerp(_pad_drag_to, i / 20.0)
+				main.pad._motion()
+				await get_tree().process_frame
+			_busy = false],
+		[8.1, func(): shot("g4_drag")],
+		[8.2, func(): _joy_button(JOY_BUTTON_A, false)],
+		[8.5, func():
+			var now: int = main.run.inventory.size() + main.run.felt.perm_chips().size()
+			print("SMOKE CHECK PAD DRAG TAKES THE FREE CHIP: ", "PASS" if _pad_cash == 0 and now > _pad_inv and main.screens.shop.free_box == null else "FAIL box=%s items %d->%d open=%s dragging=%s" % [_pad_cash, _pad_inv, now, main.screens.shop.free_box != null, get_viewport().gui_is_dragging()])
+			shot("g5_bought")
+			get_tree().quit()],
+	]
+
+
+## Put everything in the rack down somewhere it's allowed (or drop it), so NEXT TABLE can go.
+func _place_rack() -> void:
+	var guard := 0
+	while not main.run.inventory.is_empty() and guard < 20:
+		guard += 1
+		var ok := false
+		for k in ["S11", "S14", "S20", "RED", "BLACK", "COL2", "DOZ2", "ODD"]:
+			if main.run.place_chip(0, k):
+				ok = true
+				break
+		if not ok:
+			main.run.inventory.remove_at(0)
+
+
+var _pad_drag_from := Vector2.ZERO
+var _pad_drag_to := Vector2.ZERO
+var _pad_inv := 0
+var _pad_cash := 0
+
+
+func _joy_button(b: int, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = down
+	e.device = 0
+	Input.parse_input_event(e)
+
+
+func _joy_axis(a: int, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = a
+	e.axis_value = v
+	e.device = 0
+	Input.parse_input_event(e)
 
 
 ## The guided night: talk on (closing the guides' lines) until the step that wants `w` is up on
@@ -1370,7 +1533,8 @@ func _features_plan() -> Array:
 			r.felt.add_chip("crown", "S17", 3)
 			r.felt.add_chip("hinge", "SP17_20", 2)
 			r.table.target = 999999
-			r.table.stack = 40
+			r.table.hand_base = {"inside": 8, "outside": 8, "wild": 0}
+			r.deal_hand()
 			for k in ["S17", "BLACK", "DOZ2", "COL2", "ODD", "SP17_20", "ST16"]:
 				r.place_bet(k, 2)
 			r.table_offer = []
@@ -1651,7 +1815,7 @@ func _items_plan() -> Array:
 		[2.8, func():
 			main.hide_card()
 			var r = main.run
-			r.stack_size = 99
+			r.hand_size = {"inside": 8, "outside": 8, "wild": 0}
 			print("ITEMS buy upgrade: ", "OK" if r.buy(2) else "FAIL")
 			main.screens.shop.refresh()],
 		[3.2, func(): shot("i3_upgrade_targets")],
@@ -1907,7 +2071,7 @@ func _gallery_plan() -> Array:
 			r.skip_table_offer()
 			for k in r.felt.board.colour_keys():
 				r.place_bet(k, 1)
-			r.place_bet("DOZ2", 2)
+			r.place_bet("DOZ2", 1)
 			main.screens.table.refresh()])
 		plan.append([t0 + 1.3, func():
 			print("GALLERY: ", id, " ", "OK" if main.run.felt.board.wheel_id == id else "FAIL")
@@ -1917,6 +2081,8 @@ func _gallery_plan() -> Array:
 
 
 func _portrait_plan() -> Array:
+	if "large" in OS.get_cmdline_user_args():   # `-- tour large`: the tour at LARGE text
+		main.set_option("text_size", 2)
 	return [
 		[0.6, func():
 			shot("p01_title")
@@ -1932,22 +2098,29 @@ func _portrait_plan() -> Array:
 		[2.0, func():
 			var r = main.run
 			r.skip_table_offer()
+			# A bag worth showing: thrown left to right (Kissed Gold first, Avalanche last).
+			var kg: Dictionary = Balls.make("gold")
+			kg.eng = "kiss"
+			r.balls = [kg, Balls.make("comet"), Balls.ivory(), Balls.make("glass"), Balls.ivory(), Balls.make("avalanche")]
+			if "tip_bag_order" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tip_bag_order")
 			r.place_chip(0, "DOZ1")
 			r.place_chip(0, "S17")
-			r.place_bet("S17", 3)
-			r.place_bet("RED", 4)
+			r.place_bet("S17", 2)
+			r.place_bet("RED", 3)
 			r.place_bet("SP1_2", 1)
 			main.screens.table.refresh()
 			main.screens.table._on_hover("S17")],
 		[2.3, func(): shot("p03_table_bets")],
 		[2.4, func(): main.screens.table._on_spin()],
+		[2.47, func(): shot("p03b_spin_pop")],   # the SPIN press: punch, sparks, coins
 		[4.6, func(): shot("p04_counting")],
 		[7.0, func():
 			var r = main.run
 			var guard := 0
 			while r.phase == 0 and guard < 20:
 				guard += 1
-				r.place_bet("S17", mini(5, r.table.stack))
+				r.place_bet("S17", maxi(1, r.hand_for("S17")))
 				r.spin(17)
 			r.shop.bonus = []
 			r.shop.routes = []
@@ -1962,7 +2135,13 @@ func _portrait_plan() -> Array:
 		[8.2, func():
 			main.screens.shop._start_stock_drag(0)
 			main.screens.shop.felt_view.hover_key = "RED"],
-		[8.5, func(): shot("p06_cage_drag")],
+		[8.5, func():
+			shot("p06_cage_drag")
+			main.screens.shop._end_stock_drag()
+			var nb = main.screens.shop.nb   # NEXT TABLE's press look (just the look: the tour moves on itself)
+			nb.punch()
+			main.fx.hero_pop(nb.get_global_rect())],
+		[8.56, func(): shot("p06b_next_pop")],
 		[8.6, func():
 			main.screens.shop._end_stock_drag()
 			main.run.start_run(12, "twin", main.profile.unlocked)

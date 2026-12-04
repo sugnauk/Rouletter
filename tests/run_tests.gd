@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor", "test_ui_themes", "test_ui_amount_colours",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -347,9 +347,11 @@ func test_run_table_flow() -> void:
 		check(Wheels.get_def(w).get("style", "") != "", "%s has a starter plan" % w)
 	check("satin_gloves" in new_run("no_zero").felt.house_rules, "Cheater's Wheel starts with Satin Gloves")
 	check(run.table.target == int(Content.FIRST_TARGET), "first target")
-	check(run.place_bet("S17", 3) and run.table.stack == Content.START_STACK - 3, "bet from stack")
-	check(run.place_bet("S17", 2) and run.felt.chips_on("S17")[0].value == 5, "bets merge")
-	check(run.take_back("S17") and run.table.stack == Content.START_STACK, "take back")
+	var full: int = RunState.hand_count(Content.HAND_START)
+	check(run.place_bet("S17", 2) and run.table.stack == full - 2 and run.table.hand.inside == 1, "bet from the hand's inside chips")
+	check(run.place_bet("S17", 1) and run.felt.chips_on("S17")[0].value == 3, "bets merge")
+	check(not run.place_bet("S17", 1), "no inside chips left: an inside bet is refused")
+	check(run.take_back("S17") and run.table.stack == full and run.table.hand.inside == 3, "take back")
 	check(not run.can_bet_on("VOI"), "no call bets")
 	check(run.place_bet("SP1_4", 1) and run.take_back("SP1_4"), "splits can be bet on")
 	check(run.place_chip(1, "S30"), "place kit magnet")
@@ -357,7 +359,7 @@ func test_run_table_flow() -> void:
 	run.table.objective = ""
 	var before_cash: int = run.cash
 	run.spin(17)
-	check(run.table.stack == Content.START_STACK - 1 + 1 and run.table.take == 35.0, "win returns stake and scores")
+	check(run.table.take == 35.0, "a win scores")
 	check(run.phase == RunState.Phase.SHOP, "target 30 cleared in one hit -> shop")
 	check(run.cash == before_cash + Content.CLEAR_CASH[0] + mini(before_cash / 5, 5), "clear reward with comps (balls-left cash is in the bonus pick)")
 	check(run.felt.bet_chips().is_empty() and run.felt.perm_chips().size() == 1, "bets cleared, perm stays")
@@ -365,19 +367,22 @@ func test_run_table_flow() -> void:
 
 func test_rebet_and_clear() -> void:
 	var run = new_run()
-	run.place_bet("S17", 3)
-	run.place_bet("SP1_4", 2)
-	run.spin(5)  # a miss: both bets lost
+	run.place_bet("S17", 2)
+	run.place_bet("SP1_4", 1)
+	run.place_bet("DOZ2", 2)
+	run.table.target = 1000000.0
+	run.spin(5)  # a miss: every bet lost
 	check(run.felt.chips_on("S17").is_empty(), "bets are consumed by the spin")
 	var start: int = run.table.stack
+	check(start == RunState.hand_count(run.table.hand_base), "a fresh full hand after the spin")
 	check(run.rebet() == 5, "rebet lays the same 5 chips")
-	check(run.felt.value_on("S17") == 3 and run.felt.value_on("SP1_4") == 2 and run.table.stack == start - 5, "rebet restores the layout from the stack")
+	check(run.felt.value_on("S17") == 2 and run.felt.value_on("SP1_4") == 1 and run.felt.value_on("DOZ2") == 2 and run.table.stack == start - 5, "rebet restores the layout from the hand")
 	check(run.rebet() == 0, "rebet does not double bets already out")
-	check(run.clear_bets() and run.table.stack == start, "clear returns every bet to the stack")
+	check(run.clear_bets() and run.table.stack == start, "clear returns every bet to the hand")
 	check(not run.clear_bets(), "clear with nothing out is a no-op")
 	run.spin(5)
 	check(run.rebet() == 0, "an empty spin leaves nothing to rebet")
-	# Winners stay, losers go: a hit on 17 brings the 17 bet back after the spin, not the split's.
+	# The felt clears after every spin, winners too; last_won still says which won.
 	var r2 = new_run()
 	r2.place_bet("S17", 2)
 	r2.place_bet("RED", 3)   # 17 is black: this one loses
@@ -385,14 +390,12 @@ func test_rebet_and_clear() -> void:
 	r2.table.target = 1000000.0
 	r2.spin(17)
 	check(r2.last_won == ["S17"], "last_won lists only the winning bet")
-	var sk: int = r2.table.stack
-	check(r2.rebet(r2.last_won) == 2 and r2.felt.value_on("S17") == 2 and r2.felt.value_on("RED") == 0, "after a spin only the winner goes back on the felt")
-	check(r2.table.stack == sk - 2, "the winner's chips come from the stack it returned to")
-	check(r2.rebet() == 3 and r2.felt.value_on("RED") == 3, "REBET lays the rest of the last layout")
+	check(r2.felt.bet_chips().is_empty(), "even a winner leaves the felt: a fresh hand every spin")
+	check(r2.rebet() == 5 and r2.felt.value_on("S17") == 2 and r2.felt.value_on("RED") == 3, "REBET lays the whole last layout")
 	var st: int = run.table.stack
-	run.place_bet("S9", 5)
-	check(run.unbet("S9", 2) == 2 and run.felt.value_on("S9") == 3 and run.table.stack == st - 3, "undo takes part of a bet back")
-	check(run.unbet("S9", 9) == 3 and run.felt.chips_on("S9").is_empty() and run.table.stack == st, "undo never returns more than was bet")
+	run.place_bet("S9", 3)
+	check(run.unbet("S9", 2) == 2 and run.felt.value_on("S9") == 1 and run.table.stack == st - 1, "undo takes part of a bet back")
+	check(run.unbet("S9", 9) == 1 and run.felt.chips_on("S9").is_empty() and run.table.stack == st, "undo never returns more than was bet")
 
 
 func test_pit_boss() -> void:
@@ -401,7 +404,6 @@ func test_pit_boss() -> void:
 	run.spin(17)
 	check(run.phase == RunState.Phase.SHOP, "in the Cage")
 	run.shop.vendors = ["cashier", "pit_boss"]
-	run.stack_size = 40   # (a grown stack: the Pit Boss takes betting chips)
 	run._restock()
 	var rules := []
 	for i in range(run.shop.stock.size()):
@@ -412,14 +414,20 @@ func test_pit_boss() -> void:
 	var b: Dictionary = run.shop.stock[rules[1]]
 	var cash_before: int = run.cash
 	var pa: int = run.price_of(a)
-	check(a.currency == "stack" and run.price_text(a) == "%d CHIPS" % pa, "priced in chips")
-	check(run.buy(rules[0]) and run.cash == cash_before and run.stack_owed == pa, "paid with stack chips, not cash")
-	check(run.price_of(b) == b.price + Content.PIT_BOSS_STEP, "each rule owned raises his price")
-	run.stack_owed = run.stack_size - Content.MIN_STACK
-	check(not run.can_afford(b) and not run.buy(rules[1]), "never below the minimum stack")
-	run.stack_owed = pa
+	check(a.currency == "stack" and pa == 1 and run.price_text(a) == "1 CHIP", "priced in chips off the next table's hands")
+	check(run.buy(rules[0]) and run.cash == cash_before and run.hand_owed == 1, "paid in chips, not cash")
+	var have: int = RunState.hand_count(run.hand_size)
+	run.hand_owed = have - Content.MIN_HAND
+	check(not run.can_afford(b) and not run.buy(rules[1]), "never below the minimum hand")
+	run.hand_owed = 1
 	run.leave_shop()
-	check(run.table.stack == run.stack_size - pa and run.table.docked == pa and run.stack_owed == 0, "docked at the next table, once")
+	check(run.table.stack == have - 1 and run.table.hand.outside == Content.HAND_START.outside - 1 and run.table.docked == 1 and run.hand_owed == 0, "one outside chip off every hand at the next table")
+	run.table.target = 1000000.0
+	run.spin(5)
+	check(run.table.stack == have - 1, "...on every spin of that table")
+	for i in range(12):
+		run.felt.house_rules.append("x%d" % i)
+	check(run.price_of(b) == 1 + 12 / Content.PIT_BOSS_STEP, "every 3 rules owned add a chip to his price")
 
 
 func test_loan_shark_and_fence() -> void:
@@ -545,9 +553,9 @@ func test_act2() -> void:
 	check(r.felt.boss_rule == "short" and r.table.spins_left == Content.SHORT_SPINS, "Mr. Kline: four spins")
 	var v = new_run()
 	v.felt.boss_rule = "drain"
-	var st: int = v.table.stack
-	v.spin(5)
-	check(v.table.stack == st - Content.DRAIN_PER_SPIN, "Velvet drains 2 chips a spin")
+	v._settle_hand_base()
+	v.deal_hand()
+	check(v.table.hand.inside == Content.HAND_START.inside - 1 and v.table.hand.outside == Content.HAND_START.outside - 1, "Velvet takes an inside and an outside chip off every hand")
 	# Profile: Act II opens after an Act I win.
 	var p = Profile.new()
 	check(not p.act2_unlocked(), "Act II locked at first")
@@ -582,7 +590,7 @@ func test_dealer_and_endless() -> void:
 	var cash0: int = run.cash
 	run.leave_shop()
 	check(run.table.spins_left == Content.SPINS + 2, "Patience +1 and Extra Spin +1")
-	check(run.table.stack == run.stack_size + Content.FAT_STACK, "Fat Stack")
+	check(run.table.hand.wild == Content.FAT_STACK and run.table.stack == RunState.hand_count(run.hand_size) + Content.FAT_STACK, "Wild Hand: wild chips every spin")
 	check(run.table.take == floor(run.table.target * Content.HEAD_START), "Head Start")
 	check(run.favours.is_empty() and run.relic_slots() == Content.RELIC_SLOTS + 1, "favours are spent; VIP Rack adds a slot")
 	run.table.take = run.table.target
@@ -786,7 +794,7 @@ func test_grades() -> void:
 	g0.start_run(11, "european", Profile.default_unlocks(), 1, 0)
 	var g8 = RunState.new()
 	g8.start_run(11, "european", Profile.default_unlocks(), 1, 8)
-	check(g8.table.stack == g0.table.stack - 5, "Short Stack: 5 fewer chips")
+	check(g8.table.hand.outside == g0.table.hand.outside - 1 and g8.table.stack == g0.table.stack - 1, "Short Stack: an outside chip fewer")
 	check(g8.table.spins_left == g0.table.spins_left, "Fast Tables spare the Floor table")
 	g8.table_idx = 1
 	g8._start_table()
@@ -1113,6 +1121,7 @@ func test_table_variety() -> void:
 	# Tight Felt: at most 6 spots.
 	run.table.condition = "scarce"
 	run.felt.condition = "scarce"
+	deep(run)
 	for k in ["S1", "S2", "S3", "S4", "S5", "S6"]:
 		run.place_bet(k, 1)
 	check(not run.place_bet("S7", 1) and run.place_bet("S6", 1), "Tight Felt blocks a 7th spot but not stacking")
@@ -1140,7 +1149,7 @@ func test_table_variety() -> void:
 	# Objectives.
 	var r5 = new_run()
 	r5.table.objective = "outside_only"
-	r5.place_bet("RED", 5)
+	r5.place_bet("RED", 3)
 	r5.spin(1)
 	check(r5.objective_met(), "Clean Hands: outside bets only")
 	r5.place_bet("S17", 1)
@@ -1196,7 +1205,7 @@ func test_long_term() -> void:
 	d.erase("challenge")
 	check(RunState.new().from_dict(d), "old saves without the new fields load")
 	# Challenges.
-	check(c.stack_size == Content.SHOESTRING_STACK, "Shoestring stack")
+	check(c.hand_size.inside == Content.SHOESTRING_HAND and c.hand_size.outside == Content.SHOESTRING_HAND, "Shoestring hand")
 	c.place_bet("S17", 1)
 	c.spin(17)
 	check(not "pit_boss" in c.shop.vendors and not "loan_shark" in c.shop.vendors, "Shoestring: no Pit Boss or Loan Shark")
@@ -1234,7 +1243,7 @@ func test_long_term() -> void:
 	check(k.current_target(1) > std.current_target(1), "Rich Mode: the next table's preview is raised too")
 	var bs = RunState.new()
 	bs.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "big_stack"})
-	check(bs.table.stack == std.table.stack + 5 and bs.table.target > std.table.target, "Big Stack: +5 chips, bigger payments")
+	check(bs.table.stack == std.table.stack + 2 and bs.table.target > std.table.target, "Big Stack: +5 chips, bigger payments")
 	var ln = RunState.new()
 	ln.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "long_nights"})
 	check(ln.table.spins_left == std.table.spins_left + 1 and ln.table.target > std.table.target, "Long Nights: +1 ball, bigger payments")
@@ -1248,7 +1257,7 @@ func test_long_term() -> void:
 	check(lb.balls.filter(func(b): return Content.BALLS.get(b.kind, {}).get("rarity", "") == "rare").size() == 2, "Lucky Bag: two rare balls")
 	var sb = RunState.new()
 	sb.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"starter": "sandbox"})
-	check(sb.cash == std.cash + 46 and sb.table.stack == std.table.stack + 20 and sb.table.spins_left == std.table.spins_left + 2, "Sandbox: lots of help")
+	check(sb.cash == std.cash + 46 and sb.table.stack == std.table.stack + 6 and sb.table.spins_left == std.table.spins_left + 2, "Sandbox: lots of help")
 	check(sb.table.target == std.table.target and sb.is_practice() and not k.is_practice(), "Sandbox: payments unchanged, but it's practice")
 	for m in Content.STARTERS:
 		var md: Dictionary = Content.STARTERS[m]
@@ -1489,7 +1498,7 @@ func test_bosses_and_grades() -> void:
 	oz.house_rules.append("oros_coin")
 	near(Resolver.resolve_spin(oz, 0).take, 90.0, "Oro's Coin beats a plain chip on the zero: (35 + 10) x2")
 	t.house_rules = ["velvet_rope"]
-	check(Resolver.resolve_spin(t, 5).stack == 2, "Velvet Rope: +2 chips a spin")
+	check(Resolver.resolve_spin(t, 5).bonus == Content.VELVET_ROPE_CHIPS, "Velvet Rope: a wild chip a spin")
 	t.house_rules = ["sals_whistle"]
 	t.spin_no = 3
 	near(Resolver.resolve_spin(t, 17).take, 52.5, "Sal's Whistle on the 3rd spin")
@@ -1918,7 +1927,7 @@ func test_tutorial() -> void:
 	check(tu.want() == "talk" and str(T.STEPS[tu.idx].say[0].text).contains("TAKE"), "then the Take, named once you've seen it")
 	tu.did("talk")
 	var hud: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
-	check(hud.contains("TARGET") and hud.contains("One ball is one spin") and hud.contains("{stack} chips"), "then the target, balls and chips, one line each")
+	check(hud.contains("TARGET") and hud.contains("One ball is one spin") and hud.contains("{inside} inside chips"), "then the target, balls and chips, one line each")
 	tu.did("talk")
 	# Spin 2: the felt chips on your colour.
 	check(tu.want() == "place_even" and tu.lit_keys(b) == ["BLACK"] and tu.point(b) == "felt:BLACK", "then Even Stevens, on your colour")
@@ -1935,10 +1944,9 @@ func test_tutorial() -> void:
 	check(tu.want() == "spin_open" and tu.allows("spin") and tu.rigged_pockets(b).is_empty(), "then a fair spin")
 	tu.did("spin")
 	var after: String = " ".join(T.STEPS[tu.idx].say.map(func(l): return str(l.text)))
-	check(after.contains("REBET") and after.contains("CASH") and T.STEPS[tu.idx].say.any(func(l): return l.target == "cash"), "then losers go, winners stay, REBET, and cash")
+	check(after.contains("REBET") and after.contains("CASH") and T.STEPS[tu.idx].say.any(func(l): return l.target == "cash"), "then a fresh hand, REBET, and cash")
 	tu.did("talk")
 	check(tu.want() == "spin_free" and tu.allows("bet", "S3") and tu.allows("spin") and not tu.is_action(), "then the table is free play")
-	check(tu.nudge(9) == "" and tu.nudge(4) != "" and tu.nudge(2) == "", "one nudge when the stack runs low")
 	# A big early spin skips the rest of table 1.
 	var early = T.new()
 	early.did("bet", "RED")
@@ -2168,7 +2176,7 @@ func test_how_to_play() -> void:
 			var ok: bool = k == "reel" or (k.begins_with("tut_") and Story.TUTORIAL.has(k.trim_prefix("tut_"))) or Story.TIPS.has(k)
 			check(ok, "page %s replays a real line (%s)" % [g[0], k])
 	var chips: String = CB.guide_text(CB.GUIDE[1])
-	check(chips.contains(str(Content.START_STACK)) and chips.contains(str(Content.MAX_STACK)), "the betting-chip page quotes the real stack")
+	check(chips.contains(str(Content.HAND_START.inside)) and chips.contains(str(Content.HAND_MAX)), "the betting-chip page quotes the real hand")
 
 
 func test_balance_content() -> void:
@@ -2261,7 +2269,7 @@ func test_new_rules() -> void:
 	check(r.lost == 0 and r.stack == 4, "Zero Tolerance: bets come back on a zero")
 	var bk = felt("european", [])
 	bk.house_rules.append("bankroll")
-	check(Resolver.resolve_spin(bk, 5).stack == 1, "Bankroll: +1 chip a spin")
+	check(Resolver.resolve_spin(bk, 5).bonus == 1, "Bankroll: +1 chip next spin")
 	var dd = felt("european", [["perm", "S5", 1]])
 	dd.house_rules.append("double_down")
 	dd.spin_no = 1
@@ -2316,8 +2324,11 @@ func test_shop() -> void:
 	check(not run.buy(0), "sold out")
 	var stock_before = run.shop.stock
 	check(run.reroll() and run.shop.reroll == Content.REROLL_BASE + 1 and run.shop.stock != stock_before, "reroll")
-	var ss: int = run.stack_size
-	check(run.buy_stack() and run.stack_size == ss + Content.STACK_UPGRADE, "bigger stack")
+	run.cash += 20
+	var hi: int = run.hand_size.inside
+	var pr: int = run.hand_price("inside")
+	check(pr == Content.HAND_PRICE and run.buy_hand("inside") and run.hand_size.inside == hi + 1, "+1 inside chip per spin")
+	check(run.hand_price("inside") == pr + Content.HAND_PRICE_STEP and run.hand_price("outside") == Content.HAND_PRICE, "each kind's price climbs on its own")
 	run.inventory.push_front({"kind": "perm", "value": 1})
 	check(run.place_chip(0, "S30"), "place a chip from the shop")
 	var placed_id: int = run.felt.perm_chips()[0].id
@@ -2337,9 +2348,9 @@ func test_lose_and_bust() -> void:
 	check(run.phase == RunState.Phase.GAME_OVER, "missed payment ends the run")
 	var b = new_run("european", 7)
 	b.inventory = []
-	b.place_bet("S1", b.table.stack)
+	b.table.spins_left = 3
 	b.spin(2)
-	check(b.phase == RunState.Phase.GAME_OVER and b.message.contains("Bust"), "bust with empty felt")
+	check(b.phase == RunState.Phase.TABLE and b.table.stack == RunState.hand_count(b.table.hand_base), "no chip bust: a fresh hand comes every spin")
 
 
 func test_rent_control_target() -> void:
@@ -2366,9 +2377,9 @@ func test_full_run_victory() -> void:
 				run.inventory.append({"kind": "perm", "value": 50})
 				run.place_chip(run.inventory.size() - 1, "S7")
 		elif run.felt.bet_chips().is_empty():
-			run.place_bet("S7", mini(run.table.stack, 20))
+			run.place_bet("S7", maxi(1, run.hand_for("S7")))
 		if run.felt.boss_rule == "frozen" and run.felt.bet_chips().is_empty():
-			run.place_bet("S7", mini(run.table.stack, 20))
+			run.place_bet("S7", maxi(1, run.hand_for("S7")))
 		run.spin(7)
 	check(run.goal_reached(), "a hot number on every spin reaches the goal (phase %d, night %d table %d, %s, %s)" % [run.phase, run.night, run.table_idx, run.felt.boss_rule, run.message])
 	check(run.total_take >= run.goal_total() and ended.is_empty(), "the run is won at the goal, then plays on")
@@ -2568,12 +2579,12 @@ func test_hoard_chips() -> void:
 	f.purse = 30
 	near(Resolver.resolve_spin(f, 17).take, 2.0 * 35.0 + 10.0 * 2.0, "Deep Pockets: $30 is +10 per level")
 	var g = felt("european", [["chip_leader", "S17", 1]])
-	g.hoard = 20
-	near(Resolver.resolve_spin(g, 17).take, 35.0 + 20.0, "Chip Leader: +1 per betting chip")
+	g.hoard = 7
+	near(Resolver.resolve_spin(g, 17).take, 35.0 + 21.0, "Chip Leader: +3 per chip in the hand")
 	var h = felt("european", [["perm", "S17", 1], ["whale", "S30", 1]])
 	var h0: float = Resolver.resolve_spin(h, 17).take
-	h.hoard = 25
-	near(Resolver.resolve_spin(h, 17).take, h0 * 1.5, "Whale: 25 chips is x1.5")
+	h.hoard = 10
+	near(Resolver.resolve_spin(h, 17).take, h0 * 1.6, "Whale: a 10-chip hand is x1.6")
 	var k = felt("european", [["full_felt", "S17", 1], ["perm", "S5", 1], ["perm", "S9", 1]])
 	near(Resolver.resolve_spin(k, 17).take, 35.0 + 2.0 * 3.0, "Full Felt: +2 per felt chip")
 	var gl = felt("european", [["perm", "S17", 1], ["gallery", "S30", 1], ["perm", "S5", 1], ["perm", "S9", 1]])
@@ -2581,19 +2592,38 @@ func test_hoard_chips() -> void:
 	var sh = felt("european", [["shopaholic", "S30", 2]])
 	sh.bought = 7
 	near(Resolver.resolve_spin(sh, 5).take, 14.0, "Shopaholic: 7 buys at level 2 is +14 every spin")
-	# The betting stack.
+	# The hand: 3 inside + 3 outside chips every spin.
 	var run = new_run()
-	check(run.stack_size == Content.START_STACK and Content.START_STACK == 18, "a run starts with 18 betting chips")
-	var s0: int = run.stack_size
+	check(run.hand_size.inside == 3 and run.hand_size.outside == 3 and run.table.hand.wild == 0, "a run's hand is 3 inside + 3 outside")
+	var hs: Dictionary = run.hand_size.duplicate()
 	run.table.take = run.table.target
 	run._clear_table()
-	check(run.stack_size == s0 + Content.STACK_PER_TABLE, "+2 betting chips for clearing a table")
-	run.stack_size = Content.MAX_STACK - 1
-	run._clear_table()
-	check(run.stack_size == Content.MAX_STACK, "the stack stops at 50")
+	check(run.hand_size == hs, "clearing a table grows nothing: the Cage does")
+	# Wrong-type chips fall back to wild; undo puts a wild chip back in the wild pool.
+	run = new_run()
+	run.table.hand = {"inside": 1, "outside": 0, "wild": 1}
+	run.table.stack = 2
+	check(run.place_bet("RED", 1) and run.table.hand.wild == 0 and run.table.hand.outside == 0, "no outside chips: the bet takes a wild one")
+	check(not run.place_bet("BLACK", 1), "...and with no wild left, it's refused")
+	check(run.unbet("RED", 1) == 1 and run.table.hand.wild == 1 and run.table.hand.outside == 0, "undo returns it to the wild pool")
+	check(run.place_bet("S5", 2) and run.table.hand.inside == 0 and run.table.hand.wild == 0, "an inside bet uses inside chips first, then wild")
+	check(run.take_back("S5") and run.table.hand.inside == 1 and run.table.hand.wild == 1, "take back sorts them back")
+	# Unplaced chips vanish: the next hand is fresh, not bigger.
+	run = new_run()
+	run.table.target = 1000000.0
+	run.place_bet("S5", 1)
+	run.spin(9)
+	check(run.table.hand.inside == run.table.hand_base.inside and run.table.hand.outside == run.table.hand_base.outside, "a fresh hand, nothing carried over")
+	# A closed type turns wild.
+	var nb = RunState.new()
+	nb.start_run(5, "european", Profile.default_unlocks(), 1, 0, {"challenge": "no_outside"})
+	check(nb.table.hand.outside == 0 and nb.table.hand.wild == Content.HAND_START.outside, "No Outside: the outside chips come as wild")
+	# The cap.
+	run = new_run()
 	run.phase = RunState.Phase.SHOP
-	run.cash = 99
-	check(not run.buy_stack() and run.stack_size == Content.MAX_STACK, "no stack upgrade past 50")
+	run.cash = 999
+	run.hand_size.outside = Content.HAND_MAX
+	check(not run.can_buy_hand("outside") and run.can_buy_hand("inside"), "each kind stops at 8")
 
 
 func test_story_beats() -> void:
@@ -2777,6 +2807,12 @@ func test_pending_upgrade() -> void:
 # --- The Ball Bag -------------------------------------------------------------------------------
 
 ## A fresh run whose bag throws slot 0 first (then 1, 2...), with `kind`/`eng` in slot 0.
+## A hand big enough for tests that stake more than a real one holds (every deal stays this big).
+func deep(run) -> void:
+	run.table.hand_base = {"inside": 0, "outside": 0, "wild": 999}
+	run.deal_hand()
+
+
 func ball_run(kind: String, eng := "", num := -1):
 	var run = new_run()
 	run.balls[0] = Balls.make(kind)
@@ -2784,6 +2820,7 @@ func ball_run(kind: String, eng := "", num := -1):
 	run.balls[0].num = num
 	run.table.ball_order = range(run.balls.size())
 	run.table.thrown = 0
+	deep(run)
 	run.table.target = 99999
 	run.table.base_target = 99999
 	run._ready_ball()
@@ -2800,10 +2837,41 @@ func test_ball_bag() -> void:
 	check(run.table.ball_order.size() == Content.BAG_SIZE, "the bag is dealt for the table")
 	check(run.next_ball().kind == "ivory" and run.felt.ball.is_empty(), "an Ivory ball leaves the felt plain")
 	check(run.upcoming_balls().size() == run.table.spins_left, "the BALLS row has one ball per spin left")
-	# The same seed deals the same order.
+	# The bag is the throw order: slot 1 first, no shuffle.
 	var a = new_run("european", 9)
-	var b = new_run("european", 9)
-	check(a.table.ball_order == b.table.ball_order, "the bag shuffle is seeded")
+	check(a.table.ball_order == range(a.balls.size()), "the bag throws in slot order")
+	# Reordering in the Cage: the ball moves, the rest shift along, counters go with it.
+	a.balls[5] = Balls.make("glass")
+	a.balls[5].hits = 2
+	a.balls[2] = Balls.make("piggy")
+	a.balls[2].piggy = 4
+	check(not a.move_ball(5, 0), "no reordering at the table")
+	a.phase = RunState.Phase.SHOP
+	check(a.move_ball(5, 0) and a.balls[0].kind == "glass" and a.balls[0].hits == 2, "a ball moves to the front with its cracks")
+	check(a.balls[3].kind == "piggy" and a.balls[3].piggy == 4, "...and the rest shift along with their savings")
+	check(not a.move_ball(0, 9) and not a.move_ball(-1, 2) and not a.move_ball(1, 1), "bad moves are refused")
+	a.shop.pending_ball = {"type": "ball", "id": "gold"}
+	check(not a.move_ball(0, 3), "not while a new ball waits for its slot")
+	a.shop.pending_ball = {}
+	a._start_table()
+	check(a.next_ball().kind == "glass", "the new order holds at the next table")
+	# Order matters: Kissed for Luck first, Avalanche last.
+	var ka = new_run()
+	ka.balls[0].eng = "kiss"
+	ka._deal_balls(false, "")
+	check(ka.next_ball().get("eng", "") == "kiss", "a ball in slot 1 is the table's first throw")
+	var av = new_run()
+	av.balls[5] = Balls.make("avalanche")
+	av._deal_balls(false, "")
+	check(av.ball_at(5).kind == "avalanche" and av.upcoming_balls()[5].kind == "avalanche", "slot 6 is the sixth throw")
+	# A short table leaves the last slots out; the Cage knows the count beforehand.
+	var kl = new_run()
+	kl.phase = RunState.Phase.SHOP
+	check(kl.throws_next_table() == kl.table_spins(), "the Cage reads the next table's balls")
+	kl.favours = ["extra_spin"]
+	check(kl.throws_next_table() == kl.table_spins() + 1, "...counting an Extra Spin")
+	kl.vouchers = ["patience"]
+	check(kl.table_spins() == Content.SPINS + 1, "...and Patience")
 	# Balls never change where the wheel's ball lands.
 	var iv = new_run("european", 5)
 	var bm = new_run("european", 5)
@@ -4125,7 +4193,7 @@ func test_rule_levels() -> void:
 	check(not run.shop.stock.is_empty(), "full slots: the Pit Boss still has rules")
 	run.shop.stock = [{"type": "rule", "id": owned[0], "price": 3, "vendor": "pit_boss", "currency": "stack", "sold": false, "level_up": true}]
 	var lv_id: String = owned[0]
-	run.stack_size = 99
+	run.hand_size = {"inside": 8, "outside": 8, "wild": 0}
 	check(run.buy(0) and run.felt.rule_levels.get(lv_id, 1) == 2 and run.felt.house_rules.size() == owned.size(), "buying it levels it up, no new slot")
 	# A new rule with the slots full: bought, then swapped for one of yours (refunded).
 	run.shop.stock.append({"type": "rule", "id": "rainy_day", "price": 3, "vendor": "pit_boss", "currency": "stack", "sold": false})
@@ -4245,3 +4313,62 @@ func test_ui_themes() -> void:
 	check(bad.settings.theme == "noir", "an unknown saved theme loads as Noir")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(pr.save_path))
 	Pal.apply_theme("noir")
+
+
+## Every item's picture comes up to the HD standard (24x24, filled, outlined), and every felt chip
+## paints its own texture with a rim pattern that fits what it does.
+func test_hd_pictures() -> void:
+	var Art = load("res://scenes/ui/art.gd")
+	var ChipArt = load("res://scenes/ui/chip_art.gd")
+	var P = load("res://scenes/ui/palette.gd")
+	var ids: Array = []
+	for t in [Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES]:
+		ids += t.keys()
+	var shapes := {}
+	for id in ids:
+		var tex: Texture2D = Art.hd_texture(id)
+		check(tex != null, "%s has an HD picture" % id)
+		if tex == null:
+			continue
+		var img: Image = tex.get_image()
+		check(img.get_width() == 24 and img.get_height() == 24, "%s's HD picture is 24x24" % id)
+		var used := 0
+		for y in range(24):
+			for x in range(24):
+				if img.get_pixel(x, y).a > 0.0:
+					used += 1
+		check(used >= 40, "%s's HD picture isn't empty (%d px)" % [id, used])
+		shapes[img.get_data().hex_encode().sha256_text()] = true
+	check(shapes.size() == ids.size() or shapes.size() >= ids.size() - 2, "HD pictures are all different (%d of %d)" % [shapes.size(), ids.size()])
+	var pats := {}
+	for id in Content.CHIPS:
+		var ct: Texture2D = ChipArt.texture(id, 9.0, P.chip_color(id), Art.SPRITES[id], Art.SPRITE_COLOURS, Art.hd_texture(id))
+		check(ct.get_width() == ChipArt.side(9.0) * 2, "%s chip texture is painted at 2x" % id)
+		pats[ChipArt.pattern_of(id)] = true
+	check(pats.size() >= 7, "chips wear at least 7 rim patterns (%d)" % pats.size())
+	check(ChipArt.pattern_of("mint") == "cash" and ChipArt.pattern_of("perm") == "numbers", "rim patterns follow tags")
+
+
+func test_label_size_follows_text_size() -> void:
+	# Desktop SMALL/MEDIUM keep the 8px labels and 1x tokens; LARGE and touch screens grow them.
+	var PP := preload("res://scenes/ui/palette.gd")
+	var keep := [PP.text_level, PP.touch, PP.portrait, PP.menu_cap]
+	PP.touch = false
+	PP.menu_cap = false
+	for lv in [0, 1]:
+		PP.text_level = lv
+		check(PP.label_size() == PP.FONT and PP.ui_k() == 1.0, "desktop level %d keeps 8px labels" % lv)
+	PP.text_level = 2
+	check(PP.label_size() > PP.FONT and PP.ui_k() > 1.0, "desktop LARGE grows labels and tokens")
+	PP.touch = true
+	PP.portrait = true
+	PP.text_level = 0
+	check(PP.label_size() >= 12, "phones never go below 12px labels")
+	PP.text_level = 2
+	check(PP.label_size() == 16 and PP.ui_k() == 1.5, "phone portrait LARGE is 16px, 1.5x tokens")
+	PP.menu_cap = true
+	check(PP.label_size() == 12, "menus cap labels at 12px")
+	PP.text_level = keep[0]
+	PP.touch = keep[1]
+	PP.portrait = keep[2]
+	PP.menu_cap = keep[3]

@@ -5,6 +5,13 @@ extends RefCounted
 static var W := 640.0
 static var H := 360.0
 static var portrait := false
+const MAX_LONG := 800.0   ## the play area's long side grows up to this on long phones (640 at least)
+
+
+## The fixed-size play area (640x360, or 360x640 upright) that screens without a fluid layout
+## keep, centred in the frame; the frame itself (W x H) can be longer on long phones.
+static func base() -> Vector2:
+	return Vector2(360, 640) if portrait else Vector2(640, 360)
 
 ## --- UI themes (Options > Theme) -----------------------------------------------------------
 ## The colours of the interface: panels, lines, text and buttons, and the room behind them.
@@ -324,6 +331,46 @@ static func read_style(c: Control) -> void:
 	c.add_theme_font_size_override("font_size", read_size())
 
 
+## On a phone (a touch screen): small text never drops to 8px. Main sets it at start.
+static var touch := false
+
+
+## The small label text (HUD labels, prices, tags, box headings). It follows Options > Text size
+## but has a floor on a phone, where 8px is too small to read:
+##   desktop  SMALL 8, MEDIUM 8, LARGE 12
+##   phone    SMALL 12, MEDIUM 12, LARGE 16 upright (12 sideways, where rows are tight)
+## Art.text and P.label turn every 8px size into this; Art.text8 is for the few marks that must
+## stay 8 (wheel numerals, tiny tags).
+static func label_size() -> int:
+	var lv: int = clampi(text_level, 0, 2)
+	var sz: int = FONT
+	if touch:
+		sz = 16 if lv >= 2 and portrait else 12
+	elif lv >= 2:
+		sz = 12
+	return mini(sz, 12) if menu_cap else sz
+
+
+## The menu screens (title, wheel select, Pawn Shop, Casebook, results) are fixed layouts: their
+## small text stops at 12px. Main sets this for the screen on show.
+static var menu_cap := false
+
+
+## How much the hands-on pieces grow: rack and rule chips, the Cage's tokens, the bag.
+##   desktop  1.0, 1.0, 1.25 at LARGE
+##   phone    upright 1.25, 1.25, 1.5; sideways 1.0, 1.0, 1.25
+static func ui_k() -> float:
+	var big: bool = text_level >= 2
+	if touch and portrait:
+		return 1.5 if big else 1.25
+	return 1.25 if big else 1.0
+
+
+## Extra drop for a label's baseline at the bigger size (rows built for 8px text).
+static func label_dy() -> float:
+	return float(label_size() - FONT) * 0.5
+
+
 ## 0 at SMALL, 0.5 at MEDIUM, 1 at LARGE: layouts blend between their small and large sizes.
 static func text_k() -> float:
 	return clampi(text_level, 0, 2) / 2.0
@@ -478,6 +525,9 @@ static func label(parent: Node, text: String, size: int = FONT, col = null) -> L
 	l.text = text
 	if size >= FONT_BIG:
 		l.add_theme_font_override("font", title_font())
+	if size == FONT:   # small text follows Options > Text size (main re-sizes the group)
+		l.add_to_group("label_text")
+		size = label_size()
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	if parent != null:
@@ -487,6 +537,7 @@ static func label(parent: Node, text: String, size: int = FONT, col = null) -> L
 
 static func button(parent: Node, text: String, cb: Callable, size: Vector2 = Vector2(0, 0), font: int = FONT) -> Button:
 	var b: Button = load("res://scenes/ui/marquee_button.gd").new()
+	b.fit_text = font == FONT   # small button text grows with the text size, as far as the button allows
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = size

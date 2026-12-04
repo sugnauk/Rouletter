@@ -19,6 +19,9 @@ var accent: Color = P.GOLD     ## trim / lit-bulb colour (a "hero" button can us
 var pulse := false             ## the trim breathes gently even when not hovered
 var marquee := false           ## light bulbs round the border (hero buttons only)
 var link := false              ## a text link (the home menu): no face, a gold underline and chip on hover
+var hero := false              ## the big "go" buttons (SPIN, NEXT TABLE): bulbs, a shine sweep, a glow, punch()
+var hot_ready := false         ## a hero with everything set: bulbs chase, the shine speeds up, it bounces now and then
+var _punch := 0.0              ## 1 just after punch(), fading: the face flashes white and every bulb lights
 var _t := 0.0
 var _flash := 0.0
 
@@ -45,13 +48,84 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta * 4.0)
+	if hero:
+		_punch = maxf(0.0, _punch - delta * 3.0)
+		pivot_offset = size / 2.0
+		if _tw == null or not _tw.is_running():
+			# A ready hero hops every few seconds to catch the eye.
+			var ph: float = fmod(_t, 2.6)
+			var hop: float = (sin(ph / 0.32 * PI) * 0.06) if hot_ready and not disabled and ph < 0.32 else 0.0
+			scale = Vector2(1.0 + hop, 1.0 + hop)
+		queue_redraw()
+		return
 	# Redraw only while something moves: a press flash, a pulse, hover, or a marquee's twinkle.
 	if _flash > 0.0 or pulse or (marquee and (is_hovered() or int(_t * 8.0) % 4 == 0)) or (link and is_hovered()):
 		queue_redraw()
 
 
+## Small (8px) button text follows Options > Text size: the biggest size that fits the button.
+var fit_text := false
+
+
+func _fit_font() -> void:
+	if hero and text != "":
+		clip_text = true   # (so big text never stretches the button past its slot)
+		# The biggest title size whose words fit across the face.
+		var hf: Font = get_theme_font("font")
+		var pick: int = 8
+		for cand in [24, 20, 16, 14, 12, 10, 8]:
+			if hf.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, cand).x <= size.x - 14.0 and hf.get_height(cand) <= size.y - 4.0:
+				pick = cand
+				break
+		if get_theme_font_size("font_size") != pick:
+			add_theme_font_size_override("font_size", pick)
+			queue_redraw.call_deferred()
+		return
+	if not fit_text or text == "":
+		return
+	var f: Font = get_theme_font("font")
+	var want: int = P.FONT
+	for cand in [P.label_size(), 12]:
+		if cand <= P.label_size() and cand > P.FONT and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, cand).x <= size.x - 6.0 and cand <= size.y:
+			want = cand
+			break
+	if get_theme_font_size("font_size") != want:
+		add_theme_font_size_override("font_size", want)
+		queue_redraw.call_deferred()   # the label was already drawn this frame at the old size
+
+
+var _tw: Tween = null
+
+
+## The press: the button squashes, springs past full size and settles, flashing white.
+func punch() -> void:
+	_punch = 1.0
+	_flash = 1.0
+	pivot_offset = size / 2.0
+	if _tw != null:
+		_tw.kill()
+	_tw = create_tween()
+	_tw.tween_property(self, "scale", Vector2(0.86, 0.86), 0.05)
+	_tw.tween_property(self, "scale", Vector2(1.14, 1.14), 0.09).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_tw.tween_property(self, "scale", Vector2.ONE, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+
+
+## A refused press: a quick no-no shake from side to side.
+func refuse() -> void:
+	if _tw != null:
+		_tw.kill()
+	var x0: float = position.x
+	_tw = create_tween()
+	for dx in [5.0, -5.0, 3.0, -3.0, 0.0]:
+		_tw.tween_property(self, "position:x", x0 + dx, 0.04)
+
+
 func _draw() -> void:
+	_fit_font()
 	var r := Rect2(Vector2.ZERO, size)
+	if hero:
+		_draw_hero(r)
+		return
 	var hot: bool = is_hovered() and not disabled
 	var down: bool = button_pressed or _flash > 0.5
 	if link:
@@ -94,6 +168,37 @@ func _draw() -> void:
 		Art.rbox(self, r.grow(-1), Color(accent, 0.14 * _flash), Color(0, 0, 0, 0), 2)
 
 
+## A hero button: a breathing glow outside, a shine band sweeping across the face, a bright rim,
+## and a border of bulbs (chasing when it's ready). The face itself is the caller's stylebox.
+func _draw_hero(r: Rect2) -> void:
+	var hot: bool = (is_hovered() or hot_ready) and not disabled
+	if not disabled:
+		var g: float = 0.5 + 0.5 * sin(_t * (5.0 if hot_ready else 2.5))
+		for i in range(3):
+			Art.rbox(self, r.grow(2.0 + i * 2.0), Color(0, 0, 0, 0), Color(accent, (0.30 - i * 0.09) * (0.4 + 0.6 * g) + 0.35 * _punch), 5 + i * 2)
+		# The shine: a slanted white band crossing the face every couple of seconds.
+		var period: float = 1.3 if hot_ready else 2.4
+		var ph: float = fmod(_t, period) / 0.45
+		if ph < 1.0:
+			var x0: float = -size.y + ph * (size.x + size.y * 2.0)
+			for k in range(int(size.y) - 4):
+				var y: float = 2.0 + k
+				var x: float = x0 + (size.y - y) * 0.6
+				var w: float = 8.0
+				var a: float = maxf(x, 2.0)
+				var b: float = minf(x + w, size.x - 2.0)
+				if b > a:
+					draw_rect(Rect2(a, y, b - a, 1), Color(1, 1, 1, 0.22))
+	var rim: Color = BULB_OFF if disabled else (accent.lightened(0.35) if hot else accent)
+	Art.rbox(self, r, Color(0, 0, 0, 0), rim, 3)
+	Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0), Color(rim, 0.5), 3)
+	draw_rect(Rect2(3, size.y, size.x - 6, 2), Color(0, 0, 0, 0.45))   # a drop shadow: it sits proud of the table
+	if size.x >= MIN_BULBS.x and size.y >= MIN_BULBS.y:
+		_draw_bulbs(r, hot)
+	if _punch > 0.0:
+		Art.rbox(self, r.grow(-1), Color(1, 1, 1, 0.55 * _punch), Color(0, 0, 0, 0), 3)
+
+
 ## Bulbs every few pixels round the border, chasing when hovered.
 func _draw_bulbs(r: Rect2, hot: bool) -> void:
 	var pts := []
@@ -120,7 +225,7 @@ func _draw_bulbs(r: Rect2, hot: bool) -> void:
 		var col: Color
 		if disabled:
 			col = BULB_OFF
-		elif _flash > 0.0:
+		elif _flash > 0.0 or _punch > 0.3:
 			col = BULB_ON
 		elif hot:
 			col = BULB_ON if (i + chase) % 3 == 0 else BULB_WARM

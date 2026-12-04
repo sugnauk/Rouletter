@@ -100,7 +100,7 @@ func _draw() -> void:
 	elif icon_id != "":
 		Art.icon(self, icon_id, c, 1 if size.x < 34 else 2)
 	if badge != "":
-		var w := P.font().get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x
+		var w := P.font().get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var by: float = 5.0 if ribbon_text(rarity) != "" else 0.0   # under the rarity ribbon
 		Art.rbox(self, Rect2(size.x - w - 4, by, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
 		draw_string(P.font(), Vector2(size.x - w - 2, by + 7), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.CREAM)

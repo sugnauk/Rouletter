@@ -116,7 +116,7 @@ func setup() -> void:
 ## the detail panel above Back.
 func relayout(tall: bool) -> void:
 	portrait = tall
-	lane_w = floor((P.W - 32.0) / 2.0) if tall else 100.0
+	lane_w = floor((P.base().x - 32.0) / 2.0) if tall else 100.0
 	row_h = 58.0 if tall else 76.0
 	top = 106.0 if tall else 82.0
 	for i in range(TABS.size()):   # portrait: the tabs get their own row under the title
@@ -128,7 +128,7 @@ func relayout(tall: bool) -> void:
 	P.place(sub_lbl, Vector2(176, 12))
 	P.place(bar_view, Vector2(16, 48) if tall else Vector2(16, 28), Vector2(328, 36) if tall else Vector2(608, 22))
 	for v in [unlocks_view, lines_view, nodes, styles_view]:
-		P.place(v, Vector2.ZERO, Vector2(P.W, 520 if tall else 296))
+		P.place(v, Vector2.ZERO, Vector2(P.base().x, 520 if tall else 296))
 	P.place(goals_scroll, Vector2(16, 90) if tall else Vector2(16, 56), Vector2(328, 428) if tall else Vector2(608, 236))
 	goals_list.custom_minimum_size.x = 316 if tall else 596
 	P.place(panel, Vector2(16, 524) if tall else Vector2(104, 296), Vector2(328, 80) if tall else Vector2(520, 56))
@@ -150,7 +150,7 @@ func relayout(tall: bool) -> void:
 func _node_pos(lane: int, row: int, n: int) -> Vector2:
 	if portrait:
 		var total: float = n * lane_w
-		return Vector2((P.W - total) / 2.0 + lane * lane_w + lane_w / 2.0, top + 14 + row * row_h)
+		return Vector2((P.base().x - total) / 2.0 + lane * lane_w + lane_w / 2.0, top + 14 + row * row_h)
 	return Vector2(16 + lane_w / 2.0 + row * lane_w, top + 20 + lane * row_h)
 
 
@@ -221,9 +221,10 @@ func _draw_bar() -> void:
 	c.draw_rect(bar, P.PANEL_HI.darkened(0.1) if P.LIGHT else Color("#0c0705"))
 	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), P.GOLD.lerp(P.GOOD, k))
 	c.draw_rect(bar, P.LINE.darkened(0.5), false, 1.0)
-	var room: int = 50 if portrait else 72
+	var ls: int = P.label_size()
+	var room: int = int((50 if portrait else 72) * 8 / ls)
 	var shown := line if line.length() <= room else line.substr(0, room - 2) + ".."
-	c.draw_string(P.font(), Vector2(8, 30) if portrait else Vector2(210, 15), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
+	c.draw_string(P.font(), Vector2(8, 26 + ls / 2) if portrait else Vector2(210, 11 + ls / 2), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, P.CREAM)
 
 
 func _refresh_unlocks() -> void:
@@ -232,7 +233,7 @@ func _refresh_unlocks() -> void:
 		c.queue_free()
 	var lanes := Profile.tree()
 	if portrait:
-		lane_w = floor((P.W - 32.0) / maxf(2.0, lanes.size()))
+		lane_w = floor((P.base().x - 32.0) / maxf(2.0, lanes.size()))
 	for li in range(lanes.size()):
 		var lane: Dictionary = lanes[li]
 		var head := P.label(nodes, lane.title, P.FONT_SMALL, P.DIM)
@@ -413,7 +414,7 @@ func _refresh_styles() -> void:
 		if portrait:   # two rows of shelf buttons over the grid
 			var per: int = 4 if ki < 4 else 3
 			var col: int = ki if ki < 4 else ki - 4
-			var bw: float = (P.W - 32.0 - (per - 1) * 4.0) / per
+			var bw: float = (P.base().x - 32.0 - (per - 1) * 4.0) / per
 			P.place(b, Vector2(16 + col * (bw + 4.0), top - 14 + (0 if ki < 4 else 20)), Vector2(bw, 16))
 		else:
 			P.place(b, Vector2(16, top - 26 + ki * 20), Vector2(shelf_w + 30, 16))
@@ -422,7 +423,7 @@ func _refresh_styles() -> void:
 	var ids: Array = [""] + table.keys()
 	var x0: float = 16.0 if portrait else 16.0 + shelf_w + 30 + 12
 	var y0: float = top + 32 if portrait else top - 26
-	var avail: float = (P.W - 16.0) - x0
+	var avail: float = (P.base().x - 16.0) - x0
 	var t_: float = TILE
 	var gap: float = 10.0
 	var per_line: int = maxi(1, int((avail + gap) / (t_ + gap)))
@@ -517,7 +518,7 @@ func _draw_tile(b: Button, kind: String, id: String) -> void:
 		b.draw_rect(r.grow(-2), Color(0, 0, 0, 0.45))
 		var cost: int = Content.style_table(kind)[id].unlock
 		var t := "%dM" % cost
-		var w := P.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var w := P.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		Art.rbox(b, Rect2(r.size.x - w - 4, 0, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
 		b.draw_string(P.font(), Vector2(r.size.x - w - 2, 7), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
 		if prof.markers >= cost:   # you can buy it now: a breathing gold dot
@@ -526,7 +527,7 @@ func _draw_tile(b: Button, kind: String, id: String) -> void:
 	Art.rbox(b, r, Color(0, 0, 0, 0), P.GOLD if worn else (P.LINE.darkened(0.3) if owned else P.LINE.darkened(0.6)), 3, 2 if worn else 1)
 	if worn and id != "":   # the one you're wearing
 		var tag := "ON" if kind == "decor" else "WORN"
-		var tw := P.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var tw := P.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		Art.rbox(b, Rect2((r.size.x - tw) / 2.0 - 2, r.size.y - 9, tw + 4, 9), P.GOLD, Color(0, 0, 0, 0), 2)
 		b.draw_string(P.font(), Vector2((r.size.x - tw) / 2.0, r.size.y - 2), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.BLACK)
 

@@ -12,7 +12,7 @@ const Profile := preload("res://core/profile.gd")
 const SECTIONS := [
 	["DISPLAY", [
 		["theme", "Theme", "The colours of the menus, panels and buttons. NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
-		["text_size", "Text size", "How big the reading text is: Options, the Casebook, item cards and hints. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read.", ["SMALL", "MEDIUM", "LARGE"]],
+		["text_size", "Text size", "How big the text and buttons are everywhere: labels, prices, your rack and the Cage. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read. On phones nothing goes below a readable size.", ["SMALL", "MEDIUM", "LARGE"]],
 		["orientation", "Orientation", "AUTO turns with your phone. LANDSCAPE or PORTRAIT keeps that layout however you hold it: the game turns to stay upright in your hand.", ["AUTO", "LANDSCAPE", "PORTRAIT"], "touch"],
 		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit"],
 		["crt", "CRT filter", "Scanlines and a soft vignette over the whole screen (F2 toggles it anywhere).", ["ON", "OFF"]],
@@ -36,7 +36,7 @@ const SECTIONS := [
 		["sfx", "Sound", "Chips, the wheel, coins and fanfares.", "vol"],
 	]],
 ]
-const KEYS_TEXT := "F11 full screen. At the table: 1/2/3 chip size, Z undo, R rebet, C clear, Space spin."
+const KEYS_TEXT := "F11 full screen. At the table: Z undo, R rebet, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
 
 var main
 var show_touch := false   ## the touch-only rows (orientation, vibration); the smoke run can force them

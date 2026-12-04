@@ -9,7 +9,7 @@ extends RefCounted
 const TUTORIAL := {
 	"table": {"id": "tut_table", "title": "How to Play: The Table", "lines": [
 		{"speaker": "Uncle Wei", "text": "First time at a wheel? I'm Uncle Wei. Black, always black."},
-		{"speaker": "Auntie Mei", "text": "And I'm Auntie Mei. Red, because I can count. Tap a square to bet chips from your stack. Splits and corners sit on the lines."},
+		{"speaker": "Auntie Mei", "text": "And I'm Auntie Mei. Red, because I can count. Tap a square to bet a chip from your hand. Splits and corners sit on the lines."},
 		{"speaker": "Uncle Wei", "text": "Winning bets add to your Take, losing ones come off it. Reach the payment before your balls run out."},
 		{"speaker": "Auntie Mei", "text": "After a spin, winning bets stay where they are and losing ones are gone. REBET puts your last layout back. Right-click takes one back; on a phone, hold a bet."},
 		{"speaker": "Uncle Wei", "text": "In a hurry? The > button by MENU (or F) speeds the wheel up. The big moments still get their due."}]},
@@ -40,6 +40,9 @@ const TIPS := {
 		{"speaker": "Auntie Mei", "text": "People talk to you in the Cage now. Offers come and go: take what helps, pass on the rest."}]},
 	"refine": {"id": "tip_refine", "lines": [
 		{"speaker": "Uncle Wei", "text": "One of your number chips has some levels on it. The Cashier can REFINE it ($6) for a second act. TRADE swaps a chip for a cousin."}]},
+	"bag_order": {"id": "tip_bag_order", "lines": [
+		{"speaker": "Auntie Mei", "text": "That ball cares when it's thrown. Your bag goes left to right, slot 1 first: drag it along the bag to set its turn."},
+		{"speaker": "Uncle Wei", "text": "Kisses up front, avalanches at the back. Everybody knows that."}]},
 	"odds": {"id": "tip_odds", "lines": [
 		{"speaker": "Auntie Mei", "text": "A word on the odds: red, black or a column comes in about half the time, or a third. One number, once in thirty-seven."},
 		{"speaker": "Wei & Mei", "text": "Start steady on the boxes and build them up. Numbers pay big, but they want spins and backing."}]},

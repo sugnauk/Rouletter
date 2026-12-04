@@ -30,6 +30,7 @@ var selling_rules := false           ## SELL mode + a tap on your rules: the pic
 var sell_rule_pick := ""
 
 var main
+var fluid := true   ## fills the whole (possibly longer) frame: see main._fit_screens
 var cage_view: Control
 var counter: Control          ## holds one token row per vendor window
 var windows: Array = []       ## [{rect, vendor}] for drawing
@@ -55,6 +56,8 @@ var speed_btn: Button   ## fast-forward: > / >> / >>>
 var portrait := false
 var dp: Panel           ## the description panel
 var nb                  ## NEXT TABLE
+const NB_W := 150.0      ## NEXT TABLE's width in landscape
+var _leaving := false    ## NEXT TABLE was pressed: its pop is playing before the table loads
 var mb                  ## MENU
 var chips_lbl: Label
 var rack_lbl: Label
@@ -133,6 +136,9 @@ func setup() -> void:
 			main.show_night())
 	add_child(night_track)
 	nb = P.button(self, "NEXT TABLE >", _next, Vector2(84, 30), P.FONT_SMALL)
+	nb.hero = true
+	nb.fit_text = false
+	nb.add_theme_font_override("font", P.title_font())
 	mb = P.button(self, "MENU", func(): main.open_pause(), Vector2(40, 14), P.FONT_SMALL)
 	P.place(mb, Vector2(594, 6))
 	speed_btn = P.button(self, ">", func():
@@ -141,6 +147,8 @@ func setup() -> void:
 	P.place(speed_btn, Vector2(564, 6))
 	nb.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
 	nb.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
+	nb.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
+	nb.add_theme_stylebox_override("disabled", P.box(Color("#4a3a1c"), P.BLACK, 1))
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		nb.add_theme_color_override(s, P.K_WOOD_DARK)
 	P.place(nb, Vector2(212, 322))
@@ -176,10 +184,12 @@ func setup() -> void:
 	bag_box = Control.new()
 	bag_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	bag_box.draw.connect(_draw_bag_box)
-	bag_box.set_drag_forwarding(Callable(), func(at, data): return _bag_can_drop(at, data),
+	bag_box.set_drag_forwarding(func(at): return _bag_drag_data(at), func(at, data): return _bag_can_drop(at, data),
 		func(at, data): _bag_drop(at, data))
 	bag_box.gui_input.connect(_bag_input)
-	bag_box.mouse_exited.connect(func(): main.hide_card())
+	bag_box.mouse_exited.connect(func():
+		_bag_hover_to = -1
+		main.hide_card())
 	add_child(bag_box)
 	rack_lbl = P.label(self, "RACK", P.FONT_SMALL, P.DIM)
 	P.place(rack_lbl, Vector2(304, 188))
@@ -212,11 +222,38 @@ func setup() -> void:
 
 ## Landscape (640x360) or portrait (360x640): in portrait the counter runs the full width, the
 ## description sits under it, and the felt stands upright with your rack and modes beside it.
+## How much taller a row of small text is than at 8px (Options > Text size, phones).
+func _dy() -> float:
+	return float(P.label_size() - P.FONT)
+
+
+## The service tokens (reroll, +1 IN, +1 OUT): bigger on a phone held upright.
+func _svc_size() -> Vector2:
+	return Vector2(40, 44) * (P.ui_k() if portrait else 1.0)
+
+
+## Rack tokens in the Cage's rack box.
+func _rack_ts() -> float:
+	return round(24.0 * (P.ui_k() if portrait else minf(P.ui_k(), 1.0 + _dy() / 16.0)))
+
+
 func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
 	# The felt is the star here too: it fills the width under the counter.
-	felt_view.fit = Vector2(352, 330) if tall else Vector2(624, 170)
+	var ex: float = 0.0 if tall else maxf(0.0, P.W - 640.0)
+	var ey: float = maxf(0.0, P.H - 640.0) if tall else 0.0
+	var dy: float = _dy()
+	var uk: float = P.ui_k()
+	# Portrait: the counter, then the service row (with the rack beside it), then the bag on its
+	# own row when things are bigger; the felt takes what's left.
+	var cage_h: float = 100.0 + dy + (62.0 * (uk - 1.0) if tall else 0.0)
+	var svc: Vector2 = _svc_size()
+	var svc_y: float = 28.0 + dy + cage_h + 6.0
+	var bag_row: bool = tall and (uk > 1.0 or dy > 0.0)
+	var bag_h: float = 25.0 + 2.0 * dy
+	var felt_y: float = (svc_y + svc.y + 4.0 + (bag_h + 2.0 if bag_row else 0.0)) if tall else 134.0 + dy
+	felt_view.fit = Vector2(352, 330 + ey - (felt_y - 184.0)) if tall else Vector2(624 + ex, 170 - 2.0 * dy)
 	# No description panel any more: an item's tooltip card says what it is and does.
 	dp.visible = false
 	if felt_view.run != null:
@@ -226,23 +263,25 @@ func relayout(tall: bool) -> void:
 	P.place(counter, Vector2.ZERO, Vector2(P.W, P.H))
 	chips_lbl.visible = false
 	if not tall:
-		CAGE = Rect2(8, 28, 470, 100)
-		CHOICE = Rect2(8, 28, 470, 150)
-		P.place(service_box, Vector2(488, 30))
+		CAGE = Rect2(8, 28 + dy, 470 + ex, cage_h)
+		CHOICE = Rect2(8, 28 + dy, 470 + ex, 150)
+		P.place(service_box, Vector2(488 + ex, 30 + dy * 0.5))
 		# Beside the counter: your bag of balls, then your rack. Purchases are a short drag away.
-		P.place(bag_box, Vector2(488, 76), Vector2(146, 18))
-		P.place(rack_box, Vector2(488, 96), Vector2(146, 34))
-		P.place(dp, Vector2(8, 132), Vector2(624, 30))
+		P.place(bag_box, Vector2(488 + ex, 74 + dy * 0.5), Vector2(146, 25 + dy))
+		P.place(rack_box, Vector2(488 + ex, 101 + dy * 1.5), Vector2(146, 30 + dy * 0.5))
+		P.place(dp, Vector2(8, 132), Vector2(624 + ex, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
 		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
-		P.place(night_track, Vector2(276, 4), Vector2(44, 20))
-		P.place(next_lbl, Vector2(322, 4), Vector2(136, 20))
-		P.place(nb, Vector2(462, 4), Vector2(96, 20))
-		P.place(mb, Vector2(594, 6))
-		P.place(speed_btn, Vector2(564, 6))
-		P.place(felt_view, Vector2(floor(8 + (624 - fs.x) / 2.0), 134))
-		var by: float = 134 + fs.y + 4
+		P.place(night_track, Vector2(276 + ex, 4), Vector2(44, 20))
+		P.place(next_lbl, Vector2(322 + ex, 4), Vector2(238, 20))
+		# NEXT TABLE: a big hero button in the bottom-right corner, where your eye ends up.
+		var nbh: float = 34.0 + 4.0 * dy
+		P.place(nb, Vector2(P.W - 8 - NB_W, 354 - nbh), Vector2(NB_W, nbh))
+		P.place(mb, Vector2(594 + ex, 6))
+		P.place(speed_btn, Vector2(564 + ex, 6))
+		P.place(felt_view, Vector2(floor(8 + (624 + ex - fs.x) / 2.0), felt_y))
+		var by: float = felt_y + fs.y + 4
 		P.place(mode_box, Vector2(8, by), Vector2(200, 0))
 		P.place(buy_btn, Vector2(214, by), Vector2(120, 16))
 		P.place(status_lbl, Vector2(8, by + 22), Vector2(330, 356 - by - 22))
@@ -252,41 +291,49 @@ func relayout(tall: bool) -> void:
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = -1
 		rack_lbl.visible = false
-		P.place(rack, Vector2(522, 100), Vector2(110, 0))
-		P.place(shop_rules, Vector2(346, by), Vector2(288, 356 - by))
-		P.place(buy_zones[0], Vector2(488, 96), Vector2(146, 34))
-		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294, 358 - by))
+		P.place(rack, Vector2(522 + ex + dy * 2.0, 103 + dy * 1.5), Vector2(110 - dy * 2.0, 0))
+		P.place(shop_rules, Vector2(346, by), Vector2(288 + ex - NB_W - 8, 356 - by))
+		P.place(buy_zones[0], rack_box.position, rack_box.size)
+		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294 + ex - NB_W - 8, 358 - by))
 	else:
-		CAGE = Rect2(8, 28, 344, 100)
-		CHOICE = Rect2(8, 28, 344, 150)
-		P.place(service_box, Vector2(8, 134))
-		P.place(bag_box, Vector2(98, 134), Vector2(254, 18))
-		P.place(rack_box, Vector2(98, 154), Vector2(254, 28))
+		CAGE = Rect2(8, 28 + dy, 344, cage_h)
+		CHOICE = Rect2(8, 28 + dy, 344, 150 + dy)
+		P.place(service_box, Vector2(8, svc_y))
+		# Reroll, +1 IN and +1 OUT, then the bag and rack beside them (or, bigger, the rack
+		# beside them and the bag across the width under them).
+		var sx: float = 8.0 + 3.0 * svc.x + 12.0 + 4.0
+		if bag_row:
+			P.place(rack_box, Vector2(sx, svc_y), Vector2(352 - sx, svc.y))
+			P.place(bag_box, Vector2(8, svc_y + svc.y + 4), Vector2(344, bag_h))
+		else:
+			P.place(bag_box, Vector2(144, 132), Vector2(208, 25))
+			P.place(rack_box, Vector2(144, 158), Vector2(208, 24))
 		P.place(dp, Vector2(8, 182), Vector2(344, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(232, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(232, 10))
-		P.place(buy_btn, Vector2(214, 580), Vector2(142, 22))   # the bottom bar, over NEXT TABLE
+		P.place(buy_btn, Vector2(214, 580 + ey), Vector2(142, 22))   # the bottom bar, over NEXT TABLE
 		P.place(mb, Vector2(314, 6))
 		P.place(speed_btn, Vector2(284, 6))
-		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), 184))
-		var by: float = 184 + fs.y + 4
+		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), felt_y))
+		var by: float = felt_y + fs.y + 4
 		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
 		rack_lbl.visible = false
-		P.place(rack, Vector2(132, 156), Vector2(218, 0))
-		P.place(shop_rules, Vector2(8, by), Vector2(344, 540 - by))
-		P.place(status_lbl, Vector2(8, 542), Vector2(344, 40))
+		var rl: float = 12.0 + P.font().get_string_size("RACK", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+		P.place(rack, rack_box.position + Vector2(rl, 2.0 + dy), Vector2(rack_box.size.x - rl - 4.0, 0))
+		P.place(shop_rules, Vector2(8, by), Vector2(344, 540 + ey - by))
+		P.place(status_lbl, Vector2(8, 542 + ey), Vector2(344, 40))
 		P.read_style(status_lbl)   # the reading size fits here on a phone
 		status_lbl.clip_text = false
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = 2
-		P.place(night_track, Vector2(8, 584), Vector2(44, 18))
-		P.place(next_lbl, Vector2(54, 584), Vector2(154, 18))
-		P.place(mode_box, Vector2(8, 610), Vector2(200, 0))
-		P.place(nb, Vector2(272, 606), Vector2(84, 28))
-		P.place(buy_zones[0], Vector2(98, 154), Vector2(254, 28))
+		P.place(night_track, Vector2(8, 584 + ey), Vector2(44, 18))
+		P.place(next_lbl, Vector2(54, 584 + ey), Vector2(154, 18))
+		P.place(mode_box, Vector2(8, 610 + ey), Vector2(200, 0))
+		P.place(nb, Vector2(212, 584 + ey), Vector2(144, 52))   # the biggest thing under your thumb
+		P.place(buy_zones[0], rack_box.position, rack_box.size)
 		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
 		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
-		P.place(buy_zones[1], Vector2(4, by - 2), Vector2(352, 542 - by))
+		P.place(buy_zones[1], Vector2(4, by - 2), Vector2(352, 542 + ey - by))
 	if main != null and main.run != null and main.run.phase == RunState.Phase.SHOP:
 		refresh()
 
@@ -299,33 +346,58 @@ func _draw_rack_box() -> void:
 	var held: bool = drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and not main.run.shop.stock[drag_stock].type in ["ball", "engraving"]
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0) if held else 0.0
 	Art.rbox(c, r, Color(P.PANEL, 0.85), P.GOLD.lerp(P.CREAM, glow * 0.4) if held else Color(P.GOLD, 0.55), 4, 1)
-	Art.text(c, P.font(), Vector2(6, 9), "RACK", 8, P.GOLD, false)
+	Art.text(c, P.font(), Vector2(6, 9 + _dy()), "RACK", 8, P.GOLD, false)
 	if main.run.inventory.is_empty():
-		Art.text(c, P.font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 7), "DRAG HERE TO BUY", 8, Color(P.CREAM, 0.55), true)
+		var tip: String = "DRAG HERE TO BUY" if P.font().get_string_size("DRAG HERE TO BUY", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x < r.size.x - 8 else "DRAG HERE"
+		Art.text(c, P.font(), Vector2(r.size.x / 2.0, r.size.y - 5.0), tip, 8, Color(P.CREAM, 0.55), true)
 
 
-## The bag: one slot per throw, each showing its ball. While a ball or an engraving is dragged
-## from the Ballmaker, the slots glow: drop it on the ball it should replace (or engrave).
+var drag_bag := -1        ## the bag slot whose ball is being dragged along the bag (-1: none)
+var _bag_hover_to := -1   ## where a dragged bag ball would land (for the insertion marker)
+
+
+## The bag: one slot per throw, in throw order (slot 1 is thrown first). Drag a ball along it to
+## change when it's thrown. While a Ballmaker ball is dragged, the slots glow: drop it on the ball
+## it should replace. Slots the next table won't reach (a short table) are dimmed: SITS OUT.
 func _draw_bag_box() -> void:
 	var c := bag_box
 	var r := Rect2(Vector2.ZERO, c.size)
 	var run = main.run
 	var held: bool = drag_stock >= 0 and drag_stock < run.shop.stock.size() and run.shop.stock[drag_stock].type in ["ball", "engraving"]
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0)
-	Art.rbox(c, r, Color(P.PANEL, 0.85), Color(P.GOLD, glow) if held else Color(P.GOLD, 0.55), 4, 1)
-	Art.text(c, P.font(), Vector2(6, 9), "BAG", 8, P.GOLD, false)
+	var font := P.font()
+	Art.rbox(c, r, Color(P.PANEL, 0.85), Color(P.GOLD, glow) if held or drag_bag >= 0 else Color(P.GOLD, 0.55), 4, 1)
+	var lh: float = float(P.label_size())
+	var bk: float = lh / float(P.FONT)
+	Art.text(c, font, Vector2(5, lh + 2), "BAG", 8, P.GOLD, false)
+	Art.text(c, font, Vector2(5, r.size.y - 3.0), "1ST>", P.FONT_SMALL, P.DIM, false)
+	var br: float = minf(5.0 * bk, (r.size.y - lh - 8.0) / 2.0)
+	var throws: int = run.throws_next_table()
 	for k in range(run.balls.size()):
 		var sr: Rect2 = _bag_slot_rect(k)
+		var out: bool = k >= throws
 		if held:
 			c.draw_rect(sr.grow(-1), Color(P.GOLD, 0.12 + 0.12 * glow))
 		var b: Dictionary = run.balls[k]
-		Art.ball(c, sr.get_center(), minf(sr.size.x, sr.size.y) * 0.32, b.get("kind", "ivory"), b.get("eng", ""), t)
+		var p := Vector2(sr.get_center().x, 4.0 + br).floor()
+		if k == drag_bag:
+			c.draw_circle(p, br, P.DIM.darkened(0.4), false, 1.0, false)
+		else:
+			Art.ball(c, p, br, b.get("kind", "ivory"), b.get("eng", ""), t)
+			if out:
+				c.draw_circle(p, br + 0.5, Color(P.PANEL, 0.6))
+		Art.text(c, font, Vector2(p.x, r.size.y - 3.0), "OUT" if out else str(k + 1), P.FONT_SMALL, P.DANGER if out else P.CREAM, true)
+	# Where the dragged ball would land.
+	if drag_bag >= 0 and _bag_hover_to >= 0 and _bag_hover_to != drag_bag:
+		var tr: Rect2 = _bag_slot_rect(_bag_hover_to)
+		var x: float = tr.position.x + 1.0 if _bag_hover_to < drag_bag else tr.end.x - 1.0
+		c.draw_rect(Rect2(x - 1.0, 2.0, 2.0, r.size.y - 4.0), Color(P.GOLD, glow))
 
 
 func _bag_slot_rect(k: int) -> Rect2:
 	var n: int = maxi(1, main.run.balls.size())
-	var x0: float = 30.0
-	var w: float = (bag_box.size.x - x0 - 4.0) / n
+	var x0: float = maxf(28.0, 12.0 + P.font().get_string_size("1ST>", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
+	var w: float = (bag_box.size.x - x0 - 3.0) / n
 	return Rect2(x0 + k * w, 2.0, w, bag_box.size.y - 4.0)
 
 
@@ -336,7 +408,40 @@ func _bag_slot_at(at: Vector2) -> int:
 	return -1
 
 
+## Pick a ball up off the bag to move it along (only while nothing's waiting to go in).
+func _bag_drag_data(at: Vector2):
+	var run = main.run
+	var k: int = _bag_slot_at(at)
+	if k < 0 or run.phase != RunState.Phase.SHOP or not run.shop.get("pending_ball", {}).is_empty():
+		return null
+	drag_bag = k
+	_bag_hover_to = k
+	var b: Dictionary = run.balls[k]
+	var ghost := Control.new()
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.draw.connect(func():
+		ghost.draw_circle(Vector2(1, 2), 7.0, Color(0, 0, 0, 0.35))
+		Art.ball(ghost, Vector2.ZERO, 7.0, b.get("kind", "ivory"), b.get("eng", ""), t))
+	var holder := Control.new()
+	holder.add_child(ghost)
+	holder.scale = bag_box.get_global_transform().get_scale()
+	if get_viewport().gui_is_dragging():   # (a real drag; the smoke test calls this directly)
+		bag_box.set_drag_preview(holder)
+	else:
+		holder.free()
+	Sfx.play("click")
+	main.hide_card()
+	bag_box.queue_redraw()
+	return {"bag": k}
+
+
 func _bag_can_drop(at: Vector2, data) -> bool:
+	if data is Dictionary and data.has("bag"):
+		var to: int = _bag_slot_at(at)
+		if to != _bag_hover_to:
+			_bag_hover_to = to
+			bag_box.queue_redraw()
+		return to >= 0
 	if not (data is Dictionary and data.has("stock")):
 		return false
 	var i: int = int(data.stock)
@@ -344,11 +449,35 @@ func _bag_can_drop(at: Vector2, data) -> bool:
 	return i >= 0 and i < run.shop.stock.size() and run.shop.stock[i].type in ["ball", "engraving"] and _bag_slot_at(at) >= 0
 
 
-## A ball (or engraving) dropped on a bag slot: bought and put there in one go.
+## "1st", "2nd", "3rd", "4th"...
+static func ordinal(n: int) -> String:
+	var suf := "th"
+	if n % 100 < 11 or n % 100 > 13:
+		suf = ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][n % 10]
+	return "%d%s" % [n, suf]
+
+
+## A ball dropped on a bag slot: moved there (from the bag), or bought and put there (from the
+## Ballmaker) in one go.
 func _bag_drop(at: Vector2, data) -> void:
 	var run = main.run
-	var i: int = int(data.stock)
 	var slot: int = _bag_slot_at(at)
+	if data.has("bag"):
+		var from: int = int(data.bag)
+		_end_bag_drag()
+		if slot < 0 or slot == from or not run.move_ball(from, slot):
+			refresh()
+			return
+		Sfx.play("chip_place")
+		var b: Dictionary = run.balls[slot]
+		var throws: int = run.throws_next_table()
+		status_lbl.text = ("%s now throws %s." % [Balls.ball_name(b), ordinal(slot + 1)]) if slot < throws \
+			else "%s sits out the next table (it only throws %d balls)." % [Balls.ball_name(b), throws]
+		var at_g: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
+		main.fx.burst(at_g, 8, [P.CREAM], 50.0)
+		refresh()
+		return
+	var i: int = int(data.stock)
 	var item: Dictionary = run.shop.stock[i]
 	var block: String = run.buy_block(i)
 	var ok: bool = run.buy_ball_onto(i, slot)
@@ -361,22 +490,31 @@ func _bag_drop(at: Vector2, data) -> void:
 	main.profile.note_used(item.id)
 	main.tutorial_did("buy")
 	Sfx.play("buy")
-	var at_g: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
-	main.fx.burst(at_g, 22, [P.GOLD, P.CREAM], 110.0)
-	main.fx.pop_text(at_g - Vector2(0, 14), "IN THE BAG!", P.GOLD)
+	var at_g2: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
+	main.fx.burst(at_g2, 22, [P.GOLD, P.CREAM], 110.0)
+	main.fx.pop_text(at_g2 - Vector2(0, 14), "IN THE BAG!", P.GOLD)
 	refresh()
 
 
-## Tap a ball in the bag: its card.
+func _end_bag_drag() -> void:
+	drag_bag = -1
+	_bag_hover_to = -1
+	if bag_box != null:
+		bag_box.queue_redraw()
+
+
+## Tap a ball in the bag: its card, with when it's thrown at the next table.
 func _bag_input(e: InputEvent) -> void:
 	var slot := -1
 	if e is InputEventMouseMotion or (e is InputEventMouseButton and e.pressed):
 		slot = _bag_slot_at(e.position)
-	if slot < 0:
+	if slot < 0 or drag_bag >= 0:
 		return
 	var b: Dictionary = main.run.balls[slot]
 	var icon: String = "ball:" + str(b.get("kind", "ivory")) + ((":" + str(b.eng)) if str(b.get("eng", "")) != "" else "")
-	main.card_near(bag_box, InfoCard.for_text(Balls.ball_name(b), "IN YOUR BAG  -  THROW %d OF %d" % [slot + 1, main.run.balls.size()], Balls.ball_desc(b), icon))
+	var throws: int = main.run.throws_next_table()
+	var when: String = ("THROWN %s AT THE NEXT TABLE" % ordinal(slot + 1).to_upper()) if slot < throws else "SITS OUT THE NEXT TABLE"
+	main.card_near(bag_box, InfoCard.for_text(Balls.ball_name(b), when, Balls.ball_desc(b) + "\nDrag it along the bag to change when it's thrown.", icon))
 
 
 func _draw_buy_zone(z: Control) -> void:
@@ -407,6 +545,8 @@ func _draw_buy_zone(z: Control) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END and drag_stock >= 0:
 		_end_stock_drag()
+	if what == NOTIFICATION_DRAG_END and drag_bag >= 0:
+		_end_bag_drag()
 
 
 func _end_stock_drag() -> void:
@@ -536,13 +676,16 @@ func _draw_cage() -> void:
 	var run = main.run
 	var font := P.title_font()
 	# Header plaque.
-	Art.plaque(c, Rect2(8, 3, 150, 20))
-	Art.text(c, font, Vector2(83, 17), "THE CAGE", 8, P.CREAM, true)
-	Art.text(c, font, Vector2(170, 18), "$%d" % run.cash, 16, P.GOLD)
+	var dy: float = _dy()
+	var lh: float = float(P.label_size())
+	Art.plaque(c, Rect2(8, 3, 150, 20 + dy))
+	Art.text(c, font, Vector2(83, 17 + dy * 0.5), "THE CAGE", 8, P.CREAM, true)
+	var cash_s: String = "$%d" % run.cash
+	Art.text(c, font, Vector2(170, 18 + dy * 0.5), cash_s, 16, P.GOLD)
 	if run.overflow > 0 or "dealer" in run.shop.get("vendors", []):
-		var sx: float = 222.0
-		Art.text(c, P.font(), Vector2(sx, 12), "SPARE TAKE", 8, P.DIM)
-		Art.text(c, P.font(), Vector2(sx, 22), P.num(run.overflow), 8, P.VIOLET)
+		var sx: float = maxf(222.0, 178.0 + font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
+		Art.text(c, P.font(), Vector2(sx, 2 + lh), "SPARE TAKE" if dy <= 0.0 or not portrait else "SPARE", 8, P.DIM)
+		Art.text(c, P.font(), Vector2(sx, 4 + 2.0 * lh), P.num(run.overflow), 8, P.VIOLET)
 	for win in windows:
 		_draw_window(c, win.rect, win.vendor)
 
@@ -556,10 +699,11 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	Art.card(c, w, accent)
 	for i in range(4):
 		c.draw_circle(Vector2(w.get_center().x, w.position.y + 4), 46.0 - i * 11.0, Color(1, 0.85, 0.5, 0.02 + i * 0.008), true, -1.0, false)
-	Art.text(c, P.title_font(), Vector2(w.get_center().x, w.position.y + 14), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
-	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25), {"cash": "CASH", "stack": "PAY IN CHIPS", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
+	var wdy: float = _dy()
+	Art.text(c, P.title_font(), Vector2(w.get_center().x, w.position.y + 14 + wdy * 0.5), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
+	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25 + wdy), {"cash": "CASH", "stack": "PAY IN CHIPS (NEXT TABLE)", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
 	# The counter: an oxblood baize inset the stock sits on (warm, like the rest of the room).
-	var counter_r := Rect2(w.position.x + 5, w.position.y + 31, w.size.x - 10, w.size.y - 36)
+	var counter_r := Rect2(w.position.x + 5, w.position.y + 31 + wdy, w.size.x - 10, w.size.y - 36 - wdy)
 	Art.rbox(c, counter_r, P.PANEL_HI, Color(accent, 0.3), 4)
 	c.draw_rect(Rect2(counter_r.position.x + 4, counter_r.position.y + 1, counter_r.size.x - 8, 1), Color(1, 1, 1, 0.06))
 	if drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and main.run.shop.stock[drag_stock].vendor == vendor:
@@ -667,6 +811,35 @@ func _set_mode(m: String) -> void:
 
 
 func _next() -> void:
+	if _leaving:
+		return
+	_next_try()
+	if not _leaving:
+		nb.refuse()   # a refused press shakes its head; the status line says why
+
+
+## Off to the next table: the button punches, sparks and coins burst out, a bell rings, and a
+## short beat later the table loads (no beat when the UI runs fast).
+func _leave_pop() -> void:
+	_leaving = true
+	nb.disabled = true
+	nb.punch()
+	main.fx.hero_pop(nb.get_global_rect())
+	main.shake(2.0, 0.15)
+	main.buzz("big")
+	Sfx.play("bell")
+	Sfx.play("whoosh")
+	var go := func():
+		_leaving = false
+		nb.disabled = false
+		main.route()
+	if main.fast_ui or main.speed() >= 2:
+		go.call()
+	else:
+		get_tree().create_timer(0.4).timeout.connect(go)
+
+
+func _next_try() -> void:
 	if main.tutorial_on() and not main.tutorial.allows("leave"):
 		status_lbl.text = main.tutorial.status(main.run.felt.board) if main.tutorial.status(main.run.felt.board) != "" else "Hear Wei and Mei out first."
 		Sfx.play("click")
@@ -683,8 +856,8 @@ func _next() -> void:
 		Sfx.play("click")
 	elif main.run.leave_shop():
 		main.tutorial_did("leave")
-		Sfx.play("click")
-		main.route()
+		_leave_pop()
+		return
 	elif main.run.shop.get("pending_upgrade", "") != "":
 		status_lbl.text = "Lay your %s first: click a glowing spot on the felt." % Content.UPGRADES[main.run.shop.pending_upgrade].name
 		Sfx.play("click")
@@ -717,7 +890,7 @@ func refresh() -> void:
 		_idle_desc(run)
 	for ch in service_box.get_children():
 		ch.queue_free()
-	var rr = Token.new("reroll", Vector2(40, 44))
+	var rr = Token.new("reroll", _svc_size())
 	reroll_tok = rr
 	var free: int = run.shop.get("free_rerolls", 0)
 	rr.price = "FREE" if free > 0 else "$%d" % run.shop.reroll
@@ -731,14 +904,31 @@ func refresh() -> void:
 			Sfx.play("buy")
 			main.fx.burst(Vector2(152, 110), 14, [P.GOLD, P.CREAM]))
 	service_box.add_child(rr)
-	var sb = Token.new("stack", Vector2(40, 44))
-	sb.price = "$%d" % run.stack_price()
-	sb.dim = run.cash < run.stack_price()
-	sb.hover_target = func(_s): _describe("Bigger Stack  $%d" % run.stack_price(), "+%d betting chips at every table from now on (you have %d)." % [Content.STACK_UPGRADE, run.stack_size])
-	sb.pressed.connect(func():
-		if run.buy_stack():
-			Sfx.play("buy"))
-	service_box.add_child(sb)
+	# A bigger hand: one more inside or outside chip in every spin's hand, for the rest of the run.
+	for kind in ["inside", "outside"]:
+		var k: String = kind
+		var hb = Token.new("", _svc_size())
+		hb.art = func(ci: CanvasItem, c: Vector2):
+			# The word sits just above the price strip; the chip fills the room above it.
+			var sz: Vector2 = (ci as Control).size
+			var ls: float = float(P.label_size())
+			var yb: float = sz.y - 12.0
+			var cr: float = minf(10.0 * sz.x / 40.0, (yb - ls - 4.0) / 2.0)
+			var cc := Vector2(c.x, floor((3.0 + yb - ls - 1.0) / 2.0))
+			Art.chip(ci, cc, cr, Color("#c0392b") if k == "inside" else Color("#3f6fd1"))
+			Art.text(ci, P.font(), cc + Vector2(0, floor(ls / 2.0) - 1.0), "+1", P.FONT_SMALL, P.CREAM, true)
+			Art.text(ci, P.font(), Vector2(c.x, yb), "IN" if k == "inside" else "OUT", P.FONT_SMALL, P.CREAM, true)
+		var maxed: bool = int(run.hand_size.get(k, 0)) >= Content.HAND_MAX
+		hb.price = "MAX" if maxed else "$%d" % run.hand_price(k)
+		hb.dim = not run.can_buy_hand(k)
+		hb.hover_target = func(_s): _describe("+1 %s CHIP  %s" % [k.to_upper(), "(maxed)" if maxed else "$%d" % run.hand_price(k)],
+			"One more %s chip in every spin's hand, all run (you get %d; up to %d). %s" % [k, int(run.hand_size.get(k, 0)), Content.HAND_MAX,
+			"Inside chips go on numbers, splits, streets, corners and lines." if k == "inside" else "Outside chips go on columns, dozens and the even-money boxes."])
+		hb.pressed.connect(func():
+			if run.buy_hand(k):
+				Sfx.play("buy")
+				main.fx.burst(hb.get_global_transform() * (hb.size / 2.0), 14, [P.GOLD, P.CREAM]))
+		service_box.add_child(hb)
 	var rules := shop_rules
 	var rl := []
 	for r in run.felt.house_rules:
@@ -756,8 +946,8 @@ func refresh() -> void:
 			vn.append(Content.FAVOURS[f].name + " (next)")
 		rules.text += "\nPERKS: " + ", ".join(vn)
 	var nxt := "NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.night_plan()[run.table_idx].target)]
-	if run.stack_owed > 0:
-		nxt += "  (stack %d, -%d to the Pit Boss)" % [run.stack_size - run.stack_owed, run.stack_owed]
+	nxt += "  (hand %d+%d%s" % [run.hand_size.inside, run.hand_size.outside, ("+%d wild" % run.hand_size.wild) if int(run.hand_size.wild) > 0 else ""]
+	nxt += (", -%d a spin to the Pit Boss)" % run.hand_owed) if run.hand_owed > 0 else ")"
 	for l in run.next_table_lines():
 		nxt += "\n" + l
 	next_lbl.text = nxt
@@ -825,10 +1015,10 @@ func _light_next(run) -> void:
 			if not item.sold and run.can_afford(item) and run.buy_block(i) == "":
 				done = false
 				break
-	if done and (run.shop.get("free_rerolls", 0) > 0 or run.cash >= run.shop.reroll or run.cash >= run.stack_price()):
+	if done and (run.shop.get("free_rerolls", 0) > 0 or run.cash >= run.shop.reroll or run.can_buy_hand("inside") or run.can_buy_hand("outside")):
 		done = false
-	nb.marquee = done
-	nb.pulse = done
+	nb.marquee = done   # (read by the smoke: "lit")
+	nb.hot_ready = done
 	nb.queue_redraw()
 	if done and selected_item < 0 and drag_stock < 0:
 		status_lbl.text = "All set. NEXT TABLE when you're ready."
@@ -837,7 +1027,8 @@ func _light_next(run) -> void:
 func _first_time_tips(run) -> void:
 	if main.dialogue.is_open() or main.tutorial_on():
 		return
-	for pair in [["event", run.shop.get("event", "") != ""]]:
+	var timed: bool = run.balls.any(func(b): return b.get("kind", "") == "avalanche" or b.get("eng", "") in ["kiss", "fever", "on_fire"])
+	for pair in [["event", run.shop.get("event", "") != ""], ["bag_order", timed]]:
 		if pair[1] and Story.TIPS[pair[0]].id not in main.profile.seen_beats:
 			main.tip(pair[0], true)
 			return
@@ -1011,7 +1202,7 @@ func _refresh_choice(run) -> void:
 					main.fx.burst(CHOICE.get_center(), 24, [P.GOLD, P.CREAM, P.CYAN], 120.0)
 					main.fx.pop_text(CHOICE.get_center() - Vector2(0, 30), ("IN THE BAG!" if is_ball else "ENGRAVED!"), P.GOLD)
 					refresh(), InfoCard.for_text(nm, head, body, icon), 46.0)
-		var sub := P.label(choice, "Your bag is shuffled at every table and thrown one ball a spin.", P.FONT_SMALL, P.DIM)
+		var sub := P.label(choice, "Your bag is thrown in order, slot 1 first, one ball a spin.", P.FONT_SMALL, P.DIM)
 		P.place(sub, Vector2(8, CHOICE.size.y - 20))
 	elif refine_id >= 0:
 		var rc = run.felt.find(refine_id)
@@ -1275,8 +1466,9 @@ func _build_windows(run) -> void:
 	var nv: int = run.shop.vendors.size()
 	var SEP := 6.0 if n_tok <= 5 else 4.0
 	var tw: float = floor((CAGE.size.x - (n_tok - nv) * SEP - 16.0 * nv - GAP * (nv - 1)) / n_tok)
-	tw = clampf(tw, 36.0, 46.0)
-	var TOK := Vector2(tw, minf(round(tw * 62.0 / 46.0), CAGE.size.y - 36.0))
+	var tk: float = P.ui_k() if portrait else 1.0   # bigger on an upright phone (the counter scrolls)
+	tw = clampf(tw, 36.0 * tk, 46.0 * tk)
+	var TOK := Vector2(tw, minf(round(tw * 62.0 / 46.0), CAGE.size.y - 36.0 - _dy()))
 	var widths := []
 	var total := 0.0
 	for v in run.shop.vendors:
@@ -1298,7 +1490,8 @@ func _build_windows(run) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", int(SEP))
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		P.place(row, Vector2(r.position.x, r.position.y + 32 + (r.size.y - 32.0 - TOK.y) / 2.0), Vector2(r.size.x, TOK.y))
+		var top: float = 32.0 + _dy()
+		P.place(row, Vector2(r.position.x, r.position.y + top + (r.size.y - top - TOK.y) / 2.0), Vector2(r.size.x, TOK.y))
 		counter.add_child(row)
 		if groups[v].is_empty():
 			P.label(row, "SOLD OUT", P.FONT_SMALL, P.DIM)
@@ -1410,7 +1603,7 @@ func _describe_stock(i: int) -> void:
 	if v != "cashier" and v != "pit_boss" and item.type != "loan":
 		body += "\n" + Content.VENDORS[v].blurb
 	if item.currency == "stack":
-		body += "\n%s takes %s off your next stack (you can spare %d)." % [vname, run.price_text(item).to_lower(), maxi(0, run.stack_spare())]
+		body += "\n%s takes %s off every spin's hand at the next table (you can spare %d)." % [vname, run.price_text(item).to_lower(), maxi(0, run.stack_spare())]
 	var mk: int = run.price_markup(item)
 	if mk > 0 and not item.sold:
 		var why := []
@@ -1494,7 +1687,7 @@ func _refresh_rack() -> void:
 	bag_box.queue_redraw()
 	for i in range(inv.size()):
 		var item: Dictionary = inv[i]
-		var ts: float = 24.0   # small, to fit the rack box beside the counter
+		var ts: float = _rack_ts()   # small, to fit the rack box beside the counter (bigger at Large text)
 		var tok = Token.new(item.kind, Vector2(ts, ts))
 		tok.rarity = Content.rarity_of(item.kind)
 		tok.badge = "x%d" % item.value if item.value > 1 else ""
@@ -1573,7 +1766,7 @@ func _buy(i: int) -> void:
 		elif item.get("currency", "cash") == "take":
 			_describe("Not enough spare Take", "The Dealer takes what you scored past each payment. You have %s." % P.num(run.overflow))
 		elif item.get("currency", "cash") == "stack":
-			_describe("Can't buy that", "The Pit Boss won't leave you fewer than %d betting chips, or your House Rule slots are full." % Content.MIN_STACK)
+			_describe("Can't buy that", "The Pit Boss won't leave you a hand smaller than %d chips, or your House Rule slots are full." % Content.MIN_HAND)
 		else:
 			_describe("Can't buy that", "Not enough cash, or your House Rule slots are full.")
 

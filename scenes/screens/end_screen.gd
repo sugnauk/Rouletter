@@ -174,7 +174,7 @@ func refresh() -> void:
 	share_lbl.text = "v%s  -  Seed %d%s" % [preload("res://core/version.gd").VERSION, main.run.run_seed, ("  -  " + Content.CHALLENGES[main.run.challenge].name) if main.run.challenge != "" else ("  -  weekly " + main.run.weekly if main.run.weekly != "" else "")]
 	if main.run.weekly != "" and main.last_share_code != "":
 		share_lbl.text = "Weekly code (copied): %s" % main.last_share_code
-	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Goal", "Still to go", "Enforcers beaten", "Markers earned", "Feats", "Next unlock"])
+	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Goal", "Still to go", "Enforcers beaten" if P.label_size() <= P.FONT else "Beaten", "Markers earned", "Feats", "Next unlock"])
 	vals = [
 		main.run.felt.board.def.name,
 		("%d (endless)" % s.get("nights", 0)) if main.run.endless() else ("%d  (made it on %d)" % [s.get("nights", 0), main.run.goal_night + 1] if main.run.goal_reached() else "%d" % s.get("nights", 0)),

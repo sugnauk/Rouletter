@@ -590,10 +590,9 @@ func _draw_felt() -> void:
 			draw_rect(Rect2(m + Vector2(0, 1), Vector2(3, 1)), P.K_CREAM)
 		# The upgrade's badge: its own picture on a dark tile, in a corner clear of the label.
 		if up != "":
-			var bp: Vector2 = r.position + Vector2(1, 3) if Board.is_straight(k) else Vector2(r.end.x - 8, r.position.y + 3)
-			draw_rect(Rect2(bp.floor(), Vector2(7, 7)), Color(P.BLACK, 0.85))
-			draw_rect(Rect2(bp.floor(), Vector2(7, 7)), _upgrade_color(up), false, 1.0)
-			Art.face(self, up, bp.floor() + Vector2(3, 3))
+			# (numbers: the left edge, between the number and the chips; boxes: the top right)
+			var bp: Vector2 = r.position + Vector2(2, floor(r.size.y / 2.0) - 9) if Board.is_straight(k) else Vector2(r.end.x - 14, r.position.y + 2)
+			Art.badge(self, up, bp, _upgrade_color(up))
 		if Board.is_straight(k):
 			var sn := Board.straight_number(k)
 			if run.felt.weight(sn) > 1:   # Crooked Wheel: a fat pocket
@@ -603,6 +602,11 @@ func _draw_felt() -> void:
 				draw_rect(Rect2(r.position.x + 1, r.end.y - 3, r.size.x - 2, 2), P.K_GOLD)
 			elif sn in next_arc:
 				draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color(P.K_GOLD, 0.45))
+		# Box names follow the text size (Options, phones) when the box has room for them.
+		for cand in ([] if Board.is_straight(k) else [P.label_size(), 12, 8]):
+			if cand <= P.label_size() and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, cand).x <= r.size.x - 4.0 and r.size.y >= cand + 4.0:
+				fsize = cand
+				break
 		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
 		var ty: float = r.position.y + (8.0 if Board.is_straight(k) else r.size.y - 4.0)
 		var tcol: Color = P.K_CREAM if run.can_bet_on(k) or Board.is_straight(k) else P.K_DIM
@@ -611,7 +615,7 @@ func _draw_felt() -> void:
 		var tx: float = floor(r.get_center().x - tw / 2.0)
 		if not Board.is_straight(k) and _is_strip(r) and not _chips_at(k).is_empty():
 			tx = r.position.x + 3.0  # make room for the chips on the right of a strip
-		if Board.is_straight(k) and r.size.y >= 30.0 and r.size.x >= 18.0:
+		if Board.is_straight(k) and r.size.y >= (22.0 if P.label_size() > P.FONT else 30.0) and r.size.x >= 18.0:
 			_digits(text, Vector2(floor(r.get_center().x), r.position.y + 3.0), 2, tcol)   # the wheel's own numerals
 		else:
 			draw_string(font, Vector2(tx, floor(ty) + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(0, 0, 0, 0.6))
@@ -641,7 +645,7 @@ func _draw_felt() -> void:
 		draw_string(font, tp + Vector2(1, 7), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(lc, la))
 	for f in floaters:
 		var a: float = clampf(f.t, 0.0, 1.0)
-		var w := font.get_string_size(f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT).x
+		var w := font.get_string_size(f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		var pos: Vector2 = (f.pos - Vector2(w / 2.0, 0)).floor()
 		draw_string(font, pos + Vector2(1, 1), f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT, Color(0, 0, 0, a))
 		draw_string(font, pos, f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT, Color(f.col, a))
@@ -949,7 +953,7 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			draw_circle(p, rad, Color("#120c0a"), true, -1.0, false)
 			draw_arc(p, rad, 0, TAU, 16, P.K_GOLD, 1.0, false)
 			var mt := "+%d" % e.value
-			draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
+			draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
 			continue
 		Art.chip(self, p, rad * scale, e.col, e.kind, 0, e.frozen)
 		if e.get("fresh", false):
@@ -981,7 +985,7 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 		elif e.kind == "bet":
 			var txt := str(v) if v < 100 else "99+"
 			var dark: bool = Color(e.col).get_luminance() > 0.45
-			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x
+			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 			draw_string(font, p + Vector2(-floor(tw / 2.0), 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.BLACK if dark else P.K_CREAM)
 
 

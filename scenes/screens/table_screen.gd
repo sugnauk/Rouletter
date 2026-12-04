@@ -28,9 +28,16 @@ const LEFT_W := 180
 const MID_X := 188
 const RIGHT_X := 524
 const RIGHT_W := 112
-const DENOMS := [1, 5, 10]
+## The hand's three kinds of betting chip, as the tray shows them.
+const HAND_KINDS := ["inside", "outside", "wild"]
+const HAND_COL := {"inside": Color("#c0392b"), "outside": Color("#3f6fd1"), "wild": Color("#e8b33e")}
+const HAND_TAG := {"inside": "IN", "outside": "OUT", "wild": "ANY"}
+const HAND_HELP := {"inside": "Inside chips: numbers, splits, streets, corners and lines.",
+	"outside": "Outside chips: columns, dozens, red/black, odd/even, high/low.",
+	"wild": "Wild chips: any bet. They fill in when a kind runs out."}
 
 var main
+var fluid := true   ## fills the whole (possibly longer) frame: see main._fit_screens
 var felt_view
 var wheel_view
 var hud: Control
@@ -65,6 +72,7 @@ var info_btn   ## opens the run at a glance: rules, felt, bag
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
 var spin_btn: Button
+const SPIN_H := 36.0   ## the SPIN button's height: big, the loudest thing on the table
 var auto_btn: Button        ## AUTO spin (from night 8): keeps spinning the same bets until you stop it
 var auto_spin := false
 var _spin_full := Rect2()   ## where SPIN sits at full width (AUTO takes its right end when it shows)
@@ -90,7 +98,6 @@ var boss_who := ""
 var boss_name: Label
 var log_box: RichTextLabel
 
-var bet_size := 1
 var selected_item := -1
 var spinning := false
 var shown_take := 0.0
@@ -159,13 +166,21 @@ func setup() -> void:
 	add_child(spot_cone)
 	balls_view.mouse_filter = Control.MOUSE_FILTER_PASS
 	balls_view.mouse_entered.connect(func(): main.card_near(balls_view, _bag_card()))
-	balls_view.mouse_exited.connect(func(): main.hide_card())
+	balls_view.mouse_exited.connect(func():
+		_ball_hover = -2
+		main.hide_card())
 	balls_view.gui_input.connect(func(e):
-		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
-			main.card_near(balls_view, _bag_card()))
+		# Each ball in the row has its own card; anywhere else on the row, the next ball's.
+		if e is InputEventMouseMotion or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			var i: int = _ball_index_at(e.position)
+			if i != _ball_hover or not e is InputEventMouseMotion:
+				_ball_hover = i
+				main.card_near(balls_view, _bag_card(i)))
 	add_child(wheel_view)
 	spin_btn = P.button(self, "SPIN", _on_spin, Vector2(168, 22), P.FONT)
 	spin_btn.add_theme_font_override("font", P.title_font())
+	spin_btn.set("hero", true)
+	spin_btn.set("fit_text", false)
 	spin_btn.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
 	spin_btn.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
 	spin_btn.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
@@ -231,15 +246,15 @@ func setup() -> void:
 	denom_box.add_theme_constant_override("separation", 4)
 	P.place(denom_box, Vector2(RIGHT_X, 36))
 	add_child(denom_box)
-	for v in DENOMS:
+	for kind in HAND_KINDS:   # this spin's hand: a pile of each kind, with how many are left
 		var t = Token.new("", Vector2(34, 28))
-		t.chip_value = v
-		t.hover_text = "Bet %d chip%s per click (the badge: how many such bets you have left). Right-click a spot to take bets back." % [v, "" if v == 1 else "s"]
+		var k: String = kind
+		t.art = func(ci: CanvasItem, c: Vector2):
+			Art.chip(ci, c, 9.0 * (ci as Control).size.y / 28.0, HAND_COL[k])
+			Art.text(ci, P.font(), c + Vector2(0, 3), HAND_TAG[k], P.FONT_SMALL, P.CREAM if k != "wild" else P.BLACK, true)
+		t.hover_text = HAND_HELP[kind] + " A fresh hand every spin: unplaced chips are lost."
 		t.hover_target = _status
-		t.pressed.connect(func():
-			bet_size = v
-			Sfx.play("click")
-			_refresh_tokens())
+		t.pressed.connect(func(): _status(HAND_HELP[k]))
 		denom_box.add_child(t)
 	rack_lbl = P.label(self, "RACK", P.FONT_SMALL, P.DIM)
 	P.place(rack_lbl, Vector2(RIGHT_X, 70))
@@ -318,82 +333,120 @@ func setup() -> void:
 func relayout(tall: bool) -> void:
 	portrait = tall
 	felt_view.vertical = tall
-	# The felt is the star: it grows to fill the space between the strip and the tray.
-	felt_view.fit = Vector2(352, 276) if tall else Vector2(450, 194)
-	if felt_view.run != null:
-		felt_view.layout()
-	var fs: Vector2 = felt_view.size
+	var ex: float = _ex()
+	var ey: float = _ey()
+	# Rows of small text and the tray's chips grow with Options > Text size (and on a phone);
+	# at 8px everything sits where it always has. The felt takes whatever height is left.
+	var dy: float = _dy()
+	var uk: float = P.ui_k()
+	var bh: float = _bar_h()
+	var tok := Vector2(34, 28) * uk
+	for t in denom_box.get_children():
+		t.custom_minimum_size = tok
+		t.size = tok
 	if not tall:
-		P.place(hud, Vector2.ZERO, Vector2(640, 24))
-		P.place(wheel_view, Vector2(4, 26), Vector2(176, 176))
-		P.place(balls_view, Vector2(4, 204), Vector2(176, 13))
-		P.place(spin_btn, Vector2(8, 219), Vector2(168, 24))
+		var top0: float = 26.0 + dy
+		var ws: float = 164.0 - 7.0 * dy
+		P.place(hud, Vector2.ZERO, Vector2(P.W, 6 + bh))
+		P.place(wheel_view, Vector2(floor(4 + (176 - ws) / 2.0), top0), Vector2(ws, ws))
+		var by: float = top0 + ws + 2
+		P.place(balls_view, Vector2(4, by), Vector2(176, 25 + 2 * dy))
+		by += 27 + 2 * dy
+		P.place(spin_btn, Vector2(8, by), Vector2(168, SPIN_H))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
-		P.place(gauge_view, Vector2(4, 250), Vector2(176, 56))
-		P.place(history_view, Vector2(4, 310), Vector2(176, 40))
-		P.place(boss_panel, Vector2(186, 27), Vector2(450, 20))
-		P.place(job_panel, Vector2(186, 27), Vector2(450, 20))
-		P.place(boss_lbl, Vector2(146, 5), Vector2(300, 10))
-		P.place(job_lbl, Vector2(6, 5), Vector2(438, 10))
-		felt_home = Vector2(floor(186 + (450 - fs.x) / 2.0), 50)
-		P.place(status_lbl, Vector2(186, felt_home.y + fs.y + 3), Vector2(450, 10))
-		status_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
+		by += SPIN_H + 7
+		P.place(gauge_view, Vector2(4, by), Vector2(176, 56 + 3 * dy))
+		by += 60 + 3 * dy
+		P.place(history_view, Vector2(4, by), Vector2(176, maxf(20 + dy, 350 - by)))
+		P.place(boss_panel, Vector2(186, 27 + dy), Vector2(450 + ex, 20 + dy))
+		P.place(job_panel, Vector2(186, 27 + dy), Vector2(450 + ex, 20 + dy))
+		P.place(boss_lbl, Vector2(146 + ex, 5), Vector2(300, 10 + dy))
+		P.place(job_lbl, Vector2(6, 5), Vector2(438 + ex, 10 + dy))
+		# The tray: bet chips, then the stack and the buttons under them.
+		var ty0: float = 14 + dy                      # chips start under the bay headings
+		var sy: float = ty0 + tok.y + 10              # the stack readout
+		var bty: float = sy + 14 + dy + 6             # UNDO / REBET / CLEAR
+		var th: float = maxf(108.0, bty + _btn_rows_h(18.0) + 18)
+		var tr := Rect2(186, 356 - th, 450 + ex, th)
+		var felt_top: float = 50.0 + 2.0 * dy
+		felt_view.fit = Vector2(450 + ex, 194 - (felt_top - 50.0) - (th - 108.0) - 2.0 * dy)
+		if felt_view.run != null:
+			felt_view.layout()
+		var fs: Vector2 = felt_view.size
+		felt_home = Vector2(floor(186 + (450 + ex - fs.x) / 2.0), felt_top)
+		P.place(status_lbl, Vector2(186, felt_home.y + fs.y + 3), Vector2(450 + ex, 10 + dy))
+		status_lbl.add_theme_font_size_override("font_size", P.label_size())
 		status_lbl.add_theme_font_override("font", P.font())
-		var tr := Rect2(186, 248, 450, 108)
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
-		P.place(bet_lbl, Vector2(194, 252))
-		P.place(denom_box, Vector2(192, 262))
-		P.place(stack_view, Vector2(192, 300), Vector2(112, 14))
-		P.place(undo_btn, Vector2(192, 320), Vector2(36, 18))
-		P.place(rebet_btn, Vector2(230, 320), Vector2(36, 18))
-		P.place(clear_btn, Vector2(268, 320), Vector2(36, 18))
-		P.place(rack_lbl, Vector2(316, 252))
-		P.place(rack_grid, Vector2(314, 262))
-		rack_grid.columns = 5
-		P.place(rules_lbl, Vector2(480, 252))
-		P.place(rules_flow, Vector2(478, 262))
-		rules_flow.columns = 6
-		P.place(menu_btn, Vector2(RIGHT_X + 76, 6), Vector2(40, 12))
-		P.place(speed_btn, Vector2(RIGHT_X + 52, 6), Vector2(22, 12))
-		P.place(info_btn, Vector2(RIGHT_X + 32, 6), Vector2(18, 12))
+		P.place(bet_lbl, Vector2(194, tr.position.y + 4))
+		P.place(denom_box, Vector2(192, tr.position.y + ty0))
+		P.place(stack_view, Vector2(192, tr.position.y + sy), Vector2(112, 14 + dy))
+		_place_tray_btns(Vector2(192, tr.position.y + bty), 112.0, 18.0)
+		P.place(rack_lbl, Vector2(316, tr.position.y + 4))
+		P.place(rack_grid, Vector2(314, tr.position.y + ty0))
+		rack_grid.columns = maxi(2, int((158.0 + floor(ex / 2.0)) / (_rack_ts() + 4.0)))   # half the extra room to the rack, half to the rules
+		var rx: float = 478 + floor(ex / 2.0)
+		P.place(rules_lbl, Vector2(rx + 2, tr.position.y + 4))
+		P.place(rules_flow, Vector2(rx, tr.position.y + ty0))
+		rules_flow.columns = maxi(2, int((150.0 + ex - floor(ex / 2.0)) / (_rule_ts() + 4.0)))
+		P.place(menu_btn, Vector2(RIGHT_X + ex + 76, 6), Vector2(40, 12))
+		P.place(speed_btn, Vector2(RIGHT_X + ex + 52, 6), Vector2(22, 12))
+		P.place(info_btn, Vector2(RIGHT_X + ex + 32, 6), Vector2(18, 12))
 	else:
-		P.place(hud, Vector2.ZERO, Vector2(360, 44))
+		var top0: float = 8.0 + 2.0 * bh
+		P.place(hud, Vector2.ZERO, Vector2(360, top0))
 		# The wheel as big as the column allows, so its numbers read on a phone.
-		P.place(wheel_view, Vector2(2, 44), Vector2(142, 142))
-		P.place(balls_view, Vector2(148, 48), Vector2(208, 13))
-		P.place(spin_btn, Vector2(150, 64), Vector2(204, 24))
+		P.place(wheel_view, Vector2(2, top0), Vector2(142, 142))
+		var y: float = top0 + 2
+		P.place(balls_view, Vector2(148, y), Vector2(208, 25 + 2 * dy))
+		y += 26 + 2 * dy
+		P.place(spin_btn, Vector2(150, y), Vector2(204, SPIN_H))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
-		P.place(gauge_view, Vector2(148, 92), Vector2(208, 56))
-		P.place(history_view, Vector2(148, 148), Vector2(208, 20))
-		P.place(boss_panel, Vector2(4, 188), Vector2(352, 20))
-		P.place(job_panel, Vector2(4, 188), Vector2(352, 20))
-		P.place(boss_lbl, Vector2(146, 5), Vector2(202, 10))
-		P.place(job_lbl, Vector2(6, 5), Vector2(340, 10))
-		felt_home = Vector2(floor(4 + (352 - fs.x) / 2.0), 212)
+		y += SPIN_H + 3
+		P.place(gauge_view, Vector2(148, y), Vector2(208, _gauge_h()))
+		y += _gauge_h() + 1
+		P.place(history_view, Vector2(148, y), Vector2(208, 20 + dy))
+		y = maxf(y + 20 + dy, top0 + 142) + 2
+		P.place(boss_panel, Vector2(4, y), Vector2(352, 20 + dy))
+		P.place(job_panel, Vector2(4, y), Vector2(352, 20 + dy))
+		P.place(boss_lbl, Vector2(146, 5), Vector2(202, 10 + dy))
+		P.place(job_lbl, Vector2(6, 5), Vector2(340, 10 + dy))
+		_panel_room = dy <= 0.0 or boss_panel.visible or job_panel.visible
+		var felt_top: float = y + (24 + dy if _panel_room else 2.0)
+		# The tray grows to fit bigger chips: two rows of rack chips, or the bet chips, stack and buttons.
+		var ty0: float = 14 + dy
+		var sy: float = ty0 + tok.y + 10
+		var bty: float = sy + 14 + dy + 6
+		var th: float = maxf(maxf(134.0, bty + _btn_rows_h(20.0) + 10), ty0 + 2.0 * (_rack_ts() + 4.0) + 8.0)
+		var tr := Rect2(0, 640 + ey - th, 360, th)
+		var st_h: float = [10.0, 14.0, 18.0][P.text_level]
+		felt_view.fit = Vector2(352, 276 + ey - (felt_top - 212.0) - (th - 134.0))
+		if felt_view.run != null:
+			felt_view.layout()
+		var fs: Vector2 = felt_view.size
+		felt_home = Vector2(floor(4 + (352 - fs.x) / 2.0), felt_top)
 		# Portrait has room for the hint at Large text (Options > Text size).
 		P.read_style(status_lbl)
-		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 3), Vector2(352, [10, 14, 18][P.text_level]))
-		var tr := Rect2(0, 506, 360, 134)
+		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 3), Vector2(352, st_h))
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
-		P.place(bet_lbl, Vector2(8, 510))
-		P.place(denom_box, Vector2(6, 520))
-		P.place(stack_view, Vector2(6, 558), Vector2(112, 14))
-		P.place(undo_btn, Vector2(6, 578), Vector2(36, 20))
-		P.place(rebet_btn, Vector2(44, 578), Vector2(36, 20))
-		P.place(clear_btn, Vector2(82, 578), Vector2(36, 20))
-		P.place(rack_lbl, Vector2(128, 510))
-		P.place(rack_grid, Vector2(126, 520))
-		rack_grid.columns = 4
-		P.place(rules_lbl, Vector2(252, 510))
-		P.place(rules_flow, Vector2(250, 520))
-		rules_flow.columns = 4
+		P.place(bet_lbl, Vector2(8, tr.position.y + 4))
+		P.place(denom_box, Vector2(6, tr.position.y + ty0))
+		P.place(stack_view, Vector2(6, tr.position.y + sy), Vector2(112, 14 + dy))
+		_place_tray_btns(Vector2(6, tr.position.y + bty), 112.0, 20.0)
+		P.place(rack_lbl, Vector2(128, tr.position.y + 4))
+		P.place(rack_grid, Vector2(126, tr.position.y + ty0))
+		rack_grid.columns = maxi(2, int(116.0 / (_rack_ts() + 4.0)))
+		P.place(rules_lbl, Vector2(252, tr.position.y + 4))
+		P.place(rules_flow, Vector2(250, tr.position.y + ty0))
+		rules_flow.columns = maxi(2, int(106.0 / (_rule_ts() + 4.0)))
 		P.place(menu_btn, Vector2(316, 4))
 		P.place(speed_btn, Vector2(286, 4))
 		P.place(info_btn, Vector2(258, 4), Vector2(24, 12))
+	_tray_top = tray_view.position.y
 	if not zoomed:
 		felt_view.position = felt_home
 	zoom_lbl.size.x = P.W
@@ -404,9 +457,82 @@ func relayout(tall: bool) -> void:
 		c.queue_redraw()
 
 
+## How much taller a row of small text is than at 8px (0, 4 or 8: Options > Text size, phones).
+func _dy() -> float:
+	return float(P.label_size() - P.FONT)
+
+
+func _gauge_compact() -> bool:
+	return portrait and _dy() > 0.0
+
+
+func _gauge_h() -> float:
+	var lh: float = float(P.label_size())
+	return (2.0 * lh + 20.0) if _gauge_compact() else 56.0 + 3.0 * _dy()
+
+
+## Does the twist / side-job panel take room over the felt? (Portrait with bigger text only
+## gives it room when one is up; otherwise the felt moves up into it.)
+var _panel_room := true
+
+
+## The top bars' height (the night plaque, the payment meter).
+func _bar_h() -> float:
+	return 18.0 + _dy()
+
+
+## A text baseline that centres small text in a row `h` tall starting at `top`.
+static func _base(top: float, h: float) -> float:
+	return top + round((h + P.label_size() * 0.75) / 2.0) + 1.0
+
+
+## The extra width (landscape) or height (portrait) a long phone's play area has over 640.
+func _ex() -> float:
+	return 0.0 if portrait else maxf(0.0, P.W - 640.0)
+
+
+func _ey() -> float:
+	return maxf(0.0, P.H - 640.0) if portrait else 0.0
+
+
 ## Where the free-chip offer sits: over the tray, leaving the whole felt in view for its previews.
 func offer_rect() -> Rect2:
-	return Rect2(4, 500, 352, 136) if portrait else Rect2(186, 236, 450, 120)
+	return Rect2(4, _tray_top - 6, 352, 646 + _ey() - _tray_top - 4) if portrait else Rect2(186, _tray_top - 12, 450 + _ex(), 368 - _tray_top)
+
+
+## UNDO / REBET / CLEAR under the bet chips: one row of three at 8px text; with bigger text,
+## UNDO and REBET on one row and CLEAR under them, so the words still fit the bay.
+func _place_tray_btns(at: Vector2, w: float, h0: float) -> void:
+	var h: float = h0 + _dy()
+	for b in [undo_btn, rebet_btn, clear_btn]:
+		b.add_theme_font_size_override("font_size", P.label_size())
+	if _dy() <= 0.0:
+		P.place(undo_btn, at, Vector2(36, h))
+		P.place(rebet_btn, at + Vector2(38, 0), Vector2(36, h))
+		P.place(clear_btn, at + Vector2(76, 0), Vector2(36, h))
+		return
+	var bw: float = floor((w - 2.0) / 2.0)
+	P.place(undo_btn, at, Vector2(bw, h))
+	P.place(rebet_btn, at + Vector2(bw + 2, 0), Vector2(bw, h))
+	P.place(clear_btn, at + Vector2(0, h + 2), Vector2(w, h))
+
+
+func _btn_rows_h(h0: float) -> float:
+	var h: float = h0 + _dy()
+	return h if _dy() <= 0.0 else 2.0 * h + 2.0
+
+
+var _tray_top := 506.0   ## where the tray starts (relayout), for the free-chip box over it
+
+
+## Rack and rule chip sizes in the tray: bigger at Large text and on a phone, capped so three
+## still fit across a bay.
+func _rack_ts() -> float:
+	return minf((30.0 if portrait else 25.0) * P.ui_k(), 36.0 if portrait else 34.0)
+
+
+func _rule_ts() -> float:
+	return minf((24.0 if portrait else 22.0) * P.ui_k(), 32.0 if portrait else 30.0)
 
 
 ## Where betting chips fly from and back to: the stack.
@@ -451,8 +577,8 @@ func _hint() -> String:
 		var kind: String = main.run.inventory[selected_item].kind
 		return "Holding %s. %s" % [Content.CHIPS[kind].name, Content.place_hint(kind)]
 	if DisplayServer.is_touchscreen_available():
-		return "Tap: bet %d   Hold: edit (take back, -chip, pin, clear area)" % bet_size
-	return "Click: bet %d  Right: take back  Shift: -%d  Ctrl: clear area  Alt: pin" % [bet_size, bet_size]
+		return "Tap: bet a chip   Hold: edit (take back, -chip, pin, clear area)"
+	return "Click: bet a chip  Right: take back  Shift: -1  Ctrl: clear area  Alt: pin"
 
 
 func _has_bets() -> bool:
@@ -617,7 +743,7 @@ func coach_target(name: String):
 		"rebet":
 			return rebet_btn
 		"cash":   # the $ figure in the HUD (drawn there, so a rect round it)
-			var at := Vector2(212, 0) if portrait else Vector2(RIGHT_X + 2, 0)
+			var at := Vector2(212, 0) if portrait else Vector2(RIGHT_X + _ex() + 2, 0)
 			return hud.get_global_transform() * Rect2(at + Vector2(-3, 2), Vector2(36, 18))
 	return null
 
@@ -736,11 +862,8 @@ func _process(delta: float) -> void:
 	else:
 		Sfx.set_tension(0.0)
 	# The SPIN button breathes while it's ready and bets are down.
-	if not spin_btn.disabled and _has_bets():
-		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
-		spin_btn.modulate = Color(1, 1, 1).lerp(Color(1.25, 1.18, 0.9), g)
-	else:
-		spin_btn.modulate = Color.WHITE
+	# The SPIN button glows hot (chasing bulbs, a hop now and then) while it's ready and bets are down.
+	spin_btn.set("hot_ready", not spin_btn.disabled and _has_bets())
 	hud.queue_redraw()
 	stack_view.queue_redraw()
 	balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
@@ -820,8 +943,6 @@ func refresh() -> void:
 	# Guided run: a spin that needs a bet goes back to the betting step if they all came off.
 	if main.tutorial_on() and main.tutorial.want() == "spin" and not spinning and main.tutorial.step().has("back") and not _has_bets():
 		main.tutorial.back_to(str(main.tutorial.step().back))
-	if main.tutorial_on() and main.tutorial.want() == "bet_one":   # the first bet: one chip
-		bet_size = 1
 	# Guided run: the chip this step wants placed is already in your hand.
 	if main.tutorial_on() and main.tutorial.want() in ["place_even", "place_perm"] and not spinning:
 		var want_kind: String = "even_stevens" if main.tutorial.want() == "place_even" else "perm"
@@ -829,8 +950,6 @@ func refresh() -> void:
 			if run.inventory[i].kind == want_kind:
 				selected_item = i
 				break
-	if main.tutorial_on() and not spinning and not run.table.is_empty():   # the stack nearly spent: a word from Mei
-		main.tutorial_says(main.tutorial.nudge(int(run.table.get("stack", 99))))
 	_sync_wheel(run)
 	main.tutorial_prompt.call_deferred()
 	felt_view.queue_redraw()
@@ -892,6 +1011,8 @@ func refresh() -> void:
 		job_panel.visible = not lines.is_empty()
 		job_lbl.text = "   ".join(lines.map(func(l): return l.replace("\n", ": ")))
 		boss_card = InfoCard.for_text("THIS TABLE", "", "\n".join(lines), "", "") if not lines.is_empty() else {}
+	if portrait and _dy() > 0.0 and _panel_room != (boss_panel.visible or job_panel.visible):
+		relayout(portrait)   # a twist panel came or went: give the felt its room back (or take it)
 	if status_lbl.text == "":
 		_status("")
 	hud.queue_redraw()
@@ -902,13 +1023,18 @@ func refresh() -> void:
 
 func _refresh_tokens() -> void:
 	var run = main.run
+	var hand: Dictionary = run.table.get("hand", {}) if not run.table.is_empty() else {}
+	var base: Dictionary = run.table.get("hand_base", run.hand_size) if not run.table.is_empty() else run.hand_size
 	for i in range(denom_box.get_child_count()):
 		var t = denom_box.get_child(i)
-		t.selected = DENOMS[i] == bet_size and selected_item < 0
-		# Three piles: how many bets of this size your chips still make (tap one to bet in it).
-		var left: int = int(run.table.get("stack", 0)) / DENOMS[i] if not run.table.is_empty() else 0
+		var kind: String = HAND_KINDS[i]
+		var left: int = int(hand.get(kind, 0))
+		# Wild chips only show when you have some (this spin or every spin).
+		t.visible = kind != "wild" or left > 0 or int(base.get("wild", 0)) > 0
+		t.selected = false
 		t.badge = "x%d" % left
 		t.dim = left <= 0
+		t.wobble = left > 0 and _has_bets() and not spinning   # some placed, some still in hand
 		t.queue_redraw()
 	for c in rack_grid.get_children():
 		c.queue_free()
@@ -917,7 +1043,7 @@ func _refresh_tokens() -> void:
 		selected_item = -1
 	for i in range(inv.size()):
 		var item: Dictionary = inv[i]
-		var ts: float = 30.0 if portrait else 25.0   # bigger for thumbs on an upright phone
+		var ts: float = _rack_ts()   # bigger for thumbs on an upright phone, and at Large text
 		var tok = Token.new(item.kind, Vector2(ts, ts))
 		tok.rarity = Content.rarity_of(item.kind)
 		tok.badge = "x%d" % item.value if item.value > 1 else ""
@@ -951,7 +1077,7 @@ func _refresh_tokens() -> void:
 		e.text = "empty"
 	for c in rules_flow.get_children():
 		c.queue_free()
-	var rs: float = 24.0 if portrait else 22.0
+	var rs: float = _rule_ts()
 	for r in run.felt.wheel_rules + run.felt.house_rules:
 		var tok = Token.new(r, Vector2(rs, rs))
 		tok.level = run.felt.rule_level(r)
@@ -1057,11 +1183,12 @@ func _draw_hud(c: Control) -> void:
 	var t: Dictionary = run.table
 	var font := P.title_font()
 	# Portrait: the night plaque and cash on one row, the payment bar full width under them.
-	var plaque := Rect2(4, 3, 200, 18) if portrait else Rect2(4, 3, 176, 18)
+	var bh: float = _bar_h()
+	var plaque := Rect2(4, 3, 200, bh) if portrait else Rect2(4, 3, 176, bh)
 	Art.plaque(c, plaque)
-	Art.text(c, font, Vector2(plaque.get_center().x, 16), "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
+	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
 	# Take meter.
-	var mr := Rect2(4, 23, 352, 18) if portrait else Rect2(MID_X, 3, 330, 18)
+	var mr := Rect2(4, 5 + bh, 352, bh) if portrait else Rect2(MID_X, 3, 330 + _ex(), bh)
 	Art.plaque(c, mr, true)
 	var inner := Rect2(mr.position + Vector2(3, 3), mr.size - Vector2(6, 6))
 	c.draw_rect(inner, P.BLACK)
@@ -1123,55 +1250,126 @@ func _draw_hud(c: Control) -> void:
 		c.draw_rect(Rect2(jar.position.x, jar.end.y - jar.size.y * jk, jar.size.x, jar.size.y * jk), Color(P.VIOLET.lightened(0.2), 0.95))
 		c.draw_rect(Rect2(jar.position.x - 1, jar.position.y - 2, jar.size.x + 2, 2), P.GOLD)
 		c.draw_rect(Rect2(jar.position.x + 1, jar.position.y + 1, 1, jar.size.y - 2), Color(1, 1, 1, 0.5))
-		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size("+" + P.num(spare), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL).x, jar.end.y - 1), "+" + P.num(spare), P.FONT_SMALL, P.VIOLET.lightened(0.4))
-	Art.text(c, font, Vector2(mr.get_center().x, mr.position.y + 13), mtxt, 8, P.K_CREAM if k < 0.55 else P.K_WOOD_DARK, true)
+		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size("+" + P.num(spare), HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, jar.end.y - 1), "+" + P.num(spare), P.FONT_SMALL, P.VIOLET.lightened(0.4))
+	Art.text(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt, 8, P.K_CREAM if k < 0.55 else P.K_WOOD_DARK, true)
 	# Cash.
-	Art.text(c, font, Vector2(212, 16) if portrait else Vector2(RIGHT_X + 2, 16), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
+	Art.text(c, font, Vector2(212, _base(3, bh)) if portrait else Vector2(RIGHT_X + _ex() + 2, _base(3, bh)), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
 
 
 ## The balls left at this table, as a row under the wheel: each one from your bag in its own
 ## look, next ball first (ringed). Used balls are empty rings. The Juggler hides the order.
+var _ball_xs: Array = []   ## where each throw's ball sits in the BALLS row (for its card)
+var _ball_hover := -2
+
+
+## The BALLS row: the table's throws in order, left to right (the bag's order, set in the Cage).
+## Thrown balls are dimmed and ticked (scored) or crossed (missed); the next one is bigger and
+## breathes. Under it, the next ball's name and what it does.
 func _draw_balls(c: Control) -> void:
 	var run = main.run
+	_ball_xs = []
 	if run.table.is_empty():
 		return
 	var td: Dictionary = run.table
-	var total: int = td.spins_used + td.spins_left
+	var used: int = int(td.get("thrown", td.spins_used))
+	var total: int = used + int(td.spins_left)
 	var font := P.font()
 	var label := "BALLS %d/%d" % [td.spins_left, total]
-	Art.text(c, font, Vector2(4, 10), label, 8, P.DANGER if td.spins_left <= 1 else P.CREAM)
-	var x0: float = 8.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var step: float = minf(10.0, (c.size.x - x0 - 4.0) / maxf(1.0, total))
+	var dy: float = _dy()
+	var k: float = P.label_size() / float(P.FONT)   # balls grow with the text
+	Art.text(c, font, Vector2(4, 10 + dy), label, 8, P.DANGER if td.spins_left <= 1 else P.CREAM)
+	var x0: float = 8.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	var step: float = minf(12.0 * k, (c.size.x - x0 - 6.0 * k) / maxf(1.0, total))
 	var hidden: bool = run.felt.boss_is("juggle")
-	var up: Array = run.upcoming_balls()
+	var log: Array = td.get("throw_log", [])
 	var t := Time.get_ticks_msec() / 1000.0
 	# Balls past the table's usual count (respins, Second Wind) are gold-ringed: Encore doubles them.
-	var extra_left: int = mini(td.spins_left, maxi(0, total - maxi(td.get("base_spins", total), td.spins_used)))
+	var extra_from: int = maxi(int(td.get("base_spins", total)), used)
 	for i in range(total):
-		var p := Vector2(x0 + 4 + i * step, 6).floor()
-		if i < td.spins_left:
-			var b: Dictionary = up[i] if i < up.size() else Balls.ivory()
-			if i == 0 and not spinning:
-				c.draw_circle(p, 5.0, Color(P.GOLD, 0.35 + 0.25 * sin(t * 4.0)), false, 1.0, false)
-			if hidden:
-				Art.ball(c, p, 3.5, "ivory")
-				Art.text(c, font, p + Vector2(0, 3), "?", P.FONT_SMALL, P.WOOD_DARK, true)
+		var p := Vector2(x0 + 5 * k + i * step, 6 + dy * 0.6).floor()
+		_ball_xs.append(p.x)
+		var b: Dictionary = run.ball_at(i)
+		if i < used:   # thrown
+			Art.ball(c, p, 3.0 * k, "ivory" if hidden else b.kind, "" if hidden else b.get("eng", ""), 0.0)
+			c.draw_circle(p, 3.6 * k, Color(P.BG, 0.6))
+			c.draw_set_transform(p, 0.0, Vector2(k, k))   # the tick or cross, at the ball's size
+			var ok: bool = log[i] if i < log.size() else false
+			if ok:
+				c.draw_line(Vector2(-2, 0), Vector2(-0.5, 1.5), P.GOOD, 1.0)
+				c.draw_line(Vector2(-0.5, 1.5), Vector2(2.5, -2), P.GOOD, 1.0)
 			else:
-				Art.ball(c, p, 3.5, b.kind, b.get("eng", ""), t)
-			if i >= td.spins_left - extra_left:
-				c.draw_circle(p, 4.0, P.GOLD, false, 1.0, false)
+				c.draw_line(Vector2(-2, -2), Vector2(2, 2), P.DANGER.darkened(0.1), 1.0)
+				c.draw_line(Vector2(2, -2), Vector2(-2, 2), P.DANGER.darkened(0.1), 1.0)
+			c.draw_set_transform(Vector2.ZERO)
+			continue
+		var nxt: bool = i == used
+		var r: float = (4.5 if nxt else 3.5) * k
+		if nxt and not spinning:
+			c.draw_circle(p, r + 1.5, Color(P.GOLD, 0.35 + 0.25 * sin(t * 4.0)), false, 1.0, false)
+		if hidden:
+			Art.ball(c, p, r, "ivory")
+			Art.text(c, font, p + Vector2(0, 3 * k), "?", P.FONT_SMALL, P.WOOD_DARK, true)
 		else:
-			c.draw_circle(p, 3.5, P.DIM.darkened(0.4), false, 1.0, false)
+			Art.ball(c, p, r, b.kind, b.get("eng", ""), t)
+			if b.has("benched"):   # held by the Enforcer: a little lock bar
+				c.draw_rect(Rect2(p + Vector2(-3, -1) * k, Vector2(6, 2) * k), P.DANGER)
+		if i >= extra_from:
+			c.draw_circle(p, r + 0.5, P.GOLD, false, 1.0, false)
+	# The next ball, in words.
+	if c.size.y >= 20.0 + 2.0 * dy and int(td.spins_left) > 0:
+		var nb: Dictionary = run.ball_at(used)
+		var name: String = "?" if hidden else Balls.ball_name(nb)
+		var what: String = "the Juggler has your bag" if hidden else ("held by the Enforcer: throws plain" if nb.has("benched") else ("plain ball" if Balls.is_plain(nb) else Balls.spec(nb.kind).desc))
+		if not hidden and nb.kind == "ivory" and nb.get("eng", "") != "":
+			what = str(Content.ENGRAVINGS.get(nb.eng, {}).get("desc", ""))
+		var head := "NEXT "
+		Art.text(c, font, Vector2(4, 21 + 2.0 * dy), head, P.FONT_SMALL, P.GOLD)
+		var x: float = 4.0 + font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+		var line: String = _fit(font, (name + ": " + what).to_upper(), c.size.x - x - 2.0)
+		Art.text(c, font, Vector2(x, 21 + 2.0 * dy), line, P.FONT_SMALL, P.CREAM)
 
 
-## The card for the BALLS row: the next ball and what's coming.
-func _bag_card() -> Dictionary:
+## `s` cut to fit `w` pixels at the small size, with "..." when it doesn't.
+func _fit(font: Font, s: String, w: float) -> String:
+	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= w:
+		return s
+	var out := s
+	while out.length() > 1 and font.get_string_size(out + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > w:
+		out = out.substr(0, out.length() - 1)
+	return out.strip_edges() + "..."
+
+
+## Which throw's ball is under `at` in the BALLS row (-1: none).
+func _ball_index_at(at: Vector2) -> int:
+	if at.y > 13.0 + _dy():
+		return -1
+	var k: float = P.label_size() / float(P.FONT)
+	for i in range(_ball_xs.size()):
+		if absf(at.x - float(_ball_xs[i])) <= 5.0 * k:
+			return i
+	return -1
+
+
+## The card for the BALLS row: the ball under the pointer (throw `idx`), else the next ball and
+## what's coming.
+func _bag_card(idx: int = -1) -> Dictionary:
 	var run = main.run
 	if run.table.is_empty():
 		return {}
 	var up: Array = run.upcoming_balls()
 	if run.felt.boss_is("juggle"):
 		return InfoCard.for_text("Your bag", "JUGGLED", "The Juggler has your balls: the order is hidden and reshuffled every throw.", "ball:ivory")
+	var used: int = int(run.table.get("thrown", run.table.spins_used))
+	if idx >= 0 and idx != used:
+		var b: Dictionary = run.ball_at(idx)
+		var log: Array = run.table.get("throw_log", [])
+		var state: String = ("THROWN - " + ("SCORED" if idx < log.size() and log[idx] else "MISSED")) if idx < used else "COMING UP"
+		var body: String = Balls.ball_desc(b)
+		if b.has("benched"):
+			body = "Your %s is held by the Enforcer: it throws as Ivory." % Balls.ball_name(run.balls[b.benched])
+		var dc := InfoCard.for_text(Balls.ball_name(b), "BALL %d OF %d  -  %s" % [idx + 1, used + int(run.table.spins_left), state], body, "ball:" + str(b.kind))
+		dc.col = P.CYAN
+		return dc
 	var nb: Dictionary = up[0] if not up.is_empty() else Balls.ivory()
 	var body: String = Balls.ball_desc(nb)
 	if nb.has("benched"):
@@ -1185,30 +1383,37 @@ func _bag_card() -> Dictionary:
 	return d
 
 
-## The betting-chip stack, lying on its side under the felt: one sliver per chip, in casino
-## denominations (blue 10, red 5, white 1), with the count.
+## This spin's hand, lying on its side under the felt: one sliver per chip still to place (red
+## inside, blue outside, gold wild), an empty slot for each one already on the felt.
 func _draw_stack(c: Control) -> void:
 	var run = main.run
 	if run.table.is_empty():
 		return
-	var stack: int = run.table.stack
+	var hand: Dictionary = run.table.get("hand", {})
+	var base: Dictionary = run.table.get("hand_base", {})
+	var left: int = int(run.table.stack)
 	var font := P.font()
-	Art.text(c, P.title_font(), Vector2(0, 11), "%d" % stack, 8, P.CREAM if stack > 0 else P.DANGER)
-	Art.text(c, font, Vector2(4 + P.title_font().get_string_size("%d" % stack, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 10), "CHIPS", 8, P.DIM)
-	var x := 54.0
-	var counts := {10: stack / 10, 5: (stack % 10) / 5, 1: stack % 5}
-	for d in [10, 5, 1]:
-		for j in range(counts[d]):
+	var sdy: float = _dy()
+	Art.text(c, P.title_font(), Vector2(0, 11 + sdy), "%d" % left, 8, P.CREAM if left > 0 else P.GOOD)
+	var lx: float = 4 + P.title_font().get_string_size("%d" % left, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	Art.text(c, font, Vector2(lx, 10 + sdy), "LEFT", 8, P.DIM)
+	var x := maxf(44.0, lx + font.get_string_size("LEFT", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 6.0)
+	for kind in HAND_KINDS:
+		var have: int = int(hand.get(kind, 0))
+		var slots: int = maxi(have, int(base.get(kind, 0)))
+		for j in range(slots):
 			if x > c.size.x - 3:
 				break
-			var col: Color = Art.denom_color(d)
-			c.draw_rect(Rect2(x, 1, 3, 12), col.darkened(0.5))
-			c.draw_rect(Rect2(x, 2, 3, 10), col)
-			c.draw_rect(Rect2(x, 6, 3, 2), Color(1, 1, 1, 0.3))
+			var col: Color = HAND_COL[kind]
+			if j < have:
+				c.draw_rect(Rect2(x, 1, 3, 12), col.darkened(0.5))
+				c.draw_rect(Rect2(x, 2, 3, 10), col)
+				c.draw_rect(Rect2(x, 6, 3, 2), Color(1, 1, 1, 0.3))
+			else:
+				c.draw_rect(Rect2(x, 2, 3, 10), Color(col, 0.25), false, 1.0)
 			x += 4.0
-		x += 4.0
-	if stack == 0:
-		Art.text(c, font, Vector2(54, 10), "EMPTY", 8, P.DANGER)
+		if slots > 0:
+			x += 4.0
 
 
 func _draw_gauges(c: Control) -> void:
@@ -1216,43 +1421,64 @@ func _draw_gauges(c: Control) -> void:
 	if run.table.is_empty():
 		return
 	var font := P.font()
-	Art.text(c, font, Vector2(4, 8), "PAY-OFF CHANCE", 8, P.DIM)
+	# Rows stack down from the text size: at 8px they sit at 8, 32 and 46 as they always have.
+	var lh: float = float(P.label_size())
+	var bw: float = minf(168.0, c.size.x - 8.0)
+	var b1: float = lh
+	var pct: String = "%d%%" % int(round(chance * 100))
+	var fits := func(a: String, b: String) -> bool:
+		return font.get_string_size(a + "  " + b, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= bw
+	Art.text(c, font, Vector2(4, b1), "PAY-OFF CHANCE" if fits.call("PAY-OFF CHANCE", pct) else "CHANCE", 8, P.DIM)
 	var col := P.GOOD if chance >= 0.66 else (P.GOLD if chance >= 0.33 else P.DANGER)
-	c.draw_rect(Rect2(4, 12, 168, 8), P.BLACK)
-	c.draw_rect(Rect2(5, 13, floor(166 * chance), 6), col)
-	Art.text(c, font, Vector2(168 - font.get_string_size("%d%%" % int(round(chance * 100)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 8), "%d%%" % int(round(chance * 100)), 8, col)
-	Art.text(c, font, Vector2(4, 32), "TAKE/SPIN", 8, P.DIM)
-	Art.text(c, font, Vector2(84, 32), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num(take_per_spin), 8, P.CREAM)
+	c.draw_rect(Rect2(4, b1 + 4, bw, 8), P.BLACK)
+	c.draw_rect(Rect2(5, b1 + 5, floor((bw - 2) * chance), 6), col)
+	Art.text(c, font, Vector2(4 + bw - font.get_string_size("%d%%" % int(round(chance * 100)), HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, b1), "%d%%" % int(round(chance * 100)), 8, col)
+	var b2: float = b1 + 16.0 + lh
+	if _gauge_compact():   # big text on an upright phone: two rows, so the felt keeps its room
+		b2 = b1 + 10.0
+	else:
+		Art.text(c, font, Vector2(4, b2), "TAKE/SPIN", 8, P.DIM)
+		var tx: float = maxf(84.0, 12.0 + font.get_string_size("TAKE/SPIN", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
+		Art.text(c, font, Vector2(tx, b2), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num(take_per_spin), 8, P.CREAM)
 	# The run's goal: Take scored across every table, against what wins the run. The bar fills on a
 	# log scale, so the early nights still move it.
 	var mt: float = run.goal_total()
 	var mp: float = run.goal_progress()
 	var gk: float = clampf(log(1.0 + mp) / log(1.0 + mt), 0.0, 1.0)
-	Art.text(c, font, Vector2(4, 46), "GOAL " + P.num(mt), 8, P.DIM)
+	var b3: float = b2 + 6.0 + lh
 	var owed := "%s TO GO" % P.num(mt - mp) if mp < mt else ("MADE IT +%d" % run.nights_past_goal() if run.goal_reached() else "MADE IT")
-	Art.text(c, font, Vector2(168 - font.get_string_size(owed, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 46), owed, 8, P.DANGER.lerp(P.GOLD, gk) if mp < mt else P.GOOD)
-	c.draw_rect(Rect2(4, 49, 168, 4), P.BLACK)
-	c.draw_rect(Rect2(5, 50, floor(166.0 * gk), 2), P.GOLD if mp < mt else P.GOOD)
+	var glabel: String = "GOAL " + P.num(mt)
+	if not fits.call(glabel, owed):
+		glabel = "GOAL"
+		if not fits.call(glabel, owed) and mp < mt:
+			owed = P.num(mt - mp) + " LEFT" if fits.call(glabel, P.num(mt - mp) + " LEFT") else P.num(mt - mp)
+	Art.text(c, font, Vector2(4, b3), glabel, 8, P.DIM)
+	Art.text(c, font, Vector2(4 + bw - font.get_string_size(owed, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, b3), owed, 8, P.DANGER.lerp(P.GOLD, gk) if mp < mt else P.GOOD)
+	c.draw_rect(Rect2(4, b3 + 3, bw, 4), P.BLACK)
+	c.draw_rect(Rect2(5, b3 + 4, floor((bw - 2) * gk), 2), P.GOLD if mp < mt else P.GOOD)
 
 
 ## The last numbers, newest first, as felt-coloured pills (wrapping onto a second row).
 func _draw_history(c: Control) -> void:
 	var run = main.run
 	var font := P.font()
-	Art.text(c, font, Vector2(4, 9), "LAST NUMBERS" if not history.is_empty() else "", 8, P.DIM)
+	var dy: float = _dy()
+	Art.text(c, font, Vector2(4, 9 + dy), "LAST NUMBERS" if not history.is_empty() else "", 8, P.DIM)
 	var x := 4.0
-	var y := 13.0
+	var y := 13.0 + dy
+	var pw: float = 20.0 + dy * 1.5
+	var ph: float = 12.0 + dy
 	for i in range(history.size() - 1, -1, -1):
 		var p: int = history[i]
 		var col: Color = P.pocket_of(run.felt.board, p)
-		var r := Rect2(x, y, 20, 12)
+		var r := Rect2(x, y, pw, ph)
 		Art.rbox(c, r, col, P.GOLD if i == history.size() - 1 else P.LINE.darkened(0.5), 2)
-		Art.text(c, font, Vector2(r.get_center().x, y + 9), run.felt.board.label(p), 8, P.CREAM, true)
-		x += 23.0
-		if x > c.size.x - 20:
+		Art.text(c, font, Vector2(r.get_center().x, _base(y, ph)), run.felt.board.label(p), 8, P.CREAM, true)
+		x += pw + 3.0
+		if x > c.size.x - pw:
 			x = 4.0
-			y += 14.0
-			if y + 12 > c.size.y:
+			y += ph + 2.0
+			if y + ph > c.size.y:
 				break
 
 
@@ -1265,7 +1491,7 @@ func _draw_tray(c: Control) -> void:
 	c.draw_rect(Rect2(4, 2, r.size.x - 8, 1), P.shade(0.6))
 	# Bays: sunk oxblood baize pockets in the wood (the felt itself stays green).
 	var bays: Array = [Rect2(4, 6, 116, r.size.y - 10), Rect2(122, 6, 120, r.size.y - 10), Rect2(246, 6, 110, r.size.y - 10)] if portrait \
-		else [Rect2(4, 6, 118, r.size.y - 10), Rect2(126, 6, 162, r.size.y - 10), Rect2(292, 6, 154, r.size.y - 10)]
+		else [Rect2(4, 6, 118, r.size.y - 10), Rect2(126, 6, 162 + floor(_ex() / 2.0), r.size.y - 10), Rect2(292 + floor(_ex() / 2.0), 6, 154 + _ex() - floor(_ex() / 2.0), r.size.y - 10)]
 	for i in range(bays.size()):
 		var b: Rect2 = bays[i]
 		var lit: bool = i == 1 and main.run != null and not main.run.inventory.is_empty()
@@ -1424,7 +1650,7 @@ func _draw_score(c: Control) -> void:
 		if ic != "":
 			Art.icon(c, ic, Vector2(x0 + 5, y + rh / 2.0), 1, true)
 		var amt: String = row.amount
-		var aw: float = font.get_string_size(amt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var aw: float = font.get_string_size(amt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		Art.text(c, font, Vector2(c.size.x - 8 - aw, y + rh - 3), amt, 8, col)
 		var txt: String = row.get("text", "")
 		var room: float = tw - aw - (x0 + 14) - 6
@@ -1438,7 +1664,7 @@ func _draw_score(c: Control) -> void:
 		if not spinning:
 			var hidden: int = score_rows.size() - int(view_h / rh)
 			var tag := "%d LINES  -  SCROLL  -  ALL >" % score_rows.size()
-			var gw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			var gw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 			Art.text(c, font, Vector2(c.size.x - gw - 8, 12), tag, 8, P.DIM if hidden <= 0 else P.GOLD)
 
 
@@ -1446,13 +1672,13 @@ func _draw_score(c: Control) -> void:
 func _clip(font: Font, s: String, w: float) -> String:
 	if w <= 8.0:
 		return ""
-	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= w:
+	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= w:
 		return s
 	var lo := 0
 	var hi := s.length()
 	while lo < hi:
 		var mid := (lo + hi + 1) / 2
-		if font.get_string_size(s.substr(0, mid) + "..", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= w:
+		if font.get_string_size(s.substr(0, mid) + "..", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= w:
 			lo = mid
 		else:
 			hi = mid - 1
@@ -1571,19 +1797,19 @@ func _on_bet_clicked(key: String, button: int) -> void:
 		_refuse(key, main.tutorial.refusal("bet", key, main.run.felt.board))
 		main.tutorial_says(main.tutorial.refusal("bet", key, main.run.felt.board))
 		return
-	var amt: int = mini(bet_size, run.table.stack)
+	var amt: int = mini(1, run.hand_for(key))
 	if run.place_bet(key, amt):
 		main.tutorial_did("bet", key)
 		bet_history.append({"key": key, "amount": amt})
 		undo_btn.disabled = false   # placing the bet refreshed the screen before it was in the history
 		felt_view.pop(key)
-		main.fx.fly(stack_at(), main.fx.local(felt_view.key_global(key)), Art.denom_color(amt), 1)
+		main.fx.fly(stack_at(), main.fx.local(felt_view.key_global(key)), HAND_COL[run.bet_type(key)], 1)
 		# Each chip on a pile clinks a little higher.
 		Sfx.play("chip_place", 1.0 + 0.06 * mini(10, run.felt.bet_value_on(key) / maxi(1, amt) - 1))
 	elif run.is_called_spin():
 		_refuse(key, "Big Sal calls this spin. No new bets.")
-	elif run.table.stack <= 0:
-		_refuse(key, "Your stack is empty.")
+	elif run.can_bet_on(key) and run.hand_for(key) <= 0:
+		_refuse(key, "No %s chips left this spin." % run.bet_type(key) if run.table.stack > 0 else "Your hand is all on the felt. SPIN!")
 	else:
 		var why: String = run.bet_block_reason(key)
 		_refuse(key, why if why != "" else "Closed tonight.")
@@ -1602,16 +1828,30 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_rebet()
 		elif event.keycode == KEY_Z or event.keycode == KEY_BACKSPACE:
 			_on_undo()
-		elif event.keycode in [KEY_1, KEY_2, KEY_3]:
-			bet_size = DENOMS[event.keycode - KEY_1]
-			Sfx.play("click")
-			_refresh_tokens()
-			_status("")
 		elif event.keycode == KEY_L:
 			log_box.visible = not log_box.visible
 
 
 # --- The spin and the count ------------------------------------------------------------
+
+## The SPIN press: the button punches, sparks and coins burst out of it, the screen jolts, and
+## every bet on the felt flashes so the table answers back.
+func _spin_pop(run) -> void:
+	spin_btn.call("punch")
+	main.fx.hero_pop(spin_btn.get_global_rect())
+	main.shake(2.0, 0.15)
+	main.buzz("big")
+	Sfx.play("whoosh")
+	for i in range(3):
+		get_tree().create_timer(0.04 * i).timeout.connect(func(): Sfx.play("chip_place", 1.2 + 0.25 * i))
+	var seen := {}
+	for c in run.felt.chips:
+		if c.is_bet() and not seen.has(c.bet):
+			seen[c.bet] = true
+			var gp: Vector2 = main.fx.local(felt_view.key_global(c.bet))
+			main.fx.glint(gp, 6, Color(1, 0.95, 0.7), 6.0)
+			main.fx.ring(gp, P.K_GOLD)
+
 
 func _on_spin() -> void:
 	var run = main.run
@@ -1648,7 +1888,7 @@ func _on_spin() -> void:
 	run.safety_net = main.tutorial_on() and not main.in_demo()   # the guided night can't be lost
 	spinning = true
 	main.hide_card(true)
-	main.buzz("tick")
+	_spin_pop(run)
 	bet_history.clear()
 	spin_btn.disabled = true
 	selected_item = -1
@@ -1766,7 +2006,14 @@ func _on_spin() -> void:
 			refresh()
 			main.tutorial_did("demo")
 			return
-		if run.rebet(run.last_won) > 0:   # winners go back where they were; losers stay gone
+		# A fresh hand every spin: the felt starts clear. AUTO lays the same layout again, and the
+		# guided night's first spins put the winning chip back for you (REBET is taught later).
+		var again: Array = []
+		if auto_spin:
+			again = run.last_bets.keys()
+		elif main.tutorial_on() and main.tutorial.want() in ["talk", "place_even", "place_perm", "spin"] and main.tutorial.idx < Tutorial.spread_idx():
+			again = run.last_won
+		if not again.is_empty() and run.rebet(again) > 0:
 			Sfx.play("chip_place")
 		main.save_run()
 		refresh()

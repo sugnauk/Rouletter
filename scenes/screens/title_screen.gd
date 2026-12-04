@@ -129,7 +129,7 @@ func setup() -> void:
 ## over the table at the top, the menu and the lit buttons under it.
 func relayout(tall: bool) -> void:
 	portrait = tall
-	P.place(shade, Vector2.ZERO, Vector2(P.W, P.H))
+	P.place(shade, Vector2.ZERO, Vector2(P.base().x, P.base().y))
 	if not tall:
 		P.place(sign_view, Vector2(14, 12), Vector2(260, 64))
 		P.place(board_view, Vector2(474, 12), PLAQUE)
@@ -188,7 +188,7 @@ func _process(delta: float) -> void:
 		falling.append({"pos": Vector2(randf_range(40, 320) if portrait else randf_range(320, 620), -12.0),
 			"vel": Vector2(randf_range(-12, 12), randf_range(40, 70)), "spin": randf_range(-3, 3), "a": 0.0,
 			"col": cols[randi() % cols.size()] if kind == "bet" else P.chip_color(kind), "kind": kind, "rad": randf_range(5.0, 8.0)})
-	var floor_y: float = 370.0 if portrait else P.H + 20.0   # on a phone they fall behind the menu's dark floor
+	var floor_y: float = 370.0 if portrait else P.base().y + 20.0   # on a phone they fall behind the menu's dark floor
 	for f in falling:
 		f.pos += f.vel * delta
 		f.vel.y += 30.0 * delta
@@ -217,19 +217,19 @@ func _draw_shade() -> void:
 	var c := shade
 	if portrait:   # the menu half of the phone: fade the near felt into a dark floor
 		for i in range(10):
-			c.draw_rect(Rect2(0, 300 + i * 8.0, P.W, 8), Color(P.BG, 0.09 * (i + 1)))
-		c.draw_rect(Rect2(-400, 380, P.W + 800, P.H - 380 + 800), Color(P.BG, 0.9))   # on past the frame on tall phones
+			c.draw_rect(Rect2(0, 300 + i * 8.0, P.base().x, 8), Color(P.BG, 0.09 * (i + 1)))
+		c.draw_rect(Rect2(-400, 380, P.base().x + 800, P.base().y - 380 + 800), Color(P.BG, 0.9))   # on past the frame on tall phones
 	for i in range(12):
 		var a := 0.62 * (1.0 - i / 12.0)
 		if portrait:
 			pass
 		else:
-			c.draw_rect(Rect2(i * 30.0, -400, 30, P.H + 800), Color(P.BG, a))
+			c.draw_rect(Rect2(i * 30.0, -400, 30, P.base().y + 800), Color(P.BG, a))
 	if not portrait:   # on past the frame's left edge on wide phones
-		c.draw_rect(Rect2(-800, -400, 800, P.H + 800), Color(P.BG, 0.62))
+		c.draw_rect(Rect2(-800, -400, 800, P.base().y + 800), Color(P.BG, 0.62))
 	if portrait:   # and a little at the top behind the logo
 		for i in range(4):
-			c.draw_rect(Rect2(0, i * 26.0, P.W, 26), Color(P.BG, 0.4 - i * 0.1))
+			c.draw_rect(Rect2(0, i * 26.0, P.base().x, 26), Color(P.BG, 0.4 - i * 0.1))
 
 
 ## The ROULETTER neon, floating free (it still flickers now and then, like an old tube).
@@ -250,7 +250,11 @@ func _draw_board() -> void:
 	Art.rbox(c, r, Color(P.PANEL, 0.92), P.GOLD if hot else P.BRASS, 3)
 	Art.icon(c, "cash", Vector2(12, 15), 1)
 	Art.text(c, P.font(), Vector2(24, 12), board_text[0], 8, P.GOLD)
-	Art.text(c, P.font(), Vector2(PLAQUE.x - 6 - P.font().get_string_size("PAWN SHOP >", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 12), "PAWN SHOP >", 8, P.GOLD if hot else P.DIM)
+	var go: String = "PAWN SHOP >"
+	var mw: float = 24.0 + P.font().get_string_size(board_text[0], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 6.0
+	if mw + P.font().get_string_size(go, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > PLAQUE.x - 6:
+		go = "SHOP >"   # bigger text: the short word, so it doesn't run into the count
+	Art.text(c, P.font(), Vector2(PLAQUE.x - 6 - P.font().get_string_size(go, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, 12), go, 8, P.GOLD if hot else P.DIM)
 	var bar := Rect2(24, 18, PLAQUE.x - 32, 4)
 	c.draw_rect(bar, P.PANEL_HI.darkened(0.1) if P.LIGHT else Color("#0c0705"))
 	c.draw_rect(Rect2(bar.position, Vector2(floor(bar.size.x * float(board_text[2])), bar.size.y)), P.GOLD.lerp(P.GOOD, float(board_text[2])))

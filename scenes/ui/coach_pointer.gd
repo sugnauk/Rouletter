@@ -49,7 +49,7 @@ func _draw() -> void:
 	if hint != "":   # the step, in a word, off the end of the arrow: Auntie Mei's note
 		var font := P.font()
 		var txt := "DO THIS: " + hint
-		var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10.0
+		var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0
 		var hx: float = clampf(tip.x - w / 2.0, 4.0, P.W - w - 4.0)
 		var hy: float = (tip.y - 16.0 - 14.0) if up else (tip.y + 18.0)
 		var box := Rect2(hx, hy, w, 12)
