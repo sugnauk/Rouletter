@@ -3,6 +3,21 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.52
+- **Cleaner lettering on betting chips.** The count on a felt bet, the tray's IN / OUT / ANY and the Cage's +1 now sit centred on the chip's cream centre. Each uses the biggest size that fits, with no shadow ghost. Before, the count was measured at one size and drawn at another, so it sat off-centre, and "OUT" ran over the rim. The chip's shine no longer lands on the digits.
+- **The Cage is the same chip everywhere.** The +1 IN / +1 OUT buttons now use the same red and blue betting chip as the tray and the felt.
+- **The first night now explains the money:**
+  - Every table's Take adds up to the run's GOAL (1,000,000).
+  - Each losing chip takes 1 off that spin's Take, but a spin never goes below 0.
+  - Clearing a table pays cash: base pay, +$1 for each ball left, and interest of +$1 per $5 held, up to +$5. With 3 or more balls left you pick a bonus instead.
+  - SPARE is Take past the target, which the Dealer trades favours for.
+- **A better first Cage:**
+  - The guides now show the seller's window and prices, and the green PICK.
+  - They point out REROLL, and that you can drag a buy straight onto a lit felt spot or keep it in the RACK.
+  - They say interest rewards saving.
+  - The second Cage adds +1 IN / +1 OUT and SPARE Take.
+- **GUIDE:** a new "Cash" page lists the exact clear pay and interest. "Take, cash and levels" now covers lost chips and the GOAL.
+
 ## 0.3.51
 - **Betting chips on the felt look like the hand's chips.** Inside bets are red, outside bets blue, and a bet made only of wild (ANY) chips is gold, matching the IN / OUT / ANY chips in the tray. Before, a bet's colour came from its size.
 - **Real casino-chip look.**

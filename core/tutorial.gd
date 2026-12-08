@@ -19,6 +19,7 @@ extends RefCounted
 
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
+const Num := preload("res://core/num.gd")
 const Builds := preload("res://core/builds.gd")
 const Coach := preload("res://core/coach.gd")
 const Showcase := preload("res://core/showcase.gd")
@@ -53,6 +54,7 @@ const STEPS := [
 	# --- The HUD, one thing each --------------------------------------------------------------------
 	{"screen": "table", "want": "talk", "point": "", "say": [
 		{"who": "Auntie Mei", "text": "Get your Take up to this TARGET before your balls run out. One ball is one spin.", "target": "hud", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Every table's Take adds up to the GOAL. Reach {goal} to win the run.", "target": "gauges", "mood": "talk", "key": true},
 		{"who": "Uncle Wei", "text": "Each spin: {inside} inside chips for numbers, {outside} outside for boxes. Use them or lose them.", "target": "stack", "mood": "talk", "key": true}]},
 	# --- Spin 2: the felt chips ---------------------------------------------------------------------
 	{"screen": "table", "want": "place_even", "point": "felt:{colour}", "status": "Put Even Stevens on {colour}.", "say": [
@@ -66,16 +68,20 @@ const STEPS := [
 		{"who": "Uncle Wei", "text": "No more help from us. Bet on four or more spots, any mix.", "target": "felt", "mood": "wink", "key": true}]},
 	{"screen": "table", "want": "spin_open", "point": "spin", "status": "Press SPIN.", "say": []},
 	{"screen": "table", "want": "talk", "point": "", "say": [
+		{"who": "Auntie Mei", "text": "Each chip that loses takes 1 off that spin's Take. A spin never goes below 0.", "target": "hud", "mood": "talk", "key": true},
 		{"who": "Auntie Mei", "text": "Fresh hand each spin. REBET is ON, so your bets went back down. Tap it to stop.", "target": "rebet", "mood": "point", "key": true},
 		{"who": "Uncle Wei", "text": "That's CASH, for the Cage, and you keep it. Your Take starts at 0 each table.", "target": "cash", "mood": "talk", "key": true}]},
 	{"screen": "table", "want": "spin_free", "point": "", "say": []},
 	# --- Cage 1: the shop ---------------------------------------------------------------------------
 	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Table paid! This is the Cage. Spend your cash on felt chips.", "target": "cash", "mood": "smile", "key": true},
-		{"who": "Uncle Wei", "text": "Green PICK suits your colour. Tap an item to read it.", "target": "pick", "mood": "point", "key": true}]},
-	{"screen": "shop", "want": "buy", "point": "pick", "status": "Drag an item into your RACK to buy it.", "say": []},
+		{"who": "Auntie Mei", "text": "Table paid! Clearing pays cash: base pay, +${per} a ball left, and interest.", "target": "cash", "mood": "smile", "key": true},
+		{"who": "Uncle Wei", "text": "This is the Cage. The seller's goods are up top, each with its price.", "target": "vendor", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "Green PICK suits your colour. Tap any item to read what it does.", "target": "pick", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Nothing good? REROLL swaps the goods for new ones, for a little cash.", "target": "reroll", "mood": "talk"}]},
+	{"screen": "shop", "want": "buy", "point": "pick", "status": "Drag an item onto a lit felt spot, or into your RACK.", "say": []},
 	{"screen": "shop", "want": "leave", "point": "next", "status": "Press NEXT TABLE.", "say": [
-		{"who": "Auntie Mei", "text": "Cash you don't spend earns a little interest. Ready? Next table.", "target": "next", "mood": "smile"}]},
+		{"who": "Uncle Wei", "text": "Chips in the RACK wait there. Drag one onto the felt whenever you like.", "target": "rack", "mood": "talk"},
+		{"who": "Uncle Wei", "text": "Interest: +$1 per ${comps_per} you hold when you clear, up to +${comps_max}. Save some!", "target": "cash", "mood": "wink", "key": true}]},
 	# --- Table 2: numbers of your colour -----------------------------------------------------------
 	{"screen": "table", "want": "talk", "point": "", "say": [
 		{"who": "Uncle Wei", "text": "Bigger target now. Single numbers pay 35 to 1.", "target": "hud", "mood": "talk", "key": true}]},
@@ -85,9 +91,12 @@ const STEPS := [
 	# --- Cage 2: making chips stronger --------------------------------------------------------------
 	{"screen": "shop", "want": "talk", "point": "", "say": [
 		{"who": "Auntie Mei", "text": "Buy a chip you already own and drop it on its twin: it levels up.", "target": "rack", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Level 2 pays double. Same spot, more money.", "target": "rack", "mood": "talk"}]},
+		{"who": "Uncle Wei", "text": "Level 2 pays double. Same spot, more money.", "target": "rack", "mood": "talk"},
+		{"who": "Auntie Mei", "text": "+1 IN or +1 OUT puts one more chip in every hand, all run.", "target": "hand", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "SPARE is Take past the target. The Dealer trades favours for it.", "target": "cash", "mood": "talk", "key": true}]},
 	{"screen": "shop", "want": "buy", "point": "pick", "status": "Buy something for your build.", "say": []},
 	{"screen": "shop", "want": "leave", "point": "next", "status": "Press NEXT TABLE.", "say": [
+		{"who": "Auntie Mei", "text": "Clear with {early}+ balls left and you pick a bonus instead of ball cash.", "target": "next", "mood": "wink"},
 		{"who": "Uncle Wei", "text": "Next is the Enforcer's table. Don't look at me like that.", "target": "next", "mood": "surprised"}]},
 	# --- Table 3: the Enforcer ---------------------------------------------------------------------
 	{"screen": "table", "want": "talk", "point": "boss", "say": [
@@ -196,7 +205,8 @@ func fill(text: String, board, stack: int = 6, left: int = 6, hand: Dictionary =
 	var hk: String = hedge(board)
 	return text.format({"stack": stack, "left": left, "inside": hand.get("inside", 3), "outside": hand.get("outside", 3),
 		"build": Builds.name_of(aim), "colour": colour(), "hedge": hk, "hedge_name": box_name(hk), "box": hk,
-		"box_name": box_name(hk), "area": AREA_TEXT.get(aim, "your numbers")})
+		"box_name": box_name(hk), "area": AREA_TEXT.get(aim, "your numbers"), "goal": Num.num(Content.GOAL_ACT1),
+		"per": Content.CASH_PER_SPIN_LEFT, "comps_per": Content.COMPS_PER, "comps_max": Content.COMPS_MAX, "early": Content.EARLY_CLEAR_SPINS})
 
 
 ## The guides' lines for this step, with the run's numbers and build filled in.

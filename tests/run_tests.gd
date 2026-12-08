@@ -1951,9 +1951,9 @@ func test_tutorial() -> void:
 	var early = T.new()
 	early.did("bet", "RED")
 	check(early.did("shop") and early.screen() == "shop" and early.want() == "talk", "a table paid early skips on to the Cage")
-	# Cage 1: short, then a buy.
+	# Cage 1: a short tour, then a buy.
 	tu.did("shop")
-	check(tu.screen() == "shop" and tu.want() == "talk" and not tu.allows("leave") and T.STEPS[tu.idx].say.size() <= 2, "Cage 1: two lines, NEXT TABLE waits")
+	check(tu.screen() == "shop" and tu.want() == "talk" and not tu.allows("leave") and T.STEPS[tu.idx].say.size() <= 4, "Cage 1: a short tour (pay, seller, PICK, reroll), NEXT TABLE waits")
 	tu.did("talk")
 	check(tu.want() == "buy" and tu.point(b) == "pick" and tu.is_action(), "then buy, pointing at the tagged item")
 	tu.did("buy")
@@ -1991,7 +1991,7 @@ func test_tutorial() -> void:
 	check(long.is_empty(), "no action step talks for more than two lines first %s" % [long])
 	# Every line: a guide, a mood, a target its screen can point at, short and filled in.
 	var table_t := ["", "wheel", "hud", "balls", "felt", "rack", "bet", "gauges", "spin", "offer", "boss", "job", "rules", "stack", "cash", "rebet"]
-	var shop_t := ["", "counter", "rack", "next", "rules", "balls", "reroll", "cash", "vendor", "price", "pick", "felt"]
+	var shop_t := ["", "counter", "rack", "next", "rules", "balls", "reroll", "cash", "vendor", "price", "pick", "felt", "hand"]
 	var bad := []
 	var t3 = T.new()
 	for ck in ["RED", "BLACK"]:
@@ -2008,6 +2008,16 @@ func test_tutorial() -> void:
 		return T.STEPS.any(func(st): return st.say.any(func(l): return l.get("key", false) and str(l.text).contains(match_text)))
 	for word in ["TAKE", "TARGET", "felt chips", "Even Stevens", "REBET", "CASH", "interest", "levels up", "x2"]:
 		check(keyed.call(word) or T.STEPS.any(func(st): return st.say.any(func(l): return str(l.text).contains(word))), "a line teaches: %s" % word)
+	# The money lines quote the real numbers, and lost chips are explained.
+	var said := []
+	for st in T.STEPS:
+		for l in st.say:
+			said.append(t3.fill(str(l.text), b))
+	var all_said: String = "\n".join(said)
+	check(all_said.contains("+$%d a ball left" % Content.CASH_PER_SPIN_LEFT) and all_said.contains("+$1 per $%d you hold" % Content.COMPS_PER) and all_said.contains("up to +$%d" % Content.COMPS_MAX), "the Cage lines quote the real clear pay and interest")
+	check(all_said.contains("Reach %s to win the run" % preload("res://core/num.gd").num(Content.GOAL_ACT1)), "the GOAL line quotes the real goal")
+	check(all_said.contains("Each chip that loses takes 1 off"), "a line explains that lost chips cost Take")
+	check(all_said.contains("%d+ balls left" % Content.EARLY_CLEAR_SPINS), "the bonus-pick line quotes the real ball count")
 	var sk = T.new()
 	sk.finish()
 	check(not sk.active and sk.want() == "", "skipping ends it straight away")

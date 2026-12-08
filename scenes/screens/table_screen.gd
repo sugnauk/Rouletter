@@ -250,8 +250,9 @@ func setup() -> void:
 		var t = Token.new("", Vector2(34, 28))
 		var k: String = kind
 		t.art = func(ci: CanvasItem, c: Vector2):
-			Art.bet_chip(ci, c, 9.0 * (ci as Control).size.y / 28.0, HAND_COL[k], 1, 0.72)   # the same chip as on the felt
-			Art.text(ci, P.font(), c + Vector2(0, 3), HAND_TAG[k], P.FONT_SMALL, HAND_COL[k].darkened(0.45), true)
+			var cr: float = 11.0 * (ci as Control).size.y / 28.0
+			Art.bet_chip(ci, c, cr, HAND_COL[k], 1, 0.72)   # the same chip as on the felt
+			Art.chip_label(ci, P.font(), c, HAND_TAG[k], 2.0 * Art.bet_inlay(cr, 0.72), HAND_COL[k].darkened(0.45))
 		t.hover_text = HAND_HELP[kind] + " A fresh hand every spin: unplaced chips are lost."
 		t.hover_target = _status
 		t.pressed.connect(func(): _status(HAND_HELP[k]))

@@ -57,9 +57,28 @@ static func bet_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, stack: 
 		var a := TAU * i / stripes + PI / stripes
 		var d := Vector2(cos(a), sin(a))
 		ci.draw_line(c + d * (rad * 0.68), c + d * (rad - 0.5), P.K_CREAM, sw, false)
-	var inlay: float = maxf(2.0, rad * centre)
+	var inlay: float = bet_inlay(rad, centre)
 	ci.draw_circle(c, inlay + 1.0, col.darkened(0.3), true, -1.0, false)
 	ci.draw_circle(c, inlay, P.K_CREAM, true, -1.0, false)
+
+
+## The radius of a betting chip's cream centre.
+static func bet_inlay(rad: float, centre: float = 0.6) -> float:
+	return maxf(2.0, rad * centre)
+
+
+## Lettering on a chip's centre (a bet's count, IN / OUT, +1): the biggest size from the
+## reading size down to 8 that fits `max_w`, drawn at exactly that size, centred on its real
+## height, on whole pixels, with no shadow (dark ink on cream).
+static func chip_label(ci: CanvasItem, font: Font, c: Vector2, s: String, max_w: float, col: Color) -> void:
+	var sz: int = maxi(P.label_size(), 8)
+	while sz > 8 and font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > max_w:
+		sz -= 1 if sz <= 12 else 2
+	var w: float = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var asc: float = font.get_ascent(sz)
+	var h: float = asc + font.get_descent(sz)
+	var p := Vector2(round(c.x - w / 2.0), round(c.y - h / 2.0 + asc))
+	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
 
 
 ## An item chip: its own painted texture (scenes/ui/chip_art.gd), a shadow under it, and the

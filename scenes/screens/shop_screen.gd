@@ -70,6 +70,7 @@ var drag_stock := -1       ## the counter item being dragged (drag to buy), or -
 var buy_zones: Array = []
 var rack_box: Control    ## the framed rack, beside the counter: drag purchases in here
 var reroll_tok: Control = null   ## the reroll button (the guides point at it)
+var hand_tok: Control = null     ## the +1 IN button (the guides point at it)
 var stock_toks: Array = []         ## [stock index, token] on the counter, for the guides to point at
 var bag_box: Control     ## your six balls, beside the rack: drag a new ball onto the one it replaces
 
@@ -915,8 +916,8 @@ func refresh() -> void:
 			var yb: float = sz.y - 12.0
 			var cr: float = minf(10.0 * sz.x / 40.0, (yb - ls - 4.0) / 2.0)
 			var cc := Vector2(c.x, floor((3.0 + yb - ls - 1.0) / 2.0))
-			Art.chip(ci, cc, cr, Color("#c0392b") if k == "inside" else Color("#3f6fd1"))
-			Art.text(ci, P.font(), cc + Vector2(0, floor(ls / 2.0) - 1.0), "+1", P.FONT_SMALL, P.CREAM, true)
+			Art.bet_chip(ci, cc, cr, P.HAND_COL[k], 1, 0.72)   # the same chip as in the tray and on the felt
+			Art.chip_label(ci, P.font(), cc, "+1", 2.0 * Art.bet_inlay(cr, 0.72), P.HAND_COL[k].darkened(0.45))
 			Art.text(ci, P.font(), Vector2(c.x, yb), "IN" if k == "inside" else "OUT", P.FONT_SMALL, P.CREAM, true)
 		var maxed: bool = int(run.hand_size.get(k, 0)) >= Content.HAND_MAX
 		hb.price = "MAX" if maxed else "$%d" % run.hand_price(k)
@@ -929,6 +930,8 @@ func refresh() -> void:
 				Sfx.play("buy")
 				main.fx.burst(hb.get_global_transform() * (hb.size / 2.0), 14, [P.GOLD, P.CREAM]))
 		service_box.add_child(hb)
+		if k == "inside":
+			hand_tok = hb
 	var rules := shop_rules
 	var rl := []
 	for r in run.felt.house_rules:
@@ -1406,6 +1409,8 @@ func coach_target(name: String):
 			return bag_box
 		"reroll":
 			return reroll_tok
+		"hand":   # the +1 IN button
+			return hand_tok if is_instance_valid(hand_tok) else null
 		"felt":
 			return felt_view
 		"cash":   # the money figure in the header
