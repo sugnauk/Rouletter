@@ -109,6 +109,8 @@ const SKIP_REWARDS := {
 	"free_rerolls": {"name": "Free Rerolls", "icon": "reroll", "short": "2 REROLLS", "desc": "2 free rerolls in the next Cage."},
 	"spare": {"name": "Spare Take", "icon": "spin", "short": "+SPARE", "desc": "+%s spare Take for the Dealer."},
 }
+const BOSS_SWAP_BASE := 4       ## cash to swap tonight's Enforcer in the Cage before them (night 1), +NIGHT_PRICE_STEP a night
+const BOSS_SWAP_GROWTH := 2     ## ...and each more swap in the same Cage costs this many times more
 const SKIP_CASH := 3            ## Pocket Money: this, plus $1 a night after the first
 const SKIP_REROLLS := 2
 const SKIP_SPARE := 0.25        ## Spare Take: this share of the skipped table's payment

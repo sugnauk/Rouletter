@@ -1797,9 +1797,22 @@ func _nights_plan() -> Array:
 			shot("n5_cage_free_chip")
 			var run = r.call()
 			print("SMOKE CHECK FREE CHIP AFTER SKIP: ", "PASS" if run.phase == RunState.Phase.SHOP and not run.shop.offer.is_empty() else "FAIL")],
-		[5.5, func(): main.show_night()],
-		[6.3, func(): shot("n6_map_from_cage")],
-		[6.4, func(): get_tree().quit()],
+		[5.45, func():
+			var run = r.call()
+			run.shop.erase("event")
+			run.cash = maxi(run.cash, 40)
+			main.dialogue.close()
+			main.screens.shop.refresh()],
+		[5.8, func(): shot("n5b_swap_button")],
+		[5.9, func():
+			var run = r.call()
+			var before: String = run.night_enforcer()
+			main.screens.shop._swap_boss()
+			print("SMOKE CHECK BOSS SWAP: ", "PASS" if run.night_enforcer() != before and main.screens.shop.swap_btn.text.contains("$%d" % (run.boss_swap_price())) else "FAIL %s -> %s" % [before, run.night_enforcer()])],
+		[6.5, func(): shot("n5c_swapped")],
+		[6.6, func(): main.show_night()],
+		[7.4, func(): shot("n6_map_from_cage")],
+		[7.5, func(): get_tree().quit()],
 	]
 
 

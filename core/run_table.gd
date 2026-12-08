@@ -56,6 +56,7 @@ var last_bets: Dictionary = {}   ## bet layout at the last real spin: key -> chi
 var last_won: Array = []         ## bet keys that won (or pushed) on the last spin: they go back where they were
 var night: int = 0
 var skips := 0                    ## tables skipped this run
+var boss_swaps_total := 0         ## Enforcers swapped out in the Cage this run
 var skip_rerolls := 0             ## free rerolls owed to the next Cage (a skip reward)
 var free_chip_owed := false       ## the night's free chip, moved on when its first table was skipped
 var skipped_tables: Array = []    ## table indexes skipped tonight
@@ -103,6 +104,7 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 		grade_in = clampi(grade_in, 0, (Content.CHALLENGE_LEVELS - 1) * 2)
 	acts = acts_in
 	skips = 0
+	boss_swaps_total = 0
 	skip_rerolls = 0
 	free_chip_owed = false
 	skipped_tables = []
@@ -247,7 +249,7 @@ const SAVE_VERSION := 5   ## run save format (see migrate())
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
-	"skips": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": []}
+	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": []}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "hand_size", "hand_buys",
 	"hand_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]

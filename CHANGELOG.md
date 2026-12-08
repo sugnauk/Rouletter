@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.55
+- **Swap the boss.** In the Cage right before a night's Enforcer, a SWAP BOSS button pays cash to face a different one tonight. It sits beside NEXT TABLE (under it on an upright phone).
+  - **Price:** $4 on night 1, plus $2 a night. Each further swap in the same visit costs double. House Credit and the Golden Cage take their usual dollar off.
+  - **Who you get:** the stand-in is drawn from Enforcers not already booked this run, from the same act where possible, and never another wheel's own boss.
+  - **Limits:** Mr. Vance can't be swapped, and there's no swapping in the Gauntlet or on the guided night.
+  - **What updates:** the next-table line, the night map and the boss table itself all show the new Enforcer. Any Enforcer event in that Cage is re-rolled.
+- The Casebook's "Nights and skipping" page explains it.
+
 ## 0.3.54
 - **Skip a table for a small reward.** Before the first ball at the Floor or High Roller table you can SKIP it, from the night map or the SKIP button beside SPIN. Each table's reward is rolled ahead and shown on its tag. It is one of:
   - Pocket Money (+$3, plus $1 a night after the first);
