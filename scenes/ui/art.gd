@@ -37,6 +37,31 @@ static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: Strin
 		ci.draw_line(c + Vector2(-rad, rad), c + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
 
 
+## A betting chip from the hand (inside red, outside blue, wild gold), drawn like a real casino
+## chip: a dark outline so it stands off any square (red on red too), a little stack under it for
+## bigger bets, the chip colour with six thick cream edge stripes, and a cream centre for the count.
+static func bet_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, stack: int = 1, centre: float = 0.6) -> void:
+	c = c.round()
+	var under: int = clampi(stack - 1, 0, 2)
+	for i in range(under, 0, -1):   # the chips below peek out underneath, a pixel each
+		var q := c + Vector2(0, 2 * i)
+		ci.draw_circle(q, rad + 1.0, Color(0, 0, 0, 0.75), true, -1.0, false)
+		ci.draw_circle(q, rad, col.darkened(0.35), true, -1.0, false)
+	ci.draw_circle(c + Vector2(0, 2 * under + 1), rad + 1.0, Color(0, 0, 0, 0.45), true, -1.0, false)
+	ci.draw_circle(c, rad + 1.0, Color("#0d0a0c"), true, -1.0, false)   # outline
+	ci.draw_circle(c, rad, col, true, -1.0, false)
+	# Edge stripes: six short cream bars set into the rim.
+	var stripes := 6 if rad >= 6.0 else 4
+	var sw: float = maxf(1.0, round(rad * 0.28))
+	for i in range(stripes):
+		var a := TAU * i / stripes + PI / stripes
+		var d := Vector2(cos(a), sin(a))
+		ci.draw_line(c + d * (rad * 0.68), c + d * (rad - 0.5), P.K_CREAM, sw, false)
+	var inlay: float = maxf(2.0, rad * centre)
+	ci.draw_circle(c, inlay + 1.0, col.darkened(0.3), true, -1.0, false)
+	ci.draw_circle(c, inlay, P.K_CREAM, true, -1.0, false)
+
+
 ## An item chip: its own painted texture (scenes/ui/chip_art.gd), a shadow under it, and the
 ## live bits on top (a mythic's colour-cycling rim, the frozen cross).
 static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String, frozen: bool) -> void:

@@ -5,7 +5,7 @@ extends Node
 ##
 ##   Left stick / D-pad  move the cursor        A  click (hold and move: drag)
 ##   Right stick         scroll                  B  take back (right-click); closes the menu / info
-##   X  spin, next line      Y  rebet            LB undo   RB clear bets
+##   X  spin, next line      Y  rebet on/off     LB undo   RB clear bets
 ##   LT undo   RT game speed   START menu   SELECT/BACK run info
 ##
 ## The cursor shows on the first pad input and hides when the mouse or a finger is used again.

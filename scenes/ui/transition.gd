@@ -23,7 +23,7 @@ const TIPS := [
 	"Covering everything scores nothing. Pick your shots.",
 	"Splits, corners and lines sit on the felt's edges.",
 	"The Pit Boss takes his price in chips off your next stack.",
-	"Winning bets stay put after a spin. REBET lays your last layout again.",
+	"REBET ON lays your last bets again after every spin. Tap it off for a clean felt.",
 	"\"The house edge is patience.\" - Mr. Vance",
 	"\"Green is my favourite colour, darling.\" - Madame Oro",
 	"\"Nobody comes back from upstairs.\" - Big Sal",

@@ -36,7 +36,7 @@ const SECTIONS := [
 		["sfx", "Sound", "Chips, the wheel, coins and fanfares.", "vol"],
 	]],
 ]
-const KEYS_TEXT := "F11 full screen. At the table: Z undo, R rebet, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
+const KEYS_TEXT := "F11 full screen. At the table: Z undo, R rebet on/off, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
 
 var main
 var show_touch := false   ## the touch-only rows (orientation, vibration); the smoke run can force them

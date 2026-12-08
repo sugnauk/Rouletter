@@ -44,7 +44,7 @@ const CROOKED_WIDTH := 3                ## ...and how much wider they are
 const UPSTAIRS_SPINS := 7               ## Act II tables (the floor above) and endless: room to hunt numbers
 ## Betting chips: a fresh hand every spin (run_table.gd). Inside chips go on numbers and line
 ## bets, outside chips on the boxes, wild chips anywhere. Unplaced chips are gone after the spin.
-const HAND_START := {"inside": 3, "outside": 3, "wild": 0}
+const HAND_START := {"inside": 4, "outside": 6, "wild": 0}
 const HAND_MAX := 8                     ## inside or outside chips per hand, at most (Cage buys stop here)
 const HAND_PRICE := 4                   ## the Cage's +1 INSIDE / +1 OUTSIDE: $4...
 const HAND_PRICE_STEP := 2              ## ...+$2 for each one of that kind bought before
