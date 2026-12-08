@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.51
+- **Betting chips on the felt look like the hand's chips.** Inside bets are red, outside bets blue, and a bet made only of wild (ANY) chips is gold, matching the IN / OUT / ANY chips in the tray. Before, a bet's colour came from its size.
+- **Real casino-chip look.**
+  - A dark outline keeps a red chip clear on a red number.
+  - The rim has thick cream edge stripes, and the count sits on a cream centre in the chip's colour.
+  - Bigger bets show a small stack of chips underneath.
+  - The tray's IN / OUT / ANY chips use the same drawing.
+
 ## 0.3.50
 - **The wheel comes out big on a phone while it spins.** In portrait, the wheel lifts out of its corner on every throw and fills the screen over the dimmed felt, about 2.3 times its size. It holds a beat after the ball lands, then goes back.
 - **REBET is now a switch, and it starts ON.**

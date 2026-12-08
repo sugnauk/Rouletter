@@ -30,7 +30,7 @@ const RIGHT_X := 524
 const RIGHT_W := 112
 ## The hand's three kinds of betting chip, as the tray shows them.
 const HAND_KINDS := ["inside", "outside", "wild"]
-const HAND_COL := {"inside": Color("#c0392b"), "outside": Color("#3f6fd1"), "wild": Color("#e8b33e")}
+const HAND_COL := P.HAND_COL
 const HAND_TAG := {"inside": "IN", "outside": "OUT", "wild": "ANY"}
 const HAND_HELP := {"inside": "Inside chips: numbers, splits, streets, corners and lines.",
 	"outside": "Outside chips: columns, dozens, red/black, odd/even, high/low.",
@@ -250,8 +250,8 @@ func setup() -> void:
 		var t = Token.new("", Vector2(34, 28))
 		var k: String = kind
 		t.art = func(ci: CanvasItem, c: Vector2):
-			Art.chip(ci, c, 9.0 * (ci as Control).size.y / 28.0, HAND_COL[k])
-			Art.text(ci, P.font(), c + Vector2(0, 3), HAND_TAG[k], P.FONT_SMALL, P.CREAM if k != "wild" else P.BLACK, true)
+			Art.bet_chip(ci, c, 9.0 * (ci as Control).size.y / 28.0, HAND_COL[k], 1, 0.72)   # the same chip as on the felt
+			Art.text(ci, P.font(), c + Vector2(0, 3), HAND_TAG[k], P.FONT_SMALL, HAND_COL[k].darkened(0.45), true)
 		t.hover_text = HAND_HELP[kind] + " A fresh hand every spin: unplaced chips are lost."
 		t.hover_target = _status
 		t.pressed.connect(func(): _status(HAND_HELP[k]))

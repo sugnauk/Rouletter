@@ -891,6 +891,20 @@ func _draw_line_zones(font: Font) -> void:
 		_draw_chips(k, line_rects[k], font)
 
 
+## A bet's chip colour, the same as the hand's chips in the tray: red for inside bets, blue for
+## outside ones, gold when every chip on it came from the wild (ANY) chips.
+func _bet_col(k: String) -> Color:
+	var ty: String = "inside"
+	if run != null and run.has_method("bet_type"):
+		ty = run.bet_type(k)
+		var t = run.get("table")
+		if t is Dictionary:
+			var sp: Dictionary = t.get("spent", {}).get(k, {})
+			if int(sp.get("wild", 0)) > 0 and int(sp.get(ty, 0)) == 0:
+				ty = "wild"
+	return P.HAND_COL.get(ty, P.HAND_COL.inside)
+
+
 ## Chips on a bet area: a bet stack (count printed on the chip) and up to two permanent chips,
 ## fanned out so counts never fight the square's own label.
 func _draw_chips(k: String, r: Rect2, font: Font) -> void:
@@ -906,7 +920,7 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			perms.append(c)
 	var entries := []
 	if bet_total > 0:
-		entries.append({"col": Art.denom_color(bet_total), "kind": "bet", "value": bet_total, "frozen": false})
+		entries.append({"col": _bet_col(k), "kind": "bet", "value": bet_total, "frozen": false})
 	# Up to three chips show (the bet counts as one); the rest are a "+N" tag.
 	var shown: int = mini(perms.size(), 3 - entries.size())
 	if perms.size() > shown:
@@ -955,7 +969,10 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			var mt := "+%d" % e.value
 			draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
 			continue
-		Art.chip(self, p, rad * scale, e.col, e.kind, 0, e.frozen)
+		if e.kind == "bet":
+			Art.bet_chip(self, p, rad * scale, e.col, e.value)
+		else:
+			Art.chip(self, p, rad * scale, e.col, e.kind, 0, e.frozen)
 		if e.get("fresh", false):
 			# Placed since the last spin: still provisional, so a dashed cyan ring.
 			for a in range(8):
@@ -984,9 +1001,9 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			_tiny(font, p + Vector2(rad - 3, rad + 2), str(v) if v < 100 else "99+")
 		elif e.kind == "bet":
 			var txt := str(v) if v < 100 else "99+"
-			var dark: bool = Color(e.col).get_luminance() > 0.45
 			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-			draw_string(font, p + Vector2(-floor(tw / 2.0), 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.BLACK if dark else P.K_CREAM)
+			# The count sits on the chip's cream centre, in the chip's own colour, darkened.
+			draw_string(font, p + Vector2(-floor(tw / 2.0), 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(e.col).darkened(0.45))
 
 
 ## The shine overlay: the faint band on the cloth, then each rare or legendary chip's glimmer

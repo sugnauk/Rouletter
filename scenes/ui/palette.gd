@@ -75,6 +75,8 @@ const FELT := Color("#0f5233")
 const FELT_DARK := Color("#0a3a24")
 const RED := Color("#b8262d")
 const BLACK := Color("#1a1a22")
+## The hand's betting chips, in the tray and on the felt: inside red, outside blue, wild gold.
+const HAND_COL := {"inside": Color("#c0392b"), "outside": Color("#3f6fd1"), "wild": Color("#e8b33e")}
 const GREEN := Color("#1e8a46")
 const POCKET_BLUE := Color("#2b59c3")
 const POCKET_GOLD := Color("#c9a227")
