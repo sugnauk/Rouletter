@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.50
+- **The wheel comes out big on a phone while it spins.** In portrait, the wheel lifts out of its corner on every throw and fills the screen over the dimmed felt, about 2.3 times its size. It holds a beat after the ball lands, then goes back.
+- **REBET is now a switch, and it starts ON.**
+  - With it on, your last bets go back down by themselves after every spin, using the fresh hand.
+  - Tap it (or R, or Y on a controller) to turn it off for a clean felt each spin. Turning it back on lays your last bets again straight away.
+  - On a phone, UNDO and CLEAR share a row and REBET ON/OFF gets the full row under them.
+- **A bigger hand: 4 inside and 6 outside chips every spin** (was 3 and 3). The Cage still sells more of each, up to 8. In a quick smart-bot check on the French wheel (25 runs each), wins went from 36% to 48%.
+
 ## 0.3.49
 - **Every Take is shown in full: 1,000,000, not 1.00M.** The run goal, payments, the meter, the spin tally, spare Take, the end screen and the records all count every digit, up to 999,999,999,999,999. Only past a quadrillion do numbers switch to the short form (1.00Q ... Dc), where exact digits stop meaning anything.
 - **Long numbers fit.**

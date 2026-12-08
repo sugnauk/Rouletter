@@ -331,6 +331,7 @@ func setup() -> void:
 ## payment bar on top, the wheel beside SPIN, the felt standing upright with the rack and rules
 ## beside it, and the count underneath.
 func relayout(tall: bool) -> void:
+	_phone_zoom_reset()
 	portrait = tall
 	felt_view.vertical = tall
 	var ex: float = _ex()
@@ -501,20 +502,46 @@ func offer_rect() -> Rect2:
 
 
 ## UNDO / REBET / CLEAR under the bet chips: one row of three at 8px text; with bigger text,
-## UNDO and REBET on one row and CLEAR under them, so the words still fit the bay.
+## UNDO and CLEAR on one row and the REBET switch under them, so the words still fit the bay.
 func _place_tray_btns(at: Vector2, w: float, h0: float) -> void:
 	var h: float = h0 + _dy()
 	for b in [undo_btn, rebet_btn, clear_btn]:
 		b.add_theme_font_size_override("font_size", P.label_size())
 	if _dy() <= 0.0:
-		P.place(undo_btn, at, Vector2(36, h))
-		P.place(rebet_btn, at + Vector2(38, 0), Vector2(36, h))
-		P.place(clear_btn, at + Vector2(76, 0), Vector2(36, h))
+		P.place(undo_btn, at, Vector2(31, h))
+		_rebet_w = 46.0
+		_style_rebet()
+		P.place(rebet_btn, at + Vector2(33, 0), Vector2(46, h))
+		P.place(clear_btn, at + Vector2(81, 0), Vector2(31, h))
 		return
-	var bw: float = floor((w - 2.0) / 2.0)
+	var bw: float = floor((w - 2.0) * 0.47)   # CLEAR is a letter longer than UNDO
 	P.place(undo_btn, at, Vector2(bw, h))
-	P.place(rebet_btn, at + Vector2(bw + 2, 0), Vector2(bw, h))
-	P.place(clear_btn, at + Vector2(0, h + 2), Vector2(w, h))
+	P.place(clear_btn, at + Vector2(bw + 2, 0), Vector2(w - bw - 2, h))
+	_rebet_w = w   # REBET ON/OFF is the longest word: it gets the whole second row
+	_style_rebet()
+	P.place(rebet_btn, at + Vector2(0, h + 2), Vector2(w, h))
+
+
+func _auto_rebet() -> bool:
+	return main != null and main.profile != null and bool(main.profile.settings.get("auto_rebet", true))
+
+
+## REBET is a switch: ON lays your last bets again by itself after every spin. Gold when on.
+var _rebet_w := 46.0   ## the REBET switch's slot in the tray
+
+
+func _style_rebet() -> void:
+	if rebet_btn == null:
+		return
+	var on: bool = _auto_rebet()
+	var t: String = "REBET ON" if on else "REBET OFF"
+	var f: Font = rebet_btn.get_theme_font("font")
+	var fs: int = P.label_size()
+	if f != null and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > _rebet_w - 8.0:
+		t = "REBET" if on else "NO REB"
+	rebet_btn.clip_text = true
+	rebet_btn.text = t
+	rebet_btn.add_theme_color_override("font_color", P.GOLD if on else P.DIM)
 
 
 func _btn_rows_h(h0: float) -> float:
@@ -617,14 +644,26 @@ func _can_rebet() -> bool:
 	return false
 
 
-## REBET: the last spin's whole layout again, as far as the stack goes. Each spot it fills is
-## one step for UNDO.
+## The REBET switch: flips auto-rebet. Turning it on also lays the last bets again right now.
 func _on_rebet() -> void:
-	if main.in_demo():
+	if main.in_demo() or spinning or main.dialogue.is_open():
 		return
+	var on: bool = not _auto_rebet()
+	main.profile.settings["auto_rebet"] = on
+	main.save_profile()
+	Sfx.play("click")
+	_style_rebet()
+	_status("REBET on: your last bets go down again after every spin." if on else "REBET off: the felt starts clear after every spin.")
+	if on:
+		_lay_last_bets()
+	else:
+		refresh()
+
+
+## Lay the last spin's whole layout again, as far as the hand goes. Each spot it fills is
+## one step for UNDO.
+func _lay_last_bets() -> void:
 	var run = main.run
-	if spinning or main.dialogue.is_open():
-		return
 	var before := {}
 	for key in run.last_bets:
 		before[key] = run.felt.bet_value_on(key)
@@ -963,7 +1002,8 @@ func refresh() -> void:
 	spin_btn.disabled = spinning or run.phase != RunState.Phase.TABLE
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()
-	rebet_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _can_rebet()
+	rebet_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin()
+	_style_rebet()
 	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
 	_refresh_tokens()
@@ -1948,6 +1988,9 @@ func _on_spin() -> void:
 			_hop_takes[q] = float(sp[q].take)
 	_land_ratio = run.spin_ratio(pocket)
 	wheel_view.spin_to(pocket, dur, pocket2, finish)
+	# On a phone the wheel is small in its corner: while the ball runs it comes out big over the felt.
+	if portrait:
+		_phone_zoom_in()
 	# Every throw, the wheel leans in a little (bigger, above the felt) so you can follow the ball.
 	if main.profile.settings.shake:
 		wheel_view.z_index = 6
@@ -2037,9 +2080,10 @@ func _on_spin() -> void:
 		# A fresh hand every spin: the felt starts clear. AUTO lays the same layout again, and the
 		# guided night's first spins put the winning chip back for you (REBET is taught later).
 		var again: Array = []
-		if auto_spin:
+		var guided: bool = main.tutorial_on() and main.tutorial.idx < Tutorial.spread_idx()
+		if auto_spin or (_auto_rebet() and not guided):
 			again = run.last_bets.keys()
-		elif main.tutorial_on() and main.tutorial.want() in ["talk", "place_even", "place_perm", "spin"] and main.tutorial.idx < Tutorial.spread_idx():
+		elif guided and main.tutorial.want() in ["talk", "place_even", "place_perm", "spin"]:
 			again = run.last_won
 		if not again.is_empty() and run.rebet(again) > 0:
 			Sfx.play("chip_place")
@@ -2256,8 +2300,75 @@ func _spin_zoom_out() -> void:
 	tw.tween_interval(0.6)
 	tw.tween_property(wheel_view, "zoom", 1.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func():
+		if not lean_active and not _phone_zoomed:
+			wheel_view.z_index = 0)
+	_phone_zoom_out()
+
+
+const PHONE_SPIN_SCALE := 2.3   ## how big the phone wheel comes out while the ball runs
+var _phone_zoomed := false
+var _phone_home := Rect2()       ## the wheel's own slot, to go back to
+var _phone_tw: Tween
+var phone_dim: ColorRect
+
+
+## Phone only: lift the wheel out of its corner, big and centred over the felt, with the room
+## dimmed behind it, so the ball can be followed. Control scale, so the art and the pocket
+## positions (global transform) stay true.
+func _phone_zoom_in() -> void:
+	if _phone_zoomed:
+		return
+	_phone_zoomed = true
+	_phone_home = Rect2(wheel_view.position, wheel_view.size)
+	if phone_dim == null:
+		phone_dim = ColorRect.new()
+		phone_dim.color = Color(0.02, 0.01, 0.03, 0.0)
+		phone_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		phone_dim.z_index = 5
+		P.place(phone_dim, Vector2(-400, -400), Vector2(1600, 2000))
+		add_child(phone_dim)
+	var k: float = minf(PHONE_SPIN_SCALE, 344.0 / maxf(1.0, wheel_view.size.x))
+	var half: Vector2 = wheel_view.size / 2.0
+	var at := Vector2(180.0, maxf(half.y * k + 40.0, 300.0 + _ey() * 0.5))
+	wheel_view.pivot_offset = half
+	wheel_view.z_index = 6
+	var t: float = 0.2 if fast() else 0.35
+	if _phone_tw != null:
+		_phone_tw.kill()
+	_phone_tw = create_tween().set_parallel(true)
+	_phone_tw.tween_property(wheel_view, "scale", Vector2(k, k), t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_phone_tw.tween_property(wheel_view, "position", at - half, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_phone_tw.tween_property(phone_dim, "color:a", 0.6, t)
+
+
+## Back to its corner once the landing has been seen.
+func _phone_zoom_out() -> void:
+	if not _phone_zoomed:
+		return
+	var t: float = 0.2 if fast() else 0.35
+	if _phone_tw != null:
+		_phone_tw.kill()
+	_phone_tw = create_tween()
+	_phone_tw.tween_interval(0.3 if fast() else 0.8)
+	_phone_tw.tween_property(wheel_view, "scale", Vector2.ONE, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_phone_tw.parallel().tween_property(wheel_view, "position", _phone_home.position, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_phone_tw.parallel().tween_property(phone_dim, "color:a", 0.0, t)
+	_phone_tw.tween_callback(func():
+		_phone_zoomed = false
 		if not lean_active:
 			wheel_view.z_index = 0)
+
+
+## Snap the phone zoom off at once (a relayout, leaving the table).
+func _phone_zoom_reset() -> void:
+	if _phone_tw != null:
+		_phone_tw.kill()
+	if _phone_zoomed:
+		wheel_view.scale = Vector2.ONE
+		wheel_view.position = _phone_home.position
+	_phone_zoomed = false
+	if phone_dim != null:
+		phone_dim.color.a = 0.0
 
 
 func _lean_out() -> void:
@@ -2273,7 +2384,8 @@ func _lean_out() -> void:
 	tw.tween_property(wheel_view, "spot", 0.0, 0.4)
 	tw.tween_property(wheel_view, "tilt", 0.0, 0.2)
 	tw.chain().tween_callback(func():
-		wheel_view.z_index = 0
+		if not _phone_zoomed:
+			wheel_view.z_index = 0
 		felt_view.z_index = 0
 		lean_dim.color = Color(0.02, 0.01, 0.03, 0.0)
 		moment = "")
@@ -2282,7 +2394,7 @@ func _lean_out() -> void:
 ## The spotlight: a soft cone of light from above onto the wheel (drawn over the dimmed room).
 func _draw_cone() -> void:
 	var c: Vector2 = wheel_view.position + wheel_view.size / 2.0 - spot_cone.position
-	var r: float = minf(wheel_view.size.x, wheel_view.size.y) / 2.0
+	var r: float = minf(wheel_view.size.x, wheel_view.size.y) / 2.0 * wheel_view.scale.x
 	var top: float = -spot_cone.position.y
 	var src := Vector2(c.x + r * 0.9, top)   # the lamp: up and to the side, so the beam shows beside the wheel
 	for k in range(5):

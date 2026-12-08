@@ -348,10 +348,10 @@ func test_run_table_flow() -> void:
 	check("satin_gloves" in new_run("no_zero").felt.house_rules, "Cheater's Wheel starts with Satin Gloves")
 	check(run.table.target == int(Content.FIRST_TARGET), "first target")
 	var full: int = RunState.hand_count(Content.HAND_START)
-	check(run.place_bet("S17", 2) and run.table.stack == full - 2 and run.table.hand.inside == 1, "bet from the hand's inside chips")
-	check(run.place_bet("S17", 1) and run.felt.chips_on("S17")[0].value == 3, "bets merge")
+	check(run.place_bet("S17", 2) and run.table.stack == full - 2 and run.table.hand.inside == Content.HAND_START.inside - 2, "bet from the hand's inside chips")
+	check(run.place_bet("S17", Content.HAND_START.inside - 2) and run.felt.chips_on("S17")[0].value == Content.HAND_START.inside, "bets merge")
 	check(not run.place_bet("S17", 1), "no inside chips left: an inside bet is refused")
-	check(run.take_back("S17") and run.table.stack == full and run.table.hand.inside == 3, "take back")
+	check(run.take_back("S17") and run.table.stack == full and run.table.hand.inside == Content.HAND_START.inside, "take back")
 	check(not run.can_bet_on("VOI"), "no call bets")
 	check(run.place_bet("SP1_4", 1) and run.take_back("SP1_4"), "splits can be bet on")
 	check(run.place_chip(1, "S30"), "place kit magnet")
@@ -2592,9 +2592,10 @@ func test_hoard_chips() -> void:
 	var sh = felt("european", [["shopaholic", "S30", 2]])
 	sh.bought = 7
 	near(Resolver.resolve_spin(sh, 5).take, 14.0, "Shopaholic: 7 buys at level 2 is +14 every spin")
-	# The hand: 3 inside + 3 outside chips every spin.
+	# The hand: 4 inside + 6 outside chips every spin.
 	var run = new_run()
-	check(run.hand_size.inside == 3 and run.hand_size.outside == 3 and run.table.hand.wild == 0, "a run's hand is 3 inside + 3 outside")
+	check(run.hand_size.inside == 4 and run.hand_size.outside == 6 and run.table.hand.wild == 0, "a run's hand is 4 inside + 6 outside")
+	check(bool(Profile.DEFAULT_SETTINGS.get("auto_rebet", false)) and bool(Profile.new().settings.auto_rebet), "REBET (auto-rebet) starts on")
 	var hs: Dictionary = run.hand_size.duplicate()
 	run.table.take = run.table.target
 	run._clear_table()

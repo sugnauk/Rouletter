@@ -11,7 +11,7 @@ const TUTORIAL := {
 		{"speaker": "Uncle Wei", "text": "First time at a wheel? I'm Uncle Wei. Black, always black."},
 		{"speaker": "Auntie Mei", "text": "And I'm Auntie Mei. Red, because I can count. Tap a square to bet a chip from your hand. Splits and corners sit on the lines."},
 		{"speaker": "Uncle Wei", "text": "Winning bets add to your Take, losing ones come off it. Reach the payment before your balls run out."},
-		{"speaker": "Auntie Mei", "text": "Every spin clears your bets: winners are paid, losers are gone, and you get a fresh hand. REBET lays your last bets again. Before the spin, right-click takes a bet back; on a phone, hold it."},
+		{"speaker": "Auntie Mei", "text": "Every spin clears your bets: winners are paid, losers are gone, and you get a fresh hand. With REBET on (it starts on), your last bets go back down by themselves; tap it off for a clean felt. Before the spin, right-click takes a bet back; on a phone, hold it."},
 		{"speaker": "Uncle Wei", "text": "In a hurry? The > button by MENU (or F) speeds the wheel up. The big moments still get their due."}]},
 	"shop": {"id": "tut_shop", "title": "How to Play: The Cage", "lines": [
 		{"speaker": "Auntie Mei", "text": "Between tables you visit the Cage. Every window takes a different kind of money."},

@@ -1060,9 +1060,13 @@ func _coach_plan() -> Array:
 			_close_dialogue()],
 		[5.8, func():
 			var want_keys: Array = main.run.last_bets.keys()
-			tb.call()._on_rebet()
+			var back: bool = main.profile.settings.auto_rebet and (want_keys.all(func(k): return main.run.felt.bet_value_on(k) > 0) or main.run.table.stack == 0)
+			tb.call()._on_rebet()   # off
+			var off: bool = not main.profile.settings.auto_rebet
+			tb.call()._on_clear()
+			tb.call()._on_rebet()   # on again: lays the last bets now
 			var ok: bool = want_keys.all(func(k): return main.run.felt.bet_value_on(k) >= int(main.run.last_bets[k])) or main.run.table.stack == 0
-			print("SMOKE CHECK REBET RESTORES LAYOUT: ", "PASS" if ok and main.tutorial.want() == "spin_free" else "FAIL keys=%s want=%s" % [want_keys, main.tutorial.want()])
+			print("SMOKE CHECK REBET RESTORES LAYOUT: ", "PASS" if back and off and ok and main.profile.settings.auto_rebet and main.tutorial.want() == "spin_free" else "FAIL back=%s off=%s ok=%s want=%s" % [back, off, ok, main.tutorial.want()])
 			shot("c12_rebet")
 			if main.run.phase == RunState.Phase.TABLE:
 				_finish_table()],
@@ -1221,7 +1225,7 @@ func _pad_plan() -> Array:
 				_joy_button(JOY_BUTTON_Y, false)],
 		[4.5, func():
 			if main.run.phase == RunState.Phase.TABLE:
-				print("SMOKE CHECK PAD Y REBETS: ", "PASS" if main.run.felt.bet_value_on("S17") > 0 or main.run.table.stack == 0 else "FAIL")
+				print("SMOKE CHECK PAD Y REBETS: ", "PASS" if not main.profile.settings.auto_rebet and (main.run.felt.bet_value_on("S17") > 0 or main.run.table.stack == 0) else "FAIL")
 			_joy_button(JOY_BUTTON_START, true)
 			_joy_button(JOY_BUTTON_START, false)],
 		[4.7, func():
@@ -1546,6 +1550,7 @@ func _features_plan() -> Array:
 			t.force_pocket = 17
 			t._on_spin()
 			print("SPIN STARTED: ", "OK" if t.spinning else "FAIL tut=%s dlg=%s" % [main.tutorial_on(), main.dialogue.is_open()])],
+		[5.4, func(): shot("f04b_wheel_spinning")],
 		[7.0, func(): shot("f05_count_mid")],
 		[18.0, func():
 			shot("f06_count_done")
@@ -2114,6 +2119,7 @@ func _portrait_plan() -> Array:
 		[2.3, func(): shot("p03_table_bets")],
 		[2.4, func(): main.screens.table._on_spin()],
 		[2.47, func(): shot("p03b_spin_pop")],   # the SPIN press: punch, sparks, coins
+		[3.4, func(): shot("p03c_wheel_spinning")],
 		[4.6, func(): shot("p04_counting")],
 		[7.0, func():
 			var r = main.run
