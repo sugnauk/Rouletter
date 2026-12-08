@@ -414,6 +414,8 @@ func show_screen(n: String) -> void:
 		return
 	for s in screens.values():
 		s.visible = false
+	if backdrop != null:   # tonight's room lights the casino behind play
+		backdrop.room = run.room() if n in ["table", "shop"] and run != null else {}
 	var changed: bool = current != n
 	current = n
 	P.menu_cap = not (n in ["table", "shop"])
@@ -542,17 +544,29 @@ func _flush_lines() -> void:
 		say(lines, func(): tutorial_prompt.call_deferred())   # the guides' next step waits for these
 
 
+## Skip the table you're at (scenes/ui/night_card.gd, or the table's SKIP button): its reward,
+## a toast, and on to the next table.
+func skip_table() -> Dictionary:
+	var info: Dictionary = run.skip_table()
+	if info.is_empty():
+		return info
+	Sfx.play("chip_place", 0.7)
+	fx.toast("SKIPPED: " + str(info.name).to_upper(), info.text)
+	save_run()
+	return info
+
+
 ## The card shown before a table: night and table name, or the Enforcer's name and rule.
 func table_card() -> Array:
 	if run.table.boss:
 		var e: Dictionary = Content.ENFORCERS[run.table.enforcer]
 		return ["NIGHT %d" % (run.night + 1), "%s  -  %s" % [e.name, e.desc], P.DANGER if not e.get("final", false) else P.GOLD, e.name]
 	if run.upstairs() and run.table_idx == 0:
-		return ["NIGHT %d" % (run.night + 1), "The Floor Above  -  %s  -  pay %s" % [run.table_name(), P.num(run.table.target)], P.VIOLET]
+		return ["NIGHT %d" % (run.night + 1), "%s  -  %s  -  pay %s" % [run.room().name, run.table_name(), P.num(run.table.target)], P.VIOLET]
 	if run.table_idx == 0 and run.goal_reached():
 		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s  -  playing on" % [run.table_name(), P.num(run.table.target)], P.GOOD]
 	if run.table_idx == 0:
-		return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s  -  %s Take to go" % [run.table_name(), P.num(run.table.target), P.num(run.goal_left())], P.GOLD]
+		return ["NIGHT %d" % (run.night + 1), "%s  -  %s table  -  pay %s" % [run.room().name, run.table_name(), P.num(run.table.target)], P.GOLD]
 	return ["NIGHT %d" % (run.night + 1), "%s table  -  pay %s" % [run.table_name(), P.num(run.table.target)], P.GOLD]
 
 
@@ -562,9 +576,11 @@ func route() -> void:
 		RunState.Phase.TABLE:
 			var card := table_card()
 			var to_table := func(): go("table", card[0], card[1], card[2], card[3] if card.size() > 3 else "")
-			# A new night opens on its three tables, the boss last.
-			if run.table_idx == 0 and int(run.table.get("spins_used", 0)) == 0 and not run.table.get("intro_seen", false) \
-					and not fast_ui and profile.settings.cards and not tutorial_on():
+			# A new night opens on its night map, the boss last; so does any table you could
+			# skip (a choice to make, so it shows even with cards off).
+			var fresh_table: bool = int(run.table.get("spins_used", 0)) == 0 and not run.table.get("intro_seen", false)
+			if fresh_table and not fast_ui and not tutorial_on() \
+					and ((run.table_idx == 0 and profile.settings.cards) or run.can_skip()):
 				run.table.intro_seen = true
 				night_card.open(to_table)
 			else:

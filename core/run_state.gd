@@ -22,8 +22,12 @@ func _open_shop(info: Dictionary = {}) -> void:
 	elif table_idx != 2 and feature_on("event") and rng.chance(Content.TABLE_EVENT_CHANCE):
 		shop.event = rng.pick(Content.TABLE_EVENTS)   # before the other tables, now and then
 	# The night's free chip: one of three, in the Cage after the night's first table (never mid-round).
-	if int(info.get("table", -1)) == 0 and challenge != "fence_run":
+	if (int(info.get("table", -1)) == 0 or free_chip_owed) and challenge != "fence_run":
 		shop.offer = _opening_offer(true)
+	free_chip_owed = false
+	if skip_rerolls > 0:   # a skip's reward: free rerolls here
+		shop.free_rerolls += skip_rerolls
+		skip_rerolls = 0
 	# Cleared with balls to spare: choose a bonus.
 	if info.get("boss", false) and phase == Phase.SHOP:
 		shop.stash = _enforcer_stash(info.enforcer)
@@ -54,6 +58,8 @@ func next_table_lines() -> Array:
 		bits.append("Job: %s +$%d" % [Content.OBJECTIVES[o].name, Content.OBJECTIVES[o].cash])
 	if not bits.is_empty():
 		out.append("  ·  ".join(bits))
+	if not table_is_boss(table_idx) and feature_on("skip"):
+		out.append("Skip it for: " + Content.SKIP_REWARDS[skip_reward()].name)
 	return out
 
 
@@ -72,6 +78,8 @@ func next_table_detail() -> String:
 	var o: String = shop.get("next_objective", "")
 	if o != "":
 		out.append("Side job, %s: %s +$%d" % [Content.OBJECTIVES[o].name, Content.OBJECTIVES[o].desc, Content.OBJECTIVES[o].cash])
+	if not table_is_boss(table_idx) and feature_on("skip"):
+		out.append("Skip it (on the night map, before its first ball) for %s: %s" % [Content.SKIP_REWARDS[skip_reward()].name, skip_text(skip_reward(), table_idx)])
 	return "\n".join(out)
 
 

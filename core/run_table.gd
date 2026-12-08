@@ -11,6 +11,7 @@
 signal changed
 signal table_cleared(info: Dictionary)
 signal run_ended(won: bool)
+signal table_skipped(info: Dictionary)
 
 const Board := preload("res://core/board.gd")
 const Coach := preload("res://core/coach.gd")
@@ -54,6 +55,10 @@ var loan_pct: float = 0.0      ## Loan Shark: the next table's payment grows by 
 var last_bets: Dictionary = {}   ## bet layout at the last real spin: key -> chips (for rebet)
 var last_won: Array = []         ## bet keys that won (or pushed) on the last spin: they go back where they were
 var night: int = 0
+var skips := 0                    ## tables skipped this run
+var skip_rerolls := 0             ## free rerolls owed to the next Cage (a skip reward)
+var free_chip_owed := false       ## the night's free chip, moved on when its first table was skipped
+var skipped_tables: Array = []    ## table indexes skipped tonight
 var table_idx: int = 0
 var table: Dictionary = {}
 var shop: Dictionary = {}
@@ -97,6 +102,10 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 		acts_in = 1
 		grade_in = clampi(grade_in, 0, (Content.CHALLENGE_LEVELS - 1) * 2)
 	acts = acts_in
+	skips = 0
+	skip_rerolls = 0
+	free_chip_owed = false
+	skipped_tables = []
 	goal_night = -1
 	just_reached = false
 	grade = clampi(grade_in, 0, Content.GRADES.size() - 1)
@@ -237,7 +246,8 @@ const SAVE_VERSION := 5   ## run save format (see migrate())
 ## Saved too, but optional, so saves from before they existed still load.
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
-	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0}
+	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
+	"skips": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": []}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "hand_size", "hand_buys",
 	"hand_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -474,6 +484,12 @@ func upstairs() -> bool:
 	return night >= Content.NIGHTS
 
 
+## This night's room (Content.NIGHT_ROOMS): its name and light.
+func room(n: int = -1) -> Dictionary:
+	var i: int = night if n < 0 else n
+	return Content.NIGHT_ROOMS[i % Content.NIGHT_ROOMS.size()]
+
+
 func night_enforcer() -> String:
 	return enforcer_order[night % enforcer_order.size()]
 
@@ -609,6 +625,79 @@ func table_name(idx: int = -1) -> String:
 	return (Content.TABLE_NAMES_ACT2 if upstairs() else Content.TABLE_NAMES)[table_idx if idx < 0 else idx]
 
 
+# --- Skipping a table ---------------------------------------------------------------------
+
+## The reward for skipping table `idx` tonight: rolled from the seed, so it's known ahead.
+func skip_reward(idx: int = -1) -> String:
+	var i: int = table_idx if idx < 0 else idx
+	var keys: Array = Content.SKIP_REWARDS.keys()
+	return keys[absi(hash([run_seed, night, i, "skip"])) % keys.size()]
+
+
+## Can the table you're at be skipped? Only a Floor or High Roller table, before its first spin,
+## and not on the guided night (new players get it from night 2).
+func can_skip() -> bool:
+	return phase == Phase.TABLE and not table.is_empty() and not table.get("boss", false) \
+		and int(table.get("spins_used", 0)) == 0 and not safety_net and not demo and feature_on("skip")
+
+
+## What a skip reward gives, in words ("+$5 cash now.").
+func skip_text(id: String, idx: int = -1) -> String:
+	var r: Dictionary = Content.SKIP_REWARDS[id]
+	match id:
+		"cash":
+			return r.desc % _skip_cash()
+		"spare":
+			return r.desc % Num.num(_skip_spare(idx))
+	return r.desc
+
+
+## Its short label for a tag ("+$5", "+1 BALL").
+func skip_short(id: String) -> String:
+	var r: Dictionary = Content.SKIP_REWARDS[id]
+	return r.short % _skip_cash() if id == "cash" else r.short
+
+
+func _skip_cash() -> int:
+	return Content.SKIP_CASH + night * Content.CLEAR_CASH_STEP
+
+
+func _skip_spare(idx: int = -1) -> float:
+	var target: float = float(table.target) if idx < 0 and not table.is_empty() else current_target(table_idx if idx < 0 else idx)
+	return Content.big_round(target * Content.SKIP_SPARE)
+
+
+## Skip the table you're at: take its reward, then go straight to the next table (no Cage).
+## Favours and the Pit Boss's docked chips wait for the table you do play.
+func skip_table() -> Dictionary:
+	if not can_skip():
+		return {}
+	var id: String = skip_reward()
+	var info := {"night": night, "table": table_idx, "reward": id, "text": skip_text(id), "name": table_name()}
+	clear_bets()
+	favours = table.get("favours", []).duplicate()
+	hand_owed = int(table.get("docked", 0))
+	match id:
+		"cash":
+			cash += _skip_cash()
+			log_cash("Skips", _skip_cash())
+		"extra_spin", "fat_stack", "head_start":
+			favours.append(id)
+		"free_rerolls":
+			skip_rerolls += Content.SKIP_REROLLS
+		"spare":
+			overflow += _skip_spare()
+	skips += 1
+	skipped_tables.append(table_idx)
+	if table_idx == 0 and challenge != "fence_run":
+		free_chip_owed = true   # the night's free chip waits for the next Cage
+	report.append("N%d %s: skipped for %s" % [night + 1, table_name(), Content.SKIP_REWARDS[id].name])
+	table_idx += 1
+	_start_table()
+	table_skipped.emit(info)
+	return info
+
+
 ## Tonight's three tables, Floor to Enforcer, for the night card, the Cage's track and the run
 ## panel: [{idx, name, target, boss, enforcer, condition, job, state}]. A twist or side job is
 ## only known for the table being played and the next one (the Cage rolls it); later ones are "".
@@ -619,8 +708,9 @@ func night_plan() -> Array:
 	for i in range(3):
 		var e := {"idx": i, "name": table_name(i), "boss": table_is_boss(i), "enforcer": table_enforcer(i) if table_is_boss(i) else "",
 			"condition": "", "job": "", "state": "later"}
+		e.skip = skip_reward(i) if not e.boss else ""
 		if i < table_idx:
-			e.state = "cleared"
+			e.state = "skipped" if i in skipped_tables else "cleared"
 		elif i == table_idx:
 			e.state = "now" if at_table else "next"
 		if at_table and i == table_idx:
@@ -1355,6 +1445,7 @@ func _clear_table() -> void:
 		nights_cleared += 1
 		night += 1
 		table_idx = 0
+		skipped_tables = []
 	else:
 		table_idx += 1
 	message = "Paid! +$%d (%d base, %d spins left, %d interest)." % [reward, Content.CLEAR_CASH[info.table] + info.night * Content.CLEAR_CASH_STEP, info.spins_left, comps]
@@ -1497,7 +1588,7 @@ func _lose(why: String) -> void:
 
 ## New players meet the extra systems one night at a time: side jobs from night 2, table
 ## conditions and the route pick from night 3, Cage events from night 4. Veterans get them all.
-const ONBOARD_NIGHT := {"objective": 1, "condition": 2, "route": 2, "event": 3}
+const ONBOARD_NIGHT := {"objective": 1, "condition": 2, "route": 2, "event": 3, "skip": 1}
 
 
 func feature_on(f: String) -> bool:

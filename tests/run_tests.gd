@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -4260,6 +4260,87 @@ func test_night_plan() -> void:
 	run.leave_shop()
 	check(run.table.target == promised, "the Cage's promise is what the table asks (%s vs %s)" % [promised, run.table.target])
 	check(run.night_plan()[1].state == "now", "then it's being played")
+
+
+func test_skip_tables() -> void:
+	var run = new_run()
+	check(run.can_skip(), "the Floor table can be skipped before its first spin")
+	var id: String = run.skip_reward(0)
+	check(Content.SKIP_REWARDS.has(id) and id == run.skip_reward(0), "its reward is known ahead and stays put")
+	var other = new_run()
+	check(other.skip_reward(0) == id, "the same seed rolls the same reward")
+	# Favours are applied when a table starts: set one up on the table we're at, as if bought.
+	run.table.favours = ["extra_spin"]
+	run.table.docked = 1
+	var cash0: int = run.cash
+	var take0: float = run.total_take
+	var over0: float = run.overflow
+	var spare: float = run._skip_spare()
+	var info: Dictionary = run.skip_table()
+	check(not info.is_empty() and info.reward == id, "skipping returns what you got")
+	check(run.phase == run.Phase.TABLE and run.table_idx == 1, "straight on to the High Roller, no Cage")
+	check(run.total_take == take0, "a skip scores no Take")
+	check(run.skips == 1 and 0 in run.skipped_tables, "the skip is counted")
+	check(int(run.table.get("docked", 0)) == 1, "the Pit Boss's docked chips wait for the table you play")
+	var favs: Array = run.table.get("favours", [])
+	check("extra_spin" in favs, "favours wait for the table you play")
+	match id:
+		"cash":
+			check(run.cash == cash0 + Content.SKIP_CASH, "Pocket Money pays its cash")
+		"extra_spin", "fat_stack", "head_start":
+			check(id in favs, "a favour reward lands on the next table")
+		"free_rerolls":
+			check(run.skip_rerolls == Content.SKIP_REROLLS, "free rerolls wait for the Cage")
+		"spare":
+			check(is_equal_approx(run.overflow, over0 + spare), "Spare Take goes to the Dealer")
+	check(run.night_plan()[0].state == "skipped" and run.night_plan()[1].state == "now", "the night map shows the skip")
+	check(run.free_chip_owed, "the night's free chip isn't lost")
+	# Saves keep it.
+	var d: Dictionary = run.to_dict()
+	var back = RunState.new()
+	check(back.from_dict(d) and back.skips == 1 and back.free_chip_owed and back.skipped_tables == [0], "a save keeps the skips")
+	# Clear the High Roller: its Cage has the free chip (and any skip rerolls).
+	run.skip_rerolls = 2
+	run.table.take = run.table.target
+	run.place_bet("S17", 1)
+	run.spin(17)
+	check(run.phase == run.Phase.SHOP and not run.shop.offer.is_empty(), "the next Cage offers the night's free chip")
+	check(int(run.shop.free_rerolls) >= 2 and run.skip_rerolls == 0, "skip rerolls are free in the Cage")
+	check(not run.free_chip_owed, "the free chip is only offered once")
+	run.leave_shop()
+	check(run.table.boss and not run.can_skip(), "the boss can never be skipped")
+	check(run.skip_table().is_empty(), "skip_table refuses the boss")
+	# A table that's started can't be skipped.
+	var r2 = new_run()
+	r2.place_bet("S5", 1)
+	r2.spin(17)
+	if r2.phase == r2.Phase.TABLE:
+		check(not r2.can_skip(), "a table with a spin gone can't be skipped")
+	var r3 = new_run()
+	r3.safety_net = true
+	check(not r3.can_skip(), "not on the guided night")
+	var r4 = RunState.new()
+	r4.start_run(7, "european", [], 1, 0, {"new_player": true})
+	check(not r4.can_skip(), "new players get skipping from night 2")
+	var r5 = RunState.new()
+	r5.start_run(7, "european", [], 1, 0, {"challenge": "gauntlet"})
+	check(not r5.can_skip(), "the Gauntlet is all bosses: nothing to skip")
+	for k in Content.SKIP_REWARDS:
+		check(run.skip_text(k) != "" and run.skip_short(k) != "" and not "%d" in run.skip_text(k) and not "%s" in run.skip_text(k), "%s reads cleanly" % k)
+
+
+func test_night_rooms() -> void:
+	check(Content.NIGHT_ROOMS.size() >= 8, "a room for each of the eight nights")
+	var names := {}
+	for rm in Content.NIGHT_ROOMS:
+		for key in ["top", "low", "lamp", "accent"]:
+			check(Color.html_is_valid(rm[key]), "%s has a %s colour" % [rm.name, key])
+		names[rm.name] = true
+	check(names.size() == Content.NIGHT_ROOMS.size(), "every room has its own name")
+	var run = new_run()
+	check(run.room().name == Content.NIGHT_ROOMS[0].name, "night 1 is the first room")
+	run.night = Content.NIGHT_ROOMS.size() + 2
+	check(run.room().name == Content.NIGHT_ROOMS[2].name, "endless nights cycle the rooms")
 
 
 func test_table_decor() -> void:

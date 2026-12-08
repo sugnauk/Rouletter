@@ -78,6 +78,7 @@ var auto_spin := false
 var _spin_full := Rect2()   ## where SPIN sits at full width (AUTO takes its right end when it shows)
 var clear_btn: Button
 var undo_btn: Button
+var skip_btn: Button    ## before a skippable table's first spin: opens the night map to skip it
 var rebet_btn: Button   ## lays the last spin's whole layout again (winners stay by themselves)
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
 var status_lbl: Label
@@ -190,6 +191,9 @@ func setup() -> void:
 	P.place(spin_btn, Vector2(8, 204))
 	auto_btn = P.button(self, "AUTO", _toggle_auto, Vector2(40, 22), P.FONT_SMALL)
 	auto_btn.visible = false
+	skip_btn = P.button(self, "SKIP", func(): main.show_night(), Vector2(40, 22), P.FONT_SMALL)
+	skip_btn.visible = false
+	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for a small reward (the night map shows it). You give up its Take, its pay and the Cage after it."))
 	auto_btn.mouse_entered.connect(func(): _status("AUTO spin: throws again with the same bets after every count, until you tap it off, run out of chips or the table ends."))
 	# Undo / Clear sit just under the felt, at its right-hand end.
 	undo_btn = P.button(self, "UNDO", _on_undo, Vector2(44, 14), P.FONT_SMALL)
@@ -2103,14 +2107,22 @@ func _layout_auto(run) -> void:
 	if _spin_full.size == Vector2.ZERO:
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 	var on: bool = _auto_available(run)
+	var skip: bool = run.can_skip() and not spinning and not main.tutorial_on()
 	auto_btn.visible = on
+	skip_btn.visible = skip
 	if not on:
 		auto_spin = false
-		P.place(spin_btn, _spin_full.position, _spin_full.size)
-		return
 	var aw := 46.0
-	P.place(spin_btn, _spin_full.position, Vector2(_spin_full.size.x - aw - 4, _spin_full.size.y))
-	P.place(auto_btn, _spin_full.position + Vector2(_spin_full.size.x - aw, 0), Vector2(aw, _spin_full.size.y))
+	var side: float = (aw + 4.0) * (int(on) + int(skip))
+	P.place(spin_btn, _spin_full.position, Vector2(_spin_full.size.x - side, _spin_full.size.y))
+	var x: float = _spin_full.position.x + _spin_full.size.x - side + 4.0
+	if skip:   # SKIP shares SPIN's spot until the first ball
+		P.place(skip_btn, Vector2(x, _spin_full.position.y), Vector2(aw, _spin_full.size.y))
+		skip_btn.add_theme_color_override("font_color", Color("#cfe0f8"))
+		x += aw + 4.0
+	if not on:
+		return
+	P.place(auto_btn, Vector2(x, _spin_full.position.y), Vector2(aw, _spin_full.size.y))
 	auto_btn.text = "AUTO\nON" if auto_spin else "AUTO"
 	auto_btn.add_theme_color_override("font_color", P.GOLD if auto_spin else P.CREAM)
 

@@ -3,6 +3,20 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.54
+- **Skip a table for a small reward.** Before the first ball at the Floor or High Roller table you can SKIP it, from the night map or the SKIP button beside SPIN. Each table's reward is rolled ahead and shown on its tag. It is one of:
+  - Pocket Money (+$3, plus $1 a night after the first);
+  - an Extra Spin;
+  - a Wild Hand;
+  - a Head Start;
+  - 2 free rerolls in the next Cage;
+  - spare Take for the Dealer.
+
+  A skip gives up that table's Take, its pay and the Cage after it. Favours you bought, and the Pit Boss's docked chips, wait for the table you do play. Skipping the Floor moves the night's free chip to the next Cage, so you don't lose it. The boss can't be skipped. New players get skipping from night 2; it's off on the guided night and in the Gauntlet.
+- **A new night map.** A marquee with chasing bulbs names the night and its room, above a goal bar. A carpet runner links three booths. Each is a table seen from above with whoever runs it standing behind: the Dealer at the Floor and High Roller, the boss in a red glow. Paid tables are stamped PAID, skipped ones get a SKIPPED stamp, and your token waits by the next table. PLAY and SKIP sit underneath (S skips on a keyboard). It opens at the start of every night and before any table you could skip, even with transition cards off.
+- **Every night is its own room.** In order: The Ground Floor, the Velvet Lounge, the Sapphire Room, the Gold Room, then upstairs the Mezzanine, the Penthouse Bar, the Smoke Room and the Owner's Office. Endless runs cycle through them. Each room tints the casino behind play with its own light, and its name opens the night's first table card.
+- The Cage's next-table preview names the skip reward. The Casebook GUIDE has a new "Nights and skipping" page.
+
 ## 0.3.53
 - **Every character now has a full-body sprite, painted like Uncle Wei and Auntie Mei.** That covers all 31 of the cast: the Cage sellers, the Dealer, the table bosses and the event visitors. Each sprite has its own suit, hair, hat, face and extras (glasses, a monocle, a cigar, pearls, a visor, a juggler's balls, a mechanic's wrench). They blink, breathe and move their mouths as they talk.
 - **Anyone who speaks stands in like the guides.** A line from the Dealer or a boss now slides their sprite in with a floating speech bubble and their own talking pitch, in place of the old boxed portrait. The guides still come as a pair; everyone else stands alone, and the Twins stand together.
