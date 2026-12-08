@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.53
+- **Every character now has a full-body sprite, painted like Uncle Wei and Auntie Mei.** That covers all 31 of the cast: the Cage sellers, the Dealer, the table bosses and the event visitors. Each sprite has its own suit, hair, hat, face and extras (glasses, a monocle, a cigar, pearls, a visor, a juggler's balls, a mechanic's wrench). They blink, breathe and move their mouths as they talk.
+- **Anyone who speaks stands in like the guides.** A line from the Dealer or a boss now slides their sprite in with a floating speech bubble and their own talking pitch, in place of the old boxed portrait. The guides still come as a pair; everyone else stands alone, and the Twins stand together.
+- **Corner quips use the sprite too.** A seller's one-liner in the Cage, or a boss's taunt at the table, now has the speaker leaning in from the bottom-left corner, mouthing the words.
+- **Framed portraits** (boss faces, the Casebook, events, night cards) are head-and-shoulders crops of the same sprites, so a character looks the same everywhere. The old 48x48 painter is gone.
+
 ## 0.3.52
 - **Cleaner lettering on betting chips.** The count on a felt bet, the tray's IN / OUT / ANY and the Cage's +1 now sit centred on the chip's cream centre. Each uses the biggest size that fits, with no shadow ghost. Before, the count was measured at one size and drawn at another, so it sat off-centre, and "OUT" ran over the rim. The chip's shine no longer lands on the digits.
 - **The Cage is the same chip everywhere.** The +1 IN / +1 OUT buttons now use the same red and blue betting chip as the tray and the felt.

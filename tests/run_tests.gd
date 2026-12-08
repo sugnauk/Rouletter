@@ -2647,6 +2647,26 @@ func test_story_beats() -> void:
 	for v in Content.VENDORS:
 		check(Content.VENDOR_QUIPS.has(v) and Content.VENDOR_QUIPS[v].size() >= 2, "vendor %s has quips" % v)
 		check(Portraits.has(Content.VENDORS[v].name), "vendor %s has a portrait" % v)
+	# Every character stands in with a full-body sprite, like the guides.
+	var Guides = load("res://scenes/ui/guides.gd")
+	var looks := {}
+	for who in Portraits.CAST:
+		for mood in ["smile", "talk", "worry"]:
+			var tex: Texture2D = Guides.texture(who, mood, false, mood == "talk")
+			check(tex != null and tex.get_width() == Guides.W and tex.get_height() == Guides.H, "%s has a %s sprite" % [who, mood])
+		var im: Image = Guides.texture(who, "smile", false, false).get_image()
+		var solid := 0
+		for y in range(0, Guides.H, 2):
+			for x in range(0, Guides.W, 2):
+				if im.get_pixel(x, y).a > 0.5:
+					solid += 1
+		check(solid > 200, "%s's sprite is painted (%d)" % [who, solid])
+		looks[im.get_data().hex_encode().sha256_text()] = who
+		var tc: Color = Guides.tag_col(who)
+		check(tc.get_luminance() > 0.3, "%s's name tag is readable" % who)
+		check(Guides.voice(who) >= 1.1 and Guides.voice(who) <= 1.9, "%s talks at a sane pitch" % who)
+	check(looks.size() == Portraits.CAST.size(), "no two characters share a sprite")
+	check(Guides.texture("The Twins", "smile", false, false, 1) != Guides.texture("The Twins", "smile", false, false), "the Twins are two sprites")
 func test_chip_faces() -> void:
 	var Art = load("res://scenes/ui/art.gd")
 	var P = load("res://scenes/ui/palette.gd")

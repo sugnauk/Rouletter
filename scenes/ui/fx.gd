@@ -4,6 +4,7 @@ extends Control
 
 const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
+const Guides := preload("res://scenes/ui/guides.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 
 ## Particles live in packed arrays, updated in place (swap-remove, no per-frame allocation) and
@@ -636,9 +637,7 @@ func _draw() -> void:
 		_draw_tally(font, small)
 	if corner_k > 0.01:
 		var e: float = 1.0 - pow(1.0 - corner_k, 3.0)
-		var pr := Rect2(Vector2(6 - 50.0 * (1.0 - e), P.H - 46), Vector2(40, 40))
-		draw_rect(pr.grow(2), Color(0, 0, 0, 0.5 * e))
-		Portraits.draw(self, corner_who, pr)
+		var pr: Rect2 = _corner_figure(corner_who, e, 0.0, "smile", false)
 		var bw: float = small.get_string_size(corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10
 		var bub := Rect2(pr.end.x + 4, pr.position.y + 6, bw, 14)
 		Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.9 * e), Color(P.K_GOLD, e), 3)
@@ -721,14 +720,27 @@ func _draw_fancy(b: Dictionary, font: Font) -> void:
 		x += cw
 
 
+## Someone standing in at the bottom-left corner: their full-body sprite slides up from the edge,
+## waist-up, breathing and (while `talking`) mouthing the words. Returns the head-and-shoulders box
+## a speech bubble sits beside.
+func _corner_figure(who: String, e: float, lift: float, mood: String, talking: bool, t: float = 0.0) -> Rect2:
+	var u: float = 1.15
+	var s: float = u * 52.0 / Guides.H
+	var foot := Vector2(30.0 - 70.0 * (1.0 - e), P.H + 14.0 - lift)
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if lift > 0.0:   # standing above someone: a little shadow to stand on
+		draw_rect(Rect2(foot.x - 18.0, foot.y - 16.0, 36, 3), Color(0, 0, 0, 0.35 * e))
+	Guides.draw(self, who, foot, u, mood, now if not talking else t, talking)
+	var top: float = foot.y - Guides.H * s
+	return Rect2(Vector2(foot.x - 20.0, top + 4.0 * s), Vector2(40, 40))
+
+
 func _draw_quip(q: Dictionary, small: Font) -> void:
 	var k: float = q.t
 	var e: float = clampf(k / 0.25, 0.0, 1.0) * clampf((q.dur - k) / 0.25, 0.0, 1.0)
 	e = 1.0 - pow(1.0 - e, 3.0)
-	var lift: float = 50.0 if corner_k > 0.01 else 0.0   # sit above the guide watching the last ball
-	var pr := Rect2(Vector2(6 - 50.0 * (1.0 - e), P.H - 46 - lift), Vector2(40, 40))
-	draw_rect(pr.grow(2), Color(0, 0, 0, 0.55 * e))
-	Portraits.draw(self, q.who, pr)
+	var lift: float = 58.0 if corner_k > 0.01 else 0.0   # sit above the guide watching the last ball
+	var pr: Rect2 = _corner_figure(q.who, e, lift, "talk" if k < 1.1 else "smile", k < 1.1, k)
 	var w := 0.0
 	for ln in q.lines:
 		w = maxf(w, small.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
