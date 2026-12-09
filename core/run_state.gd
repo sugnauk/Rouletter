@@ -22,8 +22,12 @@ func _open_shop(info: Dictionary = {}) -> void:
 	elif table_idx != 2 and feature_on("event") and rng.chance(Content.TABLE_EVENT_CHANCE):
 		shop.event = rng.pick(Content.TABLE_EVENTS)   # before the other tables, now and then
 	# The night's free chip: one of three, in the Cage after the night's first table (never mid-round).
-	if int(info.get("table", -1)) == 0 and challenge != "fence_run":
+	if (int(info.get("table", -1)) == 0 or free_chip_owed) and challenge != "fence_run":
 		shop.offer = _opening_offer(true)
+	free_chip_owed = false
+	if skip_rerolls > 0:   # a skip's reward: free rerolls here
+		shop.free_rerolls += skip_rerolls
+		skip_rerolls = 0
 	# Cleared with balls to spare: choose a bonus.
 	if info.get("boss", false) and phase == Phase.SHOP:
 		shop.stash = _enforcer_stash(info.enforcer)
@@ -34,6 +38,64 @@ func _open_shop(info: Dictionary = {}) -> void:
 			{"type": "favour", "id": fav},
 			{"type": "reroll", "amount": 1},
 		]
+
+
+# --- Swapping tonight's Enforcer ------------------------------------------------------------
+
+## What a swap costs now: night 1's base plus the night's markup, doubling with each swap this visit.
+func boss_swap_price() -> int:
+	var p: int = (Content.BOSS_SWAP_BASE + night * Content.NIGHT_PRICE_STEP) * int(pow(Content.BOSS_SWAP_GROWTH, int(shop.get("boss_swaps", 0))))
+	if "house_credit" in vouchers:
+		p = maxi(1, p - 1)
+	if mode().has("discount"):
+		p = maxi(1, p - int(mode().discount))
+	return p
+
+
+## Enforcers who could stand in tonight: not already booked this run, not the final boss, not
+## another wheel's own; this night's act first.
+func _boss_swap_pool() -> Array:
+	var now: String = night_enforcer()
+	var act: int = 2 if upstairs() else 1
+	var same := []
+	var any := []
+	for k in Content.ENFORCERS:
+		var e: Dictionary = Content.ENFORCERS[k]
+		if k == now or e.get("final", false) or (e.has("wheel") and e.wheel != wheel_id):
+			continue
+		if k in enforcer_order:
+			continue
+		any.append(k)
+		if int(e.get("act", 1)) == act:
+			same.append(k)
+	return same if not same.is_empty() else any
+
+
+## Is the Enforcer next, and can they be paid off for another one?
+func can_swap_boss(check_cash: bool = true) -> bool:
+	if phase != Phase.SHOP or table_idx != 2 or not table_is_boss(2) or challenge == "gauntlet" or safety_net:
+		return false
+	if Content.ENFORCERS[night_enforcer()].get("final", false) or _boss_swap_pool().is_empty():
+		return false
+	return not check_cash or cash >= boss_swap_price()
+
+
+## Pay to face someone else tonight. Returns the new Enforcer's id ("" if not allowed).
+func swap_boss() -> String:
+	if not can_swap_boss():
+		return ""
+	var price: int = boss_swap_price()
+	var old: String = night_enforcer()
+	var nu: String = rng.pick(_boss_swap_pool())
+	enforcer_order[night % enforcer_order.size()] = nu
+	cash -= price
+	shop.boss_swaps = int(shop.get("boss_swaps", 0)) + 1
+	boss_swaps_total += 1
+	if shop.has("event") and feature_on("event"):   # someone else's table: someone else's offer
+		shop.event = rng.pick(Content.ENFORCER_EVENTS)
+	report.append("N%d Cage: paid $%d to swap %s for %s" % [night + 1, price, Content.ENFORCERS[old].name, Content.ENFORCERS[nu].name])
+	changed.emit()
+	return nu
 
 
 ## What the next table holds, for the Cage's preview card.
@@ -54,6 +116,8 @@ func next_table_lines() -> Array:
 		bits.append("Job: %s +$%d" % [Content.OBJECTIVES[o].name, Content.OBJECTIVES[o].cash])
 	if not bits.is_empty():
 		out.append("  ·  ".join(bits))
+	if not table_is_boss(table_idx) and feature_on("skip"):
+		out.append("Skip it for: " + Content.SKIP_REWARDS[skip_reward()].name)
 	return out
 
 
@@ -72,6 +136,8 @@ func next_table_detail() -> String:
 	var o: String = shop.get("next_objective", "")
 	if o != "":
 		out.append("Side job, %s: %s +$%d" % [Content.OBJECTIVES[o].name, Content.OBJECTIVES[o].desc, Content.OBJECTIVES[o].cash])
+	if not table_is_boss(table_idx) and feature_on("skip"):
+		out.append("Skip it (on the night map, before its first ball) for %s: %s" % [Content.SKIP_REWARDS[skip_reward()].name, skip_text(skip_reward(), table_idx)])
 	return "\n".join(out)
 
 

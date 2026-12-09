@@ -970,7 +970,7 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
 			continue
 		if e.kind == "bet":
-			Art.bet_chip(self, p, rad * scale, e.col, e.value)
+			Art.bet_chip(self, p, rad * scale, e.col, e.value, 0.66 if is_line else 0.6)
 		else:
 			Art.chip(self, p, rad * scale, e.col, e.kind, 0, e.frozen)
 		if e.get("fresh", false):
@@ -983,8 +983,9 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			var mc: Color = P.K_CYAN if e.mod == "focused" else P.K_GOOD
 			var mp := p + Vector2(-rad, -rad + 1)
 			draw_colored_polygon(PackedVector2Array([mp + Vector2(0, -2), mp + Vector2(2, 0), mp + Vector2(0, 2), mp + Vector2(-2, 0)]), mc)
-		# Shine, and a slow gold halo on legendary chips.
-		draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))
+		# Shine (not on a bet: its count sits there), and a slow gold halo on legendary chips.
+		if e.kind != "bet":
+			draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))
 		if e.kind != "bet":   # rare and legendary chips glimmer on the shine overlay
 			var rar := Content.rarity_of(e.kind)
 			if rar in ["rare", "legendary", "mythic"]:
@@ -1001,9 +1002,9 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			_tiny(font, p + Vector2(rad - 3, rad + 2), str(v) if v < 100 else "99+")
 		elif e.kind == "bet":
 			var txt := str(v) if v < 100 else "99+"
-			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 			# The count sits on the chip's cream centre, in the chip's own colour, darkened.
-			draw_string(font, p + Vector2(-floor(tw / 2.0), 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(e.col).darkened(0.45))
+			var inl: float = Art.bet_inlay(rad * scale, 0.66 if is_line else 0.6)
+			Art.chip_label(self, font, p, txt, 2.0 * inl, Color(e.col).darkened(0.45))
 
 
 ## The shine overlay: the faint band on the cloth, then each rare or legendary chip's glimmer

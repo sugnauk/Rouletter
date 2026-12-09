@@ -3,6 +3,49 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.55
+- **Swap the boss.** In the Cage right before a night's Enforcer, a SWAP BOSS button pays cash to face a different one tonight. It sits beside NEXT TABLE (under it on an upright phone).
+  - **Price:** $4 on night 1, plus $2 a night. Each further swap in the same visit costs double. House Credit and the Golden Cage take their usual dollar off.
+  - **Who you get:** the stand-in is drawn from Enforcers not already booked this run, from the same act where possible, and never another wheel's own boss.
+  - **Limits:** Mr. Vance can't be swapped, and there's no swapping in the Gauntlet or on the guided night.
+  - **What updates:** the next-table line, the night map and the boss table itself all show the new Enforcer. Any Enforcer event in that Cage is re-rolled.
+- The Casebook's "Nights and skipping" page explains it.
+
+## 0.3.54
+- **Skip a table for a small reward.** Before the first ball at the Floor or High Roller table you can SKIP it, from the night map or the SKIP button beside SPIN. Each table's reward is rolled ahead and shown on its tag. It is one of:
+  - Pocket Money (+$3, plus $1 a night after the first);
+  - an Extra Spin;
+  - a Wild Hand;
+  - a Head Start;
+  - 2 free rerolls in the next Cage;
+  - spare Take for the Dealer.
+
+  A skip gives up that table's Take, its pay and the Cage after it. Favours you bought, and the Pit Boss's docked chips, wait for the table you do play. Skipping the Floor moves the night's free chip to the next Cage, so you don't lose it. The boss can't be skipped. New players get skipping from night 2; it's off on the guided night and in the Gauntlet.
+- **A new night map.** A marquee with chasing bulbs names the night and its room, above a goal bar. A carpet runner links three booths. Each is a table seen from above with whoever runs it standing behind: the Dealer at the Floor and High Roller, the boss in a red glow. Paid tables are stamped PAID, skipped ones get a SKIPPED stamp, and your token waits by the next table. PLAY and SKIP sit underneath (S skips on a keyboard). It opens at the start of every night and before any table you could skip, even with transition cards off.
+- **Every night is its own room.** In order: The Ground Floor, the Velvet Lounge, the Sapphire Room, the Gold Room, then upstairs the Mezzanine, the Penthouse Bar, the Smoke Room and the Owner's Office. Endless runs cycle through them. Each room tints the casino behind play with its own light, and its name opens the night's first table card.
+- The Cage's next-table preview names the skip reward. The Casebook GUIDE has a new "Nights and skipping" page.
+
+## 0.3.53
+- **Every character now has a full-body sprite, painted like Uncle Wei and Auntie Mei.** That covers all 31 of the cast: the Cage sellers, the Dealer, the table bosses and the event visitors. Each sprite has its own suit, hair, hat, face and extras (glasses, a monocle, a cigar, pearls, a visor, a juggler's balls, a mechanic's wrench). They blink, breathe and move their mouths as they talk.
+- **Anyone who speaks stands in like the guides.** A line from the Dealer or a boss now slides their sprite in with a floating speech bubble and their own talking pitch, in place of the old boxed portrait. The guides still come as a pair; everyone else stands alone, and the Twins stand together.
+- **Corner quips use the sprite too.** A seller's one-liner in the Cage, or a boss's taunt at the table, now has the speaker leaning in from the bottom-left corner, mouthing the words.
+- **Framed portraits** (boss faces, the Casebook, events, night cards) are head-and-shoulders crops of the same sprites, so a character looks the same everywhere. The old 48x48 painter is gone.
+
+## 0.3.52
+- **Cleaner lettering on betting chips.** The count on a felt bet, the tray's IN / OUT / ANY and the Cage's +1 now sit centred on the chip's cream centre. Each uses the biggest size that fits, with no shadow ghost. Before, the count was measured at one size and drawn at another, so it sat off-centre, and "OUT" ran over the rim. The chip's shine no longer lands on the digits.
+- **The Cage is the same chip everywhere.** The +1 IN / +1 OUT buttons now use the same red and blue betting chip as the tray and the felt.
+- **The first night now explains the money:**
+  - Every table's Take adds up to the run's GOAL (1,000,000).
+  - Each losing chip takes 1 off that spin's Take, but a spin never goes below 0.
+  - Clearing a table pays cash: base pay, +$1 for each ball left, and interest of +$1 per $5 held, up to +$5. With 3 or more balls left you pick a bonus instead.
+  - SPARE is Take past the target, which the Dealer trades favours for.
+- **A better first Cage:**
+  - The guides now show the seller's window and prices, and the green PICK.
+  - They point out REROLL, and that you can drag a buy straight onto a lit felt spot or keep it in the RACK.
+  - They say interest rewards saving.
+  - The second Cage adds +1 IN / +1 OUT and SPARE Take.
+- **GUIDE:** a new "Cash" page lists the exact clear pay and interest. "Take, cash and levels" now covers lost chips and the GOAL.
+
 ## 0.3.51
 - **Betting chips on the felt look like the hand's chips.** Inside bets are red, outside bets blue, and a bet made only of wild (ANY) chips is gold, matching the IN / OUT / ANY chips in the tray. Before, a bet's colour came from its size.
 - **Real casino-chip look.**

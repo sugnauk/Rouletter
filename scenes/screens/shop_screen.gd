@@ -56,6 +56,7 @@ var speed_btn: Button   ## fast-forward: > / >> / >>>
 var portrait := false
 var dp: Panel           ## the description panel
 var nb                  ## NEXT TABLE
+var swap_btn: Button    ## before the boss: pay to face a different Enforcer tonight
 const NB_W := 150.0      ## NEXT TABLE's width in landscape
 var _leaving := false    ## NEXT TABLE was pressed: its pop is playing before the table loads
 var mb                  ## MENU
@@ -70,6 +71,7 @@ var drag_stock := -1       ## the counter item being dragged (drag to buy), or -
 var buy_zones: Array = []
 var rack_box: Control    ## the framed rack, beside the counter: drag purchases in here
 var reroll_tok: Control = null   ## the reroll button (the guides point at it)
+var hand_tok: Control = null     ## the +1 IN button (the guides point at it)
 var stock_toks: Array = []         ## [stock index, token] on the counter, for the guides to point at
 var bag_box: Control     ## your six balls, beside the rack: drag a new ball onto the one it replaces
 
@@ -152,6 +154,10 @@ func setup() -> void:
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		nb.add_theme_color_override(s, P.K_WOOD_DARK)
 	P.place(nb, Vector2(212, 322))
+	swap_btn = P.button(self, "SWAP BOSS", _swap_boss, Vector2(92, 30), P.FONT_SMALL)
+	swap_btn.visible = false
+	swap_btn.add_theme_color_override("font_color", P.DANGER.lightened(0.3))
+	swap_btn.mouse_entered.connect(func(): _describe("SWAP THE BOSS", _swap_text()))
 
 	felt_view = FeltView.new()
 	P.place(felt_view, Vector2(304, 32))
@@ -915,8 +921,8 @@ func refresh() -> void:
 			var yb: float = sz.y - 12.0
 			var cr: float = minf(10.0 * sz.x / 40.0, (yb - ls - 4.0) / 2.0)
 			var cc := Vector2(c.x, floor((3.0 + yb - ls - 1.0) / 2.0))
-			Art.chip(ci, cc, cr, Color("#c0392b") if k == "inside" else Color("#3f6fd1"))
-			Art.text(ci, P.font(), cc + Vector2(0, floor(ls / 2.0) - 1.0), "+1", P.FONT_SMALL, P.CREAM, true)
+			Art.bet_chip(ci, cc, cr, P.HAND_COL[k], 1, 0.72)   # the same chip as in the tray and on the felt
+			Art.chip_label(ci, P.font(), cc, "+1", 2.0 * Art.bet_inlay(cr, 0.72), P.HAND_COL[k].darkened(0.45))
 			Art.text(ci, P.font(), Vector2(c.x, yb), "IN" if k == "inside" else "OUT", P.FONT_SMALL, P.CREAM, true)
 		var maxed: bool = int(run.hand_size.get(k, 0)) >= Content.HAND_MAX
 		hb.price = "MAX" if maxed else "$%d" % run.hand_price(k)
@@ -929,6 +935,8 @@ func refresh() -> void:
 				Sfx.play("buy")
 				main.fx.burst(hb.get_global_transform() * (hb.size / 2.0), 14, [P.GOLD, P.CREAM]))
 		service_box.add_child(hb)
+		if k == "inside":
+			hand_tok = hb
 	var rules := shop_rules
 	var rl := []
 	for r in run.felt.house_rules:
@@ -951,6 +959,7 @@ func refresh() -> void:
 	for l in run.next_table_lines():
 		nxt += "\n" + l
 	next_lbl.text = nxt
+	_place_swap(run)
 	night_track.queue_redraw()
 	next_lbl.add_theme_color_override("font_color", P.DANGER if run.table_idx == 2 else P.CREAM)
 	for b in mode_box.get_children():
@@ -1392,6 +1401,48 @@ func _choice_option(row: Control, icon: String, head: String, name: String, body
 
 
 ## The guides' coach (core/lessons.gd) points at these by name.
+## SWAP BOSS: only in the Cage before the Enforcer. Wide: beside NEXT TABLE. Upright: NEXT TABLE
+## gives up its lower half to it.
+func _place_swap(run) -> void:
+	var show: bool = run.can_swap_boss(false)
+	swap_btn.visible = show
+	if show:
+		var price: int = run.boss_swap_price()
+		swap_btn.text = "SWAP BOSS $%d" % price
+		swap_btn.disabled = run.cash < price
+	if portrait:
+		var ey: float = maxf(0.0, P.H - 640.0)
+		if show:
+			P.place(nb, Vector2(212, 584 + ey), Vector2(144, 34))
+			P.place(swap_btn, Vector2(212, 620 + ey), Vector2(144, 16))
+		else:
+			P.place(nb, Vector2(212, 584 + ey), Vector2(144, 52))
+	elif show:
+		P.place(swap_btn, Vector2(nb.position.x - 100, nb.position.y), Vector2(96, nb.size.y))
+
+
+func _swap_text() -> String:
+	var run = main.run
+	var e: Dictionary = Content.ENFORCERS[run.night_enforcer()]
+	return "Pay $%d to face a different Enforcer tonight (each swap this visit costs double). Tonight's: %s. %s" % [run.boss_swap_price(), e.name, e.desc]
+
+
+func _swap_boss() -> void:
+	var run = main.run
+	var id: String = run.swap_boss()
+	if id == "":
+		status_lbl.text = "You need $%d to swap the boss." % run.boss_swap_price()
+		return
+	var e: Dictionary = Content.ENFORCERS[id]
+	Sfx.play("whoosh")
+	main.fx.toast("NEW BOSS: " + str(e.name).to_upper(), "Their twist is under NEXT.")
+	if str(e.get("intro", "")) != "":
+		main.fx.quip(e.name, e.intro)
+	main.save_run()
+	refresh()
+	_describe("SWAP THE BOSS", _swap_text())
+
+
 func coach_target(name: String):
 	match name:
 		"counter":
@@ -1400,12 +1451,16 @@ func coach_target(name: String):
 			return rack_box
 		"next":
 			return nb
+		"swap_boss":
+			return swap_btn if swap_btn.visible else null
 		"rules":
 			return shop_rules
 		"balls":
 			return bag_box
 		"reroll":
 			return reroll_tok
+		"hand":   # the +1 IN button
+			return hand_tok if is_instance_valid(hand_tok) else null
 		"felt":
 			return felt_view
 		"cash":   # the money figure in the header

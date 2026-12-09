@@ -98,6 +98,37 @@ const FAVOURS := {
 	"head_start": {"name": "Head Start", "icon": "momentum", "price": 6,
 		"desc": "Next table starts with 20% already paid."},
 }
+## Skipping a Floor or High Roller table (never the boss): you give up its Take, its pay and the
+## Cage after it, and take one of these small rewards instead. Each table's is rolled ahead, so
+## the night map can show it.
+const SKIP_REWARDS := {
+	"cash": {"name": "Pocket Money", "icon": "cash", "short": "+$%d", "desc": "+$%d cash now."},
+	"extra_spin": {"name": "Extra Spin", "icon": "respin", "short": "+1 BALL", "desc": "+1 ball at the next table."},
+	"fat_stack": {"name": "Wild Hand", "icon": "stack", "short": "WILD HAND", "desc": "+2 wild chips in every hand at the next table."},
+	"head_start": {"name": "Head Start", "icon": "momentum", "short": "HEAD START", "desc": "The next table starts 20% paid."},
+	"free_rerolls": {"name": "Free Rerolls", "icon": "reroll", "short": "2 REROLLS", "desc": "2 free rerolls in the next Cage."},
+	"spare": {"name": "Spare Take", "icon": "spin", "short": "+SPARE", "desc": "+%s spare Take for the Dealer."},
+}
+const BOSS_SWAP_BASE := 4       ## cash to swap tonight's Enforcer in the Cage before them (night 1), +NIGHT_PRICE_STEP a night
+const BOSS_SWAP_GROWTH := 2     ## ...and each more swap in the same Cage costs this many times more
+const SKIP_CASH := 3            ## Pocket Money: this, plus $1 a night after the first
+const SKIP_REROLLS := 2
+const SKIP_SPARE := 0.25        ## Spare Take: this share of the skipped table's payment
+
+## Each night is a room of the Gilded Ace with its own light (the backdrop, the night map, the
+## table banner). Act I is the four rooms downstairs; upstairs has four more; endless cycles.
+const NIGHT_ROOMS := [
+	{"name": "The Ground Floor", "top": "#0c1a14", "low": "#1c2a12", "lamp": "#ffd27a", "accent": "#7fd08a"},
+	{"name": "The Velvet Lounge", "top": "#1a0a14", "low": "#3a0e1c", "lamp": "#ff9a8a", "accent": "#ff7a90"},
+	{"name": "The Sapphire Room", "top": "#08122a", "low": "#14203e", "lamp": "#9ac8ff", "accent": "#7ab4ff"},
+	{"name": "The Gold Room", "top": "#14100a", "low": "#2a1e08", "lamp": "#ffcc55", "accent": "#ffd24a"},
+	{"name": "The Mezzanine", "top": "#101424", "low": "#2a1838", "lamp": "#e0b0ff", "accent": "#c79cff"},
+	{"name": "The Penthouse Bar", "top": "#0a1418", "low": "#0e2a2c", "lamp": "#8affe8", "accent": "#5fe0d0"},
+	{"name": "The Smoke Room", "top": "#141414", "low": "#2a2420", "lamp": "#ffb070", "accent": "#e8a060"},
+	{"name": "The Owner's Office", "top": "#180808", "low": "#2a0a0a", "lamp": "#ff6a4a", "accent": "#ff5a4a"},
+]
+
+
 const VOUCHERS := {
 	"comp_card": {"name": "Comp Card", "icon": "perk_comp_card", "rarity": "rare", "price": 10,
 		"desc": "+$2 per table cleared, all run."},

@@ -161,7 +161,7 @@ func _show_line() -> void:
 		tg = tg.call()
 	if tg is Rect2 and tg.size != Vector2.ZERO:
 		spot = (get_global_transform().affine_inverse() * tg).grow(4.0)
-	guide_mode = str(lines[idx].speaker) in [Guides.WEI, Guides.MEI, Guides.BOTH]
+	guide_mode = str(lines[idx].speaker) != "Narrator"   # everyone but the narrator stands in and talks
 	panel.visible = not guide_mode
 	line_t = 0.0
 	if guide_mode:
@@ -269,7 +269,7 @@ func _process(delta: float) -> void:
 		if int(shown) / 4 != before / 4 and int(shown) <= text_lbl.text.length():
 			var sfx = get_node_or_null("/root/Sfx")
 			if sfx != null:
-				sfx.play("click", (1.45 if str(lines[idx].speaker) == Guides.WEI else 1.75) + randf() * 0.15)   # a soft blip as they talk
+				sfx.play("click", Guides.voice(str(lines[idx].speaker)) + randf() * 0.15)   # a soft blip as they talk, in their own pitch
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -403,11 +403,13 @@ func _draw_bubble() -> void:
 		mood = "talk"
 	var who: String = str(lines[idx].speaker)
 	var both: bool = who == Guides.BOTH
-	var front: String = Guides.MEI if who == Guides.MEI else Guides.WEI
+	var guide: bool = Guides.is_guide(who)
+	var front: String = (Guides.MEI if who == Guides.MEI else Guides.WEI) if guide else who
 	var back: String = Guides.WEI if front == Guides.MEI else Guides.MEI
 	var back_mood: String = str(lines[idx].get("other", "smile"))
 	var bfoot: Vector2 = foot + Vector2((1.0 if guide_right else -1.0) * 24.0 * guide_u, -2.0 * guide_u)   # behind, towards the edge
-	Guides.draw(ci, back, bfoot, guide_u * 0.92, mood if both else back_mood, say_t + 0.7, talking and both, not guide_right)
+	if guide:   # the guides come as a pair; anyone else stands alone
+		Guides.draw(ci, back, bfoot, guide_u * 0.92, mood if both else back_mood, say_t + 0.7, talking and both, not guide_right)
 	Guides.draw(ci, front, foot, guide_u, mood, say_t, talking, guide_right)
 	# The bubble pops in a little big, then settles.
 	var k: float = clampf(line_t / 0.16, 0.0, 1.0)

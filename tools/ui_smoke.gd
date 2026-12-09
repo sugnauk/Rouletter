@@ -60,6 +60,9 @@ func _process(delta: float) -> void:
 	if "themeswitch" in OS.get_cmdline_user_args():
 		_run_plan(_themeswitch_plan())
 		return
+	if "nights" in OS.get_cmdline_user_args():   # `-- nights`: the night map, a skip and its reward
+		_run_plan(_nights_plan())
+		return
 	if portrait or "tour" in OS.get_cmdline_user_args():   # `-- tour`: the same short tour, any window
 		_run_plan(_portrait_plan())
 		return
@@ -1751,6 +1754,65 @@ func _themeswitch_plan() -> Array:
 			print("THEME AT HOME: ", "OK" if Pal.theme_id == "velvet" and main.current == "title" else "FAIL theme=%s cur=%s" % [Pal.theme_id, main.current])
 			shot("ts4_title_velvet")],
 		[4.8, func(): get_tree().quit()],
+	]
+
+
+## The night map: night 2's three tables, a Floor table skipped (the stamp lands), the map again
+## for the High Roller, its table's SKIP button, the Cage with the night's free chip, the boss next.
+func _nights_plan() -> Array:
+	var r = func(): return main.run
+	return [
+		[0.5, func():
+			main.start_run("european", 1, 0, {"seed": 4242, "new_player": false})
+			var run = r.call()
+			run.new_player = false
+			run.night = 1
+			run.table_idx = 0
+			run.table_offer = []
+			run._start_table()
+			main.fast_ui = false
+			main.dialogue.close()
+			main.route()],
+		[1.6, func(): shot("n1_map")],
+		[1.7, func():
+			var run = r.call()
+			var id: String = run.skip_reward()
+			main.night_card.skip()
+			print("SMOKE CHECK SKIP FROM MAP: ", "PASS" if run.table_idx == 1 and run.skips == 1 and main.night_card.visible else "FAIL idx=%d skips=%d (%s)" % [run.table_idx, run.skips, id])],
+		[1.82, func(): shot("n2_stamp")],
+		[2.6, func(): shot("n3_map_next")],
+		[2.7, func(): main.night_card.close()],
+		[4.2, func():
+			shot("n4_table_skip_btn")
+			var ts = main.screens.table
+			print("SMOKE CHECK TABLE SKIP BUTTON: ", "PASS" if main.current == "table" and ts.skip_btn.visible else "FAIL cur=%s vis=%s" % [main.current, ts.skip_btn.visible])],
+		[4.3, func():
+			var run = r.call()
+			run.table.take = run.table.target
+			run.place_bet("S17", 1)
+			run.spin(17)
+			main.fast_ui = true
+			main.route()],
+		[5.4, func():
+			shot("n5_cage_free_chip")
+			var run = r.call()
+			print("SMOKE CHECK FREE CHIP AFTER SKIP: ", "PASS" if run.phase == RunState.Phase.SHOP and not run.shop.offer.is_empty() else "FAIL")],
+		[5.45, func():
+			var run = r.call()
+			run.shop.erase("event")
+			run.cash = maxi(run.cash, 40)
+			main.dialogue.close()
+			main.screens.shop.refresh()],
+		[5.8, func(): shot("n5b_swap_button")],
+		[5.9, func():
+			var run = r.call()
+			var before: String = run.night_enforcer()
+			main.screens.shop._swap_boss()
+			print("SMOKE CHECK BOSS SWAP: ", "PASS" if run.night_enforcer() != before and main.screens.shop.swap_btn.text.contains("$%d" % (run.boss_swap_price())) else "FAIL %s -> %s" % [before, run.night_enforcer()])],
+		[6.5, func(): shot("n5c_swapped")],
+		[6.6, func(): main.show_night()],
+		[7.4, func(): shot("n6_map_from_cage")],
+		[7.5, func(): get_tree().quit()],
 	]
 
 

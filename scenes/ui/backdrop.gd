@@ -17,6 +17,7 @@ var level := 1.0          ## how lively the room is: 1 full, 0.5 calm (behind pl
 var amb = Ambience.new(7, 34, 0.04, 0.7)
 var warm := 0.0           ## a hot streak at the table warms the room (0..1)...
 var cool := 0.0           ## ...and a cold run cools it
+var room: Dictionary = {}  ## tonight's room (Content.NIGHT_ROOMS): tints the gradient and the lamps; {} off a run
 var _warm_to := 0.0
 var _cool_to := 0.0
 var _tint_hold := 0.0
@@ -66,14 +67,14 @@ func _draw() -> void:
 	# The night gradient, in bands so it stays pixel-crisp.
 	var bands := 14
 	for i in range(bands):
-		var col: Color = P.ROOM_TOP.lerp(P.ROOM_LOW, float(i) / (bands - 1))
+		var col: Color = room_top().lerp(room_low(), float(i) / (bands - 1))
 		draw_rect(Rect2(0, floor(H * i / bands), W, ceil(H / bands) + 1), col)
 	# Lamp glows overhead, breathing slowly.
 	for li in range(lamps.size()):
 		var l: Vector2 = lamps[li] * size
 		var breathe := 1.0 + 0.2 * sin(t * 0.6 + li * 2.1)
 		for i in range(5):
-			draw_circle(l, 170.0 - i * 30.0, Color(P.LAMP, (0.014 + i * 0.006) * breathe * (2.0 if P.LIGHT else 1.0)), true, -1.0, false)
+			draw_circle(l, 170.0 - i * 30.0, Color(lamp(), (0.014 + i * 0.006) * breathe * (2.0 if P.LIGHT else 1.0)), true, -1.0, false)
 	# The room: drifting lights, people passing, far tables flaring (scenes/ui/ambience.gd).
 	amb.draw_back(self, size, level)
 	# Smoke motes, brighter where the lamps catch them.
@@ -100,6 +101,22 @@ func _draw() -> void:
 		for i in range(8):
 			var k: float = float(i) / 7.0
 			draw_arc(c, R * (0.78 + 0.22 * k), 0.0, TAU, 64, P.shade(0.05 + 0.04 * k), R * 0.06, false)
+
+
+## The room's light: the theme's colours, leaned toward tonight's room.
+const ROOM_MIX := 0.45
+
+
+func room_top() -> Color:
+	return P.ROOM_TOP if room.is_empty() else P.ROOM_TOP.lerp(Color(room.top), ROOM_MIX * (0.5 if P.LIGHT else 1.0))
+
+
+func room_low() -> Color:
+	return P.ROOM_LOW if room.is_empty() else P.ROOM_LOW.lerp(Color(room.low), ROOM_MIX * (0.5 if P.LIGHT else 1.0))
+
+
+func lamp() -> Color:
+	return P.LAMP if room.is_empty() else P.LAMP.lerp(Color(room.lamp), 0.6)
 
 
 ## Small neon sign, drawn by screens that have room for it.
