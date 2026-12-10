@@ -3,6 +3,20 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.57
+- **The PAY-OFF CHANCE gauge now agrees with TAKE/SPIN.**
+  - **Special balls count.** The chance used to read only the pocket the ball lands in, while TAKE/SPIN also counted a ball's extra pockets (Bouncing, Comet, Ripple, Chain and the rest). With a multi-pocket ball, TAKE/SPIN could say you'd clear easily while the chance showed single digits. Both numbers now come from the same per-pocket values (`Balls.pocket_values`), so the chance's average throw is exactly TAKE/SPIN.
+  - **Each remaining throw uses its own ball.** The table's balls come in a known order, so later throws now use the ball that will actually be thrown, instead of the next ball repeated. Later throws count their ball's extra pockets; their payout effects are left out, so no extra wheel work is needed.
+  - **No more rounding down on big targets.** Late targets are counted in 256 steps. Each spin's Take used to be rounded down to a step, so lots of small hits could count as nothing. It's now split between its two nearest steps, which keeps the average true.
+  - **Checked against simulated tables.** On 3,000 simulated tables (plain balls, Bouncing balls, and a mixed bag), the gauge lands within 4 points of how often the table was actually paid off.
+  - **Hovering the gauge says what it assumes:** you bet like this every spin left, with your bag's balls in order.
+- **Night map text stays inside its boxes at every text size.** The table ribbons, booth names, notes, SKIP tags, PLAY/SKIP buttons, room sign and the "what skipping gives" line all size their boxes from the text, and shrink the text when it won't fit:
+  - Long Enforcer names split onto two lines.
+  - Notes rise into spare room first, then shrink.
+  - The skip explanation wraps to two lines.
+- **The "pick a bonus" box's title and hint fit the box** at large text on a phone.
+- **The nights smoke takes `small`, `medium` or `large`** and checks that no word on the map ends up outside its box. This includes the wordiest Enforcer in the game, and was checked on desktop, an upright phone and a sideways phone.
+
 ## 0.3.56
 - **Late runs no longer bog down.** By night 14 a felt holds 70+ chips, and the game was repainting all of them whenever anything glowed: the gold "could clear" rings, freshly placed chips, the winning square, legal spots while dragging, felt upgrades. Each of those repaints took about 10 ms on a desktop and much longer on a phone.
   - **The felt is now drawn in layers.** The cloth and chips are painted once per change. Only a thin top layer of glows, rings and pulses animates, and felt upgrades animate on their own layer.

@@ -202,6 +202,8 @@ func setup() -> void:
 	rebet_btn = P.button(self, "REBET", _on_rebet, Vector2(44, 14), P.FONT_SMALL)
 	P.place(clear_btn, Vector2(MID_X + 284, 134))
 	gauge_view = _canvas(Vector2(4, 232), Vector2(176, 124), _draw_gauges)
+	gauge_view.mouse_filter = Control.MOUSE_FILTER_PASS
+	gauge_view.mouse_entered.connect(func(): _status("PAY-OFF CHANCE: how likely you pay this table off if you bet like this every spin left, with your bag's balls in their order. TAKE/SPIN: the average Take of the next throw."))
 	stack_view = _canvas(Vector2(MID_X, 134), Vector2(232, 14), _draw_stack)
 
 	felt_view = FeltView.new()
@@ -818,7 +820,7 @@ func _run_analysis(budget_usec: int) -> void:
 	if _analysis_stage == 1:
 		var t: Dictionary = run.table
 		take_per_spin = run.expected_value().take
-		chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left)
+		chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left, run.upcoming_balls())
 		_analysis_stage = 2
 		hud.queue_redraw()
 		return

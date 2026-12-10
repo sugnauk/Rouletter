@@ -1,11 +1,13 @@
 extends RefCounted
 ## Chance of reaching a Take target, assuming the felt as it stands now is repeated for every
-## remaining spin (betting chips re-placed the same way). Exact over the fair wheel, apart from
-## stateful effects (growth, streaks), which it ignores. Shown in the HUD as an estimate.
+## remaining spin (betting chips re-placed the same way), with the table's balls in their order.
+## Exact over the fair wheel, apart from stateful effects (growth, streaks), which it ignores.
+## Shown in the HUD as an estimate.
 
 const Resolver := preload("res://core/resolver.gd")
 const Preview := preload("res://core/preview.gd")
 const Content := preload("res://core/content.gd")
+const Balls := preload("res://core/balls.gd")
 
 
 ## Per-spin Take distribution: {take_bucket(int): probability}.
@@ -61,32 +63,74 @@ static func _spin_distribution(felt) -> Dictionary:
 	return dist
 
 
-static func hit_chance(felt, need: float, spins: int) -> float:
+## One throw's Take distribution: {take: probability}, from the same per-pocket numbers as
+## TAKE/SPIN (Balls.pocket_values), so a ball's extra pockets count here too. `ball` empty: the
+## felt's own ball, exactly. Otherwise a later throw at this table, valued from the plain felt's
+## pockets with that ball's extras (its payout effects aside), so it costs no wheel resolves.
+static func throw_distribution(felt, ball: Dictionary = {}) -> Dictionary:
+	if felt.board.def.get("twin", false):
+		return spin_distribution(felt)
+	var own: bool = ball.is_empty()
+	return Preview._cached("td%s#%s" % ["" if own else str(ball), Preview.sig(felt)], func(): return _throw_distribution(felt, ball))
+
+
+static func _throw_distribution(felt, ball: Dictionary) -> Dictionary:
+	var fb: Dictionary = felt.ball
+	var own_plain: bool = fb.is_empty() or Balls.is_plain(fb)
+	var plain_sp: Dictionary = Preview.spins(felt) if own_plain else Preview.spins(Balls._plain(felt))
+	var vals: Dictionary
+	if ball.is_empty():
+		vals = Balls.pocket_values(felt, plain_sp, Preview.spins(felt))
+	elif Balls.is_plain(ball):
+		vals = Balls.pocket_values(felt, plain_sp, plain_sp, Balls.ivory())
+	else:
+		vals = Balls.pocket_values(felt, plain_sp, plain_sp, ball)
+	var dist := {}
+	for p in felt.board.pockets:
+		var v: float = maxf(0.0, vals[p])
+		dist[v] = dist.get(v, 0.0) + felt.pocket_chance(p)
+	return dist
+
+
+## Chance of making `need` more Take in `spins` throws, betting as the felt stands every throw.
+## `balls`: the table's balls still to come, in order (RunTable.upcoming_balls); the first is the
+## one on the felt now. Without them every throw is the felt's own ball.
+static func hit_chance(felt, need: float, spins: int, balls: Array = []) -> float:
 	if need <= 0.0:
 		return 1.0
 	if spins <= 0:
 		return 0.0
-	return Preview._cached("hc%s/%d#%s" % [str(ceil(need)), spins, Preview.sig(felt)], func(): return _hit_chance(felt, need, spins))
+	var later := []
+	for i in range(1, spins):
+		later.append(str(balls[i]) if i < balls.size() else "")
+	var bk: String = ",".join(later).sha256_text() if not balls.is_empty() else ""
+	return Preview._cached("hc%s/%d/%s#%s" % [str(ceil(need)), spins, bk, Preview.sig(felt)], func(): return _hit_chance(felt, need, spins, balls))
 
 
 ## Sums are counted in BINS steps between 0 and the target (exact for small targets), so the
-## work stays the same however big the late-game numbers get: a spin's Take rounds down to a
-## step, so the estimate errs a hair low, never high.
+## work stays the same however big the late-game numbers get. On big targets a Take between two
+## steps is split across both by distance, so the average stays true (always rounding down made
+## lots of small hits add up to too little).
 const BINS := 256
 
 
-static func _hit_chance(felt, need: float, spins: int) -> float:
+static func _hit_chance(felt, need: float, spins: int, balls: Array = []) -> float:
 	var target: float = ceil(need)
 	var scale: float = maxf(1.0, target / BINS)
 	var goal: int = int(ceil(target / scale))
-	var step := {}
-	var dist := spin_distribution(felt)
-	for d in dist:
-		var b: int = int(minf(floor(d / scale), goal))
-		step[b] = step.get(b, 0.0) + dist[d]
+	var steps := {}   # distribution key -> binned steps
+	var per_spin := []
+	for i in range(spins):
+		var b: Dictionary = {}
+		if i > 0 and i < balls.size():
+			b = balls[i]
+		var key: String = str(b)
+		if not steps.has(key):
+			steps[key] = _bin(throw_distribution(felt, b), scale, goal)
+		per_spin.append(steps[key])
 	# Cap sums at the goal: everything at or above it counts as a hit.
 	var cur := {0: 1.0}
-	for i in range(spins):
+	for step in per_spin:
 		var nxt := {}
 		for a in cur:
 			if a >= goal:
@@ -97,3 +141,24 @@ static func _hit_chance(felt, need: float, spins: int) -> float:
 				nxt[s] = nxt.get(s, 0.0) + cur[a] * step[d]
 		cur = nxt
 	return clampf(cur.get(goal, 0.0), 0.0, 1.0)
+
+
+static func _bin(dist: Dictionary, scale: float, goal: int) -> Dictionary:
+	var step := {}
+	for d in dist:
+		var q: float = dist[d]
+		if scale <= 1.0:   # whole numbers: exact
+			var b0: int = mini(int(floor(d)), goal)
+			step[b0] = step.get(b0, 0.0) + q
+			continue
+		var x: float = d / scale
+		if x >= goal:
+			step[goal] = step.get(goal, 0.0) + q
+			continue
+		var lo: int = int(floor(x))
+		var fr: float = x - lo
+		step[lo] = step.get(lo, 0.0) + q * (1.0 - fr)
+		if fr > 0.0:
+			var hi: int = mini(lo + 1, goal)
+			step[hi] = step.get(hi, 0.0) + q * fr
+	return step

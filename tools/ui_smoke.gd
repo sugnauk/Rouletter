@@ -1768,7 +1768,15 @@ func _themeswitch_plan() -> Array:
 ## for the High Roller, its table's SKIP button, the Cage with the night's free chip, the boss next.
 func _nights_plan() -> Array:
 	var r = func(): return main.run
+	var args := OS.get_cmdline_user_args()
+	var fits := func(tag: String):
+		var n: int = main.night_card.overflows
+		print("SMOKE CHECK NIGHT MAP FITS (%s): " % tag, "PASS" if n == 0 else "FAIL (%d words outside their box)" % n)
 	return [
+		[0.3, func():
+			# `-- nights small|medium|large`: the night map at that text size.
+			if "large" in args or "medium" in args or "small" in args:
+				main.set_option("text_size", 2 if "large" in args else (1 if "medium" in args else 0))],
 		[0.5, func():
 			main.start_run("european", 1, 0, {"seed": 4242, "new_player": false})
 			var run = r.call()
@@ -1780,14 +1788,18 @@ func _nights_plan() -> Array:
 			main.fast_ui = false
 			main.dialogue.close()
 			main.route()],
-		[1.6, func(): shot("n1_map")],
+		[1.6, func():
+			shot("n1_map")
+			fits.call("n1")],
 		[1.7, func():
 			var run = r.call()
 			var id: String = run.skip_reward()
 			main.night_card.skip()
 			print("SMOKE CHECK SKIP FROM MAP: ", "PASS" if run.table_idx == 1 and run.skips == 1 and main.night_card.visible else "FAIL idx=%d skips=%d (%s)" % [run.table_idx, run.skips, id])],
 		[1.82, func(): shot("n2_stamp")],
-		[2.6, func(): shot("n3_map_next")],
+		[2.6, func():
+			shot("n3_map_next")
+			fits.call("n3")],
 		[2.7, func(): main.night_card.close()],
 		[4.2, func():
 			shot("n4_table_skip_btn")
@@ -1818,8 +1830,23 @@ func _nights_plan() -> Array:
 			print("SMOKE CHECK BOSS SWAP: ", "PASS" if run.night_enforcer() != before and main.screens.shop.swap_btn.text.contains("$%d" % (run.boss_swap_price())) else "FAIL %s -> %s" % [before, run.night_enforcer()])],
 		[6.5, func(): shot("n5c_swapped")],
 		[6.6, func(): main.show_night()],
-		[7.4, func(): shot("n6_map_from_cage")],
-		[7.5, func(): get_tree().quit()],
+		[7.4, func():
+			shot("n6_map_from_cage")
+			fits.call("n6")],
+		[7.5, func():
+			# The wordiest Enforcer of all at the boss booth.
+			var run = r.call()
+			var best := ""
+			for id in Content.ENFORCERS:
+				var e: Dictionary = Content.ENFORCERS[id]
+				if best == "" or (e.name + e.desc).length() > (Content.ENFORCERS[best].name + Content.ENFORCERS[best].desc).length():
+					best = id
+			run.enforcer_order[run.night % run.enforcer_order.size()] = best
+			main.night_card._refresh()],
+		[7.9, func():
+			shot("n7_wordiest_boss")
+			fits.call("n7 " + Content.ENFORCERS[main.run.night_enforcer()].name)],
+		[8.0, func(): get_tree().quit()],
 	]
 
 
