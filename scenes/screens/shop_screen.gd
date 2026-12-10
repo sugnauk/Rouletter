@@ -342,6 +342,7 @@ func relayout(tall: bool) -> void:
 		P.place(buy_zones[1], Vector2(4, by - 2), Vector2(352, 542 + ey - by))
 	_bag_home = Rect2(bag_box.position, bag_box.size)
 	bag_big = false
+	bag_pick = -1
 	if main != null and main.run != null and main.run.phase == RunState.Phase.SHOP:
 		refresh()
 
@@ -362,6 +363,7 @@ func _draw_rack_box() -> void:
 
 var bag_big := false      ## a Ballmaker ball is being dragged: the bag spreads out over the felt
 var _bag_home := Rect2()  ## where the bag sits normally (beside the rack)
+var bag_pick := -1        ## a bag ball tapped to move: the next tap on a slot puts it there (-1: none)
 var drag_bag := -1        ## the bag slot whose ball is being dragged along the bag (-1: none)
 var _bag_hover_to := -1   ## where a dragged bag ball would land (for the insertion marker)
 
@@ -428,19 +430,27 @@ func _draw_bag_big(c: Control, r: Rect2, held: bool, glow: float) -> void:
 	var run = main.run
 	var font := P.font()
 	Art.rbox(c, r, Color(P.PANEL, 0.96), Color(P.GOLD, glow), 4, 2)
+	var src: int = drag_bag if drag_bag >= 0 else bag_pick
 	var eng: bool = held and run.shop.stock[drag_stock].type == "engraving"
 	var title: String = "YOUR BAG: DROP ON THE BALL TO ENGRAVE" if eng else "YOUR BAG: DROP ON THE BALL IT REPLACES"
+	if src >= 0:
+		title = "DROP IT WHERE IT SHOULD BE THROWN" if drag_bag >= 0 else "TAP WHERE IT SHOULD BE THROWN"
+	# Moving a ball: show the bag as it will be after the move (the rest shift along).
+	var order: Array = range(run.balls.size())
+	if src >= 0 and _bag_hover_to >= 0 and _bag_hover_to != src:
+		order.remove_at(src)
+		order.insert(_bag_hover_to, src)
 	var tsz: int = Art.fit_size(font, [title], P.label_size(), r.size.x - 12.0)
 	Art.text8(c, font, Vector2(r.size.x / 2.0, float(tsz) + 3.0), title, tsz, P.GOLD, true)
 	var throws: int = run.throws_next_table()
 	var lh: float = float(P.label_size())
 	for k in range(run.balls.size()):
 		var sr: Rect2 = _bag_slot_rect(k).grow(-3.0)
-		var hot: bool = k == _bag_hover_to
+		var hot: bool = k == _bag_hover_to or (src >= 0 and _bag_hover_to < 0 and k == src)
 		Art.rbox(c, sr, Color(P.GOLD, 0.28 + 0.12 * glow) if hot else Color(P.BLACK, 0.35), P.CREAM if hot else Color(P.GOLD, 0.35 + 0.3 * glow), 3, 2 if hot else 1)
 		var br: float = clampf(minf(sr.size.x * 0.28, (sr.size.y - lh - 10.0) / 2.0), 5.0, 22.0)
 		var p := Vector2(sr.get_center().x, sr.position.y + (sr.size.y - lh - 6.0) / 2.0 + 1.0).floor()
-		var b: Dictionary = run.balls[k]
+		var b: Dictionary = run.balls[order[k]]
 		Art.ball(c, p, br * (1.12 if hot else 1.0), b.get("kind", "ivory"), b.get("eng", ""), t)
 		var out: bool = k >= throws
 		if out:
@@ -472,7 +482,9 @@ func _bag_drag_data(at: Vector2):
 	var k: int = _bag_slot_at(at)
 	if k < 0 or run.phase != RunState.Phase.SHOP or not run.shop.get("pending_ball", {}).is_empty():
 		return null
+	bag_pick = -1
 	drag_bag = k
+	_bag_grow(true)
 	_bag_hover_to = k
 	var b: Dictionary = run.balls[k]
 	var ghost := Control.new()
@@ -529,18 +541,29 @@ func _bag_drop(at: Vector2, data) -> void:
 	if data.has("bag"):
 		var from: int = int(data.bag)
 		_end_bag_drag()
-		if slot < 0 or slot == from or not run.move_ball(from, slot):
-			refresh()
-			return
-		Sfx.play("chip_place")
-		var b: Dictionary = run.balls[slot]
-		var throws: int = run.throws_next_table()
-		status_lbl.text = ("%s now throws %s." % [Balls.ball_name(b), ordinal(slot + 1)]) if slot < throws \
-			else "%s sits out the next table (it only throws %d balls)." % [Balls.ball_name(b), throws]
-		var at_g: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
-		main.fx.burst(at_g, 8, [P.CREAM], 50.0)
+		_move_bag_ball(from, slot)
+		return
+	_buy_into_bag(at, data, slot)
+
+
+## Move the ball in bag slot `from` to `slot` (free, in the Cage), with a word and a puff.
+func _move_bag_ball(from: int, slot: int) -> void:
+	var run = main.run
+	if slot < 0 or slot == from or not run.move_ball(from, slot):
 		refresh()
 		return
+	Sfx.play("chip_place")
+	var b: Dictionary = run.balls[slot]
+	var throws: int = run.throws_next_table()
+	status_lbl.text = ("%s now throws %s." % [Balls.ball_name(b), ordinal(slot + 1)]) if slot < throws \
+		else "%s sits out the next table (it only throws %d balls)." % [Balls.ball_name(b), throws]
+	var at_g: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center())
+	main.fx.burst(at_g, 8, [P.CREAM], 50.0)
+	refresh()
+
+
+func _buy_into_bag(at: Vector2, data, slot: int) -> void:
+	var run = main.run
 	var i: int = int(data.stock)
 	var item: Dictionary = run.shop.stock[i]
 	var block: String = run.buy_block(i)
@@ -563,12 +586,52 @@ func _bag_drop(at: Vector2, data) -> void:
 func _end_bag_drag() -> void:
 	drag_bag = -1
 	_bag_hover_to = -1
-	if bag_box != null:
+	if bag_box != null and bag_pick < 0:
+		_bag_grow(false)
 		bag_box.queue_redraw()
+
+
+## Stop a tap-to-move (tapped elsewhere, Esc, or the Cage changed): the bag folds back.
+func _cancel_bag_pick() -> void:
+	if bag_pick < 0:
+		return
+	bag_pick = -1
+	if drag_bag < 0 and drag_stock < 0:
+		_bag_grow(false)
 
 
 ## Tap a ball in the bag: its card, with when it's thrown at the next table.
 func _bag_input(e: InputEvent) -> void:
+	# Tap-to-move: tap a ball, then tap the slot it should be thrown from.
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and drag_bag < 0 and drag_stock < 0:
+		var at: int = _bag_slot_at(e.position)
+		var run = main.run
+		if bag_pick >= 0:
+			var from: int = bag_pick
+			bag_pick = -1
+			_bag_grow(false)
+			if at >= 0 and at != from:
+				_move_bag_ball(from, at)
+			else:
+				bag_box.queue_redraw()
+			bag_box.accept_event()
+			return
+		if at >= 0 and run.phase == RunState.Phase.SHOP and run.shop.get("pending_ball", {}).is_empty():
+			bag_pick = at
+			main.hide_card()
+			_bag_grow(true)
+			_bag_hover_to = -1
+			Sfx.play("click")
+			status_lbl.text = "Tap where the %s should be thrown (tap it again to leave it)." % Balls.ball_name(run.balls[at])
+			bag_box.accept_event()
+			return
+	if bag_pick >= 0:   # picking a spot: light the slot under the pointer
+		if e is InputEventMouseMotion:
+			var h: int = _bag_slot_at(e.position)
+			if h != _bag_hover_to:
+				_bag_hover_to = h
+				bag_box.queue_redraw()
+		return
 	var slot := -1
 	if e is InputEventMouseMotion or (e is InputEventMouseButton and e.pressed):
 		slot = _bag_slot_at(e.position)
@@ -578,7 +641,7 @@ func _bag_input(e: InputEvent) -> void:
 	var icon: String = "ball:" + str(b.get("kind", "ivory")) + ((":" + str(b.eng)) if str(b.get("eng", "")) != "" else "")
 	var throws: int = main.run.throws_next_table()
 	var when: String = ("THROWN %s AT THE NEXT TABLE" % ordinal(slot + 1).to_upper()) if slot < throws else "SITS OUT THE NEXT TABLE"
-	main.card_near(bag_box, InfoCard.for_text(Balls.ball_name(b), when, Balls.ball_desc(b) + "\nDrag it along the bag to change when it's thrown.", icon))
+	main.card_near(bag_box, InfoCard.for_text(Balls.ball_name(b), when, Balls.ball_desc(b) + "\nDrag it, or tap it then tap a slot, to change when it's thrown.", icon))
 
 
 func _draw_buy_zone(z: Control) -> void:
@@ -604,6 +667,16 @@ func _draw_buy_zone(z: Control) -> void:
 		var lines := ["DROP HERE", "TO BUY", price]
 		for i in range(lines.size()):
 			Art.text(z, P.title_font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 - 10 + i * 12), lines[i], 8, col, true)
+
+
+func _input(e: InputEvent) -> void:
+	if bag_pick < 0 or not is_visible_in_tree():
+		return
+	if e.is_action_pressed("ui_cancel"):
+		_cancel_bag_pick()
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.pressed and not bag_box.get_global_rect().has_point(e.global_position):
+		_cancel_bag_pick()
 
 
 func _notification(what: int) -> void:
@@ -644,6 +717,7 @@ func _mark_felt() -> void:
 func _start_stock_drag(i: int) -> void:
 	var run = main.run
 	drag_stock = i
+	bag_pick = -1
 	picked = -1
 	main.hide_card()
 	var item: Dictionary = run.shop.stock[i]

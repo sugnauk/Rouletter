@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.64
+- **Reorder your balls in the Cage, easily.** Your bag is thrown in order (slot 1 first), and you can now rearrange it for free between tables:
+  - **Drag** a ball in the bag: the bag opens up over the felt with six big slots, and shows the new order before you let go.
+  - **Or tap** a ball, then tap the slot it should be thrown from (tap it again, tap elsewhere or press Esc to leave it).
+  - A ball's card says how, and the Ballmaker reminds you that order matters.
+
 ## 0.3.63
 - **A new table starts clean.** The last table's numbers (LAST NUMBERS) and its spin result could stay on screen at the start of the next night, until your first spin. They're cleared now, every time a table starts.
 - **A much bigger bag to drop balls into.** While you drag a ball or an engraving from the Ballmaker, your bag opens up over the felt: six big slots (1st to 6th), the one under your finger lit up, "DROP ON THE BALL IT REPLACES" across the top. Let go and it folds back beside the rack.

@@ -2897,6 +2897,10 @@ func test_ball_bag() -> void:
 	a.phase = RunState.Phase.SHOP
 	check(a.move_ball(5, 0) and a.balls[0].kind == "glass" and a.balls[0].hits == 2, "a ball moves to the front with its cracks")
 	check(a.balls[3].kind == "piggy" and a.balls[3].piggy == 4, "...and the rest shift along with their savings")
+	var first_kind: String = a.balls[0].kind
+	var n_balls: int = a.balls.size()
+	check(a.move_ball(0, n_balls - 1) and a.balls[n_balls - 1].kind == first_kind and a.balls.size() == n_balls, "the first ball can go to the back, and the bag keeps its size")
+	check(a.move_ball(n_balls - 1, 0) and a.balls[0].kind == first_kind, "...and straight back to the front")
 	check(not a.move_ball(0, 9) and not a.move_ball(-1, 2) and not a.move_ball(1, 1), "bad moves are refused")
 	a.shop.pending_ball = {"type": "ball", "id": "gold"}
 	check(not a.move_ball(0, 3), "not while a new ball waits for its slot")

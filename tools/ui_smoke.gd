@@ -715,16 +715,48 @@ func _process(delta: float) -> void:
 			var before: Array = main.run.balls.map(func(b): return b.kind)
 			var from_at: Vector2 = sh._bag_slot_rect(3).get_center()
 			var data = sh._bag_drag_data(from_at)
+			print("SMOKE CHECK BAG OPENS WIDE TO REORDER: ", "PASS" if sh.bag_big and sh._bag_slot_rect(0).size.x >= 40.0 else "FAIL")
+			sh._bag_hover_to = 0
 			var to_at: Vector2 = sh._bag_slot_rect(0).get_center()
 			var can: bool = data != null and sh._bag_can_drop(to_at, data)
 			if can:
 				sh._bag_drop(to_at, data)
 			var after: Array = main.run.balls.map(func(b): return b.kind)
 			print("SMOKE CHECK BAG REORDER: ", "PASS" if can and after[0] == "gold" and after.size() == before.size() and sh.drag_bag == -1 else "FAIL %s -> %s" % [before, after])
+			print("SMOKE CHECK BAG FOLDS AFTER REORDER: ", "PASS" if not sh.bag_big and sh.bag_box.size == sh._bag_home.size else "FAIL")
+			# Tap to move: tap the gold ball (slot 1), then tap slot 5.
+			var tap := func(at: Vector2):
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.position = at
+				ev.pressed = true
+				sh._bag_input(ev)
+				var up := InputEventMouseButton.new()
+				up.button_index = MOUSE_BUTTON_LEFT
+				up.position = at
+				up.pressed = false
+				sh._bag_input(up)
+			tap.call(sh._bag_slot_rect(0).get_center())
+			var picked_ok: bool = sh.bag_pick == 0 and sh.bag_big
+			tap.call(sh._bag_slot_rect(4).get_center())
+			var after2: Array = main.run.balls.map(func(b): return b.kind)
+			print("SMOKE CHECK BAG TAP TO MOVE: ", "PASS" if picked_ok and after2[4] == "gold" and sh.bag_pick == -1 and not sh.bag_big else "FAIL picked=%s %s" % [picked_ok, after2])
 			main.run.inventory = [{"kind": "ace", "value": 1}]
 			sh.selected_item = 0
 			sh.mode = "place"
-			sh.refresh()],
+			sh.refresh()
+			# Leave a tap-to-move open for a look: the gold ball picked, hovering over slot 1.
+			tap.call(sh._bag_slot_rect(4).get_center())
+			sh._bag_hover_to = 0
+			sh.bag_box.queue_redraw()],
+		[62.75, func():
+			var sh = main.screens.shop
+			shot("42b_bag_reorder_open")
+			print("SMOKE CHECK BAG TAP PICK SHOWS: ", "PASS" if sh.bag_pick == 4 and sh.bag_big else "FAIL")],
+		[62.82, func():
+			var sh = main.screens.shop
+			sh._cancel_bag_pick()
+			print("SMOKE CHECK BAG PICK CANCELS: ", "PASS" if sh.bag_pick == -1 and not sh.bag_big else "FAIL")],
 		[62.9, func(): shot("43_holding_ace")],
 		[63, func():
 			var r = main.run
