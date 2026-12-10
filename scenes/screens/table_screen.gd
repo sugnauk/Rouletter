@@ -82,6 +82,8 @@ var skip_btn: Button    ## before a skippable table's first spin: opens the nigh
 var rebet_btn: Button   ## lays the last spin's whole layout again (winners stay by themselves)
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
 var status_lbl: Label
+var meter_rect := Rect2()   ## the Take meter, in the HUD (for effects that start from it)
+var await_continue := false   ## the table is over: SPIN reads CONTINUE until pressed
 var denom_box: HBoxContainer
 var rack_grid: GridContainer
 var rules_flow: GridContainer   ## House Rules and vouchers, as icons in the tray
@@ -193,7 +195,7 @@ func setup() -> void:
 	auto_btn.visible = false
 	skip_btn = P.button(self, "SKIP", func(): main.show_night(), Vector2(40, 22), P.FONT_SMALL)
 	skip_btn.visible = false
-	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for a small reward (the night map shows it). You give up its Take, its pay and the Cage after it."))
+	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for: %s %s" % [main.run.skip_text(main.run.skip_reward()), main.run.skip_cost_text()]))
 	auto_btn.mouse_entered.connect(func(): _status("AUTO spin: throws again with the same bets after every count, until you tap it off, run out of chips or the table ends."))
 	# Undo / Clear sit just under the felt, at its right-hand end.
 	undo_btn = P.button(self, "UNDO", _on_undo, Vector2(44, 14), P.FONT_SMALL)
@@ -202,6 +204,8 @@ func setup() -> void:
 	rebet_btn = P.button(self, "REBET", _on_rebet, Vector2(44, 14), P.FONT_SMALL)
 	P.place(clear_btn, Vector2(MID_X + 284, 134))
 	gauge_view = _canvas(Vector2(4, 232), Vector2(176, 124), _draw_gauges)
+	gauge_view.mouse_filter = Control.MOUSE_FILTER_PASS
+	gauge_view.mouse_entered.connect(func(): _status("PAY-OFF CHANCE: how likely you pay this table off if you bet like this every spin left, with your bag's balls in their order. TAKE/SPIN: the average Take of the next throw."))
 	stack_view = _canvas(Vector2(MID_X, 134), Vector2(232, 14), _draw_stack)
 
 	felt_view = FeltView.new()
@@ -380,9 +384,16 @@ func relayout(tall: bool) -> void:
 			felt_view.layout()
 		var fs: Vector2 = felt_view.size
 		felt_home = Vector2(floor(186 + (450 + ex - fs.x) / 2.0), felt_top)
-		P.place(status_lbl, Vector2(186, felt_home.y + fs.y + 3), Vector2(450 + ex, 10 + dy))
+		var st_h: float = P.label_size() + 2.0   # one line, kept clear of the tray's top edge
+		# Below the felt's rail (it reaches 8px past the cloth) and above the tray; with no room
+		# there the line hides (refusals still pop up where you tapped, or over SPIN).
+		var st_y: float = felt_home.y + fs.y + 9.0
+		status_lbl.visible = st_y + st_h <= tr.position.y
+		P.place(status_lbl, Vector2(186, st_y), Vector2(450 + ex, st_h))
 		status_lbl.add_theme_font_size_override("font_size", P.label_size())
 		status_lbl.add_theme_font_override("font", P.font())
+		status_lbl.set_meta("fit_base", P.label_size())
+		_fit_status()
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
@@ -435,7 +446,10 @@ func relayout(tall: bool) -> void:
 		felt_home = Vector2(floor(4 + (352 - fs.x) / 2.0), felt_top)
 		# Portrait has room for the hint at Large text (Options > Text size).
 		P.read_style(status_lbl)
-		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 3), Vector2(352, st_h))
+		status_lbl.visible = true
+		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 9), Vector2(352, st_h))
+		status_lbl.set_meta("fit_base", P.read_size())
+		_fit_status()
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
@@ -608,9 +622,7 @@ func _hint() -> String:
 	if selected_item >= 0 and selected_item < main.run.inventory.size():
 		var kind: String = main.run.inventory[selected_item].kind
 		return "Holding %s. %s" % [Content.CHIPS[kind].name, Content.place_hint(kind)]
-	if DisplayServer.is_touchscreen_available():
-		return "Tap: bet a chip   Hold: edit (take back, -chip, pin, clear area)"
-	return "Click: bet a chip  Right: take back  Shift: -1  Ctrl: clear area  Alt: pin"
+	return ""   # nothing to say: the line stays empty (the controls are in How to Play)
 
 
 func _has_bets() -> bool:
@@ -818,7 +830,7 @@ func _run_analysis(budget_usec: int) -> void:
 	if _analysis_stage == 1:
 		var t: Dictionary = run.table
 		take_per_spin = run.expected_value().take
-		chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left)
+		chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left, run.upcoming_balls())
 		_analysis_stage = 2
 		hud.queue_redraw()
 		return
@@ -881,6 +893,16 @@ func _status(s: String, force: bool = false) -> void:
 	if status_pin > 0.0 and not force:
 		return
 	status_lbl.text = s if s != "" else _hint()
+	_fit_status()
+
+
+## One line under the felt: long hover lines shrink to fit its width instead of running off.
+func _fit_status() -> void:
+	if not status_lbl.has_meta("fit_base") or status_lbl.size.x <= 0.0:
+		return
+	var f: Font = status_lbl.get_theme_font("font")
+	var t: String = status_lbl.text.to_upper() if status_lbl.uppercase else status_lbl.text
+	status_lbl.add_theme_font_size_override("font_size", Art.fit_size(f, [t], int(status_lbl.get_meta("fit_base")), status_lbl.size.x - 2.0))
 
 
 func _process(delta: float) -> void:
@@ -997,13 +1019,25 @@ func refresh() -> void:
 		board_id = bid
 		relayout(portrait)   # the felt's size moves what sits around it
 	var tk := "%d-%s-%d-%d" % [run.run_seed, run.wheel_id, run.night, run.table_idx]
-	if tk != table_key:
+	# A table nobody has spun yet is always a fresh start, even if its key matches the last one.
+	var fresh: bool = not spinning and int(run.table.get("spins_used", 0)) == 0 and (not history.is_empty() or last_pocket != -99)
+	if tk != table_key or fresh:
 		table_key = tk
 		history = []
 		score_rows = []
 		spin_score_vis = false
+		spin_score = 0.0
+		shown_score = 0.0
+		score_hold = 0.0
+		last_pocket = -99
+		last_pocket2 = -99
 		wheel_view.result = -99
 		wheel_view.result2 = -99
+		# A new table starts clean: the last table's numbers and spin result must not linger
+		# (these panels only redraw when asked).
+		for v in [history_view, score_view, gauge_view, hud, wheel_view]:
+			if v:
+				v.queue_redraw()
 		log_box.clear()
 		log_box.append_text("[color=#f2c14e]%s[/color]\n" % run.message)
 	felt_view.targets = []
@@ -1029,13 +1063,17 @@ func refresh() -> void:
 		_analysis_stage = 0
 		_plain_felt = null
 		_run_analysis(Preview.frame_budget())
-	spin_btn.disabled = spinning or run.phase != RunState.Phase.TABLE
+	if run.phase == RunState.Phase.TABLE:
+		await_continue = false
+	spin_btn.disabled = spinning or (run.phase != RunState.Phase.TABLE and not await_continue)
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()
 	rebet_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin()
 	_style_rebet()
 	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
+	if await_continue:
+		spin_btn.text = "CONTINUE"
 	_refresh_tokens()
 	speed_btn.text = Profile.SPEEDS[main.speed()].label
 	overlays.refresh_offer(run)
@@ -1240,8 +1278,11 @@ func _refuse(key: String, why: String) -> void:
 	Sfx.play("click")
 	_status(why, true)
 	status_pin = 2.5
+	var short: String = why if why.length() <= 34 else why.substr(0, 32) + "..."
 	if key != "" and (felt_view.rects.has(key) or felt_view.line_rects.has(key)):
-		main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), why if why.length() <= 34 else why.substr(0, 32) + "...", P.CREAM, 1.2)
+		main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), short, P.CREAM, 1.2)
+	elif not status_lbl.visible:   # no status line on this layout: say it over SPIN
+		main.fx.pop_text(main.fx.local(spin_btn.get_global_rect().get_center()) - Vector2(0, spin_btn.size.y * 0.5 + 6.0), short, P.CREAM, 1.6)
 
 
 # --- Drawing ------------------------------------------------------------------------
@@ -1259,6 +1300,7 @@ func _draw_hud(c: Control) -> void:
 	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
 	# Take meter.
 	var mr := Rect2(4, 5 + bh, 352, bh) if portrait else Rect2(MID_X, 3, 330 + _ex(), bh)
+	meter_rect = mr
 	Art.plaque(c, mr, true)
 	var inner := Rect2(mr.position + Vector2(3, 3), mr.size - Vector2(6, 6))
 	c.draw_rect(inner, P.BLACK)
@@ -1953,6 +1995,13 @@ func _spin_pop(run) -> void:
 
 func _on_spin() -> void:
 	var run = main.run
+	if await_continue:
+		if main.dialogue.is_open():
+			return
+		await_continue = false
+		Sfx.play("click")
+		main.route()
+		return
 	if spinning or run.phase != RunState.Phase.TABLE or main.dialogue.is_open():
 		return
 	_unzoom()
@@ -2095,12 +2144,26 @@ func _on_spin() -> void:
 			main.fx.stamp("PAID", P.GOLD, 1.2)
 			main.fx.coin_rain(90)
 			Sfx.play("clear")
+			_spare_saved()
 			if not main.fast_ui:
 				await get_tree().create_timer(0.9).timeout
 				count.show_tally()
-		await get_tree().create_timer(1.5 if main.fast_ui or fast() else 2.8).timeout
+		if main.fast_ui:   # test runs: straight on
+			await get_tree().create_timer(1.5).timeout
+			spinning = false
+			main.route()
+			return
+		# The table is over: SPIN becomes CONTINUE, and you go on when you're ready.
+		await get_tree().create_timer(0.6).timeout
 		spinning = false
-		main.route()
+		await_continue = true
+		auto_spin = false
+		_layout_auto(run)
+		spin_btn.disabled = false
+		spin_btn.text = "CONTINUE"
+		spin_btn.set("hot_ready", true)
+		spin_btn.call("punch")
+		_status("Table over. Press CONTINUE when you're ready.", true)
 	else:
 		spinning = false
 		if main.in_demo():   # a demo felt: one spin each, then the guides move on
@@ -2120,6 +2183,18 @@ func _on_spin() -> void:
 		main.save_run()
 		refresh()
 		_auto_next()
+
+
+## Take past the payment is banked as spare Take for the Dealer: say so, loudly, from the meter.
+func _spare_saved() -> void:
+	var info: Dictionary = main.last_clear
+	var spare: float = maxf(0.0, floor(float(info.get("take", 0.0)) - float(info.get("target", 0.0))))
+	if spare <= 0.0:
+		return
+	var at: Vector2 = main.fx.local(hud.get_global_transform() * meter_rect.get_center())
+	main.fx.burst(at + Vector2(meter_rect.size.x * 0.35, 0), 26, [P.VIOLET, P.VIOLET.lightened(0.4), P.CREAM], 130.0)
+	main.fx.ring(at + Vector2(meter_rect.size.x * 0.35, 0), P.VIOLET.lightened(0.3))
+	main.fx.toast("+%s SPARE TAKE SAVED" % P.num_short(spare), "Banked: %s. The Dealer takes it for favours." % P.num_short(main.run.overflow), P.VIOLET)
 
 
 ## AUTO spin: from night 8 a toggle shares SPIN's spot. On, it throws again after every count

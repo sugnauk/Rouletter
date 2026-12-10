@@ -49,6 +49,8 @@ func _build(title: String, options: Array) -> void:
 	add_child(box)
 	var tl := P.label(box, title, P.FONT, P.GOLD)
 	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var tsz: int = tl.get_theme_font_size("font_size")
+	tl.add_theme_font_size_override("font_size", Art.fit_size(P.font(), [title], tsz, bw - 16.0))   # a long title shrinks to the box
 	P.place(tl, Vector2(0, 8), Vector2(bw, 12))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -86,7 +88,9 @@ func _build(title: String, options: Array) -> void:
 		ln.custom_minimum_size = Vector2(col_w, 0)
 		ln.max_lines_visible = 2
 	var foot := P.label(box, "Drag one out of the box to take it.", P.FONT_SMALL, P.GOOD.lerp(P.CREAM, 0.4))
-	P.place(foot, Vector2(10, bh - 20), Vector2(bw - 90, 12))
+	var fw: float = bw - (90.0 if on_skip.is_valid() else 20.0)
+	foot.add_theme_font_size_override("font_size", Art.fit_size(P.font(), [foot.text], foot.get_theme_font_size("font_size"), fw - 2.0))
+	P.place(foot, Vector2(10, bh - 20), Vector2(fw, 12))
 	if on_skip.is_valid():
 		var sk := P.button(box, "No thanks", func():
 			var cb := on_skip

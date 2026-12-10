@@ -306,6 +306,22 @@ func _process(delta: float) -> void:
 				sh._describe_stock(bi)
 				main.card_near(sh.counter, preload("res://scenes/ui/info_card.gd").for_stock(run, bi))],
 		[12.25, func(): shot("06i_shop_ballmaker")],
+		[12.28, func():
+			main.hide_card(true)
+			var sh = main.screens.shop
+			for i in range(run.shop.stock.size()):
+				if run.shop.stock[i].type == "ball":
+					sh._start_stock_drag(i)
+					break
+			sh._bag_hover_to = 2
+			sh.bag_box.queue_redraw()],
+		[12.31, func():
+			var sh = main.screens.shop
+			shot("06i2_bag_open")
+			var sr: Rect2 = sh._bag_slot_rect(2)
+			print("SMOKE CHECK BAG OPENS WIDE WHILE DRAGGING A BALL: ", "PASS" if sh.bag_big and sr.size.x >= 40.0 and sr.size.y >= 40.0 and sh._bag_slot_at(sr.get_center()) == 2 else "FAIL big=%s slot=%s" % [sh.bag_big, sr])
+			sh._end_stock_drag()
+			print("SMOKE CHECK BAG CLOSES AFTER DRAG: ", "PASS" if not sh.bag_big and sh.bag_box.size == sh._bag_home.size else "FAIL")],
 		[12.35, func():
 			main.hide_card(true)
 			run.cash = 60
@@ -1768,7 +1784,15 @@ func _themeswitch_plan() -> Array:
 ## for the High Roller, its table's SKIP button, the Cage with the night's free chip, the boss next.
 func _nights_plan() -> Array:
 	var r = func(): return main.run
+	var args := OS.get_cmdline_user_args()
+	var fits := func(tag: String):
+		var n: int = main.night_card.overflows
+		print("SMOKE CHECK NIGHT MAP FITS (%s): " % tag, "PASS" if n == 0 else "FAIL (%d words outside their box)" % n)
 	return [
+		[0.3, func():
+			# `-- nights small|medium|large`: the night map at that text size.
+			if "large" in args or "medium" in args or "small" in args:
+				main.set_option("text_size", 2 if "large" in args else (1 if "medium" in args else 0))],
 		[0.5, func():
 			main.start_run("european", 1, 0, {"seed": 4242, "new_player": false})
 			var run = r.call()
@@ -1780,14 +1804,18 @@ func _nights_plan() -> Array:
 			main.fast_ui = false
 			main.dialogue.close()
 			main.route()],
-		[1.6, func(): shot("n1_map")],
+		[1.6, func():
+			shot("n1_map")
+			fits.call("n1")],
 		[1.7, func():
 			var run = r.call()
 			var id: String = run.skip_reward()
 			main.night_card.skip()
 			print("SMOKE CHECK SKIP FROM MAP: ", "PASS" if run.table_idx == 1 and run.skips == 1 and main.night_card.visible else "FAIL idx=%d skips=%d (%s)" % [run.table_idx, run.skips, id])],
 		[1.82, func(): shot("n2_stamp")],
-		[2.6, func(): shot("n3_map_next")],
+		[2.6, func():
+			shot("n3_map_next")
+			fits.call("n3")],
 		[2.7, func(): main.night_card.close()],
 		[4.2, func():
 			shot("n4_table_skip_btn")
@@ -1801,9 +1829,9 @@ func _nights_plan() -> Array:
 			main.fast_ui = true
 			main.route()],
 		[5.4, func():
-			shot("n5_cage_free_chip")
+			shot("n5_cage_after_skip")
 			var run = r.call()
-			print("SMOKE CHECK FREE CHIP AFTER SKIP: ", "PASS" if run.phase == RunState.Phase.SHOP and not run.shop.offer.is_empty() else "FAIL")],
+			print("SMOKE CHECK NO FREE CHIP AFTER SKIP: ", "PASS" if run.phase == RunState.Phase.SHOP and run.shop.get("offer", []).is_empty() else "FAIL")],
 		[5.45, func():
 			var run = r.call()
 			run.shop.erase("event")
@@ -1818,8 +1846,77 @@ func _nights_plan() -> Array:
 			print("SMOKE CHECK BOSS SWAP: ", "PASS" if run.night_enforcer() != before and main.screens.shop.swap_btn.text.contains("$%d" % (run.boss_swap_price())) else "FAIL %s -> %s" % [before, run.night_enforcer()])],
 		[6.5, func(): shot("n5c_swapped")],
 		[6.6, func(): main.show_night()],
-		[7.4, func(): shot("n6_map_from_cage")],
-		[7.5, func(): get_tree().quit()],
+		[7.4, func():
+			shot("n6_map_from_cage")
+			fits.call("n6")],
+		[7.5, func():
+			# The wordiest Enforcer of all at the boss booth.
+			var run = r.call()
+			var best := ""
+			for id in Content.ENFORCERS:
+				var e: Dictionary = Content.ENFORCERS[id]
+				if best == "" or (e.name + e.desc).length() > (Content.ENFORCERS[best].name + Content.ENFORCERS[best].desc).length():
+					best = id
+			run.enforcer_order[run.night % run.enforcer_order.size()] = best
+			main.night_card._refresh()],
+		[7.9, func():
+			shot("n7_wordiest_boss")
+			fits.call("n7 " + Content.ENFORCERS[main.run.night_enforcer()].name)],
+		# A table won through the real screen: it waits on CONTINUE, then goes to the Cage.
+		[8.0, func():
+			main.night_card.close()
+			var run = r.call()
+			if run.phase == RunState.Phase.SHOP:
+				run.leave_shop()
+			main.fast_ui = false
+			main.dialogue.close()
+			main.route()],
+		[8.8, func():
+			main.dialogue.close()
+			var run = r.call()
+			run.skip_table_offer()
+			run.inventory = []
+			run.felt.clear_bets()
+			run.table.take = 0.0
+			run.table.target = 10
+			run.place_bet("S17", 1)
+			var ts = main.screens.table
+			ts.refresh()
+			ts.force_pocket = 17
+			ts._on_spin()],
+		[15.0, func(): shot("n8a_paid1")],
+		[16.2, func(): shot("n8a_paid2")],
+		[17.4, func(): shot("n8a_paid3")],
+		[19.0, func():
+			var ts = main.screens.table
+			shot("n8_continue")
+			print("SMOKE CHECK TABLE WAITS ON CONTINUE: ", "PASS" if main.current == "table" and ts.await_continue and ts.spin_btn.text == "CONTINUE" and not ts.spin_btn.disabled else "FAIL cur=%s wait=%s txt=%s" % [main.current, ts.await_continue, ts.spin_btn.text])
+			main.dialogue.close()
+			ts._on_spin()],
+		[20.5, func():
+			print("SMOKE CHECK CONTINUE GOES ON: ", "PASS" if main.current != "table" else "FAIL cur=%s" % main.current)
+			shot("n9_after_continue")
+			var run = r.call()
+			main.night_card.close()
+			if run.phase == RunState.Phase.SHOP:
+				run.leave_shop()
+			main.dialogue.close()
+			main.route()],
+		[21.6, func():
+			main.night_card.close()
+			main.dialogue.close()
+			main.route()],
+		[23.0, func():
+			main.night_card.close()
+			main.dialogue.close()
+			main.route()],
+		[24.5, func():
+			var run = r.call()
+			var ts = main.screens.table
+			shot("n9_next_table")
+			var clean: bool = main.current == "table" and ts.history.is_empty() and ts.shown_take == run.table.take and not ts.spin_score_vis and ts.spin_score == 0.0 and ts.last_pocket == -99
+			print("SMOKE CHECK NEW TABLE STARTS CLEAN: ", "PASS" if clean else "FAIL cur=%s hist=%s shown=%s take=%s vis=%s score=%s" % [main.current, ts.history, ts.shown_take, run.table.take, ts.spin_score_vis, ts.spin_score])
+			get_tree().quit()],
 	]
 
 
@@ -2630,6 +2727,63 @@ func shot(n: String) -> void:
 	var path := out_dir.path_join(n + ".png")
 	img.save_png(path)
 	print("saved ", path)
+	_overflow_report(n)
+
+
+## Every label on show whose words spill out of it, or out of the panel it sits in:
+## "OVERFLOW <shot>: <path> '<text>' needs WxH in WxH".
+func _overflow_report(tag: String) -> void:
+	var n := 0
+	for l in _labels(main):
+		var why := _spill(l)
+		if why != "":
+			n += 1
+			if n <= 12:
+				print("OVERFLOW %s: %s '%s' %s" % [tag, str(main.get_path_to(l)), l.text.left(40).replace("\n", " / "), why])
+	if n > 12:
+		print("OVERFLOW %s: ...and %d more" % [tag, n - 12])
+
+
+func _labels(node: Node) -> Array:
+	var out := []
+	for c in node.get_children():
+		if c is CanvasItem and not c.visible:
+			continue
+		if c is Label and c.text.strip_edges() != "":
+			out.append(c)
+		out.append_array(_labels(c))
+	return out
+
+
+func _spill(l: Label) -> String:
+	if l.size.y < 4.0 or l.modulate.a < 0.05:
+		return ""
+	var font: Font = l.get_theme_font("font")
+	var sz: int = l.get_theme_font_size("font_size")
+	var need := Vector2(0, P.label_h(l))
+	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		for line in l.text.split("\n"):
+			need.x = maxf(need.x, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x)
+	if l.autowrap_mode != TextServer.AUTOWRAP_OFF and l.max_lines_visible > 0:
+		need.y = minf(need.y, l.max_lines_visible * l.get_line_height() + (l.max_lines_visible - 1) * l.get_theme_constant("line_spacing"))
+	if l.clip_text or l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+		return ""
+	# Its own box (wrapped labels grow downward; one-line labels sideways).
+	if l.autowrap_mode != TextServer.AUTOWRAP_OFF and need.y > l.size.y + 3.0:
+		return "needs %dpx tall in %d" % [need.y, l.size.y]
+	# The panel around it.
+	var p: Node = l.get_parent()
+	while p != null and not (p is Panel or p is PanelContainer):
+		p = p.get_parent() if not (p is Window) else null
+	if p == null:
+		return ""
+	var pr: Rect2 = (p as Control).get_global_rect()
+	var lr := Rect2(l.get_global_position(), Vector2(maxf(need.x, 0.0) if l.autowrap_mode == TextServer.AUTOWRAP_OFF else l.size.x, need.y))
+	if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		lr.position.x += (l.size.x - need.x) / 2.0
+	if lr.end.y > pr.end.y + 2.0 or lr.end.x > pr.end.x + 2.0 or lr.position.x < pr.position.x - 2.0:
+		return "runs out of its panel %s (%s)" % [str(p.name), str(lr.end - pr.end).replace(" ", "")]
+	return ""
 
 
 

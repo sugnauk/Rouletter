@@ -58,7 +58,7 @@ var night: int = 0
 var skips := 0                    ## tables skipped this run
 var boss_swaps_total := 0         ## Enforcers swapped out in the Cage this run
 var skip_rerolls := 0             ## free rerolls owed to the next Cage (a skip reward)
-var free_chip_owed := false       ## the night's free chip, moved on when its first table was skipped
+var free_chip_owed := false       ## (retired 0.3.60: skipping the Floor forfeits the free chip) kept for old saves
 var skipped_tables: Array = []    ## table indexes skipped tonight
 var table_idx: int = 0
 var table: Dictionary = {}
@@ -643,7 +643,7 @@ func can_skip() -> bool:
 		and int(table.get("spins_used", 0)) == 0 and not safety_net and not demo and feature_on("skip")
 
 
-## What a skip reward gives, in words ("+$5 cash now.").
+## What a skip reward gives, in words ("+$5 cash, right now."), naming the table it helps.
 func skip_text(id: String, idx: int = -1) -> String:
 	var r: Dictionary = Content.SKIP_REWARDS[id]
 	match id:
@@ -651,13 +651,33 @@ func skip_text(id: String, idx: int = -1) -> String:
 			return r.desc % _skip_cash()
 		"spare":
 			return r.desc % Num.num(_skip_spare(idx))
+		"extra_spin", "fat_stack":
+			return r.desc % _after_skip(idx)
+		"head_start":
+			var t: String = _after_skip(idx)
+			return r.desc % (t.substr(0, 1).to_upper() + t.substr(1))
 	return r.desc
 
 
-## Its short label for a tag ("+$5", "+1 BALL").
-func skip_short(id: String) -> String:
+## The table you'd play instead after skipping table `idx`: "the High Roller", "the boss table".
+func _after_skip(idx: int = -1) -> String:
+	var n: int = (table_idx if idx < 0 else idx) + 1
+	if n > 2:
+		return "the next table"
+	if table_is_boss(n):
+		return "the boss table"
+	return "the " + table_name(n)
+
+
+## Its short label for a tag ("+$5 CASH", "+2 WILD CHIPS").
+func skip_short(id: String, idx: int = -1) -> String:
 	var r: Dictionary = Content.SKIP_REWARDS[id]
-	return r.short % _skip_cash() if id == "cash" else r.short
+	match id:
+		"cash":
+			return r.short % _skip_cash()
+		"spare":
+			return r.short % Num.short(_skip_spare(idx))
+	return r.short
 
 
 func _skip_cash() -> int:
@@ -671,6 +691,13 @@ func _skip_spare(idx: int = -1) -> float:
 
 ## Skip the table you're at: take its reward, then go straight to the next table (no Cage).
 ## Favours and the Pit Boss's docked chips wait for the table you do play.
+## What skipping the table you're at costs you, in a sentence.
+func skip_cost_text() -> String:
+	if table_idx == 0 and challenge != "fence_run":
+		return "You give up its Take, its pay, its Cage and the night's free chip."
+	return "You give up its Take, its pay and its Cage."
+
+
 func skip_table() -> Dictionary:
 	if not can_skip():
 		return {}
@@ -691,8 +718,8 @@ func skip_table() -> Dictionary:
 			overflow += _skip_spare()
 	skips += 1
 	skipped_tables.append(table_idx)
-	if table_idx == 0 and challenge != "fence_run":
-		free_chip_owed = true   # the night's free chip waits for the next Cage
+	# Skipping the Floor gives up the night's free chip too (it comes in the Floor's Cage): the
+	# skip reward is instead of it, not as well as it.
 	report.append("N%d %s: skipped for %s" % [night + 1, table_name(), Content.SKIP_REWARDS[id].name])
 	table_idx += 1
 	_start_table()

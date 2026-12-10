@@ -186,6 +186,39 @@ func relayout(tall: bool) -> void:
 		P.place(go_btn, Vector2(504, 322))
 		P.place(back_btn, Vector2(16, 322))
 	dots.queue_redraw()
+	_flow()
+
+
+## The wheel panel's words, stacked to their real heights: the style line, the story, then the
+## facts. When they'd run past the panel, the story and facts shrink together (down to 8px).
+func _flow() -> void:
+	if panel == null:
+		return
+	var w: float = panel.size.x - 16.0
+	for l in [style_lbl, desc_lbl, stat_lbl]:
+		l.custom_minimum_size = Vector2(w, 0)
+		l.size = Vector2(w, l.size.y)
+	var top: float = 42.0
+	var room: float = panel.size.y - top - 6.0
+	var big: int = P.label_size()
+	var small: int = maxi(P.FONT_SMALL, mini(big, 10))
+	var hs: float = 0.0 if style_lbl.text == "" else P.label_h(style_lbl)
+	while true:
+		desc_lbl.add_theme_font_size_override("font_size", big)
+		stat_lbl.add_theme_font_size_override("font_size", small)
+		if hs + 2.0 + P.label_h(desc_lbl) + 6.0 + P.label_h(stat_lbl) <= room or (big <= 8 and small <= 8):
+			break
+		big = maxi(8, big - 1)
+		small = maxi(8, small - 1)
+	var y: float = top
+	P.place(style_lbl, Vector2(8, y), Vector2(w, maxf(hs, 1.0)))
+	y += hs + (2.0 if hs > 0.0 else 0.0)
+	var hd: float = P.label_h(desc_lbl)
+	P.place(desc_lbl, Vector2(8, y), Vector2(w, hd))
+	y += hd + 6.0
+	P.place(stat_lbl, Vector2(8, y), Vector2(w, maxf(1.0, panel.size.y - y - 4.0)))
+	if diff_info != null:
+		P.fit_label(diff_info)
 
 
 func _deal() -> void:
@@ -279,7 +312,8 @@ func _place_diff(r: Rect2) -> void:
 	P.place(diff_ladder, Vector2(r.size.x - lw - 32, 4), Vector2(lw, 14))
 	P.place(diff_arrows[1], Vector2(r.size.x - 30, 2), Vector2(22, 18))
 	P.place(diff_name, Vector2(8, 22), Vector2(r.size.x - 16, 12))
-	P.place(diff_info, Vector2(8, 36), Vector2(r.size.x - 16, r.size.y - 38))
+	P.place(diff_info, Vector2(8, 34), Vector2(r.size.x - 16, r.size.y - 36))
+	P.fit_label(diff_info)
 
 
 ## Heat for a grade: green at the House Marker, through gold, to red at Vance's own.
@@ -341,12 +375,14 @@ func _refresh_diff() -> void:
 	for k in range(1, g + 1):
 		tw.append(Content.GRADES[k].name)
 	var info := "Goal: %s Take." % P.num(face)
-	info += "  " + (Content.GRADES[g].desc if g > 0 else "No twists: the standard goal.")
+	if g > 0:
+		info += "  " + Content.GRADES[g].desc
 	if g > 1:
 		info += "  Also: " + ", ".join(tw.slice(0, tw.size() - 1)) + "."
 	if mode == "" and g == prof.max_grade() and g < Content.GRADES.size() - 1:
 		info += "  Win at this grade to open Grade %d." % (g + 2)
 	diff_info.text = info
+	P.fit_label(diff_info)
 	for b in diff_arrows:
 		b.visible = mode == ""
 	diff_arrows[0].disabled = grade <= 0
@@ -461,3 +497,4 @@ func refresh() -> void:
 	if kit != "" and mode == "":   # the run mode, under the wheel's own story
 		desc_lbl.text += "\n%s: %s." % [Content.STARTERS[kit].name.to_upper(), Content.mode_line(kit)]
 	go_btn.disabled = not unlocked
+	_flow()

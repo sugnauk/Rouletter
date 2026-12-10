@@ -12,6 +12,7 @@ func _init() -> void:
 	var out := "user://"
 	var only: Array = []
 	var sc := 4
+	var bg := Color("#2a2320")   ## `bg=#888888`: a light backdrop shows dark fringes
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
@@ -19,6 +20,8 @@ func _init() -> void:
 			only = Array(a.substr(5).split(","))
 		elif a.begins_with("scale="):
 			sc = int(a.substr(6))
+		elif a.begins_with("bg="):
+			bg = Color(a.substr(3))
 	var ids: Array = []
 	for id in Art.SPRITES:
 		if Art.SPRITES[id].size() == 12 and (only.is_empty() or id in only):
@@ -27,7 +30,7 @@ func _init() -> void:
 	var per_row := 6 if only.is_empty() else mini(6, ids.size())
 	var rows_n := int(ceil(ids.size() / float(per_row)))
 	var img := Image.create(cell.x * per_row, cell.y * rows_n, false, Image.FORMAT_RGBA8)
-	img.fill(Color("#2a2320"))
+	img.fill(bg)
 	for i in range(ids.size()):
 		var id: String = ids[i]
 		var o := Vector2i((i % per_row) * cell.x, (i / per_row) * cell.y) + Vector2i(sc, sc)

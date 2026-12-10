@@ -31,8 +31,11 @@ const NEIGHBOUR_STEP := 1.06         ## with 4+ chips of yours on the numbers ri
 const NEIGHBOUR_FROM := 4
 const TOWER_STEP := 0.5              ## Tower: chips on its number x(1 + 0.5 per chip there), per level
 const CAPTAIN_BONUS := 3.0           ## Block Captain: +3 Take per chip of yours touching its number, per level
-const PACKED_STEP := 1.1             ## Packed House: Take x1.1 per chip of yours touching the ball's number
-const WALL_GROWTH := 3.0      ## each night past the table above asks this much more
+const PACKED_STEP := 0.1             ## Packed House: Take x(1.1) per chip of yours touching the ball's number...
+const PACKED_LEVEL_STEP := 0.05      ## ...+0.05 to that step per level above 1 (x1.15, x1.2...)
+const PACKED_CAP := 12               ## ...counting at most this many chips
+const WALL_GROWTH := 3.0      ## each night past the table above asks this much more...
+const WALL_ACCEL := 1.2       ## ...and that step grows by this much each night after
 const TABLE_GROWTH := 1.45    ## (the old flat curve's step: kept for tools)
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
@@ -44,7 +47,7 @@ const CROOKED_WIDTH := 3                ## ...and how much wider they are
 const UPSTAIRS_SPINS := 7               ## Act II tables (the floor above) and endless: room to hunt numbers
 ## Betting chips: a fresh hand every spin (run_table.gd). Inside chips go on numbers and line
 ## bets, outside chips on the boxes, wild chips anywhere. Unplaced chips are gone after the spin.
-const HAND_START := {"inside": 4, "outside": 6, "wild": 0}
+const HAND_START := {"inside": 4, "outside": 4, "wild": 0}
 const HAND_MAX := 8                     ## inside or outside chips per hand, at most (Cage buys stop here)
 const HAND_PRICE := 4                   ## the Cage's +1 INSIDE / +1 OUTSIDE: $4...
 const HAND_PRICE_STEP := 2              ## ...+$2 for each one of that kind bought before
@@ -70,13 +73,13 @@ const SELL_LEVEL_MAX := 6                ## ...up to +$6
 # --- Vendors (windows in the Cage) ---------------------------------------------------------
 ## Each vendor sells different things and takes a different currency:
 ##   "cash"  - dollars, as usual
-##   "stack" - betting chips docked from your stack at the next table
+##   "stack" - betting chips docked from every hand at the next table
 const VENDORS := {
 	"cashier": {"job": "deepen your build", "name": "Cashier", "currency": "cash", "unlock": 0,
-		"blurb": "Chips and felt work. Cash only, fair prices.", "desc": "Chips and felt work for cash.",
+		"blurb": "Chips, and moving or trading the chips on your felt. Cash only, fair prices.", "desc": "Chips for cash.",
 		"note": "The casino cage: the one window that deals in money."},
 	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "stack", "unlock": 0,
-		"blurb": "Sells House Rules for chips off your next stack. Every rule you own raises his price.", "desc": "House Rules, paid in chips off your next stack.",
+		"blurb": "Sells House Rules for betting chips: each chip you owe comes off every hand at your next table. Every rule you own raises his price.", "desc": "House Rules, paid in betting chips at your next table.",
 		"note": "The pit boss sets table rules and is paid in chips, not cash."},
 	"dealer": {"job": "invest in the run", "name": "Dealer", "currency": "take", "unlock": 0,
 		"blurb": "Trades favours for spare Take: whatever you scored past the payment.", "desc": "Favours and perks, paid in spare Take.",
@@ -84,6 +87,9 @@ const VENDORS := {
 	"ballmaker": {"job": "the balls you throw", "name": "Ballmaker", "currency": "cash", "unlock": 0,
 		"blurb": "Sells balls for your bag and engraves the ones you have.", "desc": "Balls for your bag, and engravings for them.",
 		"note": "A croupier's balls are matched and weighed; his are made to misbehave."},
+	"tailor": {"job": "felt upgrades", "name": "Tailor", "currency": "cash", "unlock": 0,
+		"blurb": "Sews upgrades into the felt itself. They belong to a square or box, not a chip, and stay there all run.", "desc": "Felt upgrades for cash: they sit on the felt, not on a chip.",
+		"note": "Casino felt is cut and sewn by hand; this one works a few extras into the cloth."},
 	"fence": {"job": "cheap gambles", "name": "Fence", "currency": "cash", "unlock": 2,
 		"blurb": "Chips at half price. They fell off a truck, and every one has a flaw.", "desc": "A Cage window selling chips at half price. Every one is cracked, hot or sticky.",
 		"note": "Stolen or doctored chips: cheap, but never quite right."},
@@ -102,12 +108,13 @@ const FAVOURS := {
 ## Cage after it, and take one of these small rewards instead. Each table's is rolled ahead, so
 ## the night map can show it.
 const SKIP_REWARDS := {
-	"cash": {"name": "Pocket Money", "icon": "cash", "short": "+$%d", "desc": "+$%d cash now."},
-	"extra_spin": {"name": "Extra Spin", "icon": "respin", "short": "+1 BALL", "desc": "+1 ball at the next table."},
-	"fat_stack": {"name": "Wild Hand", "icon": "stack", "short": "WILD HAND", "desc": "+2 wild chips in every hand at the next table."},
-	"head_start": {"name": "Head Start", "icon": "momentum", "short": "HEAD START", "desc": "The next table starts 20% paid."},
-	"free_rerolls": {"name": "Free Rerolls", "icon": "reroll", "short": "2 REROLLS", "desc": "2 free rerolls in the next Cage."},
-	"spare": {"name": "Spare Take", "icon": "spin", "short": "+SPARE", "desc": "+%s spare Take for the Dealer."},
+	"cash": {"name": "Pocket Money", "icon": "cash", "short": "+$%d CASH", "desc": "+$%d cash, right now."},
+	"extra_spin": {"name": "Extra Ball", "icon": "respin", "short": "+1 BALL", "desc": "One more ball to throw at %s."},
+	"fat_stack": {"name": "Wild Chips", "icon": "stack", "short": "+2 WILD CHIPS",
+		"desc": "+2 wild chips in your hand every spin at %s. Wild chips go on any bet."},
+	"head_start": {"name": "Head Start", "icon": "momentum", "short": "20% PAID", "desc": "%s starts with 20%% of its payment already made."},
+	"free_rerolls": {"name": "Free Rerolls", "icon": "reroll", "short": "2 REROLLS", "desc": "2 free rerolls in your next Cage."},
+	"spare": {"name": "Spare Take", "icon": "spin", "short": "+%s SPARE", "desc": "+%s spare Take, right now. The Dealer takes spare Take as payment for his favours."},
 }
 const BOSS_SWAP_BASE := 4       ## cash to swap tonight's Enforcer in the Cage before them (night 1), +NIGHT_PRICE_STEP a night
 const BOSS_SWAP_GROWTH := 2     ## ...and each more swap in the same Cage costs this many times more
@@ -161,12 +168,13 @@ const FLAWS := {
 }
 const FENCE_SHARE := 0.5
 const ALWAYS_VENDOR := "cashier"
+const FELT_VENDOR := "tailor"           ## always beside the Cashier: felt upgrades have their own window
 ## A line from each Cage vendor when their window opens: always the first time, now and then after.
 const VENDOR_QUIPS := {
 	"cashier": ["Cash on the counter. I don't do credit, and I don't do sad stories.",
 		"Anything you buy goes on the felt before you leave my window. House policy.",
 		"Count it twice. I already did."],
-	"pit_boss": ["I don't take dollars. I take chips, off your next stack.",
+	"pit_boss": ["I don't take dollars. I take chips, off your hands at the next table.",
 		"Every rule you own, the next one costs more. Keeps the floor honest.",
 		"Rules are just bets the house already won."],
 	"dealer": ["Off shift, I deal in favours. Pay me in Take you didn't need.",
@@ -175,11 +183,14 @@ const VENDOR_QUIPS := {
 	"ballmaker": ["Ivory's honest. Honest is dull. Mine split, bounce and burst.",
 		"One throw, five pockets. Superstition pays, friend.",
 		"I engrave too. A number, a lacquer, a lucky seven."],
+	"tailor": ["Chips come and go. What I sew into the felt stays put.",
+		"Pick a square, any square. I'll make it worth landing on.",
+		"Your chips sit on my work. Mind the stitching."],
 	"fence": ["Half price. Don't ask where they're from.",
 		"Some are cracked, some are hot. All of them are cheap.",
 		"If the house finds a hot one, it was never mine."],
 }
-const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one merchant, in rotation
+const VENDORS_PER_VISIT := 3              ## windows open at each Cage visit: the Cashier, one merchant in rotation, and the Tailor
 const PIT_BOSS_STEP := 3                  ## a House Rule costs 1 chip off every hand next table, +1 per 3 rules owned
 const MIN_HAND := 2                       ## the Pit Boss never leaves a hand smaller than this
 
@@ -387,7 +398,7 @@ const MOMENTUM_STEP := 0.25               ## Momentum: +25% per scoring spin in 
 ## every twist of the grades below it.
 const GRADES := [
 	{"name": "House Stakes", "desc": "The standard goal."},
-	{"name": "Short Stack", "desc": "You start every table with 5 fewer betting chips."},
+	{"name": "Short Hand", "desc": "1 fewer outside chip in every hand."},
 	{"name": "Tight Cage", "desc": "Everything sold for cash in the Cage costs $1 more."},
 	{"name": "Heavy Payments", "desc": "Every payment is 10% bigger."},
 	{"name": "Cracked Luck", "desc": "From night 2, each night one of your permanent chips cracks (scores half)."},
@@ -423,7 +434,7 @@ const MARKERS_VICTORY := 3
 
 # --- Chips (permanent; bought in the shop, placed at a table) -------------------------
 const CHIPS := {
-	"perm": {"name": "Number Chip", "desc": "Ball lands on its bet: pays the bet's odds x its level.", "more": "Stays on the felt all run; it is never lost like a betting chip.",
+	"perm": {"name": "Keeper", "desc": "Ball lands on its bet: pays the bet's odds x its level.", "more": "Stays on the felt all run; it is never lost like a betting chip.",
 		"price": 3, "tier": 0, "any_bet": true,
 		"note": "The core idea: a bet that is never collected."},
 	"magnet": {"name": "Magnet", "desc": "Ball lands next to it on the felt: it hops there and pays.", "more": "It moves onto the ball's number for the rest of the run. Next to = directly above, below, left or right.",
@@ -435,7 +446,7 @@ const CHIPS := {
 	"croupier": {"name": "Croupier", "desc": "Ball lands on it: +1 Take per betting chip lost, per level.", "per": "level", "more": "Counts the betting chips you lose on that same spin.",
 		"price": 3, "tier": 0,
 		"note": "The rake sweeping the losers off the layout, paid to you."},
-	"wildcard_zero": {"name": "Wildcard Zero", "desc": "Ball lands on 0: +15 Take, and outside bets come back.", "per": "stack", "more": "Returned outside bets don't count as lost.",
+	"wildcard_zero": {"name": "Wildcard Zero", "desc": "Ball lands on 0: +15 Take; losing outside bets cost no Take.", "per": "stack", "more": "Normally every losing bet comes off the spin's Take.",
 		"price": 8, "tier": 0, "zero_only": true,
 		"note": "Targets the green pockets, the literal source of the house edge."},
 	"mint": {"name": "Mint", "desc": "Every spin, win or lose: +$1 per level.", "per": "level",
@@ -651,7 +662,7 @@ const CHIPS := {
 		"price": 5, "tier": 0, "note": "Knows every neighbour by name, and what they owe."},
 	"landlord": {"name": "Landlord", "desc": "Its number wins: chips next to it on the felt gain a level.", "more": "Directly above, below, left and right. 1 level each per chip stacked. Levels last the rest of the run.",
 		"price": 9, "tier": 2, "note": "Collects rent in levels, not dollars."},
-	"packed_house": {"name": "Packed House", "desc": "Take x1.1 per chip of yours on or next to the ball's number.", "more": "Every scoring spin. Compounds: 12 chips is x3.1. Each level counts every chip again.",
+	"packed_house": {"name": "Packed House", "desc": "Take x1.1 per chip of yours on or next to the ball's number.", "more": "Every scoring spin. Compounds: 12 chips (the most it counts) is x3.1. Each level adds 0.05 per chip: level 2 is x1.15 a chip.",
 		"price": 13, "tier": 2, "note": "Standing room only, and every seat is yours."},
 	"kingmaker": {"name": "Kingmaker", "desc": "Ball lands on it: the whole spin's Take x1.5.", "more": "Level 2: x2. Level 3: x2.5. Each level after: x1.33 more (level 4 is x3.33).",
 		"price": 10, "tier": 0,
@@ -918,6 +929,7 @@ const QUICK_BET_BALLS := 3
 const RIGGED_TARGET := 1.2
 const TIP_PRICE := 4
 const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each visit
+const TAILOR_UPGRADES := 2              ## felt upgrades on the Tailor's counter each visit
 ## Progression: the Cage gets dearer as the run goes on, and spreading chips all over the felt
 ## costs more than levelling the ones you have.
 const NIGHT_PRICE_STEP := 2             ## +$ on everything sold for cash, per night after the first
@@ -1272,7 +1284,7 @@ const UPGRADES := {
 		"price": 8, "tier": 0, "note": "One 'safe' box that pays like a column."},
 	"lamp": {"name": "Lucky Lamp", "desc": "Ball lands here: +$3.", "target": "number",
 		"price": 3, "tier": 0, "note": "A lamp over one square of the felt that pays the player."},
-	"silk": {"name": "Silk Box", "desc": "Losing bets on this box go back to your stack.", "target": "outside", "levels": false,
+	"silk": {"name": "Silk Box", "desc": "Losing bets on this box don't cost you Take.", "more": "Normally every losing bet comes off the spin's Take. Bets here are spared.", "target": "outside", "levels": false,
 		"price": 5, "tier": 0, "note": "A safety net woven into one outside box."},
 	"sweet_spot": {"name": "Sweet Spot", "desc": "Ball lands here: every bet covering it scores x1.5.", "target": "number",
 		"price": 11, "tier": 2, "note": "One square where every kind of bet pays better."},
@@ -1284,7 +1296,7 @@ const UPGRADES := {
 
 # --- House Rules (relics) ---------------------------------------------------------------
 const HOUSE_RULES := {
-	"la_partage": {"name": "La Partage", "desc": "Ball lands on 0: losing even-money bets get half back.", "more": "Even-money bets: red, black, odd, even, 1-18 and 19-36.",
+	"la_partage": {"name": "La Partage", "desc": "Ball lands on 0: lost even-money bets cost half the Take.", "more": "Even-money bets: red, black, odd, even, 1-18 and 19-36.",
 		"price": 5, "tier": 0, "note": "A real French-table rule."},
 	"red_streak": {"name": "Red Streak", "desc": "Ball lands on red: Take +10% per red just before it.", "more": "The first red is x1, the second in a row x1.1, the third x1.2. Any other pocket resets it.",
 		"price": 8, "tier": 0, "note": "Plays on the gambler's belief in streaks; the odds stay fair."},
@@ -1314,7 +1326,7 @@ const HOUSE_RULES := {
 		"price": 8, "tier": 2, "note": "The high-limit room's better odds on the long boxes."},
 	"black_tie": {"name": "Black Tie", "desc": "Bets and chips on black numbers score x1.5.",
 		"price": 7, "tier": 0, "note": "A dress code for the felt: black is formal, and it pays."},
-	"zero_tolerance": {"name": "Zero Tolerance", "desc": "Ball lands on 0: losing bets come back, not lost.",
+	"zero_tolerance": {"name": "Zero Tolerance", "desc": "Ball lands on 0: losing bets don't cost you Take.", "more": "Normally every losing bet comes off the spin's Take.",
 		"price": 9, "tier": 2, "note": "A house that forgives the green pocket."},
 	"bankroll": {"name": "Bankroll", "desc": "+1 wild chip in your next hand, every spin.",
 		"price": 5, "tier": 0, "note": "The house tops up your rack."},
@@ -1495,7 +1507,12 @@ static func targets_for(night: int) -> Array:
 static func night_first(night: int) -> float:
 	if night < NIGHT_TARGETS.size():
 		return NIGHT_TARGETS[maxi(0, night)]
-	return minf(NIGHT_TARGETS[-1] * pow(WALL_GROWTH, night - NIGHT_TARGETS.size() + 1), 1e300)
+	# Past the table: each night asks WALL_GROWTH more, and that step itself grows by WALL_ACCEL
+	# every night (x3, x3.6, x4.3...), so a build adding the same multiplier each Cage falls
+	# behind in the end, as Balatro's antes do past 8.
+	var k: int = night - NIGHT_TARGETS.size() + 1
+	var lg: float = log(NIGHT_TARGETS[-1]) + k * log(WALL_GROWTH) + k * (k - 1) / 2.0 * log(WALL_ACCEL)
+	return minf(exp(lg), 1e300)
 
 
 ## Round a Take-sized number to a whole one while it's small enough to matter; past 1e15 the

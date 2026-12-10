@@ -261,7 +261,10 @@ static func paint_sprite(rows: Array, cols: Dictionary) -> Image:
 			if ch == ".":
 				continue
 			if ch == INK:
-				img.set_pixel(x, y, ink)
+				if _ink_fill(g, x, y):   # a solid block of ink is a black fill, not a line: shade it
+					img.set_pixel(x, y, _tone(_ramp_for(ink, false), _sprite_light(g, x, y), x, y))
+				else:
+					img.set_pixel(x, y, ink)
 				continue
 			if ch == "#":   # an engraving mark: shaded after
 				continue
@@ -284,9 +287,18 @@ static func paint_sprite(rows: Array, cols: Dictionary) -> Image:
 	return img
 
 
+## Ink with ink all round it (a 3x3 block, after doubling): a filled black area, not an outline.
+static func _ink_fill(g: PackedStringArray, x: int, y: int) -> bool:
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if _at(g, x + dx, y + dy) != INK:
+				return false
+	return true
+
+
 static func _ramp_for(c: Color, shiny: bool) -> Array:
-	if c.get_luminance() < 0.18:   # near-black: darkening does nothing, so light it up instead
-		return [c.darkened(0.3), c, c.lightened(0.14), c.lightened(0.28), c.lightened(0.45)]
+	if c.get_luminance() < 0.18:   # near-black: lit well clear of the dark panels, so it reads as a shape
+		return [c.lightened(0.12), c.lightened(0.22), c.lightened(0.32), c.lightened(0.45), c.lightened(0.6)]
 	if shiny:
 		return [c.darkened(0.55), c.darkened(0.28), c, c.lightened(0.35), c.lightened(0.7)]
 	return [c.darkened(0.45), c.darkened(0.22), c, c.lightened(0.22), c.lightened(0.45)]

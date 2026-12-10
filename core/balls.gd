@@ -276,7 +276,26 @@ static func expected_take(felt, plain_spins: Dictionary = {}, ball_spins: Dictio
 	var ball: Dictionary = felt.ball
 	if ball.is_empty() or is_plain(ball):
 		return Resolver.expected_value(felt).take
+	var vals := pocket_values(felt, plain_spins, ball_spins)
+	var total := 0.0
+	for p in felt.board.pockets:
+		total += vals[p] * felt.pocket_chance(p)
+	return total
+
+
+## What one throw is worth by landing pocket: pocket -> Take, the landing pocket's own Take
+## (at the ball's share) plus its extra pockets (random ones averaged). `expected_take` is these
+## weighted by each pocket's chance, and the pay-off chance (Odds) reads the same numbers, so the
+## two never disagree. `ball` stands in for `felt.ball` (a later throw at this table: valued
+## from `ball_spins`, normally the plain felt's, so it costs no wheel resolves).
+static func pocket_values(felt, plain_spins: Dictionary = {}, ball_spins: Dictionary = {}, ball_in: Dictionary = {}) -> Dictionary:
+	var ball: Dictionary = ball_in if not ball_in.is_empty() else felt.ball
 	var B = felt.board
+	if ball.is_empty() or is_plain(ball):
+		var out := {}
+		for p in B.pockets:
+			out[p] = ball_spins[p].take if ball_spins.has(p) else (plain_spins[p].take if plain_spins.has(p) else Resolver.resolve_spin(felt, p).take)
+		return out
 	var plain = _plain(felt)
 	var T := {}
 	var avg := 0.0
@@ -290,7 +309,7 @@ static func expected_take(felt, plain_spins: Dictionary = {}, ball_spins: Dictio
 	var sp: Dictionary = spec(k)
 	var x: float = sp.get("extra", 0.0) * (Content.JUGGLE_SHARE if felt.boss_is("juggle") else 1.0)
 	var j: float = Content.JUGGLE_SHARE if felt.boss_is("juggle") else 1.0
-	var total := 0.0
+	var vals := {}
 	for p in B.pockets:
 		var m: float = (ball_spins[p].take if ball_spins.has(p) else Resolver.resolve_spin(felt, p).take) * sp.get("share", 1.0)
 		var v: float = m
@@ -360,5 +379,5 @@ static func expected_take(felt, plain_spins: Dictionary = {}, ball_spins: Dictio
 					v += j * (T[_at(B, p, 1)] + T[_at(B, p, -1)]) / 2.0
 			"seam":
 				v += j * Content.SEAM_SHARE * avg
-		total += v * felt.pocket_chance(p)
-	return total
+		vals[p] = v
+	return vals

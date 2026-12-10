@@ -59,7 +59,7 @@ const STEPS := [
 	# --- Spin 2: the felt chips ---------------------------------------------------------------------
 	{"screen": "table", "want": "place_even", "point": "felt:{colour}", "status": "Put Even Stevens on {colour}.", "say": [
 		{"who": "Uncle Wei", "text": "Felt chips, like Even Stevens, aren't bets. They stay all run and pay for free.", "target": "rack", "mood": "point", "key": true}]},
-	{"screen": "table", "want": "place_perm", "point": "felt:{colour}", "status": "Stack your Number Chip on {colour} too.", "say": []},
+	{"screen": "table", "want": "place_perm", "point": "felt:{colour}", "status": "Stack your Keeper chip on {colour} too.", "say": []},
 	{"screen": "table", "want": "spin", "point": "spin", "status": "Press SPIN.", "say": []},
 	{"screen": "table", "want": "talk", "point": "", "say": [
 		{"who": "Auntie Mei", "text": "Your bet and both felt chips paid at once. Stack things that pay together!", "target": "felt:{colour}", "mood": "smile", "key": true}]},
@@ -117,7 +117,7 @@ const STEPS := [
 
 const REFUSE_ONE := "Just one chip on RED or BLACK for now."
 const REFUSE_EVEN := "Even Stevens goes on {colour}, with your bet."
-const REFUSE_PERM := "Stack the Number Chip on {colour}, with Even Stevens."
+const REFUSE_PERM := "Stack the Keeper chip on {colour}, with Even Stevens."
 const REFUSE_SPIN := "Press SPIN first."
 const REFUSE_AREA := "Not there! Bet on some of {area}, the lit spots."
 const NUDGE_WHO := "Auntie Mei"
@@ -128,7 +128,7 @@ var active := true
 var run_seed := -1       ## the run this tutorial guides (main.tutorial_on checks it still matches)
 var wheel_id := ""
 var aim := "all_red"     ## follows the colour Even Stevens went on (lines and the lit area follow it)
-var colour_key := ""     ## RED / BLACK: where Even Stevens (and the Number Chip) went
+var colour_key := ""     ## RED / BLACK: where Even Stevens (and the Keeper chip) went
 var box_key := ""        ## the column, dozen or other outside box bet on (the first spin lands in it)
 var bet_keys: Array = [] ## the outside boxes bet on at the bet_outside step
 var nudged := false      ## the low-stack nudge has been given (once per table)

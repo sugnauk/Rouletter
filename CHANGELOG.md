@@ -3,6 +3,62 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.63
+- **A new table starts clean.** The last table's numbers (LAST NUMBERS) and its spin result could stay on screen at the start of the next night, until your first spin. They're cleared now, every time a table starts.
+- **A much bigger bag to drop balls into.** While you drag a ball or an engraving from the Ballmaker, your bag opens up over the felt: six big slots (1st to 6th), the one under your finger lit up, "DROP ON THE BALL IT REPLACES" across the top. Let go and it folds back beside the rack.
+
+## 0.3.62
+- **Late nights get steeper.** Past night 10 the payment used to grow x3 a night, which a strong build could outrun by night 20. Now each night's step grows by 20% on the last (x3, x3.6, x4.3 ... x18.6 by night 21), so night 21 asks about 8e14 instead of 3.5e10 and night 25 about 6e20. Nights 1-10 are unchanged.
+- **Packed House no longer runs away.** It used to pay x1.1 per chip on or next to the ball's number, with its level multiplying the count (a high-level Packed House could reach x10^16). Now it counts at most 12 chips (x3.1 at level 1), and each level adds 0.05 per chip instead (level 2 is x1.15 a chip, level 3 x1.2).
+
+## 0.3.61
+- **The Cage's +1 IN / +1 OUT buttons say what they do.** The button shows your hand now and after buying ("IN 4>5"), the description says it adds one chip to every hand for the rest of the run (it isn't a chip for your rack), and buying one pops up "5 INSIDE CHIPS EVERY SPIN". The label sits above the price at every text size (it used to overlap it on phones at large text).
+- **Spare Take gets a proper moment.** When a table is paid with Take to spare, a violet card slides in ("+25 SPARE TAKE SAVED", with a jar filling up) showing the total banked for the Dealer, sparks burst from the meter, and the table tally lists SPARE TAKE SAVED and the DEALER'S BANK.
+
+## 0.3.60
+- **A CONTINUE button at the end of a table.** When a table is paid (or you bust), the game no longer moves on by itself: SPIN turns into CONTINUE, and you go on when you've finished looking (click it, or press Space).
+- **Starting hand: 4 inside and 4 outside chips** (was 4 and 6).
+- **Felt upgrades have their own window: the Tailor.** He stands beside the Cashier every visit and sells 2 felt upgrades, which belong to a square or box rather than a chip. The Cashier now sells chips only (on One Window, the Cashier still sells one felt upgrade).
+- **Skipping the Floor costs the night's free chip.** It used to wait for the next Cage, so a skip gave its reward on top. The skip reward is now instead of the free chip, and the night map, SKIP button and Casebook say so.
+- **Dark sprites read on dark panels.** Black and near-black parts of item pictures (Black Tie, Black Cat, Thirteen, the top hats and others) are now shaded charcoal with highlights instead of melting into the background, and La Partage has a cleaner picture: half a chip with its missing half dotted in.
+- **The line under the felt no longer runs under the tray.** It now sits below the felt's wooden rail; on desktop layouts where there's no room for it, it's hidden, and messages that had nowhere else to go pop up over SPIN.
+- The Pit Boss's line about "your next stack" now talks about your hands at the next table.
+
+## 0.3.59
+- **Text stays inside its boxes on the wheel select screen.** The wheel info panel stacks its lines at their real height and shrinks the description and stats together until they fit. The difficulty panel shrinks its notes the same way.
+- **Item cards wrap the way they draw.** At large text, lines no longer run past the card's right edge.
+- **No more control cheat line between the felt and the tray.** The "CLICK: BET A CHIP, RIGHT: TAKE BACK..." line is gone (the controls are still in the Casebook). The status line under the felt stays above the tray's edge and shrinks long hover lines to fit.
+- **Clearer item names and texts:**
+  - **"Number Chip" is now "Keeper".** Its card used to read "Number Chip chip".
+  - **Silk Box, Zero Tolerance, Wildcard Zero and La Partage** no longer talk about chips going "back to your stack". Every losing bet comes off the spin's Take; these say plainly that the losing bets they cover cost you no Take (or half, for La Partage).
+  - **The Pit Boss** is paid in betting chips at your next table (they come off every hand there), not "chips off your next stack".
+  - **Grade 2 is now "Short Hand": 1 fewer outside chip in every hand.** It used to claim 5 fewer betting chips, which hadn't been true since hands replaced the stack.
+- **The smoke tours report any label that overflows its panel.**
+
+## 0.3.58
+- **Skip rewards say what they do.** Each tag now names the thing you get, and the line under PLAY/SKIP spells it out, naming the table it helps:
+  - **"WILD HAND" is now "+2 WILD CHIPS":** two extra chips in your hand every spin at the next table you play. A wild chip goes on any bet, inside or outside.
+  - **The other tags:** "+$4 CASH", "+1 BALL", "20% PAID" (the next table starts with a fifth of its payment made), "2 REROLLS" (in your next Cage) and "+N SPARE" (spare Take, which the Dealer accepts as payment).
+  - **The cost:** the same line says what skipping gives up: that table's Take and pay, and you go straight on without a Cage.
+  - **Elsewhere:** the table's SKIP button and the Cage's next-table panel use the same words.
+- **The night map's sign fits its title.** The NIGHT title is measured from the font and sits inside the marquee at every text size.
+- **The night's order is spelled out under the sign:** Floor, then High Roller (pays more), then the Enforcer. The booth ribbons now read TABLE 1, TABLE 2 and TABLE 3: BOSS.
+- **Booths on short screens scale their dealer and table** to the room they have, so the words keep theirs.
+
+## 0.3.57
+- **The PAY-OFF CHANCE gauge now agrees with TAKE/SPIN.**
+  - **Special balls count.** The chance used to read only the pocket the ball lands in, while TAKE/SPIN also counted a ball's extra pockets (Bouncing, Comet, Ripple, Chain and the rest). With a multi-pocket ball, TAKE/SPIN could say you'd clear easily while the chance showed single digits. Both numbers now come from the same per-pocket values (`Balls.pocket_values`), so the chance's average throw is exactly TAKE/SPIN.
+  - **Each remaining throw uses its own ball.** The table's balls come in a known order, so later throws now use the ball that will actually be thrown, instead of the next ball repeated. Later throws count their ball's extra pockets; their payout effects are left out, so no extra wheel work is needed.
+  - **No more rounding down on big targets.** Late targets are counted in 256 steps. Each spin's Take used to be rounded down to a step, so lots of small hits could count as nothing. It's now split between its two nearest steps, which keeps the average true.
+  - **Checked against simulated tables.** On 3,000 simulated tables (plain balls, Bouncing balls, and a mixed bag), the gauge lands within 4 points of how often the table was actually paid off.
+  - **Hovering the gauge says what it assumes:** you bet like this every spin left, with your bag's balls in order.
+- **Night map text stays inside its boxes at every text size.** The table ribbons, booth names, notes, SKIP tags, PLAY/SKIP buttons, room sign and the "what skipping gives" line all size their boxes from the text, and shrink the text when it won't fit:
+  - Long Enforcer names split onto two lines.
+  - Notes rise into spare room first, then shrink.
+  - The skip explanation wraps to two lines.
+- **The "pick a bonus" box's title and hint fit the box** at large text on a phone.
+- **The nights smoke takes `small`, `medium` or `large`** and checks that no word on the map ends up outside its box. This includes the wordiest Enforcer in the game, and was checked on desktop, an upright phone and a sideways phone.
+
 ## 0.3.56
 - **Late runs no longer bog down.** By night 14 a felt holds 70+ chips, and the game was repainting all of them whenever anything glowed: the gold "could clear" rings, freshly placed chips, the winning square, legal spots while dragging, felt upgrades. Each of those repaints took about 10 ms on a desktop and much longer on a phone.
   - **The felt is now drawn in layers.** The cloth and chips are painted once per change. Only a thin top layer of glows, rings and pulses animates, and felt upgrades animate on their own layer.

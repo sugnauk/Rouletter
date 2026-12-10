@@ -22,6 +22,7 @@ var skipped_now := false          ## a table was skipped while the map was open
 var stamp_t: Dictionary = {}      ## table idx -> when its SKIPPED stamp landed (for the thud)
 var play_rect := Rect2()
 var skip_rect := Rect2()
+var overflows := 0                ## words that still didn't fit their box at the smallest size (smoke checks)
 
 
 func setup(main_in) -> void:
@@ -124,12 +125,88 @@ func _process(delta: float) -> void:
 
 # --- Layout ------------------------------------------------------------------------------------
 
+## How much taller than 8px the text is: the marquee, ribbons and buttons grow by it.
+func _grow() -> float:
+	return float(P.label_size() - 8)
+
+
+## The sign, measured from its words: the night's neon title, then the room's name.
+func _sign_w() -> float:
+	return minf(P.W - 24.0, 420.0)
+
+
+func _title_size() -> int:
+	return Art.fit_size(P.title_font(), [title], 24, _sign_w() - 30.0, 16)
+
+
+func _cap(sz: int) -> float:
+	return P.title_font().get_ascent(sz) - 3.0   # the letters' height, glow included
+
+
+func _sign_h() -> float:
+	return 6.0 + _cap(_title_size()) + 4.0 + P.label_size() + 8.0
+
+
+## Where the booths start: under the sign, the goal bar, its line and the night's order.
 func _top() -> float:
-	return 88.0 if not P.portrait else 96.0
+	return 6.0 + _sign_h() + 10.0 + _under_sign().size() * (P.label_size() + 4.0) + (P.label_size() + 4.0) / 2.0 + (8.0 if P.portrait else 12.0)
 
 
+## The lines under the sign: the run's goal and the night's order, on one line when they fit.
+func _under_sign() -> Array:
+	var run = main.run
+	var gl: String = ("GOAL MADE: PLAYING ON" if run.goal_reached() else "TAKE %s / %s" % [P.num_short(run.goal_progress()), P.num_short(run.goal_total())])
+	var order := "Floor, then High Roller (pays more), then the Enforcer"
+	if plan.size() == 3 and plan.all(func(e): return e.boss):
+		order = "Three Enforcers tonight, one after another"
+	order = order.to_upper()
+	var one: String = gl + "   -   " + order
+	if P.font().get_string_size(one, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= P.W - 16.0:
+		return [one]
+	return [gl, order]
+
+
+## Wide screens: how much of the full-size scene (dealer, table) a booth has room for, keeping
+## the words' share as the text grows.
+func _scale(r: Rect2) -> float:
+	return clampf((r.size.y - _grow() * 6.0) / 212.0, 0.6, 1.0)
+
+
+func _btn_h() -> float:
+	return maxf(26.0 if not P.touch else 34.0, P.label_size() + 12.0)
+
+
+## Room under the booths for PLAY / SKIP and the lines saying what skipping gives.
 func _bottom() -> float:
-	return P.H - (60.0 if not P.portrait else 76.0)
+	if main == null or not can_skip():
+		return P.H - (P.label_size() + 26.0)
+	return P.H - (_btn_h() + 18.0 + _why_lines(P.font()).size() * (P.label_size() + 2.0) + 4.0)
+
+
+## What skipping the table you're at gives, wrapped to the screen (two lines at most).
+func _why_lines(font: Font) -> Array:
+	var run = main.run
+	var ls: int = P.label_size()
+	var gets: String = "Skip it for: " + run.skip_text(run.skip_reward())
+	var cost: String = run.skip_cost_text()
+	var lines: Array = _wrap(gets + " " + cost, font, P.W - 16.0, ls)
+	if lines.size() > 2:   # each half on its own lines
+		lines = _wrap(gets, font, P.W - 16.0, ls)
+		lines.append_array(_wrap(cost, font, P.W - 16.0, ls))
+	return lines.slice(0, 4)
+
+
+## The largest size up to `hi` (down to 8) at which `s` fits `w`; counts it if even 8 is too wide.
+func _fit(font: Font, s: String, hi: int, w: float) -> int:
+	var sz: int = Art.fit_size(font, [s], hi, w)
+	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w + 0.5:
+		overflows += 1
+	return sz
+
+
+## Baseline that centres text of size `sz` in a box from `y` of height `h`.
+func _mid(font: Font, y: float, h: float, sz: int) -> float:
+	return round(y + (h + font.get_ascent(sz) - font.get_descent(sz)) / 2.0)
 
 
 ## Booth `i`: side by side when wide (the boss a little bigger), stacked when the phone is upright.
@@ -159,6 +236,7 @@ func _accent() -> Color:
 func _draw() -> void:
 	if not visible:
 		return
+	overflows = 0
 	var k: float = clampf(t / 0.2, 0.0, 1.0)
 	var bg: Color = P.BG.lerp(Color(room.get("low", "#000000")), 0.35)
 	draw_rect(Rect2(Vector2(-4000, -4000), Vector2(8640, 8360)), Color(bg, 0.97 * k))
@@ -173,8 +251,8 @@ func _draw() -> void:
 
 ## The sign: a framed marquee with chasing bulbs, the night in neon and the room beneath.
 func _marquee(font: Font, tf: Font, k: float) -> void:
-	var w: float = minf(P.W - 24.0, 420.0)
-	var r := Rect2(Vector2((P.W - w) / 2.0, 6), Vector2(w, 44 if not P.portrait else 58))
+	var w: float = _sign_w()
+	var r := Rect2(Vector2((P.W - w) / 2.0, 6), Vector2(w, _sign_h()))
 	var acc := _accent()
 	Art.rbox(self, r, Color(Color("#120c08"), 0.96 * k), Color(P.GOLD.darkened(0.2), k), 6, 2)
 	Art.rbox(self, r.grow(-5), Color(0, 0, 0, 0), Color(acc.darkened(0.3), 0.7 * k), 4, 1)
@@ -187,11 +265,11 @@ func _marquee(font: Font, tf: Font, k: float) -> void:
 		if lit:
 			draw_circle(p, 4.0, Color(1.0, 0.85, 0.4, 0.18 * k), true, -1.0, false)
 	var flick: float = 1.0 if fmod(t, 5.3) > 0.12 else 0.4
-	var ts: int = 24
-	while ts > 16 and tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 30:
-		ts -= 8
-	Art.neon(self, Vector2(P.W / 2.0, r.position.y + (16 if not P.portrait else 21)), title, ts, P.GOLD, k, flick)
-	Art.text(self, font, Vector2(P.W / 2.0, r.position.y + (37 if not P.portrait else 46)), str(room.get("name", "")).to_upper(), 8, Color(acc, k), true)
+	var ts: int = _title_size()
+	var base: float = r.position.y + 6.0 + _cap(ts)
+	Art.neon(self, Vector2(P.W / 2.0, base - ts / 2.0), title, ts, P.GOLD, k, flick)
+	var rn: String = str(room.get("name", "")).to_upper()
+	Art.text8(self, font, Vector2(P.W / 2.0, r.end.y - 7.0), rn, _fit(font, rn, P.label_size(), r.size.x - 20.0), Color(acc, k), true)
 	# The run's goal, as a thin bar under the sign.
 	var run = main.run
 	var bw: float = minf(r.size.x - 40.0, 300.0)
@@ -199,8 +277,12 @@ func _marquee(font: Font, tf: Font, k: float) -> void:
 	draw_rect(bar.grow(1), Color(0, 0, 0, 0.6 * k))
 	var f: float = clampf(run.goal_progress() / maxf(1.0, run.goal_total()), 0.0, 1.0)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), Color(P.GOLD, k))
-	var gl: String = ("GOAL MADE: PLAYING ON" if run.goal_reached() else "TAKE %s / %s" % [P.num_short(run.goal_progress()), P.num_short(run.goal_total())])
-	Art.text(self, font, Vector2(P.W / 2.0, bar.end.y + 10), gl, 8, Color(P.DIM, k), true)
+	# The run's goal, and the night's order in words: the tables pay more as you go, the Enforcer last.
+	var ls: int = P.label_size()
+	var y: float = bar.end.y + 2.0
+	for ln in _under_sign():
+		y += ls + (0.0 if y == bar.end.y + 2.0 else 4.0)
+		Art.text8(self, font, Vector2(P.W / 2.0, y), ln, _fit(font, ln, ls, P.W - 16.0), Color(P.DIM.lerp(P.CREAM, 0.4), k), true)
 
 
 ## A point `f` (0..1) of the way round rect `r`, clockwise from the top left.
@@ -231,7 +313,7 @@ func _runner(k: float) -> void:
 		draw_rect(Rect2(rr.position, Vector2(2, rr.size.y)), Color(P.GOLD.darkened(0.3), k))
 		draw_rect(Rect2(Vector2(rr.end.x - 2, rr.position.y), Vector2(2, rr.size.y)), Color(P.GOLD.darkened(0.3), k))
 		return
-	var y: float = a.position.y + 96.0
+	var y: float = a.position.y + 96.0 * _scale(a)
 	var rh := Rect2(Vector2(a.position.x + 20, y - 9), Vector2(c.end.x - a.position.x - 40, 18))
 	draw_rect(rh, Color(carpet, 0.9 * k))
 	for i in range(int(rh.size.x / 14.0)):   # a woven diamond pattern down the middle
@@ -262,15 +344,18 @@ func _booth(i: int, e: Dictionary, font: Font, tf: Font, k: float) -> void:
 		for g in range(3):
 			draw_rect(Rect2(r.position + Vector2(3, r.size.y * (0.55 + g * 0.15)), Vector2(r.size.x - 6, r.size.y * 0.15 - 3)), Color(P.DANGER, 0.05 * a))
 	# The ribbon: which table of the night.
-	var tag: String = "BOSS" if boss else ["FIRST TABLE", "SECOND TABLE", "THIRD TABLE"][i]
-	var tw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 12
-	var rib := Rect2(Vector2(r.get_center().x - tw / 2.0 if not P.portrait else r.position.x + 10, r.position.y - 6), Vector2(tw, 12))
+	var tag: String = ("TABLE %d: BOSS" % (i + 1)) if boss else "TABLE %d" % (i + 1)
+	var tsz: int = _fit(font, tag, P.label_size(), r.size.x - 32.0)
+	var tw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x + 12
+	var th: float = tsz + 4.0
+	var rib := Rect2(Vector2(r.get_center().x - tw / 2.0 if not P.portrait else r.position.x + 10, r.position.y - th / 2.0), Vector2(tw, th))
 	Art.rbox(self, rib, Color(P.DANGER if boss else P.WOOD_DARK, a), Color(P.GOLD if boss else acc.darkened(0.2), a), 3)
-	Art.text(self, font, Vector2(rib.get_center().x, rib.position.y + 9), tag, 8, Color(P.CREAM, a), true)
+	Art.text8(self, font, Vector2(rib.get_center().x, _mid(font, rib.position.y, th, tsz)), tag, tsz, Color(P.CREAM, a), true)
 	# The scene: whoever runs it, behind a table seen from above.
 	var who: String = Content.ENFORCERS[e.enforcer].name if boss and e.enforcer != "" else "Dealer"
-	var scene_c: Vector2 = Vector2(r.get_center().x, r.position.y + 92) if not P.portrait else Vector2(r.position.x + 62, r.position.y + r.size.y * 0.62)
-	var u: float = (1.6 if boss else 1.45) if not P.portrait else clampf(r.size.y / 100.0, 1.2, 2.0) * (1.1 if boss else 1.0)
+	var sc: float = _scale(r)
+	var scene_c: Vector2 = Vector2(r.get_center().x, r.position.y + 92 * sc) if not P.portrait else Vector2(r.position.x + 62, r.position.y + r.size.y * 0.62)
+	var u: float = (1.6 if boss else 1.45) * sc if not P.portrait else clampf(r.size.y / 100.0, 1.2, 2.0) * (1.1 if boss else 1.0)
 	var rx_max: float = (r.size.x * 0.42) if not P.portrait else 56.0
 	var tint := a * (0.45 if done_state else 1.0)
 	_scene(scene_c, who, u, boss, tint, i, rx_max)
@@ -282,7 +367,7 @@ func _booth(i: int, e: Dictionary, font: Font, tf: Font, k: float) -> void:
 	if e.get("skip", "") != "" and not done_state:
 		_skip_tag(r, e, font, a * (1.0 if e.state in ["now", "next"] else 0.6))
 	if e.state == "next" or e.state == "now":   # your token, on the runner beside it
-		var tok: Vector2 = Vector2(r.position.x + 14, r.position.y + 96) if not P.portrait else Vector2(r.position.x + 14, scene_c.y - 30)
+		var tok: Vector2 = Vector2(r.position.x + 14, r.position.y + 96 * _scale(r)) if not P.portrait else Vector2(r.position.x + 14, scene_c.y - 30)
 		tok.y += sin(t * 4.0) * 1.5
 		Art.bet_chip(self, tok, 7.0, P.GOLD, 1, 0.6)
 		Art.text(self, font, tok + Vector2(0, -10), "YOU", 8, Color(P.GOLD, a), true)
@@ -325,56 +410,95 @@ func _ellipse(c: Vector2, rx: float, ry: float, col: Color) -> void:
 
 ## Wide screens: name, payment and notes under the scene.
 func _words_tall(r: Rect2, e: Dictionary, font: Font, tf: Font, a: float, who: String) -> void:
-	var cx: float = r.get_center().x
-	var y: float = r.position.y + 116
-	var nm: String = (who if e.boss else e.name).to_upper()
-	Art.text(self, tf, Vector2(cx, y + 10), nm, 16 if tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < r.size.x - 10 else 8, Color(P.GOLD if not e.boss else P.CREAM, a), true)
-	y += 20
-	var pay_s: String = "PAY " + P.num(e.target)
-	if font.get_string_size(pay_s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > r.size.x - 12:
-		pay_s = "PAY " + P.num_short(e.target)
-	Art.text(self, font, Vector2(cx, y + 6), pay_s, 8, Color(P.GOLD, a), true)
-	y += 16
-	for line in _notes(e):
-		for wl in _wrap(line, font, r.size.x - 14):
-			if y > r.end.y - (34 if e.get("skip", "") != "" else 8):
-				return
-			Art.text(self, font, Vector2(cx, y + 6), wl, 8, Color(P.CREAM if not e.boss else (P.DANGER if P.LIGHT else Color("#ffb4a8")), a), true)
-			y += 10
+	var sc: float = _scale(r)
+	_words(Vector2(r.get_center().x, r.position.y + 116 * sc), r.size.x - 12.0, r.end.y, true, e, font, tf, a, who, 30.0 * sc)
 
 
 ## Upright phones: the scene at the left, the words beside it.
 func _words_wide(r: Rect2, e: Dictionary, font: Font, tf: Font, a: float, who: String) -> void:
 	var x: float = r.position.x + 128
-	var y: float = r.position.y + 12
+	_words(Vector2(x, r.position.y + 6.0 + (P.label_size() + 4.0) / 2.0 + 2.0), r.end.x - x - 8.0, r.end.y, false, e, font, tf, a, who)
+
+
+## Name, payment and notes from `at` (their centre when `centred`, else their left edge),
+## `w` wide, ending above `bot` (and the SKIP tag). Each line shrinks to fit rather than spill.
+func _words(at: Vector2, w: float, bot: float, centred: bool, e: Dictionary, font: Font, tf: Font, a: float, who: String, rise: float = 0.0) -> void:
 	var nm: String = (who if e.boss else e.name).to_upper()
-	Art.text(self, tf, Vector2(x, y + 12), nm, 16 if tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x < r.end.x - x - 8 else 8, Color(P.GOLD if not e.boss else P.CREAM, a))
-	y += 22
-	Art.text(self, font, Vector2(x, y + 6), P.num_fit(e.target, r.end.x - x - 8, -1, "PAY "), 8, Color(P.GOLD, a))
-	y += 16
-	for line in _notes(e):
-		for wl in _wrap(line, font, r.end.x - x - 8):
-			if y > r.end.y - (30 if e.get("skip", "") != "" else 8):
-				return
-			Art.text(self, font, Vector2(x, y + 6), wl, 8, Color(P.CREAM if not e.boss else (P.DANGER if P.LIGHT else Color("#ffb4a8")), a))
-			y += 10
+	var name_col := Color(P.GOLD if not e.boss else P.CREAM, a)
+	var lines: Array = [nm]
+	var nsz: int = Art.fit_size(tf, lines, 16, w)
+	if tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nsz).x > w and nm.contains(" "):
+		lines = _halves(nm)   # a long name goes on two lines
+		nsz = Art.fit_size(tf, lines, 16, w)
+	var ls: int = P.label_size()
+	var pay_s: String = P.num_fit(e.target, w, ls, "PAY ")
+	var psz: int = _fit(font, pay_s, ls, w)
+	var head_h: float = lines.size() * (nsz * 0.65 + 6.0) + 4.0 + psz + 8.0
+	var limit: float = bot - (_skip_h() + 14.0 if e.get("skip", "") != "" else 8.0)
+	var notes: Array = _notes(e)
+	var wrap_at := func(sz: int) -> Array:
+		var out := []
+		for line in notes:
+			out.append_array(_wrap(line, font, w, sz))
+		return out
+	# Short of room, the words first rise (up to `rise`, over the table's lower half), then shrink.
+	var wrapped: Array = wrap_at.call(ls)
+	var y: float = at.y - clampf(at.y + head_h + wrapped.size() * (ls + 2.0) - limit, 0.0, rise)
+	var sz: int = ls
+	while y + head_h + wrapped.size() * (sz + 2.0) > limit and sz > 8:
+		sz -= 2
+		wrapped = wrap_at.call(sz)
+	for ln in lines:
+		if tf.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, nsz).x > w + 0.5:
+			overflows += 1
+		Art.text8(self, tf, Vector2(at.x, y + nsz * 0.65), ln, nsz, name_col, centred)
+		y += nsz * 0.65 + 6.0
+	y += 4.0
+	Art.text8(self, font, Vector2(at.x, y + psz), pay_s, psz, Color(P.GOLD, a), centred)
+	y += psz + 8.0
+	var col := Color(P.CREAM if not e.boss else (P.DANGER if P.LIGHT else Color("#ffb4a8")), a)
+	for wl in wrapped:
+		if y + sz + 2.0 > limit:
+			overflows += 1
+			return
+		if font.get_string_size(wl, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w + 0.5:
+			overflows += 1
+		Art.text8(self, font, Vector2(at.x, y + sz), wl, sz, col, centred)
+		y += sz + 2.0
+
+
+## A name split at the space nearest its middle.
+func _halves(s: String) -> Array:
+	var best := -1
+	for i in range(s.length()):
+		if s[i] == " " and (best < 0 or absi(i - s.length() / 2) < absi(best - s.length() / 2)):
+			best = i
+	return [s.substr(0, best), s.substr(best + 1)]
+
+
+func _skip_h() -> float:
+	return P.label_size() + 6.0
 
 
 ## The reward for skipping this table: a round token with its icon and a short label.
 func _skip_tag(r: Rect2, e: Dictionary, font: Font, a: float) -> void:
 	var run = main.run
 	var id: String = e.skip
-	var label: String = "SKIP: " + run.skip_short(id)
-	var lw: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-	var w: float = lw + 34.0
-	var at := Vector2(r.get_center().x - w / 2.0, r.end.y - 24) if not P.portrait else Vector2(r.end.x - w - 8, r.end.y - 22)
-	var box := Rect2(at, Vector2(w, 16))
+	var label: String = "SKIP: " + run.skip_short(id, int(e.idx))
+	var h: float = _skip_h()
+	var room_w: float = r.size.x - 16.0
+	var sz: int = _fit(font, label, P.label_size(), room_w - 30.0)
+	var lw: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var w: float = minf(lw + 30.0, room_w)
+	var at := Vector2(r.get_center().x - w / 2.0, r.end.y - h - 8.0) if not P.portrait else Vector2(r.end.x - w - 8, r.end.y - h - 6.0)
+	var box := Rect2(at, Vector2(w, h))
 	Art.rbox(self, box, Color(Color("#0e1a2a"), 0.92 * a), Color(Color("#8aa4c8"), a), 8, 1)
-	draw_circle(box.position + Vector2(9, 8), 9.0, Color(Color("#8aa4c8"), a), true, -1.0, false)
-	draw_circle(box.position + Vector2(9, 8), 7.5, Color(Color("#18263a"), a), true, -1.0, false)
+	var ic := box.position + Vector2(9, h / 2.0)
+	draw_circle(ic, 9.0, Color(Color("#8aa4c8"), a), true, -1.0, false)
+	draw_circle(ic, 7.5, Color(Color("#18263a"), a), true, -1.0, false)
 	if a > 0.5:
-		Art.icon(self, Content.SKIP_REWARDS[id].icon, box.position + Vector2(9, 8), 1)
-	Art.text(self, font, box.position + Vector2(22, 12), label, 8, Color(Color("#cfe0f8"), a))
+		Art.icon(self, Content.SKIP_REWARDS[id].icon, ic, 1)
+	Art.text8(self, font, Vector2(box.position.x + 22, _mid(font, box.position.y, h, sz)), label, sz, Color(Color("#cfe0f8"), a))
 
 
 func _stamp(r: Rect2, word: String, col: Color, a: float, sc: float) -> void:
@@ -399,24 +523,29 @@ func _buttons(font: Font, tf: Font, k: float) -> void:
 			Art.text(self, font, Vector2(P.W / 2.0, P.H - 14), "tap to continue", 8, Color(P.DIM, 0.6 + 0.4 * sin(t * 4.0)), true)
 		return
 	var run = main.run
-	var h: float = 26.0 if not P.touch else 34.0
+	var h: float = _btn_h()
 	var gap := 12.0
+	var ls: int = P.label_size()
 	var skip_label: String = "SKIP: " + run.skip_short(run.skip_reward())
-	var pw: float = 120.0
-	var sw: float = maxf(140.0, font.get_string_size(skip_label, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 30.0)
+	var pw: float = 120.0 if P.W >= 340.0 else 100.0
+	var sw: float = clampf(font.get_string_size(skip_label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x + 30.0, 140.0, P.W - 16.0 - pw - gap)
 	var total: float = pw + gap + sw
 	var x0: float = (P.W - total) / 2.0
 	play_rect = Rect2(Vector2(x0, y), Vector2(pw, h))
 	skip_rect = Rect2(Vector2(x0 + pw + gap, y), Vector2(sw, h))
 	var pulse: float = 0.5 + 0.5 * sin(t * 4.0)
 	Art.rbox(self, play_rect, Color(P.GOLD, k), Color(P.GOLD.lightened(0.3 * pulse), k), 5, 2)
-	Art.text8(self, tf, play_rect.get_center() + Vector2(0, 6), "PLAY", 16, Color(Color("#1a1008"), k), true)
+	var psz: int = _fit(tf, "PLAY", maxi(16, ls), pw - 12.0)
+	Art.text8(self, tf, Vector2(play_rect.get_center().x, _mid(tf, y, h, psz)), "PLAY", psz, Color(Color("#1a1008"), k), true)
 	Art.rbox(self, skip_rect, Color(Color("#18263a"), k), Color(Color("#8aa4c8"), k), 5, 2)
-	Art.text(self, font, skip_rect.get_center() + Vector2(0, 4), skip_label, 8, Color(Color("#cfe0f8"), k), true)
-	var why: String = "Skip: %s No Take, pay or Cage from this table." % run.skip_text(run.skip_reward())
-	if font.get_string_size(why, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > P.W - 16:
-		why = "Skipping gives up this table's Take, pay and Cage."
-	Art.text(self, font, Vector2(P.W / 2.0, play_rect.end.y + 11), why, 8, Color(P.DIM, k), true)
+	var ssz: int = _fit(font, skip_label, ls, sw - 12.0)
+	Art.text8(self, font, Vector2(skip_rect.get_center().x, _mid(font, y, h, ssz)), skip_label, ssz, Color(Color("#cfe0f8"), k), true)
+	# What skipping gives, on up to two lines.
+	var wy: float = play_rect.end.y + 4.0
+	for ln in _why_lines(font):
+		var wsz: int = _fit(font, ln, ls, P.W - 16.0)
+		wy += wsz + 2.0
+		Art.text8(self, font, Vector2(P.W / 2.0, wy), ln, wsz, Color(P.DIM, k), true)
 
 
 ## What's known about a table: the Enforcer's twist, the table's condition and side job.
@@ -433,12 +562,14 @@ func _notes(e: Dictionary) -> Array:
 	return out
 
 
-func _wrap(s: String, font: Font, w: float) -> Array:
+func _wrap(s: String, font: Font, w: float, sz: int = -1) -> Array:
+	if sz < 0:
+		sz = P.label_size()
 	var out := []
 	var line := ""
 	for word in s.split(" "):
 		var tryl: String = word if line == "" else line + " " + word
-		if font.get_string_size(tryl, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > w and line != "":
+		if font.get_string_size(tryl, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w and line != "":
 			out.append(line)
 			line = word
 		else:

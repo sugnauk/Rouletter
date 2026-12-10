@@ -1,6 +1,6 @@
 extends Control
 ## The Cage between tables: a row of vendor windows, each selling different things for a
-## different currency (cash, or chips off your next stack). The felt on the right is where you
+## different currency (cash, or betting chips at your next table). The felt on the right is where you
 ## place, move or sell your permanent chips.
 
 const P := preload("res://scenes/ui/palette.gd")
@@ -340,6 +340,8 @@ func relayout(tall: bool) -> void:
 		P.place(cage_arrows[0], Vector2(0, CAGE.position.y + 44))
 		P.place(cage_arrows[1], Vector2(P.W - 16, CAGE.position.y + 44))
 		P.place(buy_zones[1], Vector2(4, by - 2), Vector2(352, 542 + ey - by))
+	_bag_home = Rect2(bag_box.position, bag_box.size)
+	bag_big = false
 	if main != null and main.run != null and main.run.phase == RunState.Phase.SHOP:
 		refresh()
 
@@ -358,6 +360,8 @@ func _draw_rack_box() -> void:
 		Art.text(c, P.font(), Vector2(r.size.x / 2.0, r.size.y - 5.0), tip, 8, Color(P.CREAM, 0.55), true)
 
 
+var bag_big := false      ## a Ballmaker ball is being dragged: the bag spreads out over the felt
+var _bag_home := Rect2()  ## where the bag sits normally (beside the rack)
 var drag_bag := -1        ## the bag slot whose ball is being dragged along the bag (-1: none)
 var _bag_hover_to := -1   ## where a dragged bag ball would land (for the insertion marker)
 
@@ -372,6 +376,9 @@ func _draw_bag_box() -> void:
 	var held: bool = drag_stock >= 0 and drag_stock < run.shop.stock.size() and run.shop.stock[drag_stock].type in ["ball", "engraving"]
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0)
 	var font := P.font()
+	if bag_big:
+		_draw_bag_big(c, r, held, glow)
+		return
 	Art.rbox(c, r, Color(P.PANEL, 0.85), Color(P.GOLD, glow) if held or drag_bag >= 0 else Color(P.GOLD, 0.55), 4, 1)
 	var lh: float = float(P.label_size())
 	var bk: float = lh / float(P.FONT)
@@ -400,8 +407,53 @@ func _draw_bag_box() -> void:
 		c.draw_rect(Rect2(x - 1.0, 2.0, 2.0, r.size.y - 4.0), Color(P.GOLD, glow))
 
 
+## While a new ball (or engraving) is held, the bag opens up over the felt: big slots, easy to hit.
+func _bag_grow(on: bool) -> void:
+	if bag_box == null or on == bag_big:
+		return
+	bag_big = on
+	if on:
+		var fr := Rect2(felt_view.position, felt_view.size)
+		var h: float = clampf(fr.size.y * 0.62, 70.0, 120.0)
+		P.place(bag_box, Vector2(fr.position.x, fr.position.y + 4.0), Vector2(fr.size.x, h))
+		bag_box.move_to_front()
+	else:
+		P.place(bag_box, _bag_home.position, _bag_home.size)
+	_bag_hover_to = -1
+	bag_box.queue_redraw()
+
+
+## The opened-up bag: a slot per throw, each a big target with its ball and throw number.
+func _draw_bag_big(c: Control, r: Rect2, held: bool, glow: float) -> void:
+	var run = main.run
+	var font := P.font()
+	Art.rbox(c, r, Color(P.PANEL, 0.96), Color(P.GOLD, glow), 4, 2)
+	var eng: bool = held and run.shop.stock[drag_stock].type == "engraving"
+	var title: String = "YOUR BAG: DROP ON THE BALL TO ENGRAVE" if eng else "YOUR BAG: DROP ON THE BALL IT REPLACES"
+	var tsz: int = Art.fit_size(font, [title], P.label_size(), r.size.x - 12.0)
+	Art.text8(c, font, Vector2(r.size.x / 2.0, float(tsz) + 3.0), title, tsz, P.GOLD, true)
+	var throws: int = run.throws_next_table()
+	var lh: float = float(P.label_size())
+	for k in range(run.balls.size()):
+		var sr: Rect2 = _bag_slot_rect(k).grow(-3.0)
+		var hot: bool = k == _bag_hover_to
+		Art.rbox(c, sr, Color(P.GOLD, 0.28 + 0.12 * glow) if hot else Color(P.BLACK, 0.35), P.CREAM if hot else Color(P.GOLD, 0.35 + 0.3 * glow), 3, 2 if hot else 1)
+		var br: float = clampf(minf(sr.size.x * 0.28, (sr.size.y - lh - 10.0) / 2.0), 5.0, 22.0)
+		var p := Vector2(sr.get_center().x, sr.position.y + (sr.size.y - lh - 6.0) / 2.0 + 1.0).floor()
+		var b: Dictionary = run.balls[k]
+		Art.ball(c, p, br * (1.12 if hot else 1.0), b.get("kind", "ivory"), b.get("eng", ""), t)
+		var out: bool = k >= throws
+		if out:
+			c.draw_circle(p, br + 0.5, Color(P.PANEL, 0.6))
+		Art.text(c, font, Vector2(p.x, sr.end.y - 3.0), "OUT" if out else ordinal(k + 1), 8, P.DANGER if out else P.CREAM, true)
+
+
 func _bag_slot_rect(k: int) -> Rect2:
 	var n: int = maxi(1, main.run.balls.size())
+	if bag_big:
+		var top: float = float(P.label_size()) + 10.0
+		var bw: float = (bag_box.size.x - 12.0) / n
+		return Rect2(6.0 + k * bw, top, bw, bag_box.size.y - top - 6.0)
 	var x0: float = maxf(28.0, 12.0 + P.font().get_string_size("1ST>", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
 	var w: float = (bag_box.size.x - x0 - 3.0) / n
 	return Rect2(x0 + k * w, 2.0, w, bag_box.size.y - 4.0)
@@ -452,7 +504,13 @@ func _bag_can_drop(at: Vector2, data) -> bool:
 		return false
 	var i: int = int(data.stock)
 	var run = main.run
-	return i >= 0 and i < run.shop.stock.size() and run.shop.stock[i].type in ["ball", "engraving"] and _bag_slot_at(at) >= 0
+	if not (i >= 0 and i < run.shop.stock.size() and run.shop.stock[i].type in ["ball", "engraving"]):
+		return false
+	var slot: int = _bag_slot_at(at)
+	if slot != _bag_hover_to:
+		_bag_hover_to = slot
+		bag_box.queue_redraw()
+	return slot >= 0
 
 
 ## "1st", "2nd", "3rd", "4th"...
@@ -560,6 +618,7 @@ func _end_stock_drag() -> void:
 	for z in buy_zones:
 		z.visible = false
 	if bag_box != null:
+		_bag_grow(false)
 		bag_box.queue_redraw()
 	if main.run.phase == RunState.Phase.SHOP:
 		_mark_felt()
@@ -598,7 +657,7 @@ func _start_stock_drag(i: int) -> void:
 		"ball", "engraving":
 			Placing.clear(felt_view)
 			status_lbl.text = "Drop it on the ball in your BAG it should %s." % ("replace" if item.type == "ball" else "go on")
-			bag_box.queue_redraw()
+			_bag_grow(true)
 			return   # balls go in the bag, not the rack
 		_:
 			Placing.clear(felt_view)
@@ -705,6 +764,8 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	var accent: Color = {"cash": P.GOLD, "stack": P.RED.lightened(0.2), "loan": P.CYAN, "take": P.VIOLET}.get(Content.VENDORS[vendor].currency, P.GOLD)
 	if vendor == "ballmaker":
 		accent = P.CYAN.lightened(0.2)
+	elif vendor == "tailor":   # felt work: felt green
+		accent = Color("#5fbf7a")
 	Art.card(c, w, accent)
 	for i in range(4):
 		c.draw_circle(Vector2(w.get_center().x, w.position.y + 4), 46.0 - i * 11.0, Color(1, 0.85, 0.5, 0.02 + i * 0.008), true, -1.0, false)
@@ -921,22 +982,31 @@ func refresh() -> void:
 			# The word sits just above the price strip; the chip fills the room above it.
 			var sz: Vector2 = (ci as Control).size
 			var ls: float = float(P.label_size())
-			var yb: float = sz.y - 12.0
+			var yb: float = sz.y - 5.0 - ls   # just above the price tag, at any text size
 			var cr: float = minf(10.0 * sz.x / 40.0, (yb - ls - 4.0) / 2.0)
 			var cc := Vector2(c.x, floor((3.0 + yb - ls - 1.0) / 2.0))
 			Art.bet_chip(ci, cc, cr, P.HAND_COL[k], 1, 0.72)   # the same chip as in the tray and on the felt
 			Art.chip_label(ci, P.font(), cc, "+1", 2.0 * Art.bet_inlay(cr, 0.72), P.HAND_COL[k].darkened(0.45))
-			Art.text(ci, P.font(), Vector2(c.x, yb), "IN" if k == "inside" else "OUT", P.FONT_SMALL, P.CREAM, true)
+			# "IN 4>5": what you play with now, and after buying one.
+			var have: int = int(run.hand_size.get(k, 0))
+			var word: String = ("IN" if k == "inside" else "OUT") + (" %d" % have if have >= Content.HAND_MAX else " %d>%d" % [have, have + 1])
+			Art.text8(ci, P.font(), Vector2(c.x, yb), word, Art.fit_size(P.font(), [word], P.label_size(), sz.x - 4.0), P.CREAM, true)
 		var maxed: bool = int(run.hand_size.get(k, 0)) >= Content.HAND_MAX
 		hb.price = "MAX" if maxed else "$%d" % run.hand_price(k)
 		hb.dim = not run.can_buy_hand(k)
-		hb.hover_target = func(_s): _describe("+1 %s CHIP  %s" % [k.to_upper(), "(maxed)" if maxed else "$%d" % run.hand_price(k)],
-			"One more %s chip in every spin's hand, all run (you get %d; up to %d). %s" % [k, int(run.hand_size.get(k, 0)), Content.HAND_MAX,
-			"Inside chips go on numbers, splits, streets, corners and lines." if k == "inside" else "Outside chips go on columns, dozens and the even-money boxes."])
+		hb.hover_target = func(_s):
+			var have: int = int(run.hand_size.get(k, 0))
+			_describe("+1 %s CHIP  %s" % [k.to_upper(), "(maxed)" if maxed else "$%d" % run.hand_price(k)],
+				("You already play the most %s chips: %d every spin." % [k, have]) if have >= Content.HAND_MAX else
+				("Adds 1 to the %s chips you play every spin, for the rest of the run: %d now, %d after this (up to %d). " % [k, have, have + 1, Content.HAND_MAX]
+				+ "It's not a chip for your rack: it's one more chip in every hand.")
+				+ " " + ("Inside chips go on numbers, splits, streets, corners and lines." if k == "inside" else "Outside chips go on columns, dozens and the even-money boxes."))
 		hb.pressed.connect(func():
 			if run.buy_hand(k):
 				Sfx.play("buy")
-				main.fx.burst(hb.get_global_transform() * (hb.size / 2.0), 14, [P.GOLD, P.CREAM]))
+				var at: Vector2 = main.fx.local(hb.get_global_transform() * (hb.size / 2.0))
+				main.fx.burst(at, 14, [P.GOLD, P.CREAM])
+				main.fx.pop_text(at - Vector2(0, hb.size.y * 0.6), "%d %s CHIPS EVERY SPIN" % [int(run.hand_size[k]), k.to_upper()], P.HAND_COL[k].lightened(0.3), 1.8))
 		service_box.add_child(hb)
 		if k == "inside":
 			hand_tok = hb
