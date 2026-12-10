@@ -16,7 +16,7 @@ Rank, Cage price (before the nightly mark-up), and what it does. Enchantment pri
 | Far Side | common | $3 | Ball stops opposite it on the wheel: +10 Take. |
 | Lucky Penny | common | $3 | Ball lands on it: +$2 per level. |
 | Next Door | common | $3 | A number touching it on the felt wins: +3 Take. |
-| Number Chip | common | $3 | When the ball lands on it, pays its bet's odds x its level. |
+| Keeper | common | $3 | When the ball lands on it, pays its bet's odds x its level. |
 | Green Thumb | common | $4 | Ball lands on 0: it gains a level. |
 | Hedge | common | $4 | Never wins itself. Each spin its bet loses: +6 Take. |
 | Jackpot Jar | common | $4 | Gains a level each miss. When it wins, pays big and resets. |
@@ -101,7 +101,7 @@ Rank, Cage price (before the nightly mark-up), and what it does. Enchantment pri
 | Lucky Lamp | common | $3 | Ball lands here: +$3. |
 | Neighbour Link | common | $4 | Ball lands here: chips touching it pay a quarter of 35. |
 | Pinned Pocket | common | $5 | Ball lands here: call bets score double. |
-| Silk Box | common | $5 | Losing bets on this box go back to your stack. |
+| Silk Box | common | $5 | Losing bets on this box don't cost you Take. |
 | Cornerstone | rare | $6 | Ball lands here: splits and corners over it score x2. |
 | Gold Trim | rare | $6 | This box pays half a chip more, and +$1, when it wins. |
 | Hot Column/Dozen | rare | $6 | Bets on this column or dozen pay 3 to 1 (not 2). |
@@ -119,7 +119,7 @@ Rank, Cage price (before the nightly mark-up), and what it does. Enchantment pri
 
 | Item | Rank | Price | What it does |
 |---|---|---|---|
-| Bankroll | common | $5 | +1 betting chip back to your stack every spin. |
+| Bankroll | common | $5 | +1 wild chip in your next hand, every spin. |
 | Colour Coded | common | $5 | Red/black box wins: +1 Take per chip level on that box. |
 | Comped Drinks | common | $5 | +$3 every time you clear a table. |
 | Compound Interest | common | $5 | Clear a table: +$1 for every $10 you hold. |

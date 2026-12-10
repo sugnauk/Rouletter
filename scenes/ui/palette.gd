@@ -572,6 +572,25 @@ static func label(parent: Node, text: String, size: int = FONT, col = null) -> L
 	return l
 
 
+## How tall a label's text runs at its current size and width (wrapped lines included).
+static func label_h(l: Label) -> float:
+	var n: int = maxi(1, l.get_line_count())
+	return n * l.get_line_height() + (n - 1) * l.get_theme_constant("line_spacing")
+
+
+## Shrink a label's text, from its normal size down to 8, until it fits `h` (its own height when
+## -1). Small labels start from the Text size option's size; others from the size they were made at.
+static func fit_label(l: Label, h: float = -1.0) -> void:
+	if not l.has_meta("fit_base"):
+		l.set_meta("fit_base", l.get_theme_font_size("font_size"))
+	var sz: int = label_size() if l.is_in_group("label_text") else int(l.get_meta("fit_base"))
+	var room: float = l.size.y if h < 0.0 else h
+	l.add_theme_font_size_override("font_size", sz)
+	while sz > 8 and label_h(l) > room + 0.5:
+		sz -= 1
+		l.add_theme_font_size_override("font_size", sz)
+
+
 static func button(parent: Node, text: String, cb: Callable, size: Vector2 = Vector2(0, 0), font: int = FONT) -> Button:
 	var b: Button = load("res://scenes/ui/marquee_button.gd").new()
 	b.fit_text = font == FONT   # small button text grows with the text size, as far as the button allows

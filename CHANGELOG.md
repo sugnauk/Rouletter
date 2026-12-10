@@ -3,6 +3,17 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.59
+- **Text stays inside its boxes on the wheel select screen.** The wheel info panel stacks its lines at their real height and shrinks the description and stats together until they fit. The difficulty panel shrinks its notes the same way.
+- **Item cards wrap the way they draw.** At large text, lines no longer run past the card's right edge.
+- **No more control cheat line between the felt and the tray.** The "CLICK: BET A CHIP, RIGHT: TAKE BACK..." line is gone (the controls are still in the Casebook). The status line under the felt stays above the tray's edge and shrinks long hover lines to fit.
+- **Clearer item names and texts:**
+  - **"Number Chip" is now "Keeper".** Its card used to read "Number Chip chip".
+  - **Silk Box, Zero Tolerance, Wildcard Zero and La Partage** no longer talk about chips going "back to your stack". Every losing bet comes off the spin's Take; these say plainly that the losing bets they cover cost you no Take (or half, for La Partage).
+  - **The Pit Boss** is paid in betting chips at your next table (they come off every hand there), not "chips off your next stack".
+  - **Grade 2 is now "Short Hand": 1 fewer outside chip in every hand.** It used to claim 5 fewer betting chips, which hadn't been true since hands replaced the stack.
+- **The smoke tours report any label that overflows its panel.**
+
 ## 0.3.58
 - **Skip rewards say what they do.** Each tag now names the thing you get, and the line under PLAY/SKIP spells it out, naming the table it helps:
   - **"WILD HAND" is now "+2 WILD CHIPS":** two extra chips in your hand every spin at the next table you play. A wild chip goes on any bet, inside or outside.

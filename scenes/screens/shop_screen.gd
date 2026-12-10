@@ -1,6 +1,6 @@
 extends Control
 ## The Cage between tables: a row of vendor windows, each selling different things for a
-## different currency (cash, or chips off your next stack). The felt on the right is where you
+## different currency (cash, or betting chips at your next table). The felt on the right is where you
 ## place, move or sell your permanent chips.
 
 const P := preload("res://scenes/ui/palette.gd")

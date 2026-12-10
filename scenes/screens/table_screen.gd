@@ -382,9 +382,12 @@ func relayout(tall: bool) -> void:
 			felt_view.layout()
 		var fs: Vector2 = felt_view.size
 		felt_home = Vector2(floor(186 + (450 + ex - fs.x) / 2.0), felt_top)
-		P.place(status_lbl, Vector2(186, felt_home.y + fs.y + 3), Vector2(450 + ex, 10 + dy))
+		var st_h: float = P.label_size() + 2.0   # one line, kept clear of the tray's top edge
+		P.place(status_lbl, Vector2(186, minf(felt_home.y + fs.y + 3, tr.position.y - st_h - 1.0)), Vector2(450 + ex, st_h))
 		status_lbl.add_theme_font_size_override("font_size", P.label_size())
 		status_lbl.add_theme_font_override("font", P.font())
+		status_lbl.set_meta("fit_base", P.label_size())
+		_fit_status()
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
@@ -438,6 +441,8 @@ func relayout(tall: bool) -> void:
 		# Portrait has room for the hint at Large text (Options > Text size).
 		P.read_style(status_lbl)
 		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 3), Vector2(352, st_h))
+		status_lbl.set_meta("fit_base", P.read_size())
+		_fit_status()
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
@@ -610,9 +615,7 @@ func _hint() -> String:
 	if selected_item >= 0 and selected_item < main.run.inventory.size():
 		var kind: String = main.run.inventory[selected_item].kind
 		return "Holding %s. %s" % [Content.CHIPS[kind].name, Content.place_hint(kind)]
-	if DisplayServer.is_touchscreen_available():
-		return "Tap: bet a chip   Hold: edit (take back, -chip, pin, clear area)"
-	return "Click: bet a chip  Right: take back  Shift: -1  Ctrl: clear area  Alt: pin"
+	return ""   # nothing to say: the line stays empty (the controls are in How to Play)
 
 
 func _has_bets() -> bool:
@@ -883,6 +886,16 @@ func _status(s: String, force: bool = false) -> void:
 	if status_pin > 0.0 and not force:
 		return
 	status_lbl.text = s if s != "" else _hint()
+	_fit_status()
+
+
+## One line under the felt: long hover lines shrink to fit its width instead of running off.
+func _fit_status() -> void:
+	if not status_lbl.has_meta("fit_base") or status_lbl.size.x <= 0.0:
+		return
+	var f: Font = status_lbl.get_theme_font("font")
+	var t: String = status_lbl.text.to_upper() if status_lbl.uppercase else status_lbl.text
+	status_lbl.add_theme_font_size_override("font_size", Art.fit_size(f, [t], int(status_lbl.get_meta("fit_base")), status_lbl.size.x - 2.0))
 
 
 func _process(delta: float) -> void:

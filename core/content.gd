@@ -70,13 +70,13 @@ const SELL_LEVEL_MAX := 6                ## ...up to +$6
 # --- Vendors (windows in the Cage) ---------------------------------------------------------
 ## Each vendor sells different things and takes a different currency:
 ##   "cash"  - dollars, as usual
-##   "stack" - betting chips docked from your stack at the next table
+##   "stack" - betting chips docked from every hand at the next table
 const VENDORS := {
 	"cashier": {"job": "deepen your build", "name": "Cashier", "currency": "cash", "unlock": 0,
 		"blurb": "Chips and felt work. Cash only, fair prices.", "desc": "Chips and felt work for cash.",
 		"note": "The casino cage: the one window that deals in money."},
 	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "stack", "unlock": 0,
-		"blurb": "Sells House Rules for chips off your next stack. Every rule you own raises his price.", "desc": "House Rules, paid in chips off your next stack.",
+		"blurb": "Sells House Rules for betting chips: each chip you owe comes off every hand at your next table. Every rule you own raises his price.", "desc": "House Rules, paid in betting chips at your next table.",
 		"note": "The pit boss sets table rules and is paid in chips, not cash."},
 	"dealer": {"job": "invest in the run", "name": "Dealer", "currency": "take", "unlock": 0,
 		"blurb": "Trades favours for spare Take: whatever you scored past the payment.", "desc": "Favours and perks, paid in spare Take.",
@@ -388,7 +388,7 @@ const MOMENTUM_STEP := 0.25               ## Momentum: +25% per scoring spin in 
 ## every twist of the grades below it.
 const GRADES := [
 	{"name": "House Stakes", "desc": "The standard goal."},
-	{"name": "Short Stack", "desc": "You start every table with 5 fewer betting chips."},
+	{"name": "Short Hand", "desc": "1 fewer outside chip in every hand."},
 	{"name": "Tight Cage", "desc": "Everything sold for cash in the Cage costs $1 more."},
 	{"name": "Heavy Payments", "desc": "Every payment is 10% bigger."},
 	{"name": "Cracked Luck", "desc": "From night 2, each night one of your permanent chips cracks (scores half)."},
@@ -424,7 +424,7 @@ const MARKERS_VICTORY := 3
 
 # --- Chips (permanent; bought in the shop, placed at a table) -------------------------
 const CHIPS := {
-	"perm": {"name": "Number Chip", "desc": "Ball lands on its bet: pays the bet's odds x its level.", "more": "Stays on the felt all run; it is never lost like a betting chip.",
+	"perm": {"name": "Keeper", "desc": "Ball lands on its bet: pays the bet's odds x its level.", "more": "Stays on the felt all run; it is never lost like a betting chip.",
 		"price": 3, "tier": 0, "any_bet": true,
 		"note": "The core idea: a bet that is never collected."},
 	"magnet": {"name": "Magnet", "desc": "Ball lands next to it on the felt: it hops there and pays.", "more": "It moves onto the ball's number for the rest of the run. Next to = directly above, below, left or right.",
@@ -436,7 +436,7 @@ const CHIPS := {
 	"croupier": {"name": "Croupier", "desc": "Ball lands on it: +1 Take per betting chip lost, per level.", "per": "level", "more": "Counts the betting chips you lose on that same spin.",
 		"price": 3, "tier": 0,
 		"note": "The rake sweeping the losers off the layout, paid to you."},
-	"wildcard_zero": {"name": "Wildcard Zero", "desc": "Ball lands on 0: +15 Take, and outside bets come back.", "per": "stack", "more": "Returned outside bets don't count as lost.",
+	"wildcard_zero": {"name": "Wildcard Zero", "desc": "Ball lands on 0: +15 Take; losing outside bets cost no Take.", "per": "stack", "more": "Normally every losing bet comes off the spin's Take.",
 		"price": 8, "tier": 0, "zero_only": true,
 		"note": "Targets the green pockets, the literal source of the house edge."},
 	"mint": {"name": "Mint", "desc": "Every spin, win or lose: +$1 per level.", "per": "level",
@@ -1273,7 +1273,7 @@ const UPGRADES := {
 		"price": 8, "tier": 0, "note": "One 'safe' box that pays like a column."},
 	"lamp": {"name": "Lucky Lamp", "desc": "Ball lands here: +$3.", "target": "number",
 		"price": 3, "tier": 0, "note": "A lamp over one square of the felt that pays the player."},
-	"silk": {"name": "Silk Box", "desc": "Losing bets on this box go back to your stack.", "target": "outside", "levels": false,
+	"silk": {"name": "Silk Box", "desc": "Losing bets on this box don't cost you Take.", "more": "Normally every losing bet comes off the spin's Take. Bets here are spared.", "target": "outside", "levels": false,
 		"price": 5, "tier": 0, "note": "A safety net woven into one outside box."},
 	"sweet_spot": {"name": "Sweet Spot", "desc": "Ball lands here: every bet covering it scores x1.5.", "target": "number",
 		"price": 11, "tier": 2, "note": "One square where every kind of bet pays better."},
@@ -1285,7 +1285,7 @@ const UPGRADES := {
 
 # --- House Rules (relics) ---------------------------------------------------------------
 const HOUSE_RULES := {
-	"la_partage": {"name": "La Partage", "desc": "Ball lands on 0: losing even-money bets get half back.", "more": "Even-money bets: red, black, odd, even, 1-18 and 19-36.",
+	"la_partage": {"name": "La Partage", "desc": "Ball lands on 0: lost even-money bets cost half the Take.", "more": "Even-money bets: red, black, odd, even, 1-18 and 19-36.",
 		"price": 5, "tier": 0, "note": "A real French-table rule."},
 	"red_streak": {"name": "Red Streak", "desc": "Ball lands on red: Take +10% per red just before it.", "more": "The first red is x1, the second in a row x1.1, the third x1.2. Any other pocket resets it.",
 		"price": 8, "tier": 0, "note": "Plays on the gambler's belief in streaks; the odds stay fair."},
@@ -1315,7 +1315,7 @@ const HOUSE_RULES := {
 		"price": 8, "tier": 2, "note": "The high-limit room's better odds on the long boxes."},
 	"black_tie": {"name": "Black Tie", "desc": "Bets and chips on black numbers score x1.5.",
 		"price": 7, "tier": 0, "note": "A dress code for the felt: black is formal, and it pays."},
-	"zero_tolerance": {"name": "Zero Tolerance", "desc": "Ball lands on 0: losing bets come back, not lost.",
+	"zero_tolerance": {"name": "Zero Tolerance", "desc": "Ball lands on 0: losing bets don't cost you Take.", "more": "Normally every losing bet comes off the spin's Take.",
 		"price": 9, "tier": 2, "note": "A house that forgives the green pocket."},
 	"bankroll": {"name": "Bankroll", "desc": "+1 wild chip in your next hand, every spin.",
 		"price": 5, "tier": 0, "note": "The house tops up your rack."},

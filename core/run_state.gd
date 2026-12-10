@@ -729,7 +729,7 @@ func buy_block(i: int) -> String:
 			"take":
 				return "Not enough spare Take."
 			"stack":
-				return "Your next stack can't spare the chips."
+				return "Your next hands can't spare the chips."
 		return "Not enough cash."
 	if item.type == "rule" and not can_gain_rule(item.id) and not can_swap_rule(item.id):
 		return "Your House Rule slots are full."

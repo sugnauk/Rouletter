@@ -1932,7 +1932,7 @@ func test_tutorial() -> void:
 	# Spin 2: the felt chips on your colour.
 	check(tu.want() == "place_even" and tu.lit_keys(b) == ["BLACK"] and tu.point(b) == "felt:BLACK", "then Even Stevens, on your colour")
 	check(not tu.allows("place", "RED", "even_stevens", b) and tu.allows("place", "BLACK", "even_stevens", b) and tu.did("place", "BLACK", b), "...only there")
-	check(tu.want() == "place_perm" and not tu.allows("place", "RED", "perm", b) and tu.did("place", "BLACK", b), "then the Number Chip, stacked on it")
+	check(tu.want() == "place_perm" and not tu.allows("place", "RED", "perm", b) and tu.did("place", "BLACK", b), "then the Keeper chip, stacked on it")
 	check(tu.want() == "spin" and not tu.rigged_pockets(b).is_empty(), "then a rigged spin")
 	var f = felt("french", [["even_stevens", "BLACK", 1], ["perm", "BLACK", 2], ["bet", "BLACK", 1]])
 	check(Resolver.resolve_spin(f, tu.rigged_pocket(b)).take >= 3.0, "...so the bet and both felt chips pay")
@@ -2498,9 +2498,9 @@ func test_item_ladder() -> void:
 			var b: Array = bands[src[0]].get(r, [0, 0])
 			var pr: int = int(d.get("price", -1))
 			check(pr >= b[0] and pr <= b[1], "%s %s ($%d) sits in its %s band $%d-%d" % [src[0], k, pr, r, b[0], b[1]])
-	# The plain Number Chip is the cheapest chip; an enchanted ball beats any common chip.
+	# The plain Keeper chip is the cheapest chip; an enchanted ball beats any common chip.
 	for k in Content.CHIPS:
-		check(Content.CHIPS[k].price >= Content.CHIPS.perm.price, "%s costs at least the Number Chip" % k)
+		check(Content.CHIPS[k].price >= Content.CHIPS.perm.price, "%s costs at least the Keeper chip" % k)
 	var dearest_common := 0
 	for k in Content.CHIPS:
 		if Content.rarity_of(k) == "common":

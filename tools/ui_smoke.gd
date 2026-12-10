@@ -2657,6 +2657,63 @@ func shot(n: String) -> void:
 	var path := out_dir.path_join(n + ".png")
 	img.save_png(path)
 	print("saved ", path)
+	_overflow_report(n)
+
+
+## Every label on show whose words spill out of it, or out of the panel it sits in:
+## "OVERFLOW <shot>: <path> '<text>' needs WxH in WxH".
+func _overflow_report(tag: String) -> void:
+	var n := 0
+	for l in _labels(main):
+		var why := _spill(l)
+		if why != "":
+			n += 1
+			if n <= 12:
+				print("OVERFLOW %s: %s '%s' %s" % [tag, str(main.get_path_to(l)), l.text.left(40).replace("\n", " / "), why])
+	if n > 12:
+		print("OVERFLOW %s: ...and %d more" % [tag, n - 12])
+
+
+func _labels(node: Node) -> Array:
+	var out := []
+	for c in node.get_children():
+		if c is CanvasItem and not c.visible:
+			continue
+		if c is Label and c.text.strip_edges() != "":
+			out.append(c)
+		out.append_array(_labels(c))
+	return out
+
+
+func _spill(l: Label) -> String:
+	if l.size.y < 4.0 or l.modulate.a < 0.05:
+		return ""
+	var font: Font = l.get_theme_font("font")
+	var sz: int = l.get_theme_font_size("font_size")
+	var need := Vector2(0, P.label_h(l))
+	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		for line in l.text.split("\n"):
+			need.x = maxf(need.x, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x)
+	if l.autowrap_mode != TextServer.AUTOWRAP_OFF and l.max_lines_visible > 0:
+		need.y = minf(need.y, l.max_lines_visible * l.get_line_height() + (l.max_lines_visible - 1) * l.get_theme_constant("line_spacing"))
+	if l.clip_text or l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+		return ""
+	# Its own box (wrapped labels grow downward; one-line labels sideways).
+	if l.autowrap_mode != TextServer.AUTOWRAP_OFF and need.y > l.size.y + 3.0:
+		return "needs %dpx tall in %d" % [need.y, l.size.y]
+	# The panel around it.
+	var p: Node = l.get_parent()
+	while p != null and not (p is Panel or p is PanelContainer):
+		p = p.get_parent() if not (p is Window) else null
+	if p == null:
+		return ""
+	var pr: Rect2 = (p as Control).get_global_rect()
+	var lr := Rect2(l.get_global_position(), Vector2(maxf(need.x, 0.0) if l.autowrap_mode == TextServer.AUTOWRAP_OFF else l.size.x, need.y))
+	if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		lr.position.x += (l.size.x - need.x) / 2.0
+	if lr.end.y > pr.end.y + 2.0 or lr.end.x > pr.end.x + 2.0 or lr.position.x < pr.position.x - 2.0:
+		return "runs out of its panel %s (%s)" % [str(p.name), str(lr.end - pr.end).replace(" ", "")]
+	return ""
 
 
 

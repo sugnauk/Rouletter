@@ -113,17 +113,23 @@ func hide_card() -> void:
 ## Word-wrap a paragraph into lines of [text, colour, words]: `words` holds each word's own
 ## colour, so the amounts (money, multipliers, Take) stand out in every description.
 func _wrap(text: String, font: Font, col: Color) -> void:
+	# Measured the way _draw lays it out: word by word, a space's width between.
+	var sp: float = font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, _d.fs).x
+	var room: float = _d.w - PAD * 2
 	var line := ""
+	var lw := 0.0
 	var words := []
 	for pr in P.amount_words(text, col):
 		var word: String = pr[0]
-		var t := word if line == "" else line + " " + word
-		if line != "" and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _d.fs).x > _d.w - PAD * 2:
+		var ww: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, _d.fs).x
+		if line != "" and lw + sp + ww > room:
 			_lines.append([line, col, words])
 			line = word
+			lw = ww
 			words = [pr]
 		else:
-			line = t
+			lw = ww if line == "" else lw + sp + ww
+			line = word if line == "" else line + " " + word
 			words.append(pr)
 	_lines.append([line, col, words])
 
