@@ -36,6 +36,7 @@ var perf := false       ## `-- perf`: frame times on a crowded late-game table
 var _frames: Array = []
 var _measure := false
 var _proc: Array = []
+var _late: bool = "late" in OS.get_cmdline_user_args()
 
 
 var wait_idle := false   ## the plan's clock holds while a spin is counting (set alongside a spin)
@@ -45,6 +46,9 @@ var _busy := false   ## a scripted step is still working (the plan's clock holds
 
 
 func _process(delta: float) -> void:
+	if _measure and _late:   # the late-game run counts every frame, spins included
+		_frames.append(delta)
+		_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
 	if _busy or (wait_idle and main != null and main.screens.has("table") and main.screens.table.spinning):
 		return
 	wait_idle = false
@@ -59,6 +63,9 @@ func _process(delta: float) -> void:
 	var run = main.run
 	if "themeswitch" in OS.get_cmdline_user_args():
 		_run_plan(_themeswitch_plan())
+		return
+	if "late" in OS.get_cmdline_user_args():   # `-- late`: a night-14 run, frame times and memory
+		_run_plan(_late_plan())
 		return
 	if "nights" in OS.get_cmdline_user_args():   # `-- nights`: the night map, a skip and its reward
 		_run_plan(_nights_plan())
@@ -1816,6 +1823,167 @@ func _nights_plan() -> Array:
 	]
 
 
+## `-- late`: a crowded night-14 run. Frame times on the table, through spins, in the Cage and
+## over Cage/table round trips, with memory and cache sizes after each phase (they must stay flat).
+func _late_plan() -> Array:
+	var report := func(label: String):
+		_frames.sort()
+		var n: int = _frames.size()
+		var avg := 0.0
+		for f in _frames:
+			avg += f
+		var pa := 0.0
+		for x in _proc:
+			pa += x
+		print("LATE %-14s %3d frames, avg %5.1f ms, p90 %5.1f ms, max %5.1f ms, process %5.1f ms | mem %.1f MB, tex %.1f MB, objects %d | %s" % [label, n,
+			1000.0 * avg / maxi(1, n), 1000.0 * _frames[int(n * 0.9)] if n > 0 else 0.0, 1000.0 * _frames.back() if n > 0 else 0.0,
+			1000.0 * pa / maxi(1, _proc.size()), OS.get_static_memory_usage() / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), _cache_sizes()])
+		_frames = []
+		_proc = []
+	var plan := [
+		[0.6, func():
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			main.profile.seen_beats.append("tutorial_done")
+			main.start_run("european", 1, 0, {"seed": 1414, "new_player": false})],
+		[1.6, func():
+			_close_dialogue()
+			_late_build()
+			main.show_screen("table")],
+		[3.0, func():
+			_close_dialogue()
+			report.call("start")
+			_measure = true],
+		[5.0, func():
+			shot("late_table")
+			report.call("table idle")],
+		[5.1, func(): _late_spins(5)],
+		[5.2, func(): report.call("5 spins")],
+		[5.3, func():
+			_finish_table()
+			main.dialogue.close()],
+		[7.0, func():
+			_close_dialogue()
+			if main.night_card.visible:
+				main.night_card.close()
+			_frames = []
+			_proc = []],
+		[9.0, func():
+			shot("late_cage")
+			report.call("cage idle (%s)" % main.current)],
+		[9.1, func(): _late_hovers()],
+		[9.2, func(): report.call("cage hovers")],
+	]
+	var at := 9.3
+	for i in range(5):
+		plan.append([at, func():
+			main.run.leave_shop()
+			main.route()
+			_close_dialogue()])
+		plan.append([at + 1.5, func():
+			_close_dialogue()
+			if main.night_card.visible:
+				main.night_card.close()
+			_late_spins(2)])
+		plan.append([at + 1.6, func():
+			_finish_table()
+			main.dialogue.close()])
+		plan.append([at + 3.0, func():
+			_close_dialogue()
+			if main.night_card.visible:
+				main.night_card.close()
+			_late_hovers()])
+		plan.append([at + 3.1, func(): report.call("round trip %d" % (i + 1))])
+		at += 3.3
+	plan.append([at, func():
+		shot("late_end")
+		get_tree().quit()])
+	return plan
+
+
+## A night-14 build: 70 chips over the felt, a full hand and bag, rules and upgrades.
+func _late_build() -> void:
+	var r = main.run
+	r.skip_table_offer()
+	r.night = 13
+	r.table_idx = 0
+	r.cash = 400
+	var kinds: Array = Content.CHIPS.keys()
+	var want := 70
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("chips="):
+			want = int(a.substr(6))
+	var placed := 0
+	var i := 0
+	while placed < want and i < 4000:
+		var k: String = kinds[i % kinds.size()]
+		var key: String = "S%d" % (i % 37) if i % 5 != 0 else ["COL1", "COL2", "DOZ3", "BLACK", "SP17_20", "CO16", "ST16", "LN16"][i % 8]
+		if r.can_place_chip(k, key):
+			r.felt.add_chip(k, key, 2 + i % 3)
+			placed += 1
+		i += 1
+	for rule in Content.HOUSE_RULES.keys().slice(0, 4):
+		if rule not in r.felt.house_rules:
+			r.felt.house_rules.append(rule)
+	r._start_table()
+	r.skip_table_offer()
+
+
+## Spin `n` balls through the real table screen, holding the plan until each count lands.
+func _late_spins(n: int) -> void:
+	_busy = true
+	var ts = main.screens.table
+	for i in range(n):
+		var guard := 0
+		while main.current != "table" and guard < 300:
+			_close_dialogue()
+			guard += 1
+			await get_tree().process_frame
+		if main.run.phase != RunState.Phase.TABLE or main.run.table.get("spins_left", 0) <= 0:
+			break
+		_close_dialogue()
+		for b in range(4):
+			main.run.place_bet("S%d" % ((i * 7 + b * 9) % 37), 1)
+		ts.refresh()
+		ts._on_spin()
+		guard = 0
+		while (ts.spinning or main.dialogue.is_open()) and guard < 3000:
+			_close_dialogue()
+			guard += 1
+			await get_tree().process_frame
+		for f in range(20):
+			await get_tree().process_frame
+	_busy = false
+
+
+## Hover twenty felt squares in the Cage, a few frames each (the previews work them out).
+func _late_hovers() -> void:
+	_busy = true
+	var sh = main.screens.shop
+	for i in range(20):
+		var k: String = "S%d" % ((i * 11) % 37)
+		sh.felt_view.hover_key = k
+		sh._on_felt_hover(k)
+		for f in range(6):
+			await get_tree().process_frame
+	sh.felt_view.hover_key = ""
+	sh._on_felt_hover("")
+	_busy = false
+
+
+func _cache_sizes() -> String:
+	var out := []
+	for pair in [["chip_art", "res://scenes/ui/chip_art.gd", "_cache"], ["chip_small", "res://scenes/ui/chip_art.gd", "_small"],
+			["hd", "res://scenes/ui/hd_icons.gd", "_cache"], ["guides", "res://scenes/ui/guides.gd", "_cache"],
+			["wheel", "res://scenes/ui/wheel_view.gd", "_painted"], ["lamps", "res://scenes/ui/felt_view.gd", "_lamps"],
+			["cloth", "res://scenes/ui/upgrade_cloth.gd", "_tiles"], ["rbox", "res://scenes/ui/art.gd", "_rbox_cache"],
+			["preview", "res://core/preview.gd", "_cache"]]:
+		var sc = load(pair[1])
+		var d = sc.get(pair[2])
+		out.append("%s %s" % [pair[0], str(d.size()) if d is Dictionary else "?"])
+	return ", ".join(out)
+
+
 func _menus_plan() -> Array:
 	var cb = func(t: String):
 		main.screens.casebook.tab = t
@@ -2071,11 +2239,12 @@ func _styles_plan() -> Array:
 
 ## Large text: a long story line (paged), Options and a How to Play page.
 func _bigtext_plan() -> Array:
-	var tag := ("p" if P.portrait else "l") + ("m" if "medium" in OS.get_cmdline_user_args() else "")
+	var lvl: int = 0 if "small" in OS.get_cmdline_user_args() else (1 if "medium" in OS.get_cmdline_user_args() else 2)
+	var tag: String = ("p" if P.portrait else "l") + ["s", "m", ""][lvl]
 	return [
 		[0.6, func():
 			main.profile.seen_beats.append("tutorial_done")
-			main.set_option("text_size", 1 if "medium" in OS.get_cmdline_user_args() else 2)
+			main.set_option("text_size", lvl)
 			main.say([{"speaker": "Mr. Vance", "text": "Sit down, friend. You want to take this house for a million? Every table pays a little, if you keep up. Nobody keeps up forever."},
 				{"speaker": "Auntie Mei", "text": "Short one."}])],
 		[1.2, func():
@@ -2116,6 +2285,12 @@ func _bigtext_plan() -> Array:
 			main.card_at_felt(main.screens.table.felt_view, "RED", InfoCard.for_rule("la_partage"))],
 		[4.3, func():
 			shot("big_%s6_rule_card" % tag)
+			main.hide_card(true)
+			main.fx.toast("FEAT: HIGH ROLLER", "Win 1,000 on one spin.")
+			main.fx.quip("Auntie Mei", "Every table pays a little, if you keep up with it.")
+			main.fx.show_tally("TABLE CLEARED", [["Take", "1,240", P.GOLD], ["Spare balls", "+$4", P.CREAM], ["Interest", "+$2", P.CREAM]], 6.0)],
+		[5.6, func():
+			shot("big_%s7_toast_quip_tally" % tag)
 			main.set_option("text_size", 1)
 			get_tree().quit()],
 	]
@@ -2657,7 +2832,8 @@ func _wheelfx_plan() -> Array:
 			main.run.table_offer = []
 			main.run.place_bet("RED", 5)
 			ts.refresh()
-			ts._run_analysis(1 << 30)
+			for _i in range(4):   # (the analysis runs in steps: pockets, odds, rings)
+				ts._run_analysis(1 << 30)
 			ts.wheel_view.hop.connect(func(p, _n):
 				_lit_hops[0] += 1
 				if ts._hop_takes.get(p, 0.0) > 0.0:

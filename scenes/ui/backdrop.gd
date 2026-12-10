@@ -58,7 +58,8 @@ func _process(delta: float) -> void:
 		if m.p.y < -0.01:
 			m.p.y = 1.01
 	sign_on = not (fmod(t, 7.3) > 6.9 and fmod(t * 20.0, 2.0) > 1.0)
-	queue_redraw()
+	if P.ambient():   # the motes drift slowly: 30 redraws a second is plenty
+		queue_redraw()
 
 
 func _draw() -> void:

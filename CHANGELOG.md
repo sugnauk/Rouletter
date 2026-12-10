@@ -3,6 +3,20 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.56
+- **Late runs no longer bog down.** By night 14 a felt holds 70+ chips, and the game was repainting all of them whenever anything glowed: the gold "could clear" rings, freshly placed chips, the winning square, legal spots while dragging, felt upgrades. Each of those repaints took about 10 ms on a desktop and much longer on a phone.
+  - **The felt is now drawn in layers.** The cloth and chips are painted once per change. Only a thin top layer of glows, rings and pulses animates, and felt upgrades animate on their own layer.
+  - **Slow ambient shimmer repaints 30 times a second** instead of every frame: rare chips, lamps, the room's drifting motes, the Cage's booths, the HUD and the marquee buttons. Anything counting, dragged or moving still runs every frame.
+  - **The odds, Take-per-spin and "could clear" analysis runs in small steps after each change.** First the pockets, then the odds, then the rings, each in its own frame, with a smaller slice per frame on phones. A frame no longer stalls for it.
+- **A likely cause of the random restarts.** Coming back to the loading screen and then the main menu is what a phone browser does when it closes a page that's working too hard. The lighter late game above should make this much rarer. Memory and object counts now stay flat over many Cage and table round trips (checked over a night-14 run).
+- **Text size: every step now changes the text.**
+  - **Before,** SMALL and MEDIUM were identical (8 px on a desktop, 12 px on a phone).
+  - **Now** they are 8 / 10 / 12 px on a desktop, 10 / 12 / 16 px on an upright phone and 10 / 12 / 14 px on a sideways phone.
+  - **Text that ignored the setting now follows it:** toasts, quips, the corner bubble, floating numbers on the felt, the Table Cleared tally, dialogue name tags, the coach's DO THIS note, info-card rarity badges and the build reel's name tag. Their boxes grow to fit.
+  - **Still fixed at 8 px:** tiny marks inside graphics, such as wheel numerals, rarity ribbons and price tags.
+- **Tests:** every size steps up on every device, and no new fixed-size reading text can creep in.
+- **A new `-- late` smoke** plays a crowded night-14 run, through spins, the Cage and five round trips. It logs frame times, memory and cache sizes for each phase.
+
 ## 0.3.55
 - **Swap the boss.** In the Cage right before a night's Enforcer, a SWAP BOSS button pays cash to face a different one tonight. It sits beside NEXT TABLE (under it on an upright phone).
   - **Price:** $4 on night 1, plus $2 a night. Each further swap in the same visit costs double. House Credit and the Golden Cage take their usual dollar off.

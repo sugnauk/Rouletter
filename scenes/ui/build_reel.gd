@@ -252,9 +252,10 @@ func _draw() -> void:
 	var ink := Color("#1a1410")
 	Art.rbox(self, b, Color("#f8f0de"), ink, 6, 2)
 	draw_colored_polygon(PackedVector2Array([b.position + Vector2(0, 14), b.position + Vector2(-10, 22), b.position + Vector2(0, 24)]), Color("#f8f0de"))
-	var tag := Rect2(b.position + Vector2(10, -7), Vector2(P.font().get_string_size(who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 12, 12))
+	var ls: int = P.label_size()
+	var tag := Rect2(b.position + Vector2(10, 1.0 - ls), Vector2(P.font().get_string_size(who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x + 12, ls + 4.0))
 	Art.rbox(self, tag, Guides.tag_col(who), ink, 3, 1)
-	draw_string(P.font(), tag.position + Vector2(6, 9), who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
+	draw_string(P.font(), tag.position + Vector2(6, ls + 1), who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, ls, ink)
 	for i in range(mini(4, lines.size())):
 		draw_string(rf, b.position + Vector2(10, 12 + rf.get_ascent(fs) + i * (rf.get_height(fs) + 2)), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 

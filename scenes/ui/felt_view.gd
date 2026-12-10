@@ -101,6 +101,15 @@ const CORNER_R := 5.0
 
 func _enter_tree() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the cloth weave tiles
+	if top_layer == null:
+		for spec in [["ClothLayer", "_draw_cloth"], ["TopLayer", "_draw_top"], ["LiveLayer", "_draw_live"]]:
+			var l := Control.new()
+			l.name = spec[0]
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			l.set_anchors_preset(Control.PRESET_FULL_RECT)
+			l.draw.connect(Callable(self, spec[1]))
+			add_child(l)
+			set(spec[0].to_snake_case(), l)
 	if shine_layer == null:
 		shine_layer = Control.new()
 		shine_layer.name = "ShineLayer"
@@ -240,12 +249,12 @@ static func _weave_tile(name: String) -> Texture2D:
 
 func _cell(r: Rect2, k: String, fill: Color, border: Color = Color(0, 0, 0, 0), width: int = 1) -> void:
 	if round_corners.has(k):
-		Art.rbox_corners(self, r, fill, border, round_corners[k], width)
+		Art.rbox_corners(_ci, r, fill, border, round_corners[k], width)
 		return
 	if fill.a > 0.0:
-		draw_rect(r, fill)
+		_ci.draw_rect(r, fill)
 	if border.a > 0.0:
-		draw_rect(r, border, false, float(width))
+		_ci.draw_rect(r, border, false, float(width))
 
 
 ## Turn the landscape layout on its side: landscape x runs down the screen, and the rows read
@@ -389,13 +398,13 @@ func _process(delta: float) -> void:
 	_ambient_t -= delta
 	if _ambient_t <= 0.0:
 		_ambient_t = 0.05
-		if (ghost != "" and hover_key != "") or not legal.is_empty() or _has_upgrade_art or not twins.is_empty() or (run != null and not run.fresh.is_empty()):
-			queue_redraw()
-		elif run != null and not ring_keys.is_empty():
-			# Only a slow shimmer: every other tick, so a crowded felt isn't redrawn 20 times a second.
-			_slow_tick = not _slow_tick
-			if _slow_tick:
-				queue_redraw()
+		# Only the thin layers move: the cloth and the chips under them stay as drawn.
+		if _has_upgrade_art and cloth_layer != null:
+			cloth_layer.queue_redraw()
+		if (ghost != "" and hover_key != "") or not legal.is_empty() or not twins.is_empty() or not _live_spots.is_empty() \
+				or not win_glow.is_empty() or not lit.is_empty() or not flashes.is_empty() or not floaters.is_empty():
+			if live_layer != null:
+				live_layer.queue_redraw()
 	shine_t += delta
 	if shine_t >= SHINE_EVERY:
 		shine_t -= SHINE_EVERY
@@ -421,13 +430,20 @@ func _process(delta: float) -> void:
 		if press_t >= HOLD_TIME:
 			bet_held.emit(press_key)
 			press_key = ""
-	var dirty := false
+	var live := false
 	for k in lit.keys():
 		lit[k].t -= delta
-		dirty = true
+		live = true
 		if lit[k].t <= 0.0:
 			lit.erase(k)
-	for d in [flashes, pops, nears, win_glow]:
+	for d in [flashes, win_glow]:
+		for k in d.keys():
+			d[k] -= delta
+			live = true
+			if d[k] <= 0.0:
+				d.erase(k)
+	var dirty := false
+	for d in [pops, nears]:   # a chip popping in and a near-miss shudder move the felt itself
 		for k in d.keys():
 			d[k] -= delta
 			dirty = true
@@ -436,10 +452,12 @@ func _process(delta: float) -> void:
 	for f in floaters:
 		f.t -= delta
 		f.pos.y -= delta * 14.0
-		dirty = true
+		live = true
 	floaters = floaters.filter(func(f): return f.t > 0.0)
 	if dirty:
 		queue_redraw()
+	elif live and live_layer != null:
+		live_layer.queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -490,41 +508,50 @@ func _draw() -> void:
 		return
 	_build_index()
 	_glint_spots = []
-	if shine_layer != null:
-		shine_layer.queue_redraw()   # the chips may have moved
+	_live_spots = []
+	for l in [cloth_layer, top_layer, live_layer, shine_layer]:
+		if l != null:
+			l.queue_redraw()   # the layers above follow the cloth (the chips may have moved)
 	_drawing = true
+	_ci = self
 	_draw_felt()
 	_drawing = false
 
 
+## The felt is drawn in layers, so a crowded late-game felt isn't repainted for every glow:
+##   this node    the rail and each square's cloth (redrawn when the felt changes)
+##   cloth_layer  the moving cloth of felt upgrades (redrawn about 20 times a second)
+##   top_layer    printed lines, names, badges and the chips (redrawn with the felt)
+##   live_layer   what pulses: legal spots, fresh chips, gold rings, the winning spot, lit balls,
+##                flashes, floating numbers and the placing ghost (cheap; redrawn on its own)
+##   shine_layer  the light sweep and the rare chips' glints
+var cloth_layer: Control
+var top_layer: Control
+var live_layer: Control
+var _ci: CanvasItem = self          ## the layer being drawn right now
+var _cell_r := {}                   ## key -> the square's rect as drawn this frame (a near miss shudders it)
+var _cell_bg := {}                  ## key -> its cloth colour
+var _live_spots: Array = []         ## chips that pulse on the live layer: {p, rad, ring, fresh}
+
+
 func _draw_felt() -> void:
 	var B = run.felt.board
-	var font := P.font()
 	# The felt is a cut-out cloth shape, framed by a wooden rail in the wheel's own finish.
 	_draw_rail()
 	var bounds := _bounds()
-	var held := not legal.is_empty() or not twins.is_empty()   ## placing something: dim where it can't go
-	var glow := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 160.0)
-	var arc: Array = run.felt.arc_pockets()
-	var next_arc: Array = run.felt.arc_pockets(1)
 	var covered := {}
 	if hover_key != "" and B.has_bet(hover_key) and B.is_line_bet(hover_key):
 		for n in B.bet(hover_key).numbers:
 			covered[Board.straight_key(n)] = true
+	_cell_r = {}
+	_cell_bg = {}
 	for k in rects:
 		var r: Rect2 = rects[k]
 		var bg: Color = felt_col
-		var text := ""
-		var fsize := P.FONT_SMALL
 		if Board.is_straight(k):
-			var n := Board.straight_number(k)
-			bg = P.pocket_of(B, n)
-			text = B.label(n)
-			fsize = P.FONT
-		else:
-			text = _outside_name(k)
-			if not run.can_bet_on(k):
-				bg = felt_col.darkened(0.3)
+			bg = P.pocket_of(B, Board.straight_number(k))
+		elif not run.can_bet_on(k):
+			bg = felt_col.darkened(0.3)
 		if k == hover_key:
 			bg = bg.lightened(0.18)
 		elif covered.has(k):
@@ -534,15 +561,12 @@ func _draw_felt() -> void:
 		if preview.has(k):
 			bg = bg.lerp(preview[k], 0.8)
 		if legal.has(k) or twins.has(k):
-			bg = bg.lerp(P.K_GOOD if twins.has(k) else P.K_GOLD, 0.12 + 0.08 * glow)
-		if flashes.has(k):
-			bg = bg.lerp(P.K_GOLD, clampf(flashes[k], 0.0, 0.7))
-		if win_glow.has(k):   # the winning spot keeps a soft gold pulse after the spin
-			var wg: float = clampf(win_glow[k] / 0.6, 0.0, 1.0) * (0.32 + 0.18 * sin(Time.get_ticks_msec() / 150.0))
-			bg = bg.lerp(P.K_GOLD, wg)
+			bg = bg.lerp(P.K_GOOD if twins.has(k) else P.K_GOLD, 0.16)   # the pulse is on the live layer
 		if nears.has(k):
 			bg = bg.lerp(P.K_DANGER, 0.5 * nears[k] / 0.5)
 			r.position.x += round(sin(nears[k] * 60.0) * 1.5)
+		_cell_r[k] = r
+		_cell_bg[k] = bg
 		var inner := r.grow(-1.0)
 		var rc: Vector4 = round_corners.get(k, Vector4.ZERO)
 		# Clean cloth: one flat colour, a faint sheen along the top edge and a soft shade along the
@@ -567,41 +591,76 @@ func _draw_felt() -> void:
 			var wr := inner.grow(-m)
 			if wr.size.x > 2 and wr.size.y > 2:
 				draw_texture_rect(_weave_tile(weave), wr, true, Color(bg.lightened(0.5), 0.22))
-		# A felt upgrade re-cloths its box: its own woven pattern, edge and a little life.
-		var up := ""
-		if Board.is_straight(k):
-			up = run.felt.square_upgrades.get(Board.straight_number(k), "")
-		else:
-			up = run.felt.bet_upgrades.get(k, "")
-		if up != "" and up != "polish":
-			var lk: String = ("s%d" % Board.straight_number(k)) if Board.is_straight(k) else "b" + k
-			var m2: float = 1.0 + (CORNER_R if round_corners.has(k) else 0.0)
-			UpgradeCloth.paint(self, inner.grow(-m2), up, bg, int(run.felt.upgrade_levels.get(lk, 1)), Time.get_ticks_msec() / 1000.0)
+		if _upgrade_of(k) not in ["", "polish"]:
 			_has_upgrade_art = true
+
+
+## A square's felt upgrade ("" for none).
+func _upgrade_of(k: String) -> String:
+	if Board.is_straight(k):
+		return run.felt.square_upgrades.get(Board.straight_number(k), "")
+	return run.felt.bet_upgrades.get(k, "")
+
+
+## The moving cloth of felt upgrades: each re-cloths its box with its own woven pattern and a
+## little life. Its own layer, so only these squares are repainted as they move.
+func _draw_cloth() -> void:
+	if run == null or _cell_r.is_empty():
+		return
+	var now: float = Time.get_ticks_msec() / 1000.0
+	for k in _cell_r:
+		var up := _upgrade_of(k)
+		if up == "" or up == "polish":
+			continue
+		var lk: String = ("s%d" % Board.straight_number(k)) if Board.is_straight(k) else "b" + k
+		var m2: float = 1.0 + (CORNER_R if round_corners.has(k) else 0.0)
+		UpgradeCloth.paint(cloth_layer, _cell_r[k].grow(-1.0).grow(-m2), up, _cell_bg[k], int(run.felt.upgrade_levels.get(lk, 1)), now)
+
+
+## Printed lines, names, upgrade badges and the chips: everything that sits on the cloth and
+## only changes when the felt does.
+func _draw_top() -> void:
+	if run == null or _cell_r.is_empty():
+		return
+	_ci = top_layer
+	_build_index()
+	_drawing = true
+	var B = run.felt.board
+	var font := P.font()
+	var held := not legal.is_empty() or not twins.is_empty()   ## placing something: dim where it can't go
+	var arc: Array = run.felt.arc_pockets()
+	var next_arc: Array = run.felt.arc_pockets(1)
+	_glint_spots = []
+	_live_spots = []
+	for k in _cell_r:
+		var r: Rect2 = _cell_r[k]
+		var text := ""
+		var fsize := P.FONT_SMALL
+		if Board.is_straight(k):
+			text = B.label(Board.straight_number(k))
+			fsize = P.FONT
+		else:
+			text = _outside_name(k)
+		var up := _upgrade_of(k)
 		_cell(r, k, Color(0, 0, 0, 0), Color(trim_col, 0.78))
-		if win_glow.has(k):
-			var wa: float = clampf(win_glow[k] / 0.6, 0.0, 1.0)
-			var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
-			draw_rect(r.grow(-1.0), Color(P.K_GOLD, wa * pulse), false, 2.0)
-			draw_rect(r.grow(1.0), Color(P.K_CREAM, wa * pulse * 0.5), false, 1.0)
 		if marks and Board.is_straight(k) and B.is_red(Board.straight_number(k)):
 			var m := (r.position + Vector2(3, r.size.y - 4)).floor()
-			draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.K_CREAM)
-			draw_rect(Rect2(m + Vector2(0, 1), Vector2(3, 1)), P.K_CREAM)
+			_ci.draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.K_CREAM)
+			_ci.draw_rect(Rect2(m + Vector2(0, 1), Vector2(3, 1)), P.K_CREAM)
 		# The upgrade's badge: its own picture on a dark tile, in a corner clear of the label.
 		if up != "":
 			# (numbers: the left edge, between the number and the chips; boxes: the top right)
 			var bp: Vector2 = r.position + Vector2(2, floor(r.size.y / 2.0) - 9) if Board.is_straight(k) else Vector2(r.end.x - 14, r.position.y + 2)
-			Art.badge(self, up, bp, _upgrade_color(up))
+			Art.badge(_ci, up, bp, _upgrade_color(up))
 		if Board.is_straight(k):
 			var sn := Board.straight_number(k)
 			if run.felt.weight(sn) > 1:   # Crooked Wheel: a fat pocket
-				draw_rect(Rect2(r.end - Vector2(12, 8), Vector2(11, 7)), P.K_GOLD)
-				draw_string(font, r.end - Vector2(11, 2), "x%d" % run.felt.weight(sn), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_WOOD_DARK)
+				_ci.draw_rect(Rect2(r.end - Vector2(12, 8), Vector2(11, 7)), P.K_GOLD)
+				_ci.draw_string(font, r.end - Vector2(11, 2), "x%d" % run.felt.weight(sn), HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_WOOD_DARK)
 			if sn in arc:   # Carousel: inside the hot arc (and, faintly, where it goes next)
-				draw_rect(Rect2(r.position.x + 1, r.end.y - 3, r.size.x - 2, 2), P.K_GOLD)
+				_ci.draw_rect(Rect2(r.position.x + 1, r.end.y - 3, r.size.x - 2, 2), P.K_GOLD)
 			elif sn in next_arc:
-				draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color(P.K_GOLD, 0.45))
+				_ci.draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), Color(P.K_GOLD, 0.45))
 		# Box names follow the text size (Options, phones) when the box has room for them.
 		for cand in ([] if Board.is_straight(k) else [P.label_size(), 12, 8]):
 			if cand <= P.label_size() and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, cand).x <= r.size.x - 4.0 and r.size.y >= cand + 4.0:
@@ -618,16 +677,59 @@ func _draw_felt() -> void:
 		if Board.is_straight(k) and r.size.y >= (22.0 if P.label_size() > P.FONT else 30.0) and r.size.x >= 18.0:
 			_digits(text, Vector2(floor(r.get_center().x), r.position.y + 3.0), 2, tcol)   # the wheel's own numerals
 		else:
-			draw_string(font, Vector2(tx, floor(ty) + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(0, 0, 0, 0.6))
-			draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
+			_ci.draw_string(font, Vector2(tx, floor(ty) + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(0, 0, 0, 0.6))
+			_ci.draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
 		_draw_chips(k, r, font)
-		if twins.has(k):
-			_cell(r.grow(-1.0), k, Color(0, 0, 0, 0), Color(P.K_GOOD, glow), 2)
-		elif legal.has(k):
-			_cell(r.grow(-1.0), k, Color(0, 0, 0, 0), Color(P.K_GOLD, glow), 2)
-		elif held:
+		if held and not legal.has(k) and not twins.has(k):
 			_cell(r, k, Color(0, 0, 0, 0.55))
 	_draw_line_zones(font)
+	_drawing = false
+	_ci = self
+	if live_layer != null:
+		live_layer.queue_redraw()
+	if shine_layer != null:
+		shine_layer.queue_redraw()
+
+
+## Everything that pulses, on its own thin layer over the chips: redrawing it costs a few dozen
+## rectangles, not the whole felt.
+func _draw_live() -> void:
+	if run == null or _cell_r.is_empty():
+		return
+	_ci = live_layer
+	var ci: CanvasItem = live_layer
+	var font := P.font()
+	var ms: float = Time.get_ticks_msec()
+	var glow := 0.6 + 0.4 * sin(ms / 160.0)
+	for k in _cell_r:
+		var r: Rect2 = _cell_r[k]
+		if twins.has(k) or legal.has(k):
+			var lc: Color = P.K_GOOD if twins.has(k) else P.K_GOLD
+			_cell(r.grow(-1.0), k, Color(lc, 0.08 * glow), Color(lc, glow), 2)
+		if flashes.has(k):
+			_cell(r.grow(-1.0), k, Color(P.K_GOLD, clampf(flashes[k], 0.0, 0.7) * 0.6))
+		if win_glow.has(k):   # the winning spot keeps a soft gold pulse after the spin
+			var wa: float = clampf(win_glow[k] / 0.6, 0.0, 1.0)
+			var pulse: float = 0.6 + 0.4 * sin(ms / 150.0)
+			_cell(r.grow(-1.0), k, Color(P.K_GOLD, wa * (0.14 + 0.1 * pulse)))
+			ci.draw_rect(r.grow(-1.0), Color(P.K_GOLD, wa * pulse), false, 2.0)
+			ci.draw_rect(r.grow(1.0), Color(P.K_CREAM, wa * pulse * 0.5), false, 1.0)
+	for k in line_rects:
+		var r: Rect2 = line_rects[k]
+		if legal.has(k) or twins.has(k):
+			var lc2: Color = P.K_GOOD if twins.has(k) else P.K_GOLD
+			ci.draw_rect(r, Color(lc2, 0.35 * glow))
+			ci.draw_rect(r, Color(lc2, glow), false, 1.0)
+		if flashes.has(k):
+			ci.draw_rect(r, Color(P.K_GOLD, clampf(flashes[k], 0.0, 0.7)))
+	for sp in _live_spots:
+		if sp.ring:   # could clear the table on a hit: a slow gold ring
+			var g := 0.5 + 0.5 * sin(ms / 160.0)
+			ci.draw_arc(sp.ring_p, sp.rad + 2.5, 0, TAU, 18, Color(P.K_GOLD, 0.5 + 0.5 * g), 1.0, false)
+		for fp in sp.fresh:   # placed since the last spin: still provisional, so a dashed cyan ring
+			for a in range(8):
+				var ang: float = a * TAU / 8.0 + ms / 900.0
+				ci.draw_rect(Rect2((fp + Vector2(cos(ang), sin(ang)) * (sp.rad + 2.0)).floor(), Vector2(1, 1)), P.K_CYAN)
 	_draw_ghost(font)
 	# Multi-ball throws: each pocket a ball lit gets a numbered ring (1 = where it landed).
 	for k in lit:
@@ -636,19 +738,20 @@ func _draw_felt() -> void:
 		var lr: Rect2 = rects[k]
 		var l: Dictionary = lit[k]
 		var la: float = clampf(l.t, 0.0, 1.0)
-		var lc: Color = P.K_GOLD if l.n == 1 else P.K_CYAN
-		var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 90.0)
-		_cell(lr.grow(-1.0), k, Color(lc, 0.12 * la), Color(lc, la * pulse), 2)
+		var lc3: Color = P.K_GOLD if l.n == 1 else P.K_CYAN
+		var pulse2: float = 0.6 + 0.4 * sin(ms / 90.0)
+		_cell(lr.grow(-1.0), k, Color(lc3, 0.12 * la), Color(lc3, la * pulse2), 2)
 		var tag: String = str(l.n)
 		var tp := Vector2(lr.end.x - 7, lr.position.y + 1).floor()
-		draw_rect(Rect2(tp, Vector2(7, 8)), Color(P.BLACK, 0.85 * la))
-		draw_string(font, tp + Vector2(1, 7), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(lc, la))
+		ci.draw_rect(Rect2(tp, Vector2(7, 8)), Color(P.BLACK, 0.85 * la))
+		ci.draw_string(font, tp + Vector2(1, 7), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(lc3, la))
 	for f in floaters:
-		var a: float = clampf(f.t, 0.0, 1.0)
+		var fa: float = clampf(f.t, 0.0, 1.0)
 		var w := font.get_string_size(f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		var pos: Vector2 = (f.pos - Vector2(w / 2.0, 0)).floor()
-		draw_string(font, pos + Vector2(1, 1), f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT, Color(0, 0, 0, a))
-		draw_string(font, pos, f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT, Color(f.col, a))
+		ci.draw_string(font, pos + Vector2(1, 1), f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT, Color(0, 0, 0, fa))
+		ci.draw_string(font, pos, f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT, Color(f.col, fa))
+	_ci = self
 
 
 ## The felt's outline as a few big rectangles: squares that share a whole edge merge, until none
@@ -814,13 +917,13 @@ func _digits(s: String, top: Vector2, z: int, col: Color) -> void:
 			for gx in range(3):
 				if (rows[ry] >> (2 - gx)) & 1 == 1:
 					var at := Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z)
-					draw_rect(Rect2(at + Vector2(0, z / 2 if z > 1 else 1), Vector2(z, z)), Color(0, 0, 0, 0.55))
+					_ci.draw_rect(Rect2(at + Vector2(0, z / 2 if z > 1 else 1), Vector2(z, z)), Color(0, 0, 0, 0.55))
 	for ci in range(s.length()):
 		var rows2: Array = WheelArt.DIGITS.get(s[ci], [0, 0, 0, 0, 0])
 		for ry in range(5):
 			for gx in range(3):
 				if (rows2[ry] >> (2 - gx)) & 1 == 1:
-					draw_rect(Rect2(Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z), Vector2(z, z)), col)
+					_ci.draw_rect(Rect2(Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z), Vector2(z, z)), col)
 
 
 ## Is pixel `px` inside one of `r`'s rounded corners (the cut-away part)?
@@ -845,13 +948,13 @@ func _draw_ghost(font: Font) -> void:
 	var c := r.get_center().floor()
 	if legal.has(hover_key) or twins.has(hover_key):
 		var pulse := 0.55 + 0.25 * sin(Time.get_ticks_msec() / 120.0)
-		draw_circle(c, 7.0, Color(0, 0, 0, 0.35), true, -1.0, false)
-		Art.chip(self, c, 6.0, Color(ghost_col, pulse), ghost)
+		_ci.draw_circle(c, 7.0, Color(0, 0, 0, 0.35), true, -1.0, false)
+		Art.chip(_ci, c, 6.0, Color(ghost_col, pulse), ghost)
 		if twins.has(hover_key):
-			draw_string(font, c + Vector2(-16, -9), "LEVEL UP", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.K_GOOD)
+			_ci.draw_string(font, c + Vector2(-16, -9), "LEVEL UP", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size(), P.K_GOOD)
 	else:
-		draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), P.K_DANGER, 2.0)
-		draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), P.K_DANGER, 2.0)
+		_ci.draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), P.K_DANGER, 2.0)
+		_ci.draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), P.K_DANGER, 2.0)
 
 
 ## Drag a chip from the rack (or an item off the Cage counter) onto the felt.
@@ -874,19 +977,13 @@ func _drop_data(at: Vector2, data) -> void:
 
 
 func _draw_line_zones(font: Font) -> void:
-	var glow := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 160.0)
 	for k in line_rects:
 		var r: Rect2 = line_rects[k]
-		if legal.has(k) or twins.has(k):
-			draw_rect(r, Color(P.K_GOOD if twins.has(k) else P.K_GOLD, 0.35 * glow))
-			draw_rect(r, Color(P.K_GOOD if twins.has(k) else P.K_GOLD, glow), false, 1.0)
 		if k == hover_key:
-			draw_rect(r, Color(P.K_GOLD, 0.45))
-			draw_rect(r, P.K_GOLD, false, 1.0)
+			_ci.draw_rect(r, Color(P.K_GOLD, 0.45))
+			_ci.draw_rect(r, P.K_GOLD, false, 1.0)
 		elif preview.has(k):
-			draw_rect(r, Color(preview[k], 0.85))
-		if flashes.has(k):
-			draw_rect(r, Color(P.K_GOLD, clampf(flashes[k], 0.0, 0.7)))
+			_ci.draw_rect(r, Color(preview[k], 0.85))
 	for k in line_rects:
 		_draw_chips(k, line_rects[k], font)
 
@@ -954,42 +1051,39 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 	else:
 		first = Vector2(r.get_center().x - (n - 1) * spacing / 2.0, r.position.y + rad + 1.0)  # columns: chips above the label
 	var fp := first.floor()
-	if ring_keys.has(k):
-		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
-		draw_arc(fp, rad + 2.5, 0, TAU, 18, Color(P.K_GOLD, 0.5 + 0.5 * g), 1.0, false)
+	var spot := {"ring": ring_keys.has(k), "ring_p": fp, "rad": rad, "fresh": []}
 	if pinned.has(k):
-		draw_rect(Rect2(fp + Vector2(rad - 2, -rad - 5), Vector2(1, 4)), P.K_CREAM)
-		draw_circle(fp + Vector2(rad - 1.5, -rad - 5), 1.8, P.RED, true, -1.0, false)
+		_ci.draw_rect(Rect2(fp + Vector2(rad - 2, -rad - 5), Vector2(1, 4)), P.K_CREAM)
+		_ci.draw_circle(fp + Vector2(rad - 1.5, -rad - 5), 1.8, P.RED, true, -1.0, false)
 	for i in range(n):
 		var e: Dictionary = entries[i]
 		var p := (first + Vector2(i * spacing, 0)).floor()
 		if e.kind == "more":   # more chips than fit: hover the square for all of them
-			draw_circle(p, rad, Color("#120c0a"), true, -1.0, false)
-			draw_arc(p, rad, 0, TAU, 16, P.K_GOLD, 1.0, false)
+			_ci.draw_circle(p, rad, Color("#120c0a"), true, -1.0, false)
+			_ci.draw_arc(p, rad, 0, TAU, 16, P.K_GOLD, 1.0, false)
 			var mt := "+%d" % e.value
-			draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
+			_ci.draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
 			continue
 		if e.kind == "bet":
-			Art.bet_chip(self, p, rad * scale, e.col, e.value, 0.66 if is_line else 0.6)
+			Art.bet_chip(_ci, p, rad * scale, e.col, e.value, 0.66 if is_line else 0.6)
 		else:
-			Art.chip(self, p, rad * scale, e.col, e.kind, 0, e.frozen)
+			Art.chip(_ci, p, rad * scale, e.col, e.kind, 0, e.frozen)
 		if e.get("fresh", false):
-			# Placed since the last spin: still provisional, so a dashed cyan ring.
-			for a in range(8):
-				var ang := a * TAU / 8.0 + Time.get_ticks_msec() / 900.0
-				draw_rect(Rect2((p + Vector2(cos(ang), sin(ang)) * (rad + 2.0)).floor(), Vector2(1, 1)), P.K_CYAN)
+			spot.fresh.append(p)   # its dashed cyan ring turns on the live layer
 		if e.get("mod", "") != "":
 			# A refined chip: a small diamond on its rim (cyan Focused, green Steady).
 			var mc: Color = P.K_CYAN if e.mod == "focused" else P.K_GOOD
 			var mp := p + Vector2(-rad, -rad + 1)
-			draw_colored_polygon(PackedVector2Array([mp + Vector2(0, -2), mp + Vector2(2, 0), mp + Vector2(0, 2), mp + Vector2(-2, 0)]), mc)
+			_ci.draw_colored_polygon(PackedVector2Array([mp + Vector2(0, -2), mp + Vector2(2, 0), mp + Vector2(0, 2), mp + Vector2(-2, 0)]), mc)
 		# Shine (not on a bet: its count sits there), and a slow gold halo on legendary chips.
 		if e.kind != "bet":
-			draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))
+			_ci.draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))
 		if e.kind != "bet":   # rare and legendary chips glimmer on the shine overlay
 			var rar := Content.rarity_of(e.kind)
 			if rar in ["rare", "legendary", "mythic"]:
 				_glint_spots.append({"p": p, "rad": rad * scale, "leg": rar != "rare", "myth": rar == "mythic", "ph": float(hash(k + e.kind) % 1000) / 1000.0})
+	if spot.ring or not spot.fresh.is_empty():
+		_live_spots.append(spot)
 	# Second pass, so no chip covers another's number.
 	for i in range(n):
 		var e: Dictionary = entries[i]
@@ -1004,7 +1098,7 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			var txt := str(v) if v < 100 else "99+"
 			# The count sits on the chip's cream centre, in the chip's own colour, darkened.
 			var inl: float = Art.bet_inlay(rad * scale, 0.66 if is_line else 0.6)
-			Art.chip_label(self, font, p, txt, 2.0 * inl, Color(e.col).darkened(0.45))
+			Art.chip_label(_ci, font, p, txt, 2.0 * inl, Color(e.col).darkened(0.45))
 
 
 ## The shine overlay: the faint band on the cloth, then each rare or legendary chip's glimmer
@@ -1135,17 +1229,17 @@ func rad_off(g: Dictionary) -> float:
 
 
 func _coin(p: Vector2, rad: float, col: Color, frozen: bool) -> void:
-	draw_circle(p + Vector2(0, 1), rad, col.darkened(0.5), true, -1.0, false)
-	draw_circle(p, rad, col, true, -1.0, false)
-	draw_circle(p, rad - 1.5, col.lightened(0.25), false, 1.0, false)
+	_ci.draw_circle(p + Vector2(0, 1), rad, col.darkened(0.5), true, -1.0, false)
+	_ci.draw_circle(p, rad, col, true, -1.0, false)
+	_ci.draw_circle(p, rad - 1.5, col.lightened(0.25), false, 1.0, false)
 	if frozen:
-		draw_line(p - Vector2(rad, rad), p + Vector2(rad, rad), P.K_CYAN, 1.0, false)
-		draw_line(p + Vector2(-rad, rad), p + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
+		_ci.draw_line(p - Vector2(rad, rad), p + Vector2(rad, rad), P.K_CYAN, 1.0, false)
+		_ci.draw_line(p + Vector2(-rad, rad), p + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
 
 
 func _tiny(font: Font, p: Vector2, s: String) -> void:
-	draw_string(font, p.floor() + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(0, 0, 0, 0.8))
-	draw_string(font, p.floor(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_CREAM)
+	_ci.draw_string(font, p.floor() + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, Color(0, 0, 0, 0.8))
+	_ci.draw_string(font, p.floor(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_CREAM)
 
 
 func _upgrade_color(up: String) -> Color:

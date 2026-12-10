@@ -663,16 +663,19 @@ func _on_stock_dropped(i: int, key: String) -> void:
 func _process(delta: float) -> void:
 	if visible:
 		t += delta
-		cage_view.queue_redraw()
-		night_track.queue_redraw()   # the next table's ring pulses
-		if drag_stock >= 0 or main.run.balls.any(func(b): return str(b.get("eng", "")) != ""):
-			rack_box.queue_redraw()   # the boxes pulse while you drag (and enchanted balls move)
+		if P.ambient():   # the lamps and the next table's ring pulse slowly
+			cage_view.queue_redraw()
+			night_track.queue_redraw()
+		if drag_stock >= 0:
+			rack_box.queue_redraw()   # the boxes pulse while you drag
 			bag_box.queue_redraw()
+		elif P.ambient() and main.run.balls.any(func(b): return str(b.get("eng", "")) != ""):
+			bag_box.queue_redraw()   # enchanted balls move
 		# The hovered square's chips: how often they pay, worked out a few pockets a frame.
 		if not _jobs.is_empty():
 			if felt_view.hover_key != _jobs_key:
 				_jobs = []
-			elif Preview.step_jobs(_jobs, 4000):
+			elif Preview.step_jobs(_jobs, Preview.frame_budget()):
 				_jobs = []
 				_on_felt_hover(_jobs_key)
 

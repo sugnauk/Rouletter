@@ -424,18 +424,20 @@ func _draw_bubble() -> void:
 	var font: Font = P.read_font()
 	var fs: int = P.read_size()
 	var tx: float = b_rect.position.x + 10.0
+	var ls: int = P.label_size()   # the name tags follow Options > Text size
+	var th: float = ls + 4.0
 	for nm in ([Guides.WEI, Guides.MEI] if both else [front]):
 		var label: String = str(nm).to_upper()
 		var tw: float = P.font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 12.0
-		var tag := Rect2(Vector2(tx, b_rect.position.y - 7), Vector2(tw, 12))
+		var tag := Rect2(Vector2(tx, b_rect.position.y - th + 5.0), Vector2(tw, th))
 		Art.rbox(ci, tag, Guides.tag_col(nm), ink, 3, 1)
-		ci.draw_string(P.font(), tag.position + Vector2(6, 9), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
+		ci.draw_string(P.font(), tag.position + Vector2(6, ls + 1), label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, ink)
 		tx += tw + 4.0
 	if is_key():   # a line that matters: a gold KEY tag beside the names
 		var kw: float = P.font().get_string_size("KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0
-		var kt := Rect2(Vector2(tx, b_rect.position.y - 7), Vector2(kw, 12))
+		var kt := Rect2(Vector2(tx, b_rect.position.y - th + 5.0), Vector2(kw, th))
 		Art.rbox(ci, kt, P.GOLD, ink, 3, 1)
-		ci.draw_string(P.font(), kt.position + Vector2(5, 9), "KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ink)
+		ci.draw_string(P.font(), kt.position + Vector2(5, ls + 1), "KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, ls, ink)
 	# The words, typing out.
 	var left: int = int(shown)
 	var lh: float = font.get_height(fs) + 3.0

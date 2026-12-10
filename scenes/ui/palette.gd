@@ -337,25 +337,47 @@ static func read_style(c: Control) -> void:
 static var touch := false
 
 
-## The small label text (HUD labels, prices, tags, box headings). It follows Options > Text size
-## but has a floor on a phone, where 8px is too small to read:
-##   desktop  SMALL 8, MEDIUM 8, LARGE 12
-##   phone    SMALL 12, MEDIUM 12, LARGE 16 upright (12 sideways, where rows are tight)
+## The small label text (HUD labels, prices, tags, box headings). It follows Options > Text size,
+## one real step per setting, with a floor on a phone, where 8px is too small to read:
+##   desktop          SMALL 8,  MEDIUM 10, LARGE 12
+##   phone upright    SMALL 10, MEDIUM 12, LARGE 16
+##   phone sideways   SMALL 10, MEDIUM 12, LARGE 14 (rows are tight there)
 ## Art.text and P.label turn every 8px size into this; Art.text8 is for the few marks that must
 ## stay 8 (wheel numerals, tiny tags).
 static func label_size() -> int:
 	var lv: int = clampi(text_level, 0, 2)
-	var sz: int = FONT
+	var sz: int
 	if touch:
-		sz = 16 if lv >= 2 and portrait else 12
-	elif lv >= 2:
-		sz = 12
+		sz = [10, 12, 16 if portrait else 14][lv]
+	else:
+		sz = [FONT, 10, 12][lv]
 	return mini(sz, 12) if menu_cap else sz
 
 
 ## The menu screens (title, wheel select, Pawn Shop, Casebook, results) are fixed layouts: their
 ## small text stops at 12px. Main sets this for the screen on show.
 static var menu_cap := false
+
+
+## The ambient tick: true on about 30 frames a second, the same answer for every caller in a frame.
+## Slow shimmer (rare chips, lamps, motes, breathing rings) redraws only on these frames, so a busy
+## late-game screen isn't repainted 60+ times a second for light that barely moves. Anything
+## counting, dragged or tweened still redraws every frame.
+const AMBIENT_HZ := 30.0
+static var _amb_frame := -1
+static var _amb_ok := true
+static var _amb_next := 0.0
+
+
+static func ambient() -> bool:
+	var f: int = Engine.get_process_frames()
+	if f != _amb_frame:
+		_amb_frame = f
+		var now: float = Time.get_ticks_msec() / 1000.0
+		_amb_ok = now >= _amb_next
+		if _amb_ok:
+			_amb_next = maxf(_amb_next + 1.0 / AMBIENT_HZ, now - 0.5 / AMBIENT_HZ)
+	return _amb_ok
 
 
 ## How much the hands-on pieces grow: rack and rule chips, the Cage's tokens, the bag.
