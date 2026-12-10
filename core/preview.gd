@@ -21,6 +21,13 @@ static var _cache := {}
 const CACHE_MAX := 192
 
 
+## How long the background previews may work in one frame (microseconds). A phone's browser
+## runs this code several times slower than a desktop, so it gets a smaller slice: the work
+## takes a few more frames, but no frame stutters. (Each step is at least one pocket.)
+static func frame_budget() -> int:
+	return 1500 if OS.has_feature("web") or DisplayServer.is_touchscreen_available() else 4000
+
+
 ## Forget everything (a new table, a Cage visit, a new run: old layouts never come back).
 static func clear() -> void:
 	_cache.clear()

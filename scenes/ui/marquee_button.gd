@@ -56,7 +56,8 @@ func _process(delta: float) -> void:
 			var ph: float = fmod(_t, 2.6)
 			var hop: float = (sin(ph / 0.32 * PI) * 0.06) if hot_ready and not disabled and ph < 0.32 else 0.0
 			scale = Vector2(1.0 + hop, 1.0 + hop)
-		queue_redraw()
+		if _flash > 0.0 or _punch > 0.0 or P.ambient():   # the bulbs chase at 30 a second
+			queue_redraw()
 		return
 	# Redraw only while something moves: a press flash, a pulse, hover, or a marquee's twinkle.
 	if _flash > 0.0 or pulse or (marquee and (is_hovered() or int(_t * 8.0) % 4 == 0)) or (link and is_hovered()):

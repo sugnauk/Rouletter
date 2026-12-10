@@ -924,6 +924,22 @@ static func face(ci: CanvasItem, id: String, c: Vector2, s: int = 1) -> void:
 
 
 ## A brass plaque background.
+## The biggest size, from `size` down in 2px steps (never under `floor_size`), at which every
+## string in `texts` fits in `max_w`: text that follows Options > Text size, in a box that can't grow.
+static func fit_size(font: Font, texts: Array, size: int, max_w: float, floor_size: int = 8) -> int:
+	var s: int = size
+	while s > floor_size:
+		var ok := true
+		for t in texts:
+			if font.get_string_size(str(t), HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > max_w:
+				ok = false
+				break
+		if ok:
+			return s
+		s -= 2
+	return floor_size
+
+
 static var _rbox_cache := {}
 
 

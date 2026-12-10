@@ -163,8 +163,9 @@ func _draw() -> void:
 		var bt: String = rar.to_upper()
 		bw = font.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 6
 		var bc: Color = P.rarity_col(rar)
-		Art.rbox(self, Rect2(w - PAD - bw, PAD, bw, 10), bc, bc.lightened(0.4), 2)
-		draw_string(font, Vector2(w - PAD - bw + 3, PAD + 8), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#120a06"))
+		var bls: int = P.label_size()
+		Art.rbox(self, Rect2(w - PAD - bw, PAD, bw, bls + 2), bc, bc.lightened(0.4), 2)
+		draw_string(font, Vector2(w - PAD - bw + 3, PAD + bls), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, bls, Color("#120a06"))
 		bw += 4
 	draw_string(font, Vector2(tx, PAD + lerpf(9.0, 17.0, kz)), str(data.get("title", "")).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD - bw, fs, col)
 	draw_string(font, Vector2(tx, PAD + lerpf(20.0, 37.0, kz)), str(data.get("sub", "")), HORIZONTAL_ALIGNMENT_LEFT, w - tx - PAD, fs, P.CYAN)

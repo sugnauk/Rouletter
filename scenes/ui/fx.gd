@@ -376,7 +376,7 @@ func quip(who: String, text: String) -> void:
 		else:
 			cur = trial
 	lines.append(cur)
-	quips.append({"who": who, "lines": lines.slice(0, 3), "t": 0.0, "dur": 2.4 + 0.035 * text.length()})
+	quips.append({"who": who, "lines": lines.slice(0, 3 if P.label_size() <= 10 else 5), "t": 0.0, "dur": 2.4 + 0.035 * text.length()})
 
 
 func skip_quip() -> void:
@@ -392,7 +392,9 @@ func _process(delta: float) -> void:
 		quips[0].t += delta
 		if quips[0].t >= quips[0].dur:
 			quips.pop_front()
-		queue_redraw()
+			queue_redraw()
+		elif quips[0].t < 0.4 or quips[0].t > quips[0].dur - 0.4 or P.ambient():   # it slides in and out smoothly, then just breathes
+			queue_redraw()
 	_step_parts(delta)
 	_step_callouts(delta)
 	for b in banners:
@@ -631,34 +633,40 @@ func _draw() -> void:
 		var a := 1.0 if k < 0.7 else (1.0 - k) / 0.3
 		var w := small.get_string_size(x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		var pos: Vector2 = (x.pos - Vector2(w / 2.0, k * 18.0)).round()
-		draw_string(small, pos + Vector2(1, 1), x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0, a))
-		draw_string(small, pos, x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(x.col, a))
+		draw_string(small, pos + Vector2(1, 1), x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size(), Color(0, 0, 0, a))
+		draw_string(small, pos, x.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size(), Color(x.col, a))
 	if not tally.is_empty():
 		_draw_tally(font, small)
 	if corner_k > 0.01:
 		var e: float = 1.0 - pow(1.0 - corner_k, 3.0)
 		var pr: Rect2 = _corner_figure(corner_who, e, 0.0, "smile", false)
 		var bw: float = small.get_string_size(corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10
-		var bub := Rect2(pr.end.x + 4, pr.position.y + 6, bw, 14)
+		var cls: int = P.label_size()
+		var bub := Rect2(pr.end.x + 4, pr.position.y + 6, bw, cls + 6)
 		Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.9 * e), Color(P.K_GOLD, e), 3)
-		draw_string(small, bub.position + Vector2(5, 10), corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_CREAM, e))
+		draw_string(small, bub.position + Vector2(5, cls + 2), corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, cls, Color(P.K_CREAM, e))
 	if not quips.is_empty():
 		_draw_quip(quips[0], small)
 	var ty := 30.0
+	var ls: int = P.label_size()   # toasts follow Options > Text size: the card grows to fit
 	for x in toasts:
 		if x.t < 0.0:
 			continue
 		var k: float = x.t / x.dur
 		var slide: float = clampf(x.t / 0.18, 0.0, 1.0) * (1.0 if k < 0.85 else (1.0 - k) / 0.15)
-		var box := Rect2(470, ty - 24.0 * (1.0 - slide), 162, 26).abs()
+		var tsz: int = Art.fit_size(small, [x.title, x.sub], ls, P.W - 48.0)
+		var tw: float = maxf(small.get_string_size(x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x, small.get_string_size(x.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x)
+		var bw: float = clampf(tw + 32.0, 162.0, P.W - 16.0)
+		var bh: float = 2.0 * tsz + 10.0
+		var box := Rect2(P.W - 8.0 - bw, ty - (bh - 2.0) * (1.0 - slide), bw, bh).abs()
 		box.position = box.position.round()
 		draw_rect(box, Color(0.05, 0.03, 0.08, 0.92 * slide))
 		draw_rect(box, Color(P.K_VIOLET, slide), false, 2.0)
-		draw_string(small, box.position + Vector2(24, 11), x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_GOLD, slide))
-		draw_string(small, box.position + Vector2(24, 21), x.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_CREAM, slide))
-		draw_circle(box.position + Vector2(12, 13), 7, Color(P.K_GOLD, slide), true, -1.0, false)
-		draw_string(small, box.position + Vector2(9, 16), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_WOOD_DARK, slide))
-		ty += 30.0
+		draw_string(small, box.position + Vector2(24, tsz + 3), x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_GOLD, slide))
+		draw_string(small, box.position + Vector2(24, 2 * tsz + 5), x.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_CREAM, slide))
+		draw_circle(box.position + Vector2(12, bh / 2.0), 7, Color(P.K_GOLD, slide), true, -1.0, false)
+		draw_string(small, box.position + Vector2(9, bh / 2.0 + 3.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_WOOD_DARK, slide))
+		ty += bh + 4.0
 	if not callouts.is_empty():
 		_draw_callouts(font)
 	if flash_a > 0.0:
@@ -744,31 +752,39 @@ func _draw_quip(q: Dictionary, small: Font) -> void:
 	var w := 0.0
 	for ln in q.lines:
 		w = maxf(w, small.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
-	var h: float = 14.0 + 10.0 * q.lines.size()
+	var ls: int = P.label_size()
+	var step: float = ls + 2.0
+	var h: float = ls + 6.0 + step * q.lines.size()
 	var bub := Rect2(pr.end.x + 6, pr.end.y - h, w + 12, h)
 	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.92 * e), Color(P.K_GOLD, e), 3)
 	draw_colored_polygon(PackedVector2Array([Vector2(bub.position.x, bub.end.y - 10), Vector2(bub.position.x - 6, bub.end.y - 4), Vector2(bub.position.x, bub.end.y - 4)]), Color(P.K_GOLD, e))
-	draw_string(small, bub.position + Vector2(6, 10), q.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_GOLD, e))
+	draw_string(small, bub.position + Vector2(6, ls + 2), q.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_GOLD, e))
 	for i in range(q.lines.size()):
-		draw_string(small, bub.position + Vector2(6, 20 + 10 * i), q.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_CREAM, e))
+		draw_string(small, bub.position + Vector2(6, ls + 2 + step * (i + 1)), q.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_CREAM, e))
 
 
 func _draw_tally(font: Font, small: Font) -> void:
 	var k: float = tally.t / tally.dur
 	var a := clampf(tally.t / 0.15, 0.0, 1.0) * (1.0 if k < 0.85 else (1.0 - k) / 0.15)
-	var h: float = 30.0 + tally.rows.size() * 13.0
-	var box := Rect2(P.W / 2.0 - 120, P.H * 200.0 / 360.0 - h / 2.0, 240, h).abs()
+	var ls: int = P.label_size()
+	var step: float = ls + 5.0
+	var bw := 240.0
+	for r in tally.rows:   # wide enough for the longest row at this text size
+		bw = maxf(bw, small.get_string_size(r[0] + "    " + r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x + 20.0)
+	bw = minf(bw, P.W - 16.0)
+	var h: float = 2.0 * ls + 14.0 + tally.rows.size() * step
+	var box := Rect2(P.W / 2.0 - bw / 2.0, P.H * 200.0 / 360.0 - h / 2.0, bw, h).abs()
 	box.position = box.position.round()
 	draw_rect(box, Color(0.04, 0.03, 0.02, 0.92 * a))
 	draw_rect(box, Color(P.K_GOLD, a), false, 2.0)
 	var tw := font.get_string_size(tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-	draw_string(font, Vector2(P.W / 2.0 - tw / 2.0, box.position.y + 16).round(), tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_GOLD, a))
+	draw_string(font, Vector2(P.W / 2.0 - tw / 2.0, box.position.y + ls + 8).round(), tally.title, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_GOLD, a))
 	for i in range(tally.shown):
 		var r: Array = tally.rows[i]
-		var y: float = box.position.y + 32.0 + i * 13.0
-		draw_string(small, Vector2(box.position.x + 10, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_DIM, a))
-		var vw := small.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-		draw_string(small, Vector2(box.end.x - 10 - vw, y), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(r[2], a))
+		var y: float = box.position.y + 2.0 * ls + 16.0 + i * step
+		draw_string(small, Vector2(box.position.x + 10, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_DIM, a))
+		var vw := small.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
+		draw_string(small, Vector2(box.end.x - 10 - vw, y), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(r[2], a))
 
 
 ## The magic rake: a gold-glowing T of light. It glides in from the left, sweeps across each

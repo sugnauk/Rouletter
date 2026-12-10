@@ -518,7 +518,7 @@ func _draw_tile(b: Button, kind: String, id: String) -> void:
 		b.draw_rect(r.grow(-2), Color(0, 0, 0, 0.45))
 		var cost: int = Content.style_table(kind)[id].unlock
 		var t := "%dM" % cost
-		var w := P.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+		var w := P.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x   # (a price tag: a fixed 8px mark)
 		Art.rbox(b, Rect2(r.size.x - w - 4, 0, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
 		b.draw_string(P.font(), Vector2(r.size.x - w - 2, 7), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.CREAM)
 		if prof.markers >= cost:   # you can buy it now: a breathing gold dot
@@ -527,7 +527,7 @@ func _draw_tile(b: Button, kind: String, id: String) -> void:
 	Art.rbox(b, r, Color(0, 0, 0, 0), P.GOLD if worn else (P.LINE.darkened(0.3) if owned else P.LINE.darkened(0.6)), 3, 2 if worn else 1)
 	if worn and id != "":   # the one you're wearing
 		var tag := "ON" if kind == "decor" else "WORN"
-		var tw := P.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+		var tw := P.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		Art.rbox(b, Rect2((r.size.x - tw) / 2.0 - 2, r.size.y - 9, tw + 4, 9), P.GOLD, Color(0, 0, 0, 0), 2)
 		b.draw_string(P.font(), Vector2((r.size.x - tw) / 2.0, r.size.y - 2), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.BLACK)
 

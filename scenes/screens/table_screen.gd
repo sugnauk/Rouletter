@@ -797,21 +797,40 @@ func _run_analysis(budget_usec: int) -> void:
 	var run = main.run
 	if spinning or run.phase != RunState.Phase.TABLE or run.table.is_empty():
 		_analysis_dirty = false
+		_analysis_stage = 0
 		return
-	var done: bool = Preview.fill_spins(run.felt, budget_usec)
-	if done and not run.felt.ball.is_empty() and not Balls.is_plain(run.felt.ball):
-		var plain = run.felt.copy()
-		plain.ball = {}
-		done = Preview.fill_spins(plain, budget_usec)
-	if not done:
+	# In steps, one per frame, so a crowded late-game felt never stalls a frame: the pockets a
+	# few at a time (one budget for the felt and its plain-ball copy together), then the odds,
+	# then the rings.
+	var t0 := Time.get_ticks_usec()
+	if _analysis_stage == 0:
+		if not Preview.fill_spins(run.felt, budget_usec):
+			return
+		if not run.felt.ball.is_empty() and not Balls.is_plain(run.felt.ball):
+			if _plain_felt == null:
+				_plain_felt = run.felt.copy()
+				_plain_felt.ball = {}
+			if not Preview.fill_spins(_plain_felt, maxi(0, budget_usec - (Time.get_ticks_usec() - t0))):
+				return
+		_plain_felt = null
+		_analysis_stage = 1
+		return
+	if _analysis_stage == 1:
+		var t: Dictionary = run.table
+		take_per_spin = run.expected_value().take
+		chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left)
+		_analysis_stage = 2
+		hud.queue_redraw()
 		return
 	_analysis_dirty = false
-	var t: Dictionary = run.table
-	take_per_spin = run.expected_value().take
-	chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left)
+	_analysis_stage = 0
 	_mark_clearing()
 	hud.queue_redraw()
 	felt_view.queue_redraw()
+
+
+var _analysis_stage := 0   ## 0 pockets, 1 odds, 2 rings
+var _plain_felt = null     ## the felt with a plain ball, while its pockets are worked out
 
 
 ## Gold rings on the bets that could pay the rest of the table in one hit.
@@ -908,17 +927,20 @@ func _process(delta: float) -> void:
 	# The SPIN button breathes while it's ready and bets are down.
 	# The SPIN button glows hot (chasing bulbs, a hop now and then) while it's ready and bets are down.
 	spin_btn.set("hot_ready", not spin_btn.disabled and _has_bets())
-	hud.queue_redraw()
-	stack_view.queue_redraw()
-	balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
+	# The HUD counts every frame while a number moves; otherwise its glows only breathe.
+	var counting: bool = spinning or not is_equal_approx(shown_cash, cash) or meter_pulse > 0.0 or meter_paid_flash > 0.0
+	if counting or P.ambient():
+		hud.queue_redraw()
+		stack_view.queue_redraw()
+		balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
 	# The HUD's odds and rings for a new layout, a few milliseconds a frame.
 	if _analysis_dirty:
-		_run_analysis(4000)
+		_run_analysis(Preview.frame_budget())
 	# A rack chip held over a square: where it would pay, a few pockets a frame.
 	if not _pay_job.is_empty():
 		if felt_view.hover_key != _pay_job.key or spinning or selected_item < 0:
 			_pay_job = {}
-		elif Preview.pays_on_try(main.run.felt, _pay_job.kind, _pay_job.key, _pay_job.value, _pay_job.flaw, 4000) != null:
+		elif Preview.pays_on_try(main.run.felt, _pay_job.kind, _pay_job.key, _pay_job.value, _pay_job.flaw, Preview.frame_budget()) != null:
 			var hk: String = _pay_job.key
 			_pay_job = {}
 			_on_hover(hk)
@@ -926,7 +948,7 @@ func _process(delta: float) -> void:
 	if not _jobs.is_empty():
 		if felt_view.hover_key != _jobs_key or spinning:
 			_jobs = []
-		elif Preview.step_jobs(_jobs, 4000):
+		elif Preview.step_jobs(_jobs, Preview.frame_budget()):
 			_jobs = []
 			_on_hover(_jobs_key)
 	# Streaks warm the room; a cold run cools it.
@@ -942,8 +964,9 @@ func _process(delta: float) -> void:
 		var mei: bool = int(main.run.night + main.run.table_idx) % 2 == 1
 		main.fx.corner_who = "Auntie Mei" if mei else "Uncle Wei"
 		main.fx.corner_text = "Last ball. Come on, red!" if mei else "Last ball. Come on, black!"
-	balls_view.queue_redraw()
-	tray_view.queue_redraw()
+	if counting or P.ambient():
+		balls_view.queue_redraw()
+		tray_view.queue_redraw()
 	score_view.mouse_filter = Control.MOUSE_FILTER_STOP if spin_score_vis and score_view.visible else Control.MOUSE_FILTER_IGNORE
 	if spin_score_vis and score_follow:
 		var most: float = maxf(0.0, score_rows.size() * SCORE_ROW_H - (score_view.size.y - SCORE_LIST_Y - 3.0))
@@ -1003,7 +1026,9 @@ func refresh() -> void:
 		# The odds, Take per spin and "could clear" rings need every pocket resolved: worked
 		# out a few milliseconds a frame (in _process) so a crowded felt never stalls a click.
 		_analysis_dirty = true
-		_run_analysis(3000)
+		_analysis_stage = 0
+		_plain_felt = null
+		_run_analysis(Preview.frame_budget())
 	spin_btn.disabled = spinning or run.phase != RunState.Phase.TABLE
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()

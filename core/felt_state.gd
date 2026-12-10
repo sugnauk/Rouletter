@@ -235,7 +235,12 @@ func bet_chips() -> Array:
 
 
 func perm_chips() -> Array:
-	return chips.filter(func(c): return not c.is_bet())
+	# A plain loop: the resolver asks for this dozens of times a spin on a crowded felt.
+	var out: Array = []
+	for c in chips:
+		if not c.is_bet():
+			out.append(c)
+	return out
 
 
 func bet_stakes() -> int:
