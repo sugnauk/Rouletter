@@ -306,6 +306,22 @@ func _process(delta: float) -> void:
 				sh._describe_stock(bi)
 				main.card_near(sh.counter, preload("res://scenes/ui/info_card.gd").for_stock(run, bi))],
 		[12.25, func(): shot("06i_shop_ballmaker")],
+		[12.28, func():
+			main.hide_card(true)
+			var sh = main.screens.shop
+			for i in range(run.shop.stock.size()):
+				if run.shop.stock[i].type == "ball":
+					sh._start_stock_drag(i)
+					break
+			sh._bag_hover_to = 2
+			sh.bag_box.queue_redraw()],
+		[12.31, func():
+			var sh = main.screens.shop
+			shot("06i2_bag_open")
+			var sr: Rect2 = sh._bag_slot_rect(2)
+			print("SMOKE CHECK BAG OPENS WIDE WHILE DRAGGING A BALL: ", "PASS" if sh.bag_big and sr.size.x >= 40.0 and sr.size.y >= 40.0 and sh._bag_slot_at(sr.get_center()) == 2 else "FAIL big=%s slot=%s" % [sh.bag_big, sr])
+			sh._end_stock_drag()
+			print("SMOKE CHECK BAG CLOSES AFTER DRAG: ", "PASS" if not sh.bag_big and sh.bag_box.size == sh._bag_home.size else "FAIL")],
 		[12.35, func():
 			main.hide_card(true)
 			run.cash = 60
@@ -1879,6 +1895,27 @@ func _nights_plan() -> Array:
 			ts._on_spin()],
 		[20.5, func():
 			print("SMOKE CHECK CONTINUE GOES ON: ", "PASS" if main.current != "table" else "FAIL cur=%s" % main.current)
+			shot("n9_after_continue")
+			var run = r.call()
+			main.night_card.close()
+			if run.phase == RunState.Phase.SHOP:
+				run.leave_shop()
+			main.dialogue.close()
+			main.route()],
+		[21.6, func():
+			main.night_card.close()
+			main.dialogue.close()
+			main.route()],
+		[23.0, func():
+			main.night_card.close()
+			main.dialogue.close()
+			main.route()],
+		[24.5, func():
+			var run = r.call()
+			var ts = main.screens.table
+			shot("n9_next_table")
+			var clean: bool = main.current == "table" and ts.history.is_empty() and ts.shown_take == run.table.take and not ts.spin_score_vis and ts.spin_score == 0.0 and ts.last_pocket == -99
+			print("SMOKE CHECK NEW TABLE STARTS CLEAN: ", "PASS" if clean else "FAIL cur=%s hist=%s shown=%s take=%s vis=%s score=%s" % [main.current, ts.history, ts.shown_take, run.table.take, ts.spin_score_vis, ts.spin_score])
 			get_tree().quit()],
 	]
 

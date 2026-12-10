@@ -1019,13 +1019,25 @@ func refresh() -> void:
 		board_id = bid
 		relayout(portrait)   # the felt's size moves what sits around it
 	var tk := "%d-%s-%d-%d" % [run.run_seed, run.wheel_id, run.night, run.table_idx]
-	if tk != table_key:
+	# A table nobody has spun yet is always a fresh start, even if its key matches the last one.
+	var fresh: bool = not spinning and int(run.table.get("spins_used", 0)) == 0 and (not history.is_empty() or last_pocket != -99)
+	if tk != table_key or fresh:
 		table_key = tk
 		history = []
 		score_rows = []
 		spin_score_vis = false
+		spin_score = 0.0
+		shown_score = 0.0
+		score_hold = 0.0
+		last_pocket = -99
+		last_pocket2 = -99
 		wheel_view.result = -99
 		wheel_view.result2 = -99
+		# A new table starts clean: the last table's numbers and spin result must not linger
+		# (these panels only redraw when asked).
+		for v in [history_view, score_view, gauge_view, hud, wheel_view]:
+			if v:
+				v.queue_redraw()
 		log_box.clear()
 		log_box.append_text("[color=#f2c14e]%s[/color]\n" % run.message)
 	felt_view.targets = []
