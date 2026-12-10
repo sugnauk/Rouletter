@@ -102,12 +102,13 @@ const FAVOURS := {
 ## Cage after it, and take one of these small rewards instead. Each table's is rolled ahead, so
 ## the night map can show it.
 const SKIP_REWARDS := {
-	"cash": {"name": "Pocket Money", "icon": "cash", "short": "+$%d", "desc": "+$%d cash now."},
-	"extra_spin": {"name": "Extra Spin", "icon": "respin", "short": "+1 BALL", "desc": "+1 ball at the next table."},
-	"fat_stack": {"name": "Wild Hand", "icon": "stack", "short": "WILD HAND", "desc": "+2 wild chips in every hand at the next table."},
-	"head_start": {"name": "Head Start", "icon": "momentum", "short": "HEAD START", "desc": "The next table starts 20% paid."},
-	"free_rerolls": {"name": "Free Rerolls", "icon": "reroll", "short": "2 REROLLS", "desc": "2 free rerolls in the next Cage."},
-	"spare": {"name": "Spare Take", "icon": "spin", "short": "+SPARE", "desc": "+%s spare Take for the Dealer."},
+	"cash": {"name": "Pocket Money", "icon": "cash", "short": "+$%d CASH", "desc": "+$%d cash, right now."},
+	"extra_spin": {"name": "Extra Ball", "icon": "respin", "short": "+1 BALL", "desc": "One more ball to throw at %s."},
+	"fat_stack": {"name": "Wild Chips", "icon": "stack", "short": "+2 WILD CHIPS",
+		"desc": "+2 wild chips in your hand every spin at %s. Wild chips go on any bet."},
+	"head_start": {"name": "Head Start", "icon": "momentum", "short": "20% PAID", "desc": "%s starts with 20%% of its payment already made."},
+	"free_rerolls": {"name": "Free Rerolls", "icon": "reroll", "short": "2 REROLLS", "desc": "2 free rerolls in your next Cage."},
+	"spare": {"name": "Spare Take", "icon": "spin", "short": "+%s SPARE", "desc": "+%s spare Take, right now. The Dealer takes spare Take as payment for his favours."},
 }
 const BOSS_SWAP_BASE := 4       ## cash to swap tonight's Enforcer in the Cage before them (night 1), +NIGHT_PRICE_STEP a night
 const BOSS_SWAP_GROWTH := 2     ## ...and each more swap in the same Cage costs this many times more

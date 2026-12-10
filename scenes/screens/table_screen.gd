@@ -193,7 +193,7 @@ func setup() -> void:
 	auto_btn.visible = false
 	skip_btn = P.button(self, "SKIP", func(): main.show_night(), Vector2(40, 22), P.FONT_SMALL)
 	skip_btn.visible = false
-	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for a small reward (the night map shows it). You give up its Take, its pay and the Cage after it."))
+	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for: %s You give up its Take and pay, and go straight to the next table (no Cage)." % main.run.skip_text(main.run.skip_reward())))
 	auto_btn.mouse_entered.connect(func(): _status("AUTO spin: throws again with the same bets after every count, until you tap it off, run out of chips or the table ends."))
 	# Undo / Clear sit just under the felt, at its right-hand end.
 	undo_btn = P.button(self, "UNDO", _on_undo, Vector2(44, 14), P.FONT_SMALL)

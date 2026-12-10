@@ -117,7 +117,7 @@ func next_table_lines() -> Array:
 	if not bits.is_empty():
 		out.append("  ·  ".join(bits))
 	if not table_is_boss(table_idx) and feature_on("skip"):
-		out.append("Skip it for: " + Content.SKIP_REWARDS[skip_reward()].name)
+		out.append("Skip it for: " + skip_short(skip_reward()).to_lower())
 	return out
 
 

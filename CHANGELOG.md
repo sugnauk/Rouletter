@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.58
+- **Skip rewards say what they do.** Each tag now names the thing you get, and the line under PLAY/SKIP spells it out, naming the table it helps:
+  - **"WILD HAND" is now "+2 WILD CHIPS":** two extra chips in your hand every spin at the next table you play. A wild chip goes on any bet, inside or outside.
+  - **The other tags:** "+$4 CASH", "+1 BALL", "20% PAID" (the next table starts with a fifth of its payment made), "2 REROLLS" (in your next Cage) and "+N SPARE" (spare Take, which the Dealer accepts as payment).
+  - **The cost:** the same line says what skipping gives up: that table's Take and pay, and you go straight on without a Cage.
+  - **Elsewhere:** the table's SKIP button and the Cage's next-table panel use the same words.
+- **The night map's sign fits its title.** The NIGHT title is measured from the font and sits inside the marquee at every text size.
+- **The night's order is spelled out under the sign:** Floor, then High Roller (pays more), then the Enforcer. The booth ribbons now read TABLE 1, TABLE 2 and TABLE 3: BOSS.
+- **Booths on short screens scale their dealer and table** to the room they have, so the words keep theirs.
+
 ## 0.3.57
 - **The PAY-OFF CHANCE gauge now agrees with TAKE/SPIN.**
   - **Special balls count.** The chance used to read only the pocket the ball lands in, while TAKE/SPIN also counted a ball's extra pockets (Bouncing, Comet, Ripple, Chain and the rest). With a multi-pocket ball, TAKE/SPIN could say you'd clear easily while the chance showed single digits. Both numbers now come from the same per-pocket values (`Balls.pocket_values`), so the chance's average throw is exactly TAKE/SPIN.

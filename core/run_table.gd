@@ -643,7 +643,7 @@ func can_skip() -> bool:
 		and int(table.get("spins_used", 0)) == 0 and not safety_net and not demo and feature_on("skip")
 
 
-## What a skip reward gives, in words ("+$5 cash now.").
+## What a skip reward gives, in words ("+$5 cash, right now."), naming the table it helps.
 func skip_text(id: String, idx: int = -1) -> String:
 	var r: Dictionary = Content.SKIP_REWARDS[id]
 	match id:
@@ -651,13 +651,33 @@ func skip_text(id: String, idx: int = -1) -> String:
 			return r.desc % _skip_cash()
 		"spare":
 			return r.desc % Num.num(_skip_spare(idx))
+		"extra_spin", "fat_stack":
+			return r.desc % _after_skip(idx)
+		"head_start":
+			var t: String = _after_skip(idx)
+			return r.desc % (t.substr(0, 1).to_upper() + t.substr(1))
 	return r.desc
 
 
-## Its short label for a tag ("+$5", "+1 BALL").
-func skip_short(id: String) -> String:
+## The table you'd play instead after skipping table `idx`: "the High Roller", "the boss table".
+func _after_skip(idx: int = -1) -> String:
+	var n: int = (table_idx if idx < 0 else idx) + 1
+	if n > 2:
+		return "the next table"
+	if table_is_boss(n):
+		return "the boss table"
+	return "the " + table_name(n)
+
+
+## Its short label for a tag ("+$5 CASH", "+2 WILD CHIPS").
+func skip_short(id: String, idx: int = -1) -> String:
 	var r: Dictionary = Content.SKIP_REWARDS[id]
-	return r.short % _skip_cash() if id == "cash" else r.short
+	match id:
+		"cash":
+			return r.short % _skip_cash()
+		"spare":
+			return r.short % Num.short(_skip_spare(idx))
+	return r.short
 
 
 func _skip_cash() -> int:
