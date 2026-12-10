@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.62
+- **Late nights get steeper.** Past night 10 the payment used to grow x3 a night, which a strong build could outrun by night 20. Now each night's step grows by 20% on the last (x3, x3.6, x4.3 ... x18.6 by night 21), so night 21 asks about 8e14 instead of 3.5e10 and night 25 about 6e20. Nights 1-10 are unchanged.
+- **Packed House no longer runs away.** It used to pay x1.1 per chip on or next to the ball's number, with its level multiplying the count (a high-level Packed House could reach x10^16). Now it counts at most 12 chips (x3.1 at level 1), and each level adds 0.05 per chip instead (level 2 is x1.15 a chip, level 3 x1.2).
+
 ## 0.3.61
 - **The Cage's +1 IN / +1 OUT buttons say what they do.** The button shows your hand now and after buying ("IN 4>5"), the description says it adds one chip to every hand for the rest of the run (it isn't a chip for your rack), and buying one pops up "5 INSIDE CHIPS EVERY SPIN". The label sits above the price at every text size (it used to overlap it on phones at large text).
 - **Spare Take gets a proper moment.** When a table is paid with Take to spare, a violet card slides in ("+25 SPARE TAKE SAVED", with a jar filling up) showing the total banked for the Dealer, sparks burst from the meter, and the table tally lists SPARE TAKE SAVED and the DEALER'S BANK.

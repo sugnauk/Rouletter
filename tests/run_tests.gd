@@ -3528,7 +3528,7 @@ func test_chip_descriptions() -> void:
 	var around := [["perm", "S14", 1], ["perm", "S20", 1], ["perm", "S16", 1], ["perm", "S18", 1]]
 	d.block_captain = is_equal_approx(T.call([["block_captain", "S17", 1]] + around, 17), 35.0 * pow(Content.NEIGHBOUR_STEP, 4) + Content.CAPTAIN_BONUS * 4)
 	d.landlord = G.call([["landlord", "S17", 1], ["perm", "S20", 1]], 17, "perm") == 1
-	d.packed_house = is_equal_approx(T.call([["packed_house", "S2", 1], ["perm", "S17", 1], ["perm", "S20", 1]], 17), 35.0 * pow(Content.PACKED_STEP, 2))
+	d.packed_house = is_equal_approx(T.call([["packed_house", "S2", 1], ["perm", "S17", 1], ["perm", "S20", 1]], 17), 35.0 * pow(1.0 + Content.PACKED_STEP, 2))
 	var wc = felt(E, [["war_chest", "S17", 2], ["perm", "S5", 1]])
 	wc.purse = 30
 	d.war_chest = is_equal_approx(Resolver.resolve_spin(wc, 5).take, 35.0 * 3.0) and T.call([["war_chest", "S17", 1], ["perm", "S5", 1]], 5) == 35.0
@@ -4613,7 +4613,7 @@ func test_text_matches_code() -> void:
 		"fuse": ["+%d Take" % int(C.FUSE_BONUS)], "war_chest": ["/ %d" % int(C.WAR_CHEST_PER)],
 		"jackpot_bell": ["level/%d" % int(1.0 / C.BELL_STEP)], "compound": ["+%d%%" % int(round(C.COMPOUND_STEP * 100))],
 		"chip_leader": ["+%d Take" % C.HOARD_X], "whale": ["+%d%%" % int(round(0.02 * C.HOARD_X * 100))],
-		"block_captain": ["+%d Take" % int(C.CAPTAIN_BONUS)], "packed_house": ["x%s" % str(C.PACKED_STEP)],
+		"block_captain": ["+%d Take" % int(C.CAPTAIN_BONUS)], "packed_house": ["x%s" % str(1.0 + C.PACKED_STEP)],
 		"tower": ["%s per chip" % str(C.TOWER_STEP)], "tall_stack": ["+%d Take" % int(C.TALL_STACK_STEP)],
 		"porch_light": ["half"], "relay": ["half"],
 	}
@@ -4683,7 +4683,11 @@ func test_text_matches_code() -> void:
 	near(gw.take, 35.0 + 70.0, "Gravity Well: chips on its number pay their odds")
 	var gwk: Dictionary = T.call([["gravity_well", "S17", 1], ["kingmaker", "S17", 1]], _wheel(Board.new("european"), 17, 1))
 	near(gwk.take, 70.0, "...but their on-hit effects don't fire")
-	near(T.call([["packed_house", "S5", 1], ["perm", "S20", 1], ["perm", "S23", 1]], 20).take, 35.0 * pow(C.PACKED_STEP, 2), "Packed House counts chips on and next to the ball's number")
+	var big: Array = [["packed_house", "S5", 3]]
+	for i in range(20):
+		big.append(["perm", "S20", 1])
+	near(T.call(big, 20).take / 20.0, 35.0 * pow(1.0 + C.PACKED_STEP + 2.0 * C.PACKED_LEVEL_STEP, C.PACKED_CAP) * T.call(big.slice(1), 20).take / 20.0 / 35.0, "Packed House: level 3 steps x1.2 a chip, counting at most %d chips" % C.PACKED_CAP)
+	near(T.call([["packed_house", "S5", 1], ["perm", "S20", 1], ["perm", "S23", 1]], 20).take, 35.0 * pow(1.0 + C.PACKED_STEP, 2), "Packed House counts chips on and next to the ball's number")
 	near(T.call([["tall_stack", "S17", 2], ["perm", "S20", 1]], 5).take, 2.0 * 2.0 * C.TALL_STACK_STEP, "Skyline: per chip in its column, per level, every spin")
 	check(Content.scale_hint("keystone") != "" and Content.scale_hint("ace") == "" and Content.scale_hint("jar") == "", "multipliers and resetting chips explain their own levels")
 	check(InfoCard.chip_detail("shopaholic").contains("never pays odds") and not InfoCard.chip_detail("shopaholic").contains("35 to 1"), "a chip that isn't a bet doesn't claim 35 to 1")

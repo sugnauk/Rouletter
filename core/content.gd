@@ -31,8 +31,11 @@ const NEIGHBOUR_STEP := 1.06         ## with 4+ chips of yours on the numbers ri
 const NEIGHBOUR_FROM := 4
 const TOWER_STEP := 0.5              ## Tower: chips on its number x(1 + 0.5 per chip there), per level
 const CAPTAIN_BONUS := 3.0           ## Block Captain: +3 Take per chip of yours touching its number, per level
-const PACKED_STEP := 1.1             ## Packed House: Take x1.1 per chip of yours touching the ball's number
-const WALL_GROWTH := 3.0      ## each night past the table above asks this much more
+const PACKED_STEP := 0.1             ## Packed House: Take x(1.1) per chip of yours touching the ball's number...
+const PACKED_LEVEL_STEP := 0.05      ## ...+0.05 to that step per level above 1 (x1.15, x1.2...)
+const PACKED_CAP := 12               ## ...counting at most this many chips
+const WALL_GROWTH := 3.0      ## each night past the table above asks this much more...
+const WALL_ACCEL := 1.2       ## ...and that step grows by this much each night after
 const TABLE_GROWTH := 1.45    ## (the old flat curve's step: kept for tools)
 const SPINS := 6
 const TWIN_MULT := 3.0                  ## Twin Ball: both balls in one pocket
@@ -659,7 +662,7 @@ const CHIPS := {
 		"price": 5, "tier": 0, "note": "Knows every neighbour by name, and what they owe."},
 	"landlord": {"name": "Landlord", "desc": "Its number wins: chips next to it on the felt gain a level.", "more": "Directly above, below, left and right. 1 level each per chip stacked. Levels last the rest of the run.",
 		"price": 9, "tier": 2, "note": "Collects rent in levels, not dollars."},
-	"packed_house": {"name": "Packed House", "desc": "Take x1.1 per chip of yours on or next to the ball's number.", "more": "Every scoring spin. Compounds: 12 chips is x3.1. Each level counts every chip again.",
+	"packed_house": {"name": "Packed House", "desc": "Take x1.1 per chip of yours on or next to the ball's number.", "more": "Every scoring spin. Compounds: 12 chips (the most it counts) is x3.1. Each level adds 0.05 per chip: level 2 is x1.15 a chip.",
 		"price": 13, "tier": 2, "note": "Standing room only, and every seat is yours."},
 	"kingmaker": {"name": "Kingmaker", "desc": "Ball lands on it: the whole spin's Take x1.5.", "more": "Level 2: x2. Level 3: x2.5. Each level after: x1.33 more (level 4 is x3.33).",
 		"price": 10, "tier": 0,
@@ -1504,7 +1507,12 @@ static func targets_for(night: int) -> Array:
 static func night_first(night: int) -> float:
 	if night < NIGHT_TARGETS.size():
 		return NIGHT_TARGETS[maxi(0, night)]
-	return minf(NIGHT_TARGETS[-1] * pow(WALL_GROWTH, night - NIGHT_TARGETS.size() + 1), 1e300)
+	# Past the table: each night asks WALL_GROWTH more, and that step itself grows by WALL_ACCEL
+	# every night (x3, x3.6, x4.3...), so a build adding the same multiplier each Cage falls
+	# behind in the end, as Balatro's antes do past 8.
+	var k: int = night - NIGHT_TARGETS.size() + 1
+	var lg: float = log(NIGHT_TARGETS[-1]) + k * log(WALL_GROWTH) + k * (k - 1) / 2.0 * log(WALL_ACCEL)
+	return minf(exp(lg), 1e300)
 
 
 ## Round a Take-sized number to a whole one while it's small enough to matter; past 1e15 the

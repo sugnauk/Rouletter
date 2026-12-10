@@ -831,7 +831,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 						if oc.bet == Board.straight_key(pocket) and oc.id != w.frozen_id:
 							crowd += oc.copies
 					if crowd > 0:
-						m = pow(Content.PACKED_STEP, mini(crowd * sc.value, LEVEL_CAP))
+						m = pow(1.0 + Content.PACKED_STEP + Content.PACKED_LEVEL_STEP * (sc.value - 1), mini(crowd, Content.PACKED_CAP))
 						why = "Packed House (%d)" % crowd
 			"true_colours":
 				var seen := {}
