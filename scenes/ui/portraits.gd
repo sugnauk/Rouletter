@@ -59,6 +59,8 @@ const CAST := {
 		"extras": ["twins", "lips", "pearls"], "bg": "#2a0f1e", "face": "sly", "hair2": "#1a1010"},
 	"The Mechanic": {"suit": "#3a4a5a", "shirt": "#3a4a5a", "skin": 2, "hair": "#2a1a10", "hat": "cap", "hat_col": "#8a2a1a",
 		"extras": ["grease", "wrench", "collar", "stubble"], "bg": "#1a2026", "face": "grin"},
+	"Tailor": {"suit": "#2f5a3a", "shirt": "#f4ead5", "skin": 3, "hair": "#3a2a1a", "hair_style": "short",
+		"extras": ["vest", "glasses", "armband"], "bg": "#0e2a1a", "face": "warm"},
 	"Ballmaker": {"suit": "#5a3a26", "shirt": "#e9dcc0", "skin": 2, "hair": "#cfcfcf", "hair_style": "thin",
 		"extras": ["vest", "armband", "loupe", "moustache"], "bg": "#26180e", "face": "warm"},
 	"The Juggler": {"suit": "#1f6a5a", "shirt": "#f4d03f", "skin": 1, "hair": "#7a2a14", "hair_style": "short",

@@ -58,7 +58,7 @@ var night: int = 0
 var skips := 0                    ## tables skipped this run
 var boss_swaps_total := 0         ## Enforcers swapped out in the Cage this run
 var skip_rerolls := 0             ## free rerolls owed to the next Cage (a skip reward)
-var free_chip_owed := false       ## the night's free chip, moved on when its first table was skipped
+var free_chip_owed := false       ## (retired 0.3.60: skipping the Floor forfeits the free chip) kept for old saves
 var skipped_tables: Array = []    ## table indexes skipped tonight
 var table_idx: int = 0
 var table: Dictionary = {}
@@ -691,6 +691,13 @@ func _skip_spare(idx: int = -1) -> float:
 
 ## Skip the table you're at: take its reward, then go straight to the next table (no Cage).
 ## Favours and the Pit Boss's docked chips wait for the table you do play.
+## What skipping the table you're at costs you, in a sentence.
+func skip_cost_text() -> String:
+	if table_idx == 0 and challenge != "fence_run":
+		return "You give up its Take, its pay, its Cage and the night's free chip."
+	return "You give up its Take, its pay and its Cage."
+
+
 func skip_table() -> Dictionary:
 	if not can_skip():
 		return {}
@@ -711,8 +718,8 @@ func skip_table() -> Dictionary:
 			overflow += _skip_spare()
 	skips += 1
 	skipped_tables.append(table_idx)
-	if table_idx == 0 and challenge != "fence_run":
-		free_chip_owed = true   # the night's free chip waits for the next Cage
+	# Skipping the Floor gives up the night's free chip too (it comes in the Floor's Cage): the
+	# skip reward is instead of it, not as well as it.
 	report.append("N%d %s: skipped for %s" % [night + 1, table_name(), Content.SKIP_REWARDS[id].name])
 	table_idx += 1
 	_start_table()

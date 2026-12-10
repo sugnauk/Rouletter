@@ -44,7 +44,7 @@ const CROOKED_WIDTH := 3                ## ...and how much wider they are
 const UPSTAIRS_SPINS := 7               ## Act II tables (the floor above) and endless: room to hunt numbers
 ## Betting chips: a fresh hand every spin (run_table.gd). Inside chips go on numbers and line
 ## bets, outside chips on the boxes, wild chips anywhere. Unplaced chips are gone after the spin.
-const HAND_START := {"inside": 4, "outside": 6, "wild": 0}
+const HAND_START := {"inside": 4, "outside": 4, "wild": 0}
 const HAND_MAX := 8                     ## inside or outside chips per hand, at most (Cage buys stop here)
 const HAND_PRICE := 4                   ## the Cage's +1 INSIDE / +1 OUTSIDE: $4...
 const HAND_PRICE_STEP := 2              ## ...+$2 for each one of that kind bought before
@@ -73,7 +73,7 @@ const SELL_LEVEL_MAX := 6                ## ...up to +$6
 ##   "stack" - betting chips docked from every hand at the next table
 const VENDORS := {
 	"cashier": {"job": "deepen your build", "name": "Cashier", "currency": "cash", "unlock": 0,
-		"blurb": "Chips and felt work. Cash only, fair prices.", "desc": "Chips and felt work for cash.",
+		"blurb": "Chips, and moving or trading the chips on your felt. Cash only, fair prices.", "desc": "Chips for cash.",
 		"note": "The casino cage: the one window that deals in money."},
 	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "stack", "unlock": 0,
 		"blurb": "Sells House Rules for betting chips: each chip you owe comes off every hand at your next table. Every rule you own raises his price.", "desc": "House Rules, paid in betting chips at your next table.",
@@ -84,6 +84,9 @@ const VENDORS := {
 	"ballmaker": {"job": "the balls you throw", "name": "Ballmaker", "currency": "cash", "unlock": 0,
 		"blurb": "Sells balls for your bag and engraves the ones you have.", "desc": "Balls for your bag, and engravings for them.",
 		"note": "A croupier's balls are matched and weighed; his are made to misbehave."},
+	"tailor": {"job": "felt upgrades", "name": "Tailor", "currency": "cash", "unlock": 0,
+		"blurb": "Sews upgrades into the felt itself. They belong to a square or box, not a chip, and stay there all run.", "desc": "Felt upgrades for cash: they sit on the felt, not on a chip.",
+		"note": "Casino felt is cut and sewn by hand; this one works a few extras into the cloth."},
 	"fence": {"job": "cheap gambles", "name": "Fence", "currency": "cash", "unlock": 2,
 		"blurb": "Chips at half price. They fell off a truck, and every one has a flaw.", "desc": "A Cage window selling chips at half price. Every one is cracked, hot or sticky.",
 		"note": "Stolen or doctored chips: cheap, but never quite right."},
@@ -162,12 +165,13 @@ const FLAWS := {
 }
 const FENCE_SHARE := 0.5
 const ALWAYS_VENDOR := "cashier"
+const FELT_VENDOR := "tailor"           ## always beside the Cashier: felt upgrades have their own window
 ## A line from each Cage vendor when their window opens: always the first time, now and then after.
 const VENDOR_QUIPS := {
 	"cashier": ["Cash on the counter. I don't do credit, and I don't do sad stories.",
 		"Anything you buy goes on the felt before you leave my window. House policy.",
 		"Count it twice. I already did."],
-	"pit_boss": ["I don't take dollars. I take chips, off your next stack.",
+	"pit_boss": ["I don't take dollars. I take chips, off your hands at the next table.",
 		"Every rule you own, the next one costs more. Keeps the floor honest.",
 		"Rules are just bets the house already won."],
 	"dealer": ["Off shift, I deal in favours. Pay me in Take you didn't need.",
@@ -176,11 +180,14 @@ const VENDOR_QUIPS := {
 	"ballmaker": ["Ivory's honest. Honest is dull. Mine split, bounce and burst.",
 		"One throw, five pockets. Superstition pays, friend.",
 		"I engrave too. A number, a lacquer, a lucky seven."],
+	"tailor": ["Chips come and go. What I sew into the felt stays put.",
+		"Pick a square, any square. I'll make it worth landing on.",
+		"Your chips sit on my work. Mind the stitching."],
 	"fence": ["Half price. Don't ask where they're from.",
 		"Some are cracked, some are hot. All of them are cheap.",
 		"If the house finds a hot one, it was never mine."],
 }
-const VENDORS_PER_VISIT := 2              ## windows open at each Cage visit: the Cashier plus one merchant, in rotation
+const VENDORS_PER_VISIT := 3              ## windows open at each Cage visit: the Cashier, one merchant in rotation, and the Tailor
 const PIT_BOSS_STEP := 3                  ## a House Rule costs 1 chip off every hand next table, +1 per 3 rules owned
 const MIN_HAND := 2                       ## the Pit Boss never leaves a hand smaller than this
 
@@ -919,6 +926,7 @@ const QUICK_BET_BALLS := 3
 const RIGGED_TARGET := 1.2
 const TIP_PRICE := 4
 const CASHIER_CHIPS := 3                ## chips on the Cashier's counter each visit
+const TAILOR_UPGRADES := 2              ## felt upgrades on the Tailor's counter each visit
 ## Progression: the Cage gets dearer as the run goes on, and spreading chips all over the felt
 ## costs more than levelling the ones you have.
 const NIGHT_PRICE_STEP := 2             ## +$ on everything sold for cash, per night after the first

@@ -82,6 +82,7 @@ var skip_btn: Button    ## before a skippable table's first spin: opens the nigh
 var rebet_btn: Button   ## lays the last spin's whole layout again (winners stay by themselves)
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
 var status_lbl: Label
+var await_continue := false   ## the table is over: SPIN reads CONTINUE until pressed
 var denom_box: HBoxContainer
 var rack_grid: GridContainer
 var rules_flow: GridContainer   ## House Rules and vouchers, as icons in the tray
@@ -193,7 +194,7 @@ func setup() -> void:
 	auto_btn.visible = false
 	skip_btn = P.button(self, "SKIP", func(): main.show_night(), Vector2(40, 22), P.FONT_SMALL)
 	skip_btn.visible = false
-	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for: %s You give up its Take and pay, and go straight to the next table (no Cage)." % main.run.skip_text(main.run.skip_reward())))
+	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for: %s %s" % [main.run.skip_text(main.run.skip_reward()), main.run.skip_cost_text()]))
 	auto_btn.mouse_entered.connect(func(): _status("AUTO spin: throws again with the same bets after every count, until you tap it off, run out of chips or the table ends."))
 	# Undo / Clear sit just under the felt, at its right-hand end.
 	undo_btn = P.button(self, "UNDO", _on_undo, Vector2(44, 14), P.FONT_SMALL)
@@ -383,7 +384,11 @@ func relayout(tall: bool) -> void:
 		var fs: Vector2 = felt_view.size
 		felt_home = Vector2(floor(186 + (450 + ex - fs.x) / 2.0), felt_top)
 		var st_h: float = P.label_size() + 2.0   # one line, kept clear of the tray's top edge
-		P.place(status_lbl, Vector2(186, minf(felt_home.y + fs.y + 3, tr.position.y - st_h - 1.0)), Vector2(450 + ex, st_h))
+		# Below the felt's rail (it reaches 8px past the cloth) and above the tray; with no room
+		# there the line hides (refusals still pop up where you tapped, or over SPIN).
+		var st_y: float = felt_home.y + fs.y + 9.0
+		status_lbl.visible = st_y + st_h <= tr.position.y
+		P.place(status_lbl, Vector2(186, st_y), Vector2(450 + ex, st_h))
 		status_lbl.add_theme_font_size_override("font_size", P.label_size())
 		status_lbl.add_theme_font_override("font", P.font())
 		status_lbl.set_meta("fit_base", P.label_size())
@@ -440,7 +445,8 @@ func relayout(tall: bool) -> void:
 		felt_home = Vector2(floor(4 + (352 - fs.x) / 2.0), felt_top)
 		# Portrait has room for the hint at Large text (Options > Text size).
 		P.read_style(status_lbl)
-		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 3), Vector2(352, st_h))
+		status_lbl.visible = true
+		P.place(status_lbl, Vector2(4, felt_home.y + fs.y + 9), Vector2(352, st_h))
 		status_lbl.set_meta("fit_base", P.read_size())
 		_fit_status()
 		P.place(tray_view, tr.position, tr.size)
@@ -1044,13 +1050,17 @@ func refresh() -> void:
 		_analysis_stage = 0
 		_plain_felt = null
 		_run_analysis(Preview.frame_budget())
-	spin_btn.disabled = spinning or run.phase != RunState.Phase.TABLE
+	if run.phase == RunState.Phase.TABLE:
+		await_continue = false
+	spin_btn.disabled = spinning or (run.phase != RunState.Phase.TABLE and not await_continue)
 	clear_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin() or not _has_bets()
 	undo_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or bet_history.is_empty()
 	rebet_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin()
 	_style_rebet()
 	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
+	if await_continue:
+		spin_btn.text = "CONTINUE"
 	_refresh_tokens()
 	speed_btn.text = Profile.SPEEDS[main.speed()].label
 	overlays.refresh_offer(run)
@@ -1255,8 +1265,11 @@ func _refuse(key: String, why: String) -> void:
 	Sfx.play("click")
 	_status(why, true)
 	status_pin = 2.5
+	var short: String = why if why.length() <= 34 else why.substr(0, 32) + "..."
 	if key != "" and (felt_view.rects.has(key) or felt_view.line_rects.has(key)):
-		main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), why if why.length() <= 34 else why.substr(0, 32) + "...", P.CREAM, 1.2)
+		main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), short, P.CREAM, 1.2)
+	elif not status_lbl.visible:   # no status line on this layout: say it over SPIN
+		main.fx.pop_text(main.fx.local(spin_btn.get_global_rect().get_center()) - Vector2(0, spin_btn.size.y * 0.5 + 6.0), short, P.CREAM, 1.6)
 
 
 # --- Drawing ------------------------------------------------------------------------
@@ -1968,6 +1981,13 @@ func _spin_pop(run) -> void:
 
 func _on_spin() -> void:
 	var run = main.run
+	if await_continue:
+		if main.dialogue.is_open():
+			return
+		await_continue = false
+		Sfx.play("click")
+		main.route()
+		return
 	if spinning or run.phase != RunState.Phase.TABLE or main.dialogue.is_open():
 		return
 	_unzoom()
@@ -2113,9 +2133,22 @@ func _on_spin() -> void:
 			if not main.fast_ui:
 				await get_tree().create_timer(0.9).timeout
 				count.show_tally()
-		await get_tree().create_timer(1.5 if main.fast_ui or fast() else 2.8).timeout
+		if main.fast_ui:   # test runs: straight on
+			await get_tree().create_timer(1.5).timeout
+			spinning = false
+			main.route()
+			return
+		# The table is over: SPIN becomes CONTINUE, and you go on when you're ready.
+		await get_tree().create_timer(0.6).timeout
 		spinning = false
-		main.route()
+		await_continue = true
+		auto_spin = false
+		_layout_auto(run)
+		spin_btn.disabled = false
+		spin_btn.text = "CONTINUE"
+		spin_btn.set("hot_ready", true)
+		spin_btn.call("punch")
+		_status("Table over. Press CONTINUE when you're ready.", true)
 	else:
 		spinning = false
 		if main.in_demo():   # a demo felt: one spin each, then the guides move on

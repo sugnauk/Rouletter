@@ -705,6 +705,8 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	var accent: Color = {"cash": P.GOLD, "stack": P.RED.lightened(0.2), "loan": P.CYAN, "take": P.VIOLET}.get(Content.VENDORS[vendor].currency, P.GOLD)
 	if vendor == "ballmaker":
 		accent = P.CYAN.lightened(0.2)
+	elif vendor == "tailor":   # felt work: felt green
+		accent = Color("#5fbf7a")
 	Art.card(c, w, accent)
 	for i in range(4):
 		c.draw_circle(Vector2(w.get_center().x, w.position.y + 4), 46.0 - i * 11.0, Color(1, 0.85, 0.5, 0.02 + i * 0.008), true, -1.0, false)

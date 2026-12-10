@@ -188,7 +188,7 @@ func _why_lines(font: Font) -> Array:
 	var run = main.run
 	var ls: int = P.label_size()
 	var gets: String = "Skip it for: " + run.skip_text(run.skip_reward())
-	var cost := "You give up this table's Take and pay, and go straight on (no Cage)."
+	var cost: String = run.skip_cost_text()
 	var lines: Array = _wrap(gets + " " + cost, font, P.W - 16.0, ls)
 	if lines.size() > 2:   # each half on its own lines
 		lines = _wrap(gets, font, P.W - 16.0, ls)

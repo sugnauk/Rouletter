@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.60
+- **A CONTINUE button at the end of a table.** When a table is paid (or you bust), the game no longer moves on by itself: SPIN turns into CONTINUE, and you go on when you've finished looking (click it, or press Space).
+- **Starting hand: 4 inside and 4 outside chips** (was 4 and 6).
+- **Felt upgrades have their own window: the Tailor.** He stands beside the Cashier every visit and sells 2 felt upgrades, which belong to a square or box rather than a chip. The Cashier now sells chips only (on One Window, the Cashier still sells one felt upgrade).
+- **Skipping the Floor costs the night's free chip.** It used to wait for the next Cage, so a skip gave its reward on top. The skip reward is now instead of the free chip, and the night map, SKIP button and Casebook say so.
+- **Dark sprites read on dark panels.** Black and near-black parts of item pictures (Black Tie, Black Cat, Thirteen, the top hats and others) are now shaded charcoal with highlights instead of melting into the background, and La Partage has a cleaner picture: half a chip with its missing half dotted in.
+- **The line under the felt no longer runs under the tray.** It now sits below the felt's wooden rail; on desktop layouts where there's no room for it, it's hidden, and messages that had nowhere else to go pop up over SPIN.
+- The Pit Boss's line about "your next stack" now talks about your hands at the next table.
+
 ## 0.3.59
 - **Text stays inside its boxes on the wheel select screen.** The wheel info panel stacks its lines at their real height and shrinks the description and stats together until they fit. The difficulty panel shrinks its notes the same way.
 - **Item cards wrap the way they draw.** At large text, lines no longer run past the card's right edge.

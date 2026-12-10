@@ -167,7 +167,7 @@ const SPRITES := {
 	"sweet_spot": ["...kkkkkk...", "..krrrrrrk..", ".krrwwwwrrk.", "krrwrrrrwrrk", "krwrrwwrrwrk", "krwrwyywrwrk", "krwrwyywrwrk", "krwrrwwrrwrk", "krrwrrrrwrrk", ".krrwwwwrrk.", "..krrrrrrk..", "...kkkkkk..."],
 	"polish": ["......W.....", ".....WYW....", "...kkkWkk...", ".kkrrrrrrkk.", "krrwrrrrwrrk", "krwwYYYYwwrk", "krrwYrrYwrrk", "kRrrwwwwrrRk", ".kRRRRRRRRk.", "..kkkkkkkk..", "...cccccc...", "..cCCCCCCc.."],
 	"cornerstone": ["yyk......kyy", "yykkkkkkkkyy", "kkGGGGGGGGkk", ".kGGGGGGGGk.", ".kGGkkkkGGk.", ".kGGkwwkGGk.", ".kGGkwwkGGk.", ".kGGkkkkGGk.", ".kGGGGGGGGk.", "kkGGGGGGGGkk", "yykkkkkkkkyy", "yyk......kyy"],
-	"la_partage": ["...kkkkk.kk.", ".kkwwwwk.kn.", ".kwwwwwk.knk", "kwwwwwwk.knk", "kwwwwGGk.knk", "kwwwGwGk.knk", "kwwwGwGk.knk", "kwwwwGGk.knk", "kwwwwwwk.knk", ".kwwwwwk.knk", ".kkwwwwk.kn.", "...kkkkk.kk."],
+	"la_partage": ["...kkkkk.d..", ".kkwwwwk....", ".kwwwwwk..d.", "kwwwwwwk....", "kwwwwGGk...d", "kwwwGwGk....", "kwwwGwGk...d", "kwwwwGGk....", "kwwwwwwk..d.", ".kwwwwwk....", ".kkwwwwk.d..", "...kkkkk...."],
 	"red_streak": ["............", ".........kk.", "........krk.", "......kkrrk.", ".....krrrRk.", "....kkrrRk..", "...krrrRk...", "..kkrrRk....", ".krrrRk.....", "krrRRk......", "kRRkk.......", "kkk........."],
 	"rent_control": [".....kk.....", "....kbbk....", "...kbbbbk...", "..kbbbbbbk..", ".kbbbbbbbbk.", "kkkkkkkkkkkk", ".kwwwwwwwwk.", ".kwkkwwkkwk.", ".kwkkwwkkwk.", ".kwwwOOwwwk.", ".kwwwOOwwwk.", ".kkkkkkkkkk."],
 	"thirteen": ["...kkkkkk...", ".kknnnnnnkk.", ".knnnnnnnnk.", "knnynnyyynnk", "knyynnnnynnk", "knnynnyyynnk", "knnynnnnynnk", "knnynnnnynnk", "knyyynyyynnk", ".knnnnnnnnk.", ".kknnnnnnkk.", "...kkkkkk..."],

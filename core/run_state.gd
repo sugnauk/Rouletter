@@ -416,16 +416,16 @@ func _vendor_open(v: String) -> bool:
 func _pick_vendors() -> Array:
 	if challenge == "fence_run":
 		return ["fence"]
-	if graded(7):   # One Window
+	if graded(7):   # One Window (the Cashier keeps the felt upgrades)
 		return [Content.ALWAYS_VENDOR]
 	var pool := []
 	for v in Content.VENDORS:
 		if challenge == "shoestring" and (v == "pit_boss" or v == "ballmaker"):
 			continue
-		if v != Content.ALWAYS_VENDOR and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
+		if v != Content.ALWAYS_VENDOR and v != Content.FELT_VENDOR and (Content.VENDORS[v].unlock == 0 or v in unlocked) and _vendor_open(v):
 			pool.append(v)
 	if pool.is_empty():
-		return [Content.ALWAYS_VENDOR]
+		return [Content.ALWAYS_VENDOR, Content.FELT_VENDOR]
 	# One merchant beside the Cashier, taken in turn from a shuffled rotation: everyone gets a
 	# visit before anyone comes back, and nobody works two Cages in a row.
 	var cycle: Array = vendor_cycle.filter(func(v): return v in pool)
@@ -436,7 +436,7 @@ func _pick_vendors() -> Array:
 	var pick: String = cycle.pop_front()
 	vendor_cycle = cycle
 	last_vendor = pick
-	return [Content.ALWAYS_VENDOR, pick]
+	return [Content.ALWAYS_VENDOR, pick, Content.FELT_VENDOR]
 
 
 func _restock() -> void:
@@ -476,6 +476,22 @@ func _shop_chip() -> String:
 	return k
 
 
+## `n` different felt upgrades that have somewhere to go on your felt.
+func _felt_stock(n: int) -> Array:
+	var out := []
+	var ups := []
+	for k in Content.UPGRADES:
+		if k in unlocked and not _targets_for(k).is_empty():
+			ups.append(k)
+	for i in range(n):
+		if ups.is_empty():
+			break
+		var u: String = _pick_rare(ups)
+		ups.erase(u)
+		out.append({"type": "upgrade", "id": u, "price": Content.UPGRADES[u].price})
+	return out
+
+
 var _mythic_now := false   ## a Mythic is already on this restock's counter
 
 
@@ -487,13 +503,10 @@ func _vendor_stock(v: String) -> Array:
 			for i in range(Content.CASHIER_CHIPS + (1 if "back_room" in vouchers else 0)):
 				var k: String = _shop_chip()
 				out.append({"type": "chip", "id": k, "price": Content.CHIPS[k].price})
-			var ups := []
-			for k in Content.UPGRADES:
-				if k in unlocked and not _targets_for(k).is_empty():
-					ups.append(k)
-			if not ups.is_empty():
-				var u: String = _pick_rare(ups)
-				out.append({"type": "upgrade", "id": u, "price": Content.UPGRADES[u].price})
+			if not Content.FELT_VENDOR in shop.get("vendors", []):   # One Window: the Cashier sews too
+				out.append_array(_felt_stock(1))
+		"tailor":
+			out = _felt_stock(Content.TAILOR_UPGRADES)
 		"dealer":
 			var fav: String = rng.pick(Content.FAVOURS.keys())
 			out.append({"type": "favour", "id": fav, "icon": Content.FAVOURS[fav].icon, "price": Content.FAVOURS[fav].price})

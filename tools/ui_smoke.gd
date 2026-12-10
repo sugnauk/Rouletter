@@ -1813,9 +1813,9 @@ func _nights_plan() -> Array:
 			main.fast_ui = true
 			main.route()],
 		[5.4, func():
-			shot("n5_cage_free_chip")
+			shot("n5_cage_after_skip")
 			var run = r.call()
-			print("SMOKE CHECK FREE CHIP AFTER SKIP: ", "PASS" if run.phase == RunState.Phase.SHOP and not run.shop.offer.is_empty() else "FAIL")],
+			print("SMOKE CHECK NO FREE CHIP AFTER SKIP: ", "PASS" if run.phase == RunState.Phase.SHOP and run.shop.get("offer", []).is_empty() else "FAIL")],
 		[5.45, func():
 			var run = r.call()
 			run.shop.erase("event")
@@ -1846,7 +1846,37 @@ func _nights_plan() -> Array:
 		[7.9, func():
 			shot("n7_wordiest_boss")
 			fits.call("n7 " + Content.ENFORCERS[main.run.night_enforcer()].name)],
-		[8.0, func(): get_tree().quit()],
+		# A table won through the real screen: it waits on CONTINUE, then goes to the Cage.
+		[8.0, func():
+			main.night_card.close()
+			var run = r.call()
+			if run.phase == RunState.Phase.SHOP:
+				run.leave_shop()
+			main.fast_ui = false
+			main.dialogue.close()
+			main.route()],
+		[8.8, func():
+			main.dialogue.close()
+			var run = r.call()
+			run.skip_table_offer()
+			run.inventory = []
+			run.felt.clear_bets()
+			run.table.take = 0.0
+			run.table.target = 10
+			run.place_bet("S17", 1)
+			var ts = main.screens.table
+			ts.refresh()
+			ts.force_pocket = 17
+			ts._on_spin()],
+		[19.0, func():
+			var ts = main.screens.table
+			shot("n8_continue")
+			print("SMOKE CHECK TABLE WAITS ON CONTINUE: ", "PASS" if main.current == "table" and ts.await_continue and ts.spin_btn.text == "CONTINUE" and not ts.spin_btn.disabled else "FAIL cur=%s wait=%s txt=%s" % [main.current, ts.await_continue, ts.spin_btn.text])
+			main.dialogue.close()
+			ts._on_spin()],
+		[20.5, func():
+			print("SMOKE CHECK CONTINUE GOES ON: ", "PASS" if main.current != "table" else "FAIL cur=%s" % main.current)
+			get_tree().quit()],
 	]
 
 

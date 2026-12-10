@@ -9,7 +9,7 @@ The Gilded Ace casino. **Each run is one marker**: you start it owing Mr. Vance 
 ## Run loop
 - **4 Nights × 3 tables:** Floor, then High Roller, then Enforcer. Clearing Night 4 wins the run.
 - **Act II, the Floor Above** (opens after your first Act I win): pick ACT II on the wheel screen and the run carries on upstairs for nights 5-8 (Private Room, Velvet Room, Enforcer), against three new Enforcers and finally the Owner, Mr. Vance, at his own table. Act II runs carry a $5M marker.
-- **Table:** reach the **Take** target within **6 spins**. Every spin deals you a fresh **hand**: **3 inside chips** (numbers, splits, streets, corners, lines) and **3 outside chips** (columns, dozens, colours, odd/even, high/low). **Wild chips** go anywhere, and fill in when a kind runs out. Unplaced chips are lost when the ball drops.
+- **Table:** reach the **Take** target within **6 spins**. Every spin deals you a fresh **hand**: **4 inside chips** (numbers, splits, streets, corners, lines) and **4 outside chips** (columns, dozens, colours, odd/even, high/low). **Wild chips** go anywhere, and fill in when a kind runs out. Unplaced chips are lost when the ball drops.
   - Winning bets score `value × payout`; each lost chip costs 1 Take.
   - Losing bets are gone, and **their value comes off that spin's Take** (floored at 0). A spin scores what it paid minus what it cost, so hedging (red + black, or covering the board) scores nothing.
   - After each spin the UI plays "the count": wins and bonuses pop in turn with rising coin sounds, then multipliers stamp, then losses tick off, and the total slams into the Take meter.
@@ -21,7 +21,8 @@ The Gilded Ace casino. **Each run is one marker**: you start it owing Mr. Vance 
 - **Score vs cash:** Take is the score. Cash ($) is separate and buys things at the shop. You earn it on a clear (base + $1 per unused spin + comps of $1 per $5 held, max $5) and from Mint chips.
 - **Lose** if the spins run out below the target.
 - **The Cage (shop):** a row of **vendor windows**, each selling different things for a different currency. The Cashier is always open; the others rotate.
-  - **Cashier** (cash): 2 chips and 1 felt upgrade. Reroll, **+1 INSIDE** / **+1 OUTSIDE** (a chip more in every hand: $4, +$2 per earlier buy of that kind, up to 8 of each), move a chip ($2) and sell a chip are cash services too.
+  - **Cashier** (cash): 3 chips. Reroll, **+1 INSIDE** / **+1 OUTSIDE** (a chip more in every hand: $4, +$2 per earlier buy of that kind, up to 8 of each), move a chip ($2) and sell a chip are cash services too.
+  - **Tailor** (cash, always beside the Cashier): 2 felt upgrades. Felt upgrades belong to a square or box, not a chip, so they get their own window.
   - **Pit Boss** (chips): 2 House Rules (5 relic slots). Each costs 1 chip off every hand at the next table (outside first), +1 per 3 rules owned, and never leaves a hand under 2 chips.
   - **Loan Shark** (pay later): $5 or $10 now; the next table's payment grows by 15% or 35%.
   - **Fence** (cash, unlocked with Markers): chips at half price, each with a flaw: Cracked (scores half), Hot (confiscated the first time a zero hits) or Sticky (can't be moved or sold).

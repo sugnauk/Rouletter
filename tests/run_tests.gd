@@ -27,7 +27,7 @@ func _initialize() -> void:
 		"test_link", "test_pinned_sector", "test_croupier", "test_ledger", "test_compounding_mint_respin",
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
-		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
+		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding",
@@ -734,14 +734,31 @@ func test_version() -> void:
 	check(Version.label().begins_with("v" + Version.VERSION), "title label shows the version")
 
 
+func test_tailor_window() -> void:
+	var run = new_run()
+	run.new_player = false
+	run.night = 2
+	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "reserved": -1}
+	run._restock()
+	var cash: Array = run.shop.stock.filter(func(it): return it.vendor == "cashier")
+	var felt: Array = run.shop.stock.filter(func(it): return it.vendor == "tailor")
+	check(cash.all(func(it): return it.type == "chip"), "the Cashier sells chips only")
+	check(felt.size() == Content.TAILOR_UPGRADES and felt.all(func(it): return it.type == "upgrade"), "the Tailor sells felt upgrades")
+	check(felt.size() < 2 or felt[0].id != felt[1].id, "the Tailor's two upgrades differ")
+	run.grade = 7
+	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "reserved": -1}
+	run._restock()
+	check(run.shop.vendors == ["cashier"] and run.shop.stock.any(func(it): return it.type == "upgrade"), "One Window: the Cashier sells a felt upgrade too")
+
+
 func test_staged_vendors() -> void:
 	var run = new_run()
 	run.new_player = true
-	check(run._pick_vendors() == ["cashier"], "first night: only the Cashier")
+	check(run._pick_vendors() == ["cashier", "tailor"], "first night: only the Cashier and the Tailor")
 	run.night = 1
 	for i in range(10):
 		var v: Array = run._pick_vendors()
-		check(v.size() == 2 and v[1] in ["pit_boss", "ballmaker"], "night 2: the Pit Boss or the Ballmaker joins")
+		check(v.size() == 3 and v[1] in ["pit_boss", "ballmaker"] and v[2] == "tailor", "night 2: the Pit Boss or the Ballmaker joins")
 	run.beaten = ["sal"]
 	var seen := {}
 	for i in range(40):
@@ -750,7 +767,7 @@ func test_staged_vendors() -> void:
 	run.new_player = false
 	run.night = 0
 	run.beaten = []
-	check(run._pick_vendors().size() == 2, "returning players get two windows from the start")
+	check(run._pick_vendors().size() == 3, "returning players get three windows from the start")
 	for k in Story.TIPS:
 		check(Story.TIPS[k].id.begins_with("tip_") and not Story.TIPS[k].lines.is_empty(), "tip %s" % k)
 
@@ -2319,7 +2336,7 @@ func test_shop() -> void:
 	run.place_bet("S17", 1)
 	run.spin(17)
 	run.cash = 100
-	check(run.shop.vendors.size() == 2 and run.shop.vendors[0] == "cashier", "the Cashier plus one rotating vendor")
+	check(run.shop.vendors.size() == 3 and run.shop.vendors[0] == "cashier" and run.shop.vendors[2] == "tailor", "the Cashier, one rotating vendor and the Tailor")
 	run.shop.vendors = ["cashier", "pit_boss"]
 	run._restock()
 	check(run.shop.stock.size() == 6, "Cashier (3 chips + upgrade) and Pit Boss (2 rules)")
@@ -2602,9 +2619,9 @@ func test_hoard_chips() -> void:
 	var sh = felt("european", [["shopaholic", "S30", 2]])
 	sh.bought = 7
 	near(Resolver.resolve_spin(sh, 5).take, 14.0, "Shopaholic: 7 buys at level 2 is +14 every spin")
-	# The hand: 4 inside + 6 outside chips every spin.
+	# The hand: 4 inside + 4 outside chips every spin.
 	var run = new_run()
-	check(run.hand_size.inside == 4 and run.hand_size.outside == 6 and run.table.hand.wild == 0, "a run's hand is 4 inside + 6 outside")
+	check(run.hand_size.inside == 4 and run.hand_size.outside == 4 and run.table.hand.wild == 0, "a run's hand is 4 inside + 4 outside")
 	check(bool(Profile.DEFAULT_SETTINGS.get("auto_rebet", false)) and bool(Profile.new().settings.auto_rebet), "REBET (auto-rebet) starts on")
 	var hs: Dictionary = run.hand_size.duplicate()
 	run.table.take = run.table.target
@@ -3211,7 +3228,7 @@ func test_ballmaker() -> void:
 	var turns := []
 	for k in range(12):
 		turns.append(v._pick_vendors())
-	check(turns.all(func(x): return x.size() == 2 and x[0] == "cashier"), "every Cage: the Cashier plus one merchant")
+	check(turns.all(func(x): return x.size() == 3 and x[0] == "cashier" and x[2] == "tailor"), "every Cage: the Cashier, one merchant and the Tailor")
 	check(turns.any(func(x): return x[1] == "ballmaker"), "the Ballmaker takes a turn in the rotation")
 	var no_repeat := true
 	for k in range(1, turns.size()):
@@ -4294,19 +4311,18 @@ func test_skip_tables() -> void:
 		"spare":
 			check(is_equal_approx(run.overflow, over0 + spare), "Spare Take goes to the Dealer")
 	check(run.night_plan()[0].state == "skipped" and run.night_plan()[1].state == "now", "the night map shows the skip")
-	check(run.free_chip_owed, "the night's free chip isn't lost")
+	check(not run.free_chip_owed, "skipping the Floor gives up the night's free chip")
 	# Saves keep it.
 	var d: Dictionary = run.to_dict()
 	var back = RunState.new()
-	check(back.from_dict(d) and back.skips == 1 and back.free_chip_owed and back.skipped_tables == [0], "a save keeps the skips")
-	# Clear the High Roller: its Cage has the free chip (and any skip rerolls).
+	check(back.from_dict(d) and back.skips == 1 and back.skipped_tables == [0], "a save keeps the skips")
+	# Clear the High Roller: its Cage has no free chip (the skip took its place), but any skip rerolls.
 	run.skip_rerolls = 2
 	run.table.take = run.table.target
 	run.place_bet("S17", 1)
 	run.spin(17)
-	check(run.phase == run.Phase.SHOP and not run.shop.offer.is_empty(), "the next Cage offers the night's free chip")
+	check(run.phase == run.Phase.SHOP and run.shop.get("offer", []).is_empty(), "the next Cage has no free chip after a skipped Floor")
 	check(int(run.shop.free_rerolls) >= 2 and run.skip_rerolls == 0, "skip rerolls are free in the Cage")
-	check(not run.free_chip_owed, "the free chip is only offered once")
 	run.leave_shop()
 	check(run.table.boss and not run.can_skip(), "the boss can never be skipped")
 	check(run.skip_table().is_empty(), "skip_table refuses the boss")
