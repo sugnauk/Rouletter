@@ -1868,6 +1868,9 @@ func _nights_plan() -> Array:
 			ts.refresh()
 			ts.force_pocket = 17
 			ts._on_spin()],
+		[15.0, func(): shot("n8a_paid1")],
+		[16.2, func(): shot("n8a_paid2")],
+		[17.4, func(): shot("n8a_paid3")],
 		[19.0, func():
 			var ts = main.screens.table
 			shot("n8_continue")

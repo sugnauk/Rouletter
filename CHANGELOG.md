@@ -3,6 +3,10 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.61
+- **The Cage's +1 IN / +1 OUT buttons say what they do.** The button shows your hand now and after buying ("IN 4>5"), the description says it adds one chip to every hand for the rest of the run (it isn't a chip for your rack), and buying one pops up "5 INSIDE CHIPS EVERY SPIN". The label sits above the price at every text size (it used to overlap it on phones at large text).
+- **Spare Take gets a proper moment.** When a table is paid with Take to spare, a violet card slides in ("+25 SPARE TAKE SAVED", with a jar filling up) showing the total banked for the Dealer, sparks burst from the meter, and the table tally lists SPARE TAKE SAVED and the DEALER'S BANK.
+
 ## 0.3.60
 - **A CONTINUE button at the end of a table.** When a table is paid (or you bust), the game no longer moves on by itself: SPIN turns into CONTINUE, and you go on when you've finished looking (click it, or press Space).
 - **Starting hand: 4 inside and 4 outside chips** (was 4 and 6).

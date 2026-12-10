@@ -289,8 +289,8 @@ func pop_text(pos: Vector2, text: String, col: Color = P.K_GOLD, dur: float = 0.
 
 
 ## A notification card at the top of the screen (Feats).
-func toast(title: String, sub: String) -> void:
-	toasts.append({"title": title, "sub": sub, "t": -0.6 * toasts.size(), "dur": 2.6})
+func toast(title: String, sub: String, col = null) -> void:
+	toasts.append({"title": title, "sub": sub, "t": -0.6 * toasts.size(), "dur": 2.6 if col == null else 3.4, "col": col})
 	Sfx.play("feat")
 
 
@@ -661,11 +661,20 @@ func _draw() -> void:
 		var box := Rect2(P.W - 8.0 - bw, ty - (bh - 2.0) * (1.0 - slide), bw, bh).abs()
 		box.position = box.position.round()
 		draw_rect(box, Color(0.05, 0.03, 0.08, 0.92 * slide))
-		draw_rect(box, Color(P.K_VIOLET, slide), false, 2.0)
-		draw_string(small, box.position + Vector2(24, tsz + 3), x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_GOLD, slide))
+		var tc: Color = P.K_VIOLET if x.get("col") == null else x.col
+		draw_rect(box, Color(tc, slide), false, 2.0)
+		draw_string(small, box.position + Vector2(24, tsz + 3), x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_GOLD if x.get("col") == null else tc.lightened(0.45), slide))
 		draw_string(small, box.position + Vector2(24, 2 * tsz + 5), x.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_CREAM, slide))
-		draw_circle(box.position + Vector2(12, bh / 2.0), 7, Color(P.K_GOLD, slide), true, -1.0, false)
-		draw_string(small, box.position + Vector2(9, bh / 2.0 + 3.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_WOOD_DARK, slide))
+		if x.get("col") == null:
+			draw_circle(box.position + Vector2(12, bh / 2.0), 7, Color(P.K_GOLD, slide), true, -1.0, false)
+			draw_string(small, box.position + Vector2(9, bh / 2.0 + 3.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(P.K_WOOD_DARK, slide))
+		else:   # a little jar filling with spare Take
+			var jar := Rect2(box.position + Vector2(7, bh / 2.0 - 7.0), Vector2(10, 13))
+			draw_rect(jar.grow(1), Color(P.K_WOOD_DARK, slide))
+			draw_rect(jar, Color(0.75, 0.9, 1.0, 0.25 * slide))
+			var fill: float = clampf(x.t / 0.6, 0.0, 1.0) * 0.8
+			draw_rect(Rect2(jar.position.x, jar.end.y - jar.size.y * fill, jar.size.x, jar.size.y * fill), Color(tc.lightened(0.2), slide))
+			draw_rect(Rect2(jar.position.x - 1, jar.position.y - 2, jar.size.x + 2, 2), Color(P.K_GOLD, slide))
 		ty += bh + 4.0
 	if not callouts.is_empty():
 		_draw_callouts(font)

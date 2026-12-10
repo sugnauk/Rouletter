@@ -923,22 +923,31 @@ func refresh() -> void:
 			# The word sits just above the price strip; the chip fills the room above it.
 			var sz: Vector2 = (ci as Control).size
 			var ls: float = float(P.label_size())
-			var yb: float = sz.y - 12.0
+			var yb: float = sz.y - 5.0 - ls   # just above the price tag, at any text size
 			var cr: float = minf(10.0 * sz.x / 40.0, (yb - ls - 4.0) / 2.0)
 			var cc := Vector2(c.x, floor((3.0 + yb - ls - 1.0) / 2.0))
 			Art.bet_chip(ci, cc, cr, P.HAND_COL[k], 1, 0.72)   # the same chip as in the tray and on the felt
 			Art.chip_label(ci, P.font(), cc, "+1", 2.0 * Art.bet_inlay(cr, 0.72), P.HAND_COL[k].darkened(0.45))
-			Art.text(ci, P.font(), Vector2(c.x, yb), "IN" if k == "inside" else "OUT", P.FONT_SMALL, P.CREAM, true)
+			# "IN 4>5": what you play with now, and after buying one.
+			var have: int = int(run.hand_size.get(k, 0))
+			var word: String = ("IN" if k == "inside" else "OUT") + (" %d" % have if have >= Content.HAND_MAX else " %d>%d" % [have, have + 1])
+			Art.text8(ci, P.font(), Vector2(c.x, yb), word, Art.fit_size(P.font(), [word], P.label_size(), sz.x - 4.0), P.CREAM, true)
 		var maxed: bool = int(run.hand_size.get(k, 0)) >= Content.HAND_MAX
 		hb.price = "MAX" if maxed else "$%d" % run.hand_price(k)
 		hb.dim = not run.can_buy_hand(k)
-		hb.hover_target = func(_s): _describe("+1 %s CHIP  %s" % [k.to_upper(), "(maxed)" if maxed else "$%d" % run.hand_price(k)],
-			"One more %s chip in every spin's hand, all run (you get %d; up to %d). %s" % [k, int(run.hand_size.get(k, 0)), Content.HAND_MAX,
-			"Inside chips go on numbers, splits, streets, corners and lines." if k == "inside" else "Outside chips go on columns, dozens and the even-money boxes."])
+		hb.hover_target = func(_s):
+			var have: int = int(run.hand_size.get(k, 0))
+			_describe("+1 %s CHIP  %s" % [k.to_upper(), "(maxed)" if maxed else "$%d" % run.hand_price(k)],
+				("You already play the most %s chips: %d every spin." % [k, have]) if have >= Content.HAND_MAX else
+				("Adds 1 to the %s chips you play every spin, for the rest of the run: %d now, %d after this (up to %d). " % [k, have, have + 1, Content.HAND_MAX]
+				+ "It's not a chip for your rack: it's one more chip in every hand.")
+				+ " " + ("Inside chips go on numbers, splits, streets, corners and lines." if k == "inside" else "Outside chips go on columns, dozens and the even-money boxes."))
 		hb.pressed.connect(func():
 			if run.buy_hand(k):
 				Sfx.play("buy")
-				main.fx.burst(hb.get_global_transform() * (hb.size / 2.0), 14, [P.GOLD, P.CREAM]))
+				var at: Vector2 = main.fx.local(hb.get_global_transform() * (hb.size / 2.0))
+				main.fx.burst(at, 14, [P.GOLD, P.CREAM])
+				main.fx.pop_text(at - Vector2(0, hb.size.y * 0.6), "%d %s CHIPS EVERY SPIN" % [int(run.hand_size[k]), k.to_upper()], P.HAND_COL[k].lightened(0.3), 1.8))
 		service_box.add_child(hb)
 		if k == "inside":
 			hand_tok = hb

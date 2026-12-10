@@ -82,6 +82,7 @@ var skip_btn: Button    ## before a skippable table's first spin: opens the nigh
 var rebet_btn: Button   ## lays the last spin's whole layout again (winners stay by themselves)
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
 var status_lbl: Label
+var meter_rect := Rect2()   ## the Take meter, in the HUD (for effects that start from it)
 var await_continue := false   ## the table is over: SPIN reads CONTINUE until pressed
 var denom_box: HBoxContainer
 var rack_grid: GridContainer
@@ -1287,6 +1288,7 @@ func _draw_hud(c: Control) -> void:
 	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
 	# Take meter.
 	var mr := Rect2(4, 5 + bh, 352, bh) if portrait else Rect2(MID_X, 3, 330 + _ex(), bh)
+	meter_rect = mr
 	Art.plaque(c, mr, true)
 	var inner := Rect2(mr.position + Vector2(3, 3), mr.size - Vector2(6, 6))
 	c.draw_rect(inner, P.BLACK)
@@ -2130,6 +2132,7 @@ func _on_spin() -> void:
 			main.fx.stamp("PAID", P.GOLD, 1.2)
 			main.fx.coin_rain(90)
 			Sfx.play("clear")
+			_spare_saved()
 			if not main.fast_ui:
 				await get_tree().create_timer(0.9).timeout
 				count.show_tally()
@@ -2168,6 +2171,18 @@ func _on_spin() -> void:
 		main.save_run()
 		refresh()
 		_auto_next()
+
+
+## Take past the payment is banked as spare Take for the Dealer: say so, loudly, from the meter.
+func _spare_saved() -> void:
+	var info: Dictionary = main.last_clear
+	var spare: float = maxf(0.0, floor(float(info.get("take", 0.0)) - float(info.get("target", 0.0))))
+	if spare <= 0.0:
+		return
+	var at: Vector2 = main.fx.local(hud.get_global_transform() * meter_rect.get_center())
+	main.fx.burst(at + Vector2(meter_rect.size.x * 0.35, 0), 26, [P.VIOLET, P.VIOLET.lightened(0.4), P.CREAM], 130.0)
+	main.fx.ring(at + Vector2(meter_rect.size.x * 0.35, 0), P.VIOLET.lightened(0.3))
+	main.fx.toast("+%s SPARE TAKE SAVED" % P.num_short(spare), "Banked: %s. The Dealer takes it for favours." % P.num_short(main.run.overflow), P.VIOLET)
 
 
 ## AUTO spin: from night 8 a toggle shares SPIN's spot. On, it throws again after every count
