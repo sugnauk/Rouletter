@@ -612,7 +612,7 @@ func bot_shop(run) -> void:
 		if smart and item.type == "chip" and val.get(i, 0.0) <= 0.002 and run.felt.perm_chips().size() >= 3:
 			continue
 		if item.currency == "ball":   # the back room: a legendary rule for a ball, only with balls to spare
-			if backroom and smart and Content.rarity_of(item.id) == "legendary" and run.throws_next_table() - 1 >= 5:
+			if backroom and smart and Content.rarity_of(item.id) == "legendary" and run.throws_next_table() - 1 >= 6:
 				run.buy_with_ball(i, _plainest_ball(run))
 			continue
 		# Like a player: box chips are the reliable start; past night 2 they can't keep up, so skip them.
@@ -926,7 +926,7 @@ func _build_shop(run) -> void:
 			if not run.can_afford(item) or run.buy_block(i) != "":
 				continue
 			if item.currency == "ball":
-				if backroom and Content.rarity_of(item.id) == "legendary" and run.throws_next_table() - 1 >= 5:
+				if backroom and Content.rarity_of(item.id) == "legendary" and run.throws_next_table() - 1 >= 6:
 					any = run.buy_with_ball(i, _plainest_ball(run)) or any
 				continue
 			if item.type == "rule" and run.can_swap_rule(item.id):
