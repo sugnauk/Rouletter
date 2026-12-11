@@ -839,7 +839,7 @@ func _rules_drop(at: Vector2, data) -> void:
 func _draw_buy_zone(z: Control) -> void:
 	var r := Rect2(Vector2.ZERO, z.size)
 	var glow := 0.55 + 0.45 * sin(t * 7.0)
-	z.draw_rect(r, Color(P.PANEL, 0.78))
+	z.draw_rect(r, P.PANEL)   # opaque: the rack's own words mustn't show through
 	z.draw_rect(r, Color(P.GOLD, 0.10 + 0.08 * glow))
 	for i in range(0, int(r.size.x), 8):   # marching dashes along the edges
 		var o := (i + int(t * 24.0)) % int(r.size.x)
@@ -850,15 +850,30 @@ func _draw_buy_zone(z: Control) -> void:
 		z.draw_rect(Rect2(r.size.x - 2, o, 2, 4), Color(P.GOLD, glow))
 		z.draw_rect(Rect2(0, r.size.y - o - 4, 2, 4), Color(P.GOLD, glow))
 	var price := ""
+	var take := -1   # a Take price: drawn with the Take mark
 	if drag_stock >= 0 and drag_stock < main.run.shop.stock.size():
-		price = main.run.price_text(main.run.shop.stock[drag_stock])
+		var it: Dictionary = main.run.shop.stock[drag_stock]
+		price = main.run.price_text(it)
+		if it.get("currency", "cash") == "take":
+			take = main.run.price_of(it)
 	var col := P.GOLD.lerp(P.CREAM, glow * 0.5)
-	if r.size.x >= 220.0:
-		Art.text(z, P.title_font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 + 4), ("DROP HERE TO BUY  " + price).strip_edges(), 8, col, true)
-	else:   # a narrow zone (portrait): stack the words
-		var lines := ["DROP HERE", "TO BUY", price]
-		for i in range(lines.size()):
-			Art.text(z, P.title_font(), Vector2(r.size.x / 2.0, r.size.y / 2.0 - 10 + i * 12), lines[i], 8, col, true)
+	# "DROP HERE TO BUY" over the price, fitted to the zone's width and height.
+	var font := P.title_font()
+	var head := "DROP HERE TO BUY"
+	var price_s: String = str(take) if take >= 0 else price
+	var w: float = r.size.x - 12.0
+	var sz: int = Art.fit_size(font, [head, price_s + "  "], P.label_size(), w)
+	var rows: int = 2 if price_s != "" else 1
+	while sz > 8 and font.get_height(sz) * 1.05 * rows > r.size.y - 4.0:
+		sz -= 2
+	var lh: float = font.get_height(sz) * 1.05
+	var top: float = r.size.y / 2.0 - lh * rows / 2.0
+	var base: float = top + font.get_ascent(sz) * 0.9
+	Art.text8(z, font, Vector2(r.size.x / 2.0, base), head, sz, col, true)
+	if take >= 0:
+		Art.take_amount(z, font, Vector2(r.size.x / 2.0, base + lh), price_s, sz, P.VIOLET.lerp(P.CREAM, glow * 0.3), true)
+	elif price_s != "":
+		Art.text8(z, font, Vector2(r.size.x / 2.0, base + lh), price_s, sz, col, true)
 
 
 func _input(e: InputEvent) -> void:
