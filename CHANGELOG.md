@@ -11,6 +11,9 @@ the last number; a bigger change of direction bumps the middle one.
 - **Take has its own sign.** A little violet jar marks Take wherever it shows, as $ marks cash: the Cage's spare Take (now big, next to your cash), Pit Boss prices, the table's payment meter, the TABLE CLEARED tally and the score's TAKE box.
 - **House Rule slots, always on show.** The Cage shows your House Rules as a row of slots, filled and empty (like your ball bag). Drag a Pit Boss rule into an empty slot to buy it; with every slot full, drop it on the rule it should replace (that one sells for its value). RUN > opens the full list. The table's tray shows the same slots, so you can see how many are left.
 - **Your bag grows with your throws.** When Extra Ball favours or a late night give you more throws than balls, plain balls join your bag, so every throw is a ball you can see, move, replace and enchant (the bag opens wide enough for eight or more).
+- **The Cage's DROP HERE TO BUY box** no longer lets the rack's own words show through, and fits its text to the box, with the price on its own line (Take prices carry the Take sign).
+- **Balance check.** With the bot fixed (below), the smart sim bot wins 15% of 60 European runs (17% before these changes), with rule prices left at 6 + 3 per rule.
+- **Sim bot and checks.** The bot could buy a back-room rule with its slots full and never choose a rule to swap out, which left it stuck in the Cage; it now swaps its weakest rule, and the sim reports any run stuck in the Cage. The gamepad screen check waits for the spin count to end before pressing Y.
 
 ## 0.3.64
 - **Reorder your balls in the Cage, easily.** Your bag is thrown in order (slot 1 first), and you can now rearrange it for free between tables:

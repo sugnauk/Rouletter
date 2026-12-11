@@ -1375,12 +1375,21 @@ func _pad_plan() -> Array:
 		[4.3, func():
 			print("SMOKE CHECK PAD X SPINS: ", "PASS" if main.run.table.spins_left < main.run.table.base_spins or main.run.phase != RunState.Phase.TABLE else "FAIL")
 			_close_dialogue()
+			_busy = true   # Y is ignored while a spin counts or a line is up: wait for the table to be free
+			var guard := 0
+			while guard < 600 and main.run.phase == RunState.Phase.TABLE and (main.screens.table.spinning or main.dialogue.is_open()):
+				guard += 1
+				_close_dialogue()
+				await get_tree().process_frame
+			for i in 4:
+				await get_tree().process_frame
 			if main.run.phase == RunState.Phase.TABLE:
 				_joy_button(JOY_BUTTON_Y, true)
-				_joy_button(JOY_BUTTON_Y, false)],
+				_joy_button(JOY_BUTTON_Y, false)
+			_busy = false],
 		[4.5, func():
 			if main.run.phase == RunState.Phase.TABLE:
-				print("SMOKE CHECK PAD Y REBETS: ", "PASS" if not main.profile.settings.auto_rebet and (main.run.felt.bet_value_on("S17") > 0 or main.run.table.stack == 0) else "FAIL")
+				print("SMOKE CHECK PAD Y REBETS: ", "PASS" if not main.profile.settings.auto_rebet and (main.run.felt.bet_value_on("S17") > 0 or main.run.table.stack == 0) else "FAIL auto=%s s17=%s stack=%s spinning=%s dlg=%s" % [main.profile.settings.auto_rebet, main.run.felt.bet_value_on("S17"), main.run.table.stack, main.screens.table.spinning, main.dialogue.is_open()])
 			_joy_button(JOY_BUTTON_START, true)
 			_joy_button(JOY_BUTTON_START, false)],
 		[4.7, func():
