@@ -23,7 +23,8 @@ The Gilded Ace casino. **Each run is one marker**: you start it owing Mr. Vance 
 - **The Cage (shop):** a row of **vendor windows**, each selling different things for a different currency. The Cashier is always open; the others rotate.
   - **Cashier** (cash): 3 chips. Reroll, **+1 INSIDE** / **+1 OUTSIDE** (a chip more in every hand: $4, +$2 per earlier buy of that kind, up to 8 of each), move a chip ($2) and sell a chip are cash services too.
   - **Tailor** (cash, always beside the Cashier): 2 felt upgrades. Felt upgrades belong to a square or box, not a chip, so they get their own window.
-  - **Pit Boss** (chips): 2 House Rules (5 relic slots). Each costs 1 chip off every hand at the next table (outside first), +1 per 3 rules owned, and never leaves a hand under 2 chips.
+  - **Pit Boss** (spare Take): 2 House Rules (5 slots, shown as a row of slots in the Cage and at the table). Each costs spare Take (the Take you scored past a payment): 6 + 3 per rule you own, scaled by the night like the Dealer's prices. His **back room** holds his best rule (legendary, else rare), and it costs **one ball from your bag, for good**: every later table throws one fewer, never below 4.
+  - **The bag grows with your throws:** when Extra Ball favours or a late night give you more throws than balls, plain ivory balls join the bag, so every throw is a ball you can see, move, replace and enchant.
   - **Loan Shark** (pay later): $5 or $10 now; the next table's payment grows by 15% or 35%.
   - **Fence** (cash, unlocked with Markers): chips at half price, each with a flaw: Cracked (scores half), Hot (confiscated the first time a zero hits) or Sticky (can't be moved or sold).
   - Each visit the Cashier works with **one other vendor** drawn from the unlocked pool; rerolls refresh their stock, not the staff. Vendors live in `VENDORS` in `core/content.gd`.

@@ -1072,6 +1072,35 @@ static func text8(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int
 	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
+## The Take mark: Take's money sign. A little glass jar half full of violet, with a gold lid,
+## sized to a line of text `h` tall with its top-left at `pos`. Returns its width.
+static func take_mark(ci: CanvasItem, pos: Vector2, h: float, col: Color = P.VIOLET) -> float:
+	var u: float = maxf(1.0, round(h / 8.0))
+	var bw: float = 6.0 * u
+	var bh: float = 6.0 * u
+	var body := Rect2((pos + Vector2(0, h - bh)).round(), Vector2(bw, bh))
+	ci.draw_rect(body.grow(u), Color(0, 0, 0, 0.6 * col.a))
+	ci.draw_rect(body, Color(0.75, 0.9, 1.0, 0.22 * col.a))
+	ci.draw_rect(Rect2(body.position.x, body.position.y + 2.0 * u, bw, bh - 2.0 * u), col)
+	ci.draw_rect(Rect2(body.position.x + u, body.position.y + 2.0 * u, u, bh - 3.0 * u), Color(col.lightened(0.45), col.a))
+	ci.draw_rect(Rect2(body.position.x - u, body.position.y - 2.0 * u, bw + 2.0 * u, u + 1.0), Color(P.GOLD, col.a))
+	return bw + 2.0 * u
+
+
+## A Take amount drawn like money: the Take mark, then the number. `pos` is the text baseline
+## (as Art.text). Returns the width drawn.
+static func take_amount(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int, col: Color = P.VIOLET, centered: bool = false, mark_col: Color = Color(0, 0, 0, 0)) -> float:
+	if size == P.FONT:   # the label size follows the Text size option, as Art.text does
+		size = P.label_size()
+	var h: float = round(clampf(font.get_ascent(size) * 0.8, size * 0.6, size * 1.4))   # the digits' height in this font
+	var mw: float = maxf(1.0, round(h / 8.0)) * 8.0 + 1.0
+	var tw: float = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var x: float = pos.x - (mw + tw) / 2.0 if centered else pos.x
+	take_mark(ci, Vector2(x, pos.y - h), h, col if mark_col.a <= 0.0 else mark_col)
+	text8(ci, font, Vector2(x + mw, pos.y), s, size, col)
+	return mw + tw
+
+
 ## Centred neon lettering in the title font with a soft glow. `on` < 1 dims it (flicker).
 static func neon(ci: CanvasItem, centre: Vector2, s: String, size: int, col: Color, alpha: float = 1.0, on: float = 1.0) -> void:
 	var font := P.title_font()

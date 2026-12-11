@@ -206,7 +206,19 @@ func _process(delta: float) -> void:
 		[6.6, func():
 			main.last_clear = {"take": 12.0, "target": 8, "table": 0, "spins_left": 3, "comps": 1, "reward": 7}
 			main.screens.table.count.show_tally()],
-		[7.4, func(): shot("05_after_spin")],
+		[7.4, func():
+			var ts = main.screens.table
+			_busy = true   # a slow machine counts slower: hold the clock until the sum has landed
+			var guard := 0
+			while guard < 900 and not ts.score_totalled:
+				guard += 1
+				await get_tree().process_frame
+			for i in 20:
+				await get_tree().process_frame
+			_busy = false
+			shot("05_after_spin")
+			var ok: bool = ts.score_totalled and absf(ts.spin_base * ts.spin_mult - ts.spin_score) <= 0.01 * maxf(1.0, ts.spin_score)
+			print("SMOKE CHECK SCORE READS TAKE x MULT = TOTAL: ", "PASS" if ok else "FAIL base=%s mult=%s total=%s done=%s spinning=%s" % [ts.spin_base, ts.spin_mult, ts.spin_score, ts.score_totalled, ts.spinning])],
 		[7.5, func():
 			var guard := 0
 			while run.phase == 0 and guard < 20:
@@ -345,6 +357,81 @@ func _process(delta: float) -> void:
 			main.screens.shop.refresh()
 			print("BAG DONE: ", "OK" if run.pending_ball().is_empty() and run.balls[0].eng != "" else "FAIL")],
 		[12.8, func(): _staff(["cashier", "pit_boss"])],
+		[12.81, func():
+			# The House Rule slots: always on show, and a Pit Boss rule drags into an empty one.
+			var sh = main.screens.shop
+			run.overflow = 999
+			run.felt.house_rules = []
+			sh.refresh()
+			var slots: int = sh.rule_slot_ctrls.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion()).size()
+			print("SMOKE CHECK RULES BOX SHOWS EVERY SLOT: ", "PASS" if slots == run.relic_slots() and sh.rules_box.visible else "FAIL %d of %d" % [slots, run.relic_slots()])
+			for i in range(run.shop.stock.size()):
+				var it: Dictionary = run.shop.stock[i]
+				if it.type == "rule" and not it.sold and it.get("currency", "") == "take":
+					_rule_i = i
+					break
+			if _rule_i >= 0:
+				sh._start_stock_drag(_rule_i)],
+		[12.83, func(): _shot_settled("06m_rules_box")],
+		[12.84, func():
+			var sh = main.screens.shop
+			if _rule_i < 0:
+				print("SMOKE CHECK RULE DRAGS INTO A SLOT: FAIL no Take-priced rule in stock")
+				return
+			var id: String = run.shop.stock[_rule_i].id
+			var empty: Control = sh.rule_slot_ctrls[-1]
+			var at: Vector2 = empty.position + sh.rules_slots.position + empty.size / 2.0
+			var can: bool = sh._rules_can_drop(at, {"stock": _rule_i})
+			sh._rules_drop(at, {"stock": _rule_i})
+			print("SMOKE CHECK RULE DRAGS INTO A SLOT: ", "PASS" if can and id in run.felt.house_rules else "FAIL can=%s rules=%s" % [can, run.felt.house_rules])
+			# Fill the slots, then a new rule dropped on one of them swaps it out.
+			for k in Content.HOUSE_RULES.keys():
+				if run.felt.house_rules.size() >= run.relic_slots():
+					break
+				if k not in run.felt.house_rules:
+					run.felt.house_rules.append(k)
+			var fresh := ""
+			for k in Content.HOUSE_RULES.keys():
+				if k not in run.felt.house_rules and not Content.HOUSE_RULES[k].get("wheel_only", false):
+					fresh = k
+					break
+			run.shop.stock.append({"type": "rule", "id": fresh, "price": 1, "vendor": "pit_boss", "currency": "take", "sold": false})
+			sh.refresh()
+			_rule_i = run.shop.stock.size() - 1
+			sh._start_stock_drag(_rule_i)],
+		[12.86, func():
+			var sh = main.screens.shop
+			var fresh: String = run.shop.stock[_rule_i].id
+			var first: Control = sh.rule_slot_ctrls[0]
+			var out: String = first.get_meta("rule")
+			sh._rules_drop(first.position + sh.rules_slots.position + first.size / 2.0, {"stock": _rule_i})
+			print("SMOKE CHECK FULL SLOTS: DROP SWAPS THE RULE: ", "PASS" if fresh in run.felt.house_rules and out not in run.felt.house_rules and run.felt.house_rules.size() == run.relic_slots() else "FAIL rules=%s fresh=%s out=%s" % [run.felt.house_rules, fresh, out])
+			# The bag grows with the throws: two Extra Ball favours, eight balls to see and change.
+			run.favours.append("extra_spin")
+			run.favours.append("extra_spin")
+			run._fit_bag()
+			sh.refresh()
+			print("SMOKE CHECK BAG GROWS WITH THROWS: ", "PASS" if run.balls.size() == run.throws_next_table() and run.balls.size() >= 8 else "FAIL %d balls, %d throws" % [run.balls.size(), run.throws_next_table()])],
+		[12.87, func(): _shot_settled("06n_bag_eight")],
+		[12.88, func():
+			var sh = main.screens.shop
+			var found := false
+			for i in range(run.shop.stock.size()):
+				if run.shop.stock[i].type == "ball" or run.shop.stock[i].get("currency", "") == "ball":
+					sh._start_stock_drag(i)
+					found = true
+					break
+			if not found:
+				sh._bag_grow(true)
+			sh._bag_hover_to = 7],
+		[12.89, func():
+			var sh = main.screens.shop
+			await _shot_settled("06n2_bag_eight_open")
+			var sr: Rect2 = sh._bag_slot_rect(7)
+			print("SMOKE CHECK EIGHT-BALL BAG OPENS WIDE: ", "PASS" if sh.bag_big and sr.size.x >= 30.0 else "FAIL big=%s slot=%s" % [sh.bag_big, sr])
+			sh._end_stock_drag()
+			run.favours = []
+			sh.refresh()],
 		[12.9, func():
 			for i in range(run.shop.stock.size()):
 				if run.shop.stock[i].type == "upgrade":
@@ -715,16 +802,48 @@ func _process(delta: float) -> void:
 			var before: Array = main.run.balls.map(func(b): return b.kind)
 			var from_at: Vector2 = sh._bag_slot_rect(3).get_center()
 			var data = sh._bag_drag_data(from_at)
+			print("SMOKE CHECK BAG OPENS WIDE TO REORDER: ", "PASS" if sh.bag_big and sh._bag_slot_rect(0).size.x >= 40.0 else "FAIL")
+			sh._bag_hover_to = 0
 			var to_at: Vector2 = sh._bag_slot_rect(0).get_center()
 			var can: bool = data != null and sh._bag_can_drop(to_at, data)
 			if can:
 				sh._bag_drop(to_at, data)
 			var after: Array = main.run.balls.map(func(b): return b.kind)
 			print("SMOKE CHECK BAG REORDER: ", "PASS" if can and after[0] == "gold" and after.size() == before.size() and sh.drag_bag == -1 else "FAIL %s -> %s" % [before, after])
+			print("SMOKE CHECK BAG FOLDS AFTER REORDER: ", "PASS" if not sh.bag_big and sh.bag_box.size == sh._bag_home.size else "FAIL")
+			# Tap to move: tap the gold ball (slot 1), then tap slot 5.
+			var tap := func(at: Vector2):
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.position = at
+				ev.pressed = true
+				sh._bag_input(ev)
+				var up := InputEventMouseButton.new()
+				up.button_index = MOUSE_BUTTON_LEFT
+				up.position = at
+				up.pressed = false
+				sh._bag_input(up)
+			tap.call(sh._bag_slot_rect(0).get_center())
+			var picked_ok: bool = sh.bag_pick == 0 and sh.bag_big
+			tap.call(sh._bag_slot_rect(4).get_center())
+			var after2: Array = main.run.balls.map(func(b): return b.kind)
+			print("SMOKE CHECK BAG TAP TO MOVE: ", "PASS" if picked_ok and after2[4] == "gold" and sh.bag_pick == -1 and not sh.bag_big else "FAIL picked=%s %s" % [picked_ok, after2])
 			main.run.inventory = [{"kind": "ace", "value": 1}]
 			sh.selected_item = 0
 			sh.mode = "place"
-			sh.refresh()],
+			sh.refresh()
+			# Leave a tap-to-move open for a look: the gold ball picked, hovering over slot 1.
+			tap.call(sh._bag_slot_rect(4).get_center())
+			sh._bag_hover_to = 0
+			sh.bag_box.queue_redraw()],
+		[62.75, func():
+			var sh = main.screens.shop
+			shot("42b_bag_reorder_open")
+			print("SMOKE CHECK BAG TAP PICK SHOWS: ", "PASS" if sh.bag_pick == 4 and sh.bag_big else "FAIL")],
+		[62.82, func():
+			var sh = main.screens.shop
+			sh._cancel_bag_pick()
+			print("SMOKE CHECK BAG PICK CANCELS: ", "PASS" if sh.bag_pick == -1 and not sh.bag_big else "FAIL")],
 		[62.9, func(): shot("43_holding_ace")],
 		[63, func():
 			var r = main.run
@@ -873,6 +992,7 @@ func _process(delta: float) -> void:
 ## A real mouse event at `at` (viewport coords): pressed true/false, or null for a move.
 var touch_open := false
 var _dbg_before := 0
+var _rule_i := -1
 var _touch_at := Vector2.ZERO
 
 
@@ -885,6 +1005,15 @@ func _touch(at: Vector2, pressed: bool) -> void:
 	e.pressed = pressed
 	e.position = get_viewport().get_final_transform() * (get_viewport().get_canvas_transform() * _touch_at)
 	Input.parse_input_event(e)
+
+
+## A screenshot a few frames on, once the steps run in the same frame have drawn (holds the clock).
+func _shot_settled(name: String) -> void:
+	_busy = true
+	for i in 4:
+		await get_tree().process_frame
+	shot(name)
+	_busy = false
 
 
 func _mouse(at: Vector2, pressed) -> void:
@@ -1246,12 +1375,21 @@ func _pad_plan() -> Array:
 		[4.3, func():
 			print("SMOKE CHECK PAD X SPINS: ", "PASS" if main.run.table.spins_left < main.run.table.base_spins or main.run.phase != RunState.Phase.TABLE else "FAIL")
 			_close_dialogue()
+			_busy = true   # Y is ignored while a spin counts or a line is up: wait for the table to be free
+			var guard := 0
+			while guard < 600 and main.run.phase == RunState.Phase.TABLE and (main.screens.table.spinning or main.dialogue.is_open()):
+				guard += 1
+				_close_dialogue()
+				await get_tree().process_frame
+			for i in 4:
+				await get_tree().process_frame
 			if main.run.phase == RunState.Phase.TABLE:
 				_joy_button(JOY_BUTTON_Y, true)
-				_joy_button(JOY_BUTTON_Y, false)],
+				_joy_button(JOY_BUTTON_Y, false)
+			_busy = false],
 		[4.5, func():
 			if main.run.phase == RunState.Phase.TABLE:
-				print("SMOKE CHECK PAD Y REBETS: ", "PASS" if not main.profile.settings.auto_rebet and (main.run.felt.bet_value_on("S17") > 0 or main.run.table.stack == 0) else "FAIL")
+				print("SMOKE CHECK PAD Y REBETS: ", "PASS" if not main.profile.settings.auto_rebet and (main.run.felt.bet_value_on("S17") > 0 or main.run.table.stack == 0) else "FAIL auto=%s s17=%s stack=%s spinning=%s dlg=%s" % [main.profile.settings.auto_rebet, main.run.felt.bet_value_on("S17"), main.run.table.stack, main.screens.table.spinning, main.dialogue.is_open()])
 			_joy_button(JOY_BUTTON_START, true)
 			_joy_button(JOY_BUTTON_START, false)],
 		[4.7, func():

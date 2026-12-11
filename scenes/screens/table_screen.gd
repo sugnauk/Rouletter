@@ -21,6 +21,7 @@ const Preview := preload("res://core/preview.gd")
 const Story := preload("res://core/story.gd")
 const Profile := preload("res://core/profile.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
+const RulesRow := preload("res://scenes/ui/rules_row.gd")
 const Placing := preload("res://scenes/ui/placing.gd")
 const Balls := preload("res://core/balls.gd")
 
@@ -119,6 +120,12 @@ const SCORE_ROW_H := 12.0
 var spin_score := 0.0
 var spin_score_vis := false
 var score_pop := 0.0
+var spin_base := 0.0        ## the spin's Take added up (bets and chips), before multipliers: the TAKE box
+var spin_mult := 1.0        ## the multipliers stacked: the MULT box
+var base_pop := 0.0
+var mult_pop := 0.0
+var score_totalled := false ## the count is done: "= TOTAL" shows after TAKE x MULT
+var score_jitter := 0.0     ## the words shake instead of the screen (decays)
 var score_slam := 0.0      ## the counter just rolled over to another digit on a big win (1 -> 0)
 var _score_digits := 0     ## digits the counter shows (a new one slams in)
 var _score_spark := 0.0    ## time to the counter's next shower of sparks
@@ -912,6 +919,11 @@ func _process(delta: float) -> void:
 	status_pin = maxf(0.0, status_pin - delta)
 	meter_paid_flash = maxf(0.0, meter_paid_flash - delta * 1.2)
 	score_pop = maxf(0.0, score_pop - delta * 5.0)
+	if base_pop > 0.0 or mult_pop > 0.0 or score_jitter > 0.0:
+		base_pop = maxf(0.0, base_pop - delta * 4.0)
+		mult_pop = maxf(0.0, mult_pop - delta * 3.0)
+		score_jitter = maxf(0.0, score_jitter - delta * 8.0)
+		score_view.queue_redraw()
 	if not is_equal_approx(shown_score, spin_score):
 		var gap: float = absf(spin_score - shown_score)
 		var was: float = floor(shown_score)
@@ -1028,6 +1040,9 @@ func refresh() -> void:
 		spin_score_vis = false
 		spin_score = 0.0
 		shown_score = 0.0
+		spin_base = 0.0
+		spin_mult = 1.0
+		score_totalled = false
 		score_hold = 0.0
 		last_pocket = -99
 		last_pocket2 = -99
@@ -1183,19 +1198,14 @@ func _refresh_tokens() -> void:
 	if inv.is_empty():
 		var e := P.label(rack_grid, "", P.FONT_SMALL, P.DIM)
 		e.text = "empty"
-	for c in rules_flow.get_children():
-		c.queue_free()
 	var rs: float = _rule_ts()
-	for r in run.felt.wheel_rules + run.felt.house_rules:
-		var tok = Token.new(r, Vector2(rs, rs))
-		tok.level = run.felt.rule_level(r)
-		var built_in: bool = r in run.felt.wheel_rules
-		tok.rarity = Content.rarity_of(r)
-		tok.hover_target = func(_s): main.card_near(tok, InfoCard.for_rule(r, built_in))
-		tok.hover_exit = main.hide_card
-		tok.pressed.connect(func(): main.card_near(tok, InfoCard.for_rule(r, built_in)))   # a tap on a phone
-		tok.long_pressed = func(): main.open_info("rules")
-		rules_flow.add_child(tok)
+	# Your House Rule slots, filled and empty, as in the Cage (the wheel's own rules lead the row).
+	for tok in RulesRow.fill(rules_flow, main, run, rs, true):
+		if tok is Token:
+			var r: String = tok.get_meta("rule")
+			var bi: bool = tok.get_meta("built_in")
+			tok.pressed.connect(func(): main.card_near(tok, InfoCard.for_rule(r, bi)))   # a tap on a phone
+			tok.long_pressed = func(): main.open_info("rules")
 	# Dealer vouchers last the whole run: they sit with the rules.
 	for v in run.vouchers:
 		var vt = Token.new(Content.VOUCHERS[v].icon, Vector2(rs, rs))
@@ -1205,10 +1215,8 @@ func _refresh_tokens() -> void:
 		vt.pressed.connect(func(): main.card_near(vt, InfoCard.for_voucher(vid)))
 		vt.long_pressed = func(): main.open_info("rules")
 		rules_flow.add_child(vt)
-	if run.felt.wheel_rules.is_empty() and run.felt.house_rules.is_empty() and run.vouchers.is_empty():
-		P.label(rules_flow, "none yet", P.FONT_SMALL, P.DIM)
 	rack_lbl.text = "RACK"
-	rules_lbl.text = "HOUSE RULES  +"
+	rules_lbl.text = "HOUSE RULES %d/%d  +" % [run.felt.house_rules.size(), run.relic_slots()]
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.
@@ -1364,7 +1372,11 @@ func _draw_hud(c: Control) -> void:
 		c.draw_rect(Rect2(jar.position.x + 1, jar.position.y + 1, 1, jar.size.y - 2), Color(1, 1, 1, 0.5))
 		var sp_txt: String = P.num_fit(spare, mr.size.x * 0.3, -1, "+")
 		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size(sp_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, jar.end.y - 1), sp_txt, P.FONT_SMALL, P.VIOLET.lightened(0.4))
-	Art.text(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt, 8, P.K_CREAM if k < 0.55 else P.K_WOOD_DARK, true)
+	var mcol: Color = P.K_CREAM if k < 0.55 else P.K_WOOD_DARK
+	if mtxt.begins_with("TAKE "):   # the Take's own mark stands in for the word, like a $ for cash
+		Art.take_amount(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt.substr(5), P.label_size(), mcol, true, P.VIOLET.lightened(0.15))
+	else:
+		Art.text(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt, 8, mcol, true)
 	# Cash.
 	Art.text(c, font, Vector2(212, _base(3, bh)) if portrait else Vector2(RIGHT_X + _ex() + 2, _base(3, bh)), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
 
@@ -1670,6 +1682,74 @@ func score_num_at() -> Vector2:
 ##   5+ (HIGH ROLLER) rainbow digits and an afterimage trail
 ##   6+ (MONSTER)     sparks pour off it, the shake grows
 ## Returns its width.
+## The header's sum: [TAKE] x [MULT], then = TOTAL. Boxes pop as they change; the words shake.
+func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: float) -> void:
+	var tnum: String = _fmt(snappedf(spin_base, 0.1)) if spin_base < 100.0 else P.num(round(spin_base))
+	var mnum: String = "x" + _fmt(snappedf(spin_mult, 0.1))
+	var total: String = P.num(round(shown_score))
+	var labels := true
+	var nsz := 16
+	var tsz := 24 if score_pop > 0.3 else 16
+	var tier: int = Moments.win_tier(shown_score) if score_totalled and spin_score > 0 else 0
+	if tier >= 3:
+		tsz = 24
+	var widths := func(ns: int, ts: int, ta: String, ma: String, to: String) -> float:
+		var bw1: float = maxf(tfont.get_string_size(ta, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x, 22.0) + 10.0
+		var bw2: float = maxf(tfont.get_string_size(ma, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x, 22.0) + 10.0
+		var w: float = bw1 + 14.0 + bw2
+		if score_totalled:
+			w += 14.0 + tfont.get_string_size(to, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
+		return w
+	# Fit: smaller total first, then short numbers, then smaller boxes.
+	while widths.call(nsz, tsz, tnum, mnum, total) > room and tsz > 16:
+		tsz -= 4
+	if widths.call(nsz, tsz, tnum, mnum, total) > room:
+		tnum = P.num_short(round(spin_base))
+		total = P.num_short(round(shown_score))
+	while widths.call(nsz, tsz, tnum, mnum, total) > room and nsz > 8:
+		nsz -= 2
+		tsz = maxi(nsz, tsz - 2)
+	labels = nsz >= 12
+	var t := Time.get_ticks_msec() / 1000.0
+	var jit := func(seed: float, amt: float) -> Vector2:
+		return Vector2(sin(t * 47.0 + seed), cos(t * 53.0 + seed * 1.3)) * amt
+	var lsz: float = float(P.label_size())
+	var bh: float = float(nsz) + (lsz + 4.0 if labels else 6.0)
+	var by: float = 24.0 - bh / 2.0
+	# TAKE: blue box.
+	var bw1: float = maxf(tfont.get_string_size(tnum, HORIZONTAL_ALIGNMENT_LEFT, -1, nsz).x, 22.0) + 10.0
+	var j1: Vector2 = jit.call(1.0, score_jitter * 0.6 + base_pop * 1.2)
+	var r1 := Rect2(Vector2(x0, by) + j1, Vector2(bw1, bh)).grow(base_pop * 2.0)
+	Art.rbox(c, r1, Color("#1d4f8a").lerp(Color("#3b8fe0"), base_pop), Color("#7cc4ff"), 3, 1)
+	if labels:
+		Art.take_amount(c, font, Vector2(r1.get_center().x, r1.position.y + lsz), "TAKE", 8, Color(P.CREAM, 0.75), true, P.VIOLET.lightened(0.3))
+	Art.text8(c, tfont, Vector2(r1.get_center().x, r1.end.y - 3.0), tnum, nsz, P.CREAM, true)
+	var x: float = x0 + bw1 + 2.0
+	Art.text8(c, tfont, Vector2(x + 5.0, 24.0 + nsz * 0.35) + jit.call(3.0, score_jitter * 0.3), "x", nsz, P.CREAM, true)
+	x += 12.0
+	# MULT: red box, hotter as it climbs.
+	var heat: float = clampf((spin_mult - 1.0) / 9.0, 0.0, 1.0)
+	var bw2: float = maxf(tfont.get_string_size(mnum, HORIZONTAL_ALIGNMENT_LEFT, -1, nsz).x, 22.0) + 10.0
+	var j2: Vector2 = jit.call(5.0, score_jitter + mult_pop * (1.5 + 2.0 * heat))
+	var r2 := Rect2(Vector2(x, by) + j2, Vector2(bw2, bh)).grow(mult_pop * 3.0)
+	Art.rbox(c, r2, Color("#7a1f24").lerp(Color("#e0453a"), maxf(mult_pop, heat * 0.6)), Color("#ff9a8a"), 3, 1)
+	if labels:
+		Art.text(c, font, Vector2(r2.get_center().x, r2.position.y + lsz), "MULT", 8, Color(P.CREAM, 0.75), true)
+	Art.text8(c, tfont, Vector2(r2.get_center().x, r2.end.y - 3.0), mnum, nsz, P.CREAM, true)
+	x += bw2 + 2.0
+	if not score_totalled:
+		return
+	# = TOTAL
+	Art.text8(c, tfont, Vector2(x + 6.0, 24.0 + nsz * 0.35), "=", nsz, P.CREAM, true)
+	x += 14.0
+	var ty: float = 33.0 if tsz == 24 else 24.0 + tsz * 0.35
+	var tp: Vector2 = Vector2(x, ty) + jit.call(9.0, score_jitter * 1.2)
+	if tier >= 1:
+		_draw_wild_score(c, tfont, tp, total, tsz, tier)
+	else:
+		Art.text8(c, tfont, tp, total, tsz, P.GOLD if spin_score > 0 else P.DIM, false)
+
+
 func _draw_wild_score(c: Control, font: Font, pos: Vector2, s: String, sz: int, tier: int) -> float:
 	var t := Time.get_ticks_msec() / 1000.0
 	var slam: float = score_slam
@@ -1736,31 +1816,13 @@ func _draw_score(c: Control) -> void:
 		c.draw_circle(Vector2(x, 24), 13, col, true, -1.0, false)
 		Art.text(c, tfont, Vector2(x, 29), B.label(pk), 8, P.CREAM, true)
 		x += 34.0
-	# The Take, big, popping as it grows: digits rolling up like a casino counter, and going wild
-	# as the win climbs the title ladder.
-	var big := "+" + P.num(round(shown_score))
-	var sz := 24 if score_pop > 0.3 else 16
-	var tier: int = Moments.win_tier(shown_score) if spin_score > 0 else 0
-	if tier >= 3:
-		sz = 24
-	# Every digit, always: a long Take steps the type down rather than shortening to 1.25M.
-	var tally_room: float = c.size.x - x - 76.0
-	while sz > 8 and tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > tally_room:
-		sz -= 4 if sz > 16 else 2
-	if tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > tally_room:
-		big = "+" + P.num_short(round(shown_score))
-	var bw: float
-	if tier >= 1:
-		bw = _draw_wild_score(c, tfont, Vector2(x + 4, 33 if sz == 24 else 29), big, sz, tier)
+	# TAKE x MULT while it counts (Balatro-style: the Take added up, the multipliers stacked);
+	# then "= TOTAL", big, rolling up once the count is done.
+	var hroom: float = c.size.x - x - 8.0
+	if spin_score <= 0.0 and spin_base <= 0.0 and not spinning and score_totalled and score_rows.size() <= 1:   # nothing on the ball at all
+		Art.text(c, font, Vector2(x + 4, 28), "NOTHING ON IT", 8, P.DIM)
 	else:
-		Art.text(c, tfont, Vector2(x + 4, 33 if sz == 24 else 29), big, sz, P.GOLD if spin_score > 0 else P.DIM)
-		bw = tfont.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-	if hits >= 2:
-		var hue := fmod(Time.get_ticks_msec() / 900.0, 1.0)
-		var cc := Color.from_hsv(hue, 0.45, 1.0) if hits >= 4 else P.CYAN
-		Art.text(c, tfont, Vector2(x + 12 + bw, 29), "x%d HITS" % hits, 8, cc)
-	elif spin_score <= 0.0 and not spinning:
-		Art.text(c, font, Vector2(x + 12 + bw, 28), "NOTHING ON IT", 8, P.DIM)
+		_draw_take_x_mult(c, font, tfont, x + 2.0, hroom)
 	# One line per scoring step: the bet or chip, each modifier under it, multipliers, losses.
 	# The list follows the newest line while it counts; afterwards it scrolls (wheel, drag, swipe).
 	var top := SCORE_LIST_Y
@@ -2042,6 +2104,9 @@ func _on_spin() -> void:
 	score_rows = []
 	score_scroll = 0.0
 	score_follow = true
+	spin_base = 0.0
+	spin_mult = 1.0
+	score_totalled = false
 	spin_score = 0.0
 	shown_score = 0.0
 	_score_digits = 0

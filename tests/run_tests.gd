@@ -27,7 +27,7 @@ func _initialize() -> void:
 		"test_link", "test_pinned_sector", "test_croupier", "test_ledger", "test_compounding_mint_respin",
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
-		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
+		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding",
@@ -407,27 +407,76 @@ func test_pit_boss() -> void:
 	run._restock()
 	var rules := []
 	for i in range(run.shop.stock.size()):
-		if run.shop.stock[i].vendor == "pit_boss":
+		if run.shop.stock[i].vendor == "pit_boss" and not run.shop.stock[i].get("backroom", false):
 			rules.append(i)
-	check(rules.size() == 2, "Pit Boss shows two rules")
+	check(rules.size() == 2, "Pit Boss shows two rules for Take")
 	var a: Dictionary = run.shop.stock[rules[0]]
 	var b: Dictionary = run.shop.stock[rules[1]]
 	var cash_before: int = run.cash
 	var pa: int = run.price_of(a)
-	check(a.currency == "stack" and pa == 1 and run.price_text(a) == "1 CHIP", "priced in chips off the next table's hands")
-	check(run.buy(rules[0]) and run.cash == cash_before and run.hand_owed == 1, "paid in chips, not cash")
-	var have: int = RunState.hand_count(run.hand_size)
-	run.hand_owed = have - Content.MIN_HAND
-	check(not run.can_afford(b) and not run.buy(rules[1]), "never below the minimum hand")
-	run.hand_owed = 1
-	run.leave_shop()
-	check(run.table.stack == have - 1 and run.table.hand.outside == Content.HAND_START.outside - 1 and run.table.docked == 1 and run.hand_owed == 0, "one outside chip off every hand at the next table")
-	run.table.target = 1000000.0
-	run.spin(5)
-	check(run.table.stack == have - 1, "...on every spin of that table")
-	for i in range(12):
-		run.felt.house_rules.append("x%d" % i)
-	check(run.price_of(b) == 1 + 12 / Content.PIT_BOSS_STEP, "every 3 rules owned add a chip to his price")
+	var scale: float = Content.targets_for(run.night)[0] / float(Content.targets_for(0)[0])
+	check(a.currency == "take" and pa == int(ceil(Content.RULE_TAKE_PRICE * scale)) and run.price_text(a) == "%d TAKE" % pa, "priced in spare Take, scaled by the night")
+	run.overflow = pa - 1
+	check(not run.can_afford(a) and not run.buy(rules[0]), "not without the spare Take")
+	run.overflow = pa + 5
+	var owned: int = run.felt.house_rules.size()
+	check(run.buy(rules[0]) and run.cash == cash_before and run.overflow == 5 and run.hand_owed == 0, "paid in spare Take: no cash, no chips off the next hands")
+	check(run.price_of(b) == int(ceil((Content.RULE_TAKE_PRICE + Content.RULE_TAKE_STEP * (owned + 1)) * scale)), "every rule you own raises his price")
+	for k in range(12):
+		run.felt.house_rules.append("x%d" % k)
+	check(run.price_of(b) == int(ceil((Content.RULE_TAKE_PRICE + Content.RULE_TAKE_STEP * (owned + 13)) * scale)), "...by RULE_TAKE_STEP a rule")
+	# An old save's Pit Boss stock (paid in chips) loads as Take.
+	var run2 = new_run()
+	run2.place_bet("S17", 1)
+	run2.spin(17)
+	run2.shop.stock = [{"type": "rule", "id": "sevens", "price": 3, "vendor": "pit_boss", "currency": "stack", "sold": false}]
+	var loaded = RunState.new()
+	check(loaded.from_dict(run2.to_dict()) and loaded.shop.stock[0].currency == "take", "an old 'pay in chips' rule loads priced in Take")
+
+
+func test_pit_boss_back_room() -> void:
+	var run = new_run()
+	run.place_bet("S17", 1)
+	run.spin(17)
+	run.night = 2
+	run.shop.vendors = ["cashier", "pit_boss"]
+	run._restock()
+	var bi := -1
+	for i in range(run.shop.stock.size()):
+		if run.shop.stock[i].get("backroom", false):
+			bi = i
+	check(bi >= 0, "the Pit Boss has a back-room rule")
+	var item: Dictionary = run.shop.stock[bi]
+	check(item.currency == "ball" and run.price_text(item) == "1 BALL" and Content.rarity_of(item.id) in ["legendary", "rare"], "his best rule, for one ball")
+	var throws: int = run.throws_next_table()
+	var n: int = run.balls.size()
+	run.balls[2] = Balls.make("gold")
+	check(not run.buy(bi), "it needs the ball you're giving up")
+	check(run.buy_with_ball(bi, 2), "bought by giving up a ball")
+	check(run.balls.size() == n - 1 and run.balls.all(func(b): return b.kind != "gold") and run.balls_sold == 1, "that ball is gone from the bag")
+	check(run.throws_next_table() == throws - 1, "every table throws one fewer")
+	check(item.id in run.felt.house_rules or run.shop.get("pending_rule", "") == item.id, "and the rule is yours")
+	var d: Dictionary = run.to_dict()
+	var loaded = RunState.new()
+	check(loaded.from_dict(d) and loaded.balls_sold == 1 and loaded.throws_next_table() == throws - 1, "it saves and loads")
+	# Never below MIN_THROWS.
+	run.balls_sold = 99
+	check(run.table_spins() >= mini(Content.SPINS, Content.MIN_THROWS) and not run.can_sell_ball(), "never fewer than MIN_THROWS a table")
+	run.balls_sold = 0
+	# More throws: the bag grows to hold them, with Ivory balls you can replace.
+	var run3 = new_run()
+	run3.place_bet("S17", 1)
+	run3.spin(17)
+	var before: int = run3.balls.size()
+	run3.favours.append("extra_spin")
+	run3.favours.append("extra_spin")
+	run3._fit_bag()
+	check(run3.balls.size() == run3.throws_next_table() and run3.balls.size() >= before + 1, "the bag grows to hold every throw")
+	check(run3.balls[-1].kind == "ivory", "...with Ivory balls")
+	run3.favours.clear()
+	run3._fit_bag()
+	check(run3.balls.size() >= before + 1, "and it never shrinks by itself")
+	check(run3.move_ball(run3.balls.size() - 1, 0), "the new balls can be moved like any other")
 
 
 func test_loan_shark_and_fence() -> void:
@@ -2339,7 +2388,7 @@ func test_shop() -> void:
 	check(run.shop.vendors.size() == 3 and run.shop.vendors[0] == "cashier" and run.shop.vendors[2] == "tailor", "the Cashier, one rotating vendor and the Tailor")
 	run.shop.vendors = ["cashier", "pit_boss"]
 	run._restock()
-	check(run.shop.stock.size() == 6, "Cashier (3 chips + upgrade) and Pit Boss (2 rules)")
+	check(run.shop.stock.filter(func(it): return not it.get("backroom", false)).size() == 6, "Cashier (3 chips + upgrade) and Pit Boss (2 rules, plus his back room)")
 	var up_i := -1
 	for i in range(run.shop.stock.size()):
 		if run.shop.stock[i].type == "upgrade":
@@ -2897,6 +2946,10 @@ func test_ball_bag() -> void:
 	a.phase = RunState.Phase.SHOP
 	check(a.move_ball(5, 0) and a.balls[0].kind == "glass" and a.balls[0].hits == 2, "a ball moves to the front with its cracks")
 	check(a.balls[3].kind == "piggy" and a.balls[3].piggy == 4, "...and the rest shift along with their savings")
+	var first_kind: String = a.balls[0].kind
+	var n_balls: int = a.balls.size()
+	check(a.move_ball(0, n_balls - 1) and a.balls[n_balls - 1].kind == first_kind and a.balls.size() == n_balls, "the first ball can go to the back, and the bag keeps its size")
+	check(a.move_ball(n_balls - 1, 0) and a.balls[0].kind == first_kind, "...and straight back to the front")
 	check(not a.move_ball(0, 9) and not a.move_ball(-1, 2) and not a.move_ball(1, 1), "bad moves are refused")
 	a.shop.pending_ball = {"type": "ball", "id": "gold"}
 	check(not a.move_ball(0, 3), "not while a new ball waits for its slot")
@@ -4241,12 +4294,12 @@ func test_rule_levels() -> void:
 	run.shop = {"stock": [], "reroll": 2, "pending_upgrade": "", "pending_ball": {}, "vendors": ["pit_boss"], "reserved": -1}
 	run._restock()
 	check(not run.shop.stock.is_empty(), "full slots: the Pit Boss still has rules")
-	run.shop.stock = [{"type": "rule", "id": owned[0], "price": 3, "vendor": "pit_boss", "currency": "stack", "sold": false, "level_up": true}]
+	run.shop.stock = [{"type": "rule", "id": owned[0], "price": 3, "vendor": "pit_boss", "currency": "take", "sold": false, "level_up": true}]
 	var lv_id: String = owned[0]
-	run.hand_size = {"inside": 8, "outside": 8, "wild": 0}
+	run.overflow = 1.0e6
 	check(run.buy(0) and run.felt.rule_levels.get(lv_id, 1) == 2 and run.felt.house_rules.size() == owned.size(), "buying it levels it up, no new slot")
 	# A new rule with the slots full: bought, then swapped for one of yours (refunded).
-	run.shop.stock.append({"type": "rule", "id": "rainy_day", "price": 3, "vendor": "pit_boss", "currency": "stack", "sold": false})
+	run.shop.stock.append({"type": "rule", "id": "rainy_day", "price": 3, "vendor": "pit_boss", "currency": "take", "sold": false})
 	check(not run.item_hidden(run.shop.stock.size() - 1) and run.buy(run.shop.stock.size() - 1), "a new rule can be bought with the slots full")
 	check(run.shop.get("pending_rule", "") == "rainy_day" and not run.leave_shop(), "it waits for a rule to swap out")
 	var cash0: int = run.cash

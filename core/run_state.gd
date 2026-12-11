@@ -10,6 +10,7 @@ func _open_shop(info: Dictionary = {}) -> void:
 	phase = Phase.SHOP
 	shop = {"stock": [], "reroll": Content.REROLL_BASE, "pending_upgrade": "", "pending_ball": {}, "vendors": _pick_vendors(),
 		"reserved": -1, "free_rerolls": 1 if "loyalty_card" in vouchers else 0, "offer": [], "bonus": []}
+	_fit_bag()
 	_restock()
 	# Roll the next table's twist and side job now, so the Cage can show them.
 	shop.next_condition = _roll_condition() if not table_is_boss(table_idx) else ""
@@ -536,6 +537,17 @@ func _vendor_stock(v: String) -> Array:
 				rules.erase(r)
 				var lv: int = int(felt.rule_levels.get(r, 1)) if r in felt.house_rules else 0
 				out.append({"type": "rule", "id": r, "price": Content.HOUSE_RULES[r].price + Content.RULE_LEVEL_PRICE_STEP * lv, "level_up": lv > 0})
+			# The back room: his best rule (the rarest he has), for one of your balls, for good.
+			if can_sell_ball() and challenge != "shoestring":
+				var best := []
+				for want in ["legendary", "rare"]:
+					best = rules.filter(func(k): return Content.rarity_of(k) == want)
+					if not best.is_empty():
+						break
+				if not best.is_empty():
+					var br: String = _pick_rare(best)
+					var blv: int = int(felt.rule_levels.get(br, 1)) if br in felt.house_rules else 0
+					out.append({"type": "rule", "id": br, "price": 1, "level_up": blv > 0, "currency": "ball", "backroom": true})
 		"ballmaker":
 			var brng = GameRng.new(hash([run_seed, night, table_idx, "ballmaker", shop.get("reroll", 0), cash]))
 			var pool := []
@@ -571,15 +583,19 @@ func _vendor_stock(v: String) -> Array:
 					"price": maxi(1, int(ceil(Content.CHIPS[k].price * Content.FENCE_SHARE)))})
 	for item in out:
 		item.vendor = v
-		item.currency = cur
+		if not item.has("currency"):
+			item.currency = cur
 		item.sold = false
 	return out
 
 
 ## What an item costs right now, in its vendor's currency.
 func price_of(item: Dictionary) -> int:
-	if item.get("vendor", "") == "pit_boss":   # chips off every spin's hand at the next table
-		return 1 + felt.house_rules.size() / Content.PIT_BOSS_STEP
+	if item.get("currency", "cash") == "ball":   # the back room: one ball, for good
+		return 1
+	if item.get("vendor", "") == "pit_boss":   # spare Take: dearer for every rule you own, scaled like the Dealer's
+		var base: float = Content.RULE_TAKE_PRICE + Content.RULE_TAKE_STEP * felt.house_rules.size()
+		return int(minf(ceil(base * Content.targets_for(night)[0] / float(Content.targets_for(0)[0])), 4.0e18))
 	if item.get("currency", "cash") == "take":
 		return int(minf(ceil(item.price * Content.targets_for(night)[0] / float(Content.targets_for(0)[0])), 4.0e18))
 	var p: int = item.price + price_markup(item)
@@ -624,16 +640,16 @@ func owned_chips() -> int:
 	return n
 
 
-## Chips you could still hand the Pit Boss without the next table's hand dropping below the minimum.
-func stack_spare() -> int:
-	return hand_count(hand_size) - hand_owed - Content.MIN_HAND
+## The back room takes a ball only while every table would still throw at least MIN_THROWS.
+func can_sell_ball() -> bool:
+	return throws_next_table() - 1 >= Content.MIN_THROWS and balls.size() > 1
 
 
 func can_afford(item: Dictionary) -> bool:
 	if item.get("currency", "cash") == "take":
 		return overflow >= price_of(item)
-	if item.get("currency", "cash") == "stack":
-		return stack_spare() >= price_of(item)
+	if item.get("currency", "cash") == "ball":
+		return can_sell_ball()
 	return cash >= price_of(item)
 
 
@@ -641,8 +657,8 @@ func can_afford(item: Dictionary) -> bool:
 func price_text(item: Dictionary) -> String:
 	if item.get("currency", "cash") == "take":
 		return "%d TAKE" % price_of(item)
-	if item.get("currency", "cash") == "stack":
-		return "%d CHIP%s" % [price_of(item), "" if price_of(item) == 1 else "S"]
+	if item.get("currency", "cash") == "ball":
+		return "1 BALL"
 	return "$%d" % price_of(item)
 
 
@@ -741,8 +757,8 @@ func buy_block(i: int) -> String:
 		match item.get("currency", "cash"):
 			"take":
 				return "Not enough spare Take."
-			"stack":
-				return "Your next hands can't spare the chips."
+			"ball":
+				return "You can't spare a ball: every table needs %d." % Content.MIN_THROWS
 		return "Not enough cash."
 	if item.type == "rule" and not can_gain_rule(item.id) and not can_swap_rule(item.id):
 		return "Your House Rule slots are full."
@@ -777,7 +793,16 @@ func buy_onto(i: int, key: String) -> String:
 	return "bought" if buy(i) else ""
 
 
-func buy(i: int) -> bool:
+## The back room: buy item `i` (currency "ball") by giving up the ball in bag slot `slot`, for good.
+func buy_with_ball(i: int, slot: int) -> bool:
+	if i < 0 or i >= shop.stock.size() or shop.stock[i].get("currency", "cash") != "ball" or slot < 0 or slot >= balls.size():
+		return false
+	if buy_block(i) != "":
+		return false
+	return buy(i, slot)
+
+
+func buy(i: int, ball_slot: int = -1) -> bool:
 	if phase != Phase.SHOP or shop.pending_upgrade != "" or not shop.get("pending_ball", {}).is_empty() or shop.get("pending_rule", "") != "" \
 			or i < 0 or i >= shop.stock.size():
 		return false
@@ -786,9 +811,14 @@ func buy(i: int) -> bool:
 		return false
 	if item.type == "rule" and not can_gain_rule(item.id) and not can_swap_rule(item.id):
 		return false
+	if item.get("currency", "cash") == "ball" and (ball_slot < 0 or ball_slot >= balls.size()):
+		return false   # the back room needs the ball you're giving up (buy_with_ball)
 	match item.get("currency", "cash"):
-		"stack":
-			hand_owed += price_of(item)
+		"ball":
+			var gone: Dictionary = balls[ball_slot]
+			balls.remove_at(ball_slot)
+			balls_sold += 1
+			note("Back room: gave up %s" % Balls.ball_name(gone))
 		"take":
 			overflow -= price_of(item)
 		_:
@@ -815,6 +845,7 @@ func buy(i: int) -> bool:
 			vouchers.append(item.id)
 		"ball", "engraving":
 			shop.pending_ball = {"type": item.type, "id": item.id, "num": int(item.get("num", -1)), "eng": str(item.get("eng", ""))}
+	_fit_bag()   # more throws (an Extra Spin, a rule): the bag grows to hold them
 	changed.emit()
 	return true
 
@@ -992,6 +1023,7 @@ func swap_rule(old: String) -> bool:
 	felt.house_rules.append(nr)
 	shop.pending_rule = ""
 	note("House Rule: %s in, %s out (+$%d back)" % [Content.HOUSE_RULES[nr].name, Content.HOUSE_RULES[old].name, back])
+	_fit_bag()
 	changed.emit()
 	return true
 

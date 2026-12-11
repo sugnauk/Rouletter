@@ -73,14 +73,15 @@ const SELL_LEVEL_MAX := 6                ## ...up to +$6
 # --- Vendors (windows in the Cage) ---------------------------------------------------------
 ## Each vendor sells different things and takes a different currency:
 ##   "cash"  - dollars, as usual
-##   "stack" - betting chips docked from every hand at the next table
+##   "take"  - spare Take: what you scored past each payment
+##   "ball"  - one ball out of your bag, for good (the Pit Boss's back room)
 const VENDORS := {
 	"cashier": {"job": "deepen your build", "name": "Cashier", "currency": "cash", "unlock": 0,
 		"blurb": "Chips, and moving or trading the chips on your felt. Cash only, fair prices.", "desc": "Chips for cash.",
 		"note": "The casino cage: the one window that deals in money."},
-	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "stack", "unlock": 0,
-		"blurb": "Sells House Rules for betting chips: each chip you owe comes off every hand at your next table. Every rule you own raises his price.", "desc": "House Rules, paid in betting chips at your next table.",
-		"note": "The pit boss sets table rules and is paid in chips, not cash."},
+	"pit_boss": {"job": "the rules", "name": "Pit Boss", "currency": "take", "unlock": 0,
+		"blurb": "Sells House Rules for spare Take. Every rule you own raises his price. His best one is in the back room: it costs a ball from your bag, for good.", "desc": "House Rules for spare Take, and a back-room rule for one of your balls.",
+		"note": "The pit boss sets table rules and is paid in what you won past the payment, not cash."},
 	"dealer": {"job": "invest in the run", "name": "Dealer", "currency": "take", "unlock": 0,
 		"blurb": "Trades favours for spare Take: whatever you scored past the payment.", "desc": "Favours and perks, paid in spare Take.",
 		"note": "Croupiers trade in tokes and favours; here the currency is your surplus."},
@@ -174,7 +175,8 @@ const VENDOR_QUIPS := {
 	"cashier": ["Cash on the counter. I don't do credit, and I don't do sad stories.",
 		"Anything you buy goes on the felt before you leave my window. House policy.",
 		"Count it twice. I already did."],
-	"pit_boss": ["I don't take dollars. I take chips, off your hands at the next table.",
+	"pit_boss": ["I don't take dollars. I take what you won past the payment.",
+		"The good stuff's in the back. It'll cost you a ball, and you don't get it back.",
 		"Every rule you own, the next one costs more. Keeps the floor honest.",
 		"Rules are just bets the house already won."],
 	"dealer": ["Off shift, I deal in favours. Pay me in Take you didn't need.",
@@ -182,7 +184,8 @@ const VENDOR_QUIPS := {
 		"A spin here, a stack there. Vance never counts what's spare."],
 	"ballmaker": ["Ivory's honest. Honest is dull. Mine split, bounce and burst.",
 		"One throw, five pockets. Superstition pays, friend.",
-		"I engrave too. A number, a lacquer, a lucky seven."],
+		"I engrave too. A number, a lacquer, a lucky seven.",
+		"Order matters. First ball in the bag, first ball on the wheel. Shuffle them about, no charge."],
 	"tailor": ["Chips come and go. What I sew into the felt stays put.",
 		"Pick a square, any square. I'll make it worth landing on.",
 		"Your chips sit on my work. Mind the stitching."],
@@ -191,7 +194,9 @@ const VENDOR_QUIPS := {
 		"If the house finds a hot one, it was never mine."],
 }
 const VENDORS_PER_VISIT := 3              ## windows open at each Cage visit: the Cashier, one merchant in rotation, and the Tailor
-const PIT_BOSS_STEP := 3                  ## a House Rule costs 1 chip off every hand next table, +1 per 3 rules owned
+const RULE_TAKE_PRICE := 6                ## a House Rule costs this much spare Take (scaled by the night, like the Dealer's)...
+const RULE_TAKE_STEP := 3                 ## ...plus this much per rule you already own
+const MIN_THROWS := 4                     ## the back room never leaves you fewer balls than this a table
 const MIN_HAND := 2                       ## the Pit Boss never leaves a hand smaller than this
 
 # --- The Ball Bag ----------------------------------------------------------------------------

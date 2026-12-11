@@ -11,6 +11,9 @@ var icon_id := ""
 var chip_value := 0          ## > 0: draw a denomination chip instead of an icon
 var badge := ""
 var price := ""
+var price_kind := ""         ## "take": the tag reads as Take (the jar mark + number); "ball": it costs a ball for good
+var ribbon := ""             ## optional dark ribbon across the top (the Pit Boss's BACK ROOM)
+var no_ribbon := false       ## a small slot in a row (House Rules): the frame shows the rarity, no ribbon
 var hover_text := ""
 var selected := false
 var dim := false
@@ -101,13 +104,21 @@ func _draw() -> void:
 		Art.icon(self, icon_id, c, 1 if size.x < 34 else 2)
 	if badge != "":
 		var w := P.font().get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		var by: float = 5.0 if ribbon_text(rarity) != "" else 0.0   # under the rarity ribbon
+		var by: float = 5.0 if (ribbon_text(rarity) != "" and not no_ribbon) or ribbon != "" else 0.0   # under the rarity ribbon
 		Art.rbox(self, Rect2(size.x - w - 4, by, w + 4, 9), P.RED, Color(0, 0, 0, 0), 2)
 		draw_string(P.font(), Vector2(size.x - w - 2, by + 7), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.CREAM)
 	if price != "":
 		Art.rbox(self, Rect2(1, size.y - 10, size.x - 2, 9), P.BLACK, Color(0, 0, 0, 0), 2)
-		Art.text(self, P.font(), Vector2(size.x / 2.0, size.y - 3), price, P.FONT_SMALL, P.GOLD if not dim else P.DIM, true)
-	var rib: String = ribbon_text(rarity)
+		if price_kind == "take" and price != "SOLD":   # Take has its own mark, like the dollar sign
+			var n: String = price.replace(" TAKE", "").replace(" TK", "")
+			Art.take_amount(self, P.font(), Vector2(size.x / 2.0, size.y - 3), n, P.FONT_SMALL, P.VIOLET.lightened(0.25) if not dim else P.DIM, true)
+		elif price_kind == "ball" and price != "SOLD":   # a ball, struck off for good
+			var bc := Vector2(size.x / 2.0 - 6.0, size.y - 5.5)
+			Art.ball(self, bc, 3.0, "ivory")
+			Art.text(self, P.font(), Vector2(bc.x + 5.0, size.y - 3), "-1", P.FONT_SMALL, P.DANGER if not dim else P.DIM)
+		else:
+			Art.text(self, P.font(), Vector2(size.x / 2.0, size.y - 3), price, P.FONT_SMALL, P.GOLD if not dim else P.DIM, true)
+	var rib: String = ribbon if ribbon != "" else ("" if no_ribbon else ribbon_text(rarity))   # a custom ribbon (BACK ROOM) takes the rarity's place
 	if level > 1:
 		Art.text(self, P.font(), Vector2(3, 8 + (5 if rib != "" else 0)), "LV%d" % level, P.FONT_SMALL, P.GOOD)
 	if rarity == "rare":
@@ -115,7 +126,7 @@ func _draw() -> void:
 	elif rarity == "legendary" or rarity == "mythic":
 		_draw_legendary(r, t)
 	if rib != "":
-		_draw_ribbon(rib, P.rarity_col(rarity))
+		_draw_ribbon(rib, P.VIOLET.lightened(0.2) if ribbon != "" else P.rarity_col(rarity))
 	if pick or best:   # a jade PICK tag along the bottom edge, gently pulsing; gold for the BEST buy
 		var pp: float = 0.5 + 0.5 * sin(t * 4.0)
 		var tc: Color = P.GOLD if best else Color("#4fbf8f")
@@ -205,7 +216,7 @@ func _on_frame(d: float) -> Vector2:
 ## A copy of this token's look (for the one you drag, and the one that flies home).
 func clone():
 	var c = get_script().new(icon_id, size)
-	for f in ["chip_value", "badge", "price", "rarity", "level", "art", "mono", "pick", "best", "selected", "dim"]:
+	for f in ["chip_value", "badge", "price", "price_kind", "ribbon", "no_ribbon", "rarity", "level", "art", "mono", "pick", "best", "selected", "dim"]:
 		c.set(f, get(f))
 	c.custom_minimum_size = size
 	c.size = size
