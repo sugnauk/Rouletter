@@ -37,6 +37,7 @@ var unlocked: Array = []
 var cash: int = 0
 var inventory: Array = []        ## unplaced permanent chips: {kind, value}
 var balls: Array = []            ## the Ball Bag: {kind, eng, num, hits, piggy} (core/balls.gd)
+var balls_sold: int = 0          ## balls given up in the Pit Boss's back room: every table throws this many fewer
 var cash_log: Dictionary = {}    ## run summary: where the money came from (source -> dollars)
 var fresh: Dictionary = {}       ## chips placed since the last spin (provisional, free to pick up): str(id) -> {value, copies, whole}
 var report: Array = []           ## playtest report: one readable line per table, free pick and Cage buy
@@ -249,7 +250,7 @@ const SAVE_VERSION := 5   ## run save format (see migrate())
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
-	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": []}
+	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "hand_size", "hand_buys",
 	"hand_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -352,6 +353,9 @@ func from_dict(d_in: Dictionary) -> bool:
 	vouchers = vouchers.filter(func(v): return Content.VOUCHERS.has(v))
 	if shop is Dictionary and shop.has("stock"):
 		shop.stock = shop.stock.filter(func(it): return (it.get("type", "") != "voucher" or Content.VOUCHERS.has(it.get("id", ""))) and it.get("type", "") != "loan")
+		for it in shop.stock:   # (0.3.65) the Pit Boss takes spare Take now, not chips off the next hands
+			if it.get("currency", "") == "stack":
+				it.currency = "take"
 	# The Loan Shark is retired (0.0.95): his window closes in older saves too.
 	if shop is Dictionary and shop.has("vendors"):
 		shop.vendors = shop.vendors.filter(func(v): return Content.VENDORS.has(v))
@@ -615,12 +619,21 @@ func table_spins(idx: int = -1) -> int:
 	spins += int(mode().get("spins", 0))
 	if felt.has_rule("klines_watch"):
 		spins += felt.rule_level("klines_watch")
+	if balls_sold > 0:   # the back room's price: never below MIN_THROWS (or the table's own count, if lower)
+		spins = maxi(mini(spins, Content.MIN_THROWS), spins - balls_sold)
 	return spins
 
 
 ## Balls the next table will throw (from the Cage): its count plus any Extra Spin favour.
 func throws_next_table() -> int:
 	return table_spins() + favours.count("extra_spin")
+
+
+## The bag holds a ball for every throw: when you get more throws, it grows (with Ivory balls you
+## can then replace or engrave). It never shrinks by itself; extra slots sit out short tables.
+func _fit_bag() -> void:
+	while balls.size() < throws_next_table():
+		balls.append(Balls.ivory())
 
 
 func table_name(idx: int = -1) -> String:
@@ -1088,6 +1101,7 @@ func _ball_rng(salt: int):
 ## Cage). Enforcers who mind your balls bench the fanciest ones (they throw as Ivory); Weighted
 ## balls can't be touched.
 func _deal_balls(boss: bool, enforcer: String) -> void:
+	_fit_bag()
 	table.ball_order = range(balls.size())
 	table.thrown = 0
 	table.chalk = -99

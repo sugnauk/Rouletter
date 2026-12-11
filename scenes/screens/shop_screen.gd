@@ -20,12 +20,16 @@ const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Placing := preload("res://scenes/ui/placing.gd")
 const Balls := preload("res://core/balls.gd")
 const DragGhost := preload("res://scenes/ui/drag_ghost.gd")
+const RulesRow := preload("res://scenes/ui/rules_row.gd")
 
 var CAGE := Rect2(8, 28, 470, 100)   ## the vendor windows: a counter across the top
 var CHOICE := Rect2(8, 28, 470, 150)  ## the pick-one panel (bonus, refine, events) over the counter
 var _jobs: Array = []    ## where the hovered square's chips pay, worked out a few pockets a frame
 var _jobs_key := ""
-var shop_rules: Label                ## your House Rules and perks, beside the counter
+var shop_rules: Label                ## your build, bag and perks in words, under the House Rule slots
+var rules_box: Control               ## your House Rule slots, always on show (drop a Pit Boss rule in)
+var rules_slots: HBoxContainer
+var rule_slot_ctrls: Array = []
 var selling_rules := false           ## SELL mode + a tap on your rules: the pick-a-rule-to-sell panel
 var sell_rule_pick := ""
 
@@ -118,6 +122,19 @@ func setup() -> void:
 			else:
 				main.open_info("build" if main.run.aim != "" else "rules"))
 	shop_rules.mouse_entered.connect(func(): _describe("YOUR RUN", "Tap for every House Rule, every chip on the felt and your bag of balls (Tab)."))
+	rules_box = Control.new()
+	rules_box.mouse_filter = Control.MOUSE_FILTER_PASS
+	rules_box.draw.connect(_draw_rules_box)
+	rules_box.set_drag_forwarding(Callable(), func(at, data): return _rules_can_drop(at, data), func(at, data): _rules_drop(at, data))
+	rules_box.gui_input.connect(func(e):
+		if ((e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed)) \
+				and e.position.y < _rules_top():
+			main.open_info("build" if main.run.aim != "" else "rules"))   # the title: every rule, the felt, the bag
+	add_child(rules_box)
+	rules_slots = HBoxContainer.new()
+	rules_slots.add_theme_constant_override("separation", 3)
+	rules_slots.mouse_filter = Control.MOUSE_FILTER_PASS
+	rules_box.add_child(rules_slots)
 	P.place(desc_body, Vector2(6, 18), Vector2(276, 62))
 	next_lbl = P.label(self, "", P.FONT_SMALL, P.CREAM)
 	next_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -259,7 +276,9 @@ func relayout(tall: bool) -> void:
 	var bag_row: bool = tall and (uk > 1.0 or dy > 0.0)
 	var bag_h: float = 25.0 + 2.0 * dy
 	var felt_y: float = (svc_y + svc.y + 4.0 + (bag_h + 2.0 if bag_row else 0.0)) if tall else 134.0 + dy
-	felt_view.fit = Vector2(352, 330 + ey - (felt_y - 184.0)) if tall else Vector2(624 + ex, 170 - 2.0 * dy)
+	# Portrait: the House Rule slots sit under the felt, so the felt leaves them room.
+	var rules_h: float = _rules_slots_y() + _rule_slot_size(344.0) + 6.0
+	felt_view.fit = Vector2(352, 330 + ey - (felt_y - 184.0) - maxf(0.0, rules_h - 24.0)) if tall else Vector2(624 + ex, 170 - 2.0 * dy)
 	# No description panel any more: an item's tooltip card says what it is and does.
 	dp.visible = false
 	if felt_view.run != null:
@@ -298,7 +317,10 @@ func relayout(tall: bool) -> void:
 		status_lbl.max_lines_visible = -1
 		rack_lbl.visible = false
 		P.place(rack, Vector2(522 + ex + dy * 2.0, 103 + dy * 1.5), Vector2(110 - dy * 2.0, 0))
-		P.place(shop_rules, Vector2(346, by), Vector2(288 + ex - NB_W - 8, 356 - by))
+		var rbw: float = 288 + ex - NB_W - 8
+		var rbh: float = _rules_slots_y() + _rule_slot_size(rbw) + 4.0
+		P.place(rules_box, Vector2(346, by), Vector2(rbw, rbh))
+		P.place(shop_rules, Vector2(346, by + rbh + 2.0), Vector2(rbw, maxf(0.0, 356 - by - rbh - 2.0)))
 		P.place(buy_zones[0], rack_box.position, rack_box.size)
 		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294 + ex - NB_W - 8, 358 - by))
 	else:
@@ -326,7 +348,9 @@ func relayout(tall: bool) -> void:
 		rack_lbl.visible = false
 		var rl: float = 12.0 + P.font().get_string_size("RACK", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		P.place(rack, rack_box.position + Vector2(rl, 2.0 + dy), Vector2(rack_box.size.x - rl - 4.0, 0))
-		P.place(shop_rules, Vector2(8, by), Vector2(344, 540 + ey - by))
+		var rbh2: float = _rules_slots_y() + _rule_slot_size(344.0) + 4.0
+		P.place(rules_box, Vector2(8, by), Vector2(344, rbh2))
+		P.place(shop_rules, Vector2(8, by + rbh2 + 2.0), Vector2(344, maxf(0.0, 540 + ey - by - rbh2 - 2.0)))
 		P.place(status_lbl, Vector2(8, 542 + ey), Vector2(344, 40))
 		P.read_style(status_lbl)   # the reading size fits here on a phone
 		status_lbl.clip_text = false
@@ -343,6 +367,8 @@ func relayout(tall: bool) -> void:
 	_bag_home = Rect2(bag_box.position, bag_box.size)
 	bag_big = false
 	bag_pick = -1
+	sell_for = -1
+	sell_confirm = -1
 	if main != null and main.run != null and main.run.phase == RunState.Phase.SHOP:
 		refresh()
 
@@ -352,7 +378,7 @@ func relayout(tall: bool) -> void:
 func _draw_rack_box() -> void:
 	var c := rack_box
 	var r := Rect2(Vector2.ZERO, c.size)
-	var held: bool = drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and not main.run.shop.stock[drag_stock].type in ["ball", "engraving"]
+	var held: bool = drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and not _bag_bound(drag_stock)
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0) if held else 0.0
 	Art.rbox(c, r, Color(P.PANEL, 0.85), P.GOLD.lerp(P.CREAM, glow * 0.4) if held else Color(P.GOLD, 0.55), 4, 1)
 	Art.text(c, P.font(), Vector2(6, 9 + _dy()), "RACK", 8, P.GOLD, false)
@@ -363,9 +389,17 @@ func _draw_rack_box() -> void:
 
 var bag_big := false      ## a Ballmaker ball is being dragged: the bag spreads out over the felt
 var _bag_home := Rect2()  ## where the bag sits normally (beside the rack)
+var sell_for := -1        ## a back-room rule waiting for the ball you'll give up (stock index; -1: none)
+var sell_confirm := -1    ## a fancy ball tapped once to give up: tap it again to confirm
 var bag_pick := -1        ## a bag ball tapped to move: the next tap on a slot puts it there (-1: none)
 var drag_bag := -1        ## the bag slot whose ball is being dragged along the bag (-1: none)
 var _bag_hover_to := -1   ## where a dragged bag ball would land (for the insertion marker)
+
+
+## Stock that goes to the bag when dropped: a ball, an engraving, or a back-room rule (paid with a ball).
+func _bag_bound(i: int) -> bool:
+	var st: Array = main.run.shop.stock
+	return i >= 0 and i < st.size() and (st[i].type in ["ball", "engraving"] or st[i].get("currency", "cash") == "ball")
 
 
 ## The bag: one slot per throw, in throw order (slot 1 is thrown first). Drag a ball along it to
@@ -375,7 +409,7 @@ func _draw_bag_box() -> void:
 	var c := bag_box
 	var r := Rect2(Vector2.ZERO, c.size)
 	var run = main.run
-	var held: bool = drag_stock >= 0 and drag_stock < run.shop.stock.size() and run.shop.stock[drag_stock].type in ["ball", "engraving"]
+	var held: bool = _bag_bound(drag_stock) or sell_for >= 0
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0)
 	var font := P.font()
 	if bag_big:
@@ -431,8 +465,13 @@ func _draw_bag_big(c: Control, r: Rect2, held: bool, glow: float) -> void:
 	var font := P.font()
 	Art.rbox(c, r, Color(P.PANEL, 0.96), Color(P.GOLD, glow), 4, 2)
 	var src: int = drag_bag if drag_bag >= 0 else bag_pick
-	var eng: bool = held and run.shop.stock[drag_stock].type == "engraving"
+	var eng: bool = drag_stock >= 0 and held and run.shop.stock[drag_stock].type == "engraving"
+	var sell_i: int = _selling()
 	var title: String = "YOUR BAG: DROP ON THE BALL TO ENGRAVE" if eng else "YOUR BAG: DROP ON THE BALL IT REPLACES"
+	if sell_i >= 0:
+		title = "GIVE UP A BALL FOR %s (GONE FOR GOOD)" % Content.HOUSE_RULES[run.shop.stock[sell_i].id].name.to_upper()
+		if sell_confirm >= 0 and sell_confirm < run.balls.size():
+			title = "TAP IT AGAIN TO GIVE UP YOUR %s" % Balls.ball_name(run.balls[sell_confirm]).to_upper()
 	if src >= 0:
 		title = "DROP IT WHERE IT SHOULD BE THROWN" if drag_bag >= 0 else "TAP WHERE IT SHOULD BE THROWN"
 	# Moving a ball: show the bag as it will be after the move (the rest shift along).
@@ -455,7 +494,20 @@ func _draw_bag_big(c: Control, r: Rect2, held: bool, glow: float) -> void:
 		var out: bool = k >= throws
 		if out:
 			c.draw_circle(p, br + 0.5, Color(P.PANEL, 0.6))
+		if sell_i >= 0 and (hot or k == sell_confirm):   # this one goes: a red cross over it
+			var d: float = br * 0.8
+			c.draw_line(p - Vector2(d, d), p + Vector2(d, d), P.DANGER, 3.0)
+			c.draw_line(p + Vector2(-d, d), p + Vector2(d, -d), P.DANGER, 3.0)
 		Art.text(c, font, Vector2(p.x, sr.end.y - 3.0), "OUT" if out else ordinal(k + 1), 8, P.DANGER if out else P.CREAM, true)
+
+
+## The back-room rule being paid for with a ball right now (dragged or tapped), else -1.
+func _selling() -> int:
+	if sell_for >= 0:
+		return sell_for
+	if drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and main.run.shop.stock[drag_stock].get("currency", "cash") == "ball":
+		return drag_stock
+	return -1
 
 
 func _bag_slot_rect(k: int) -> Rect2:
@@ -516,7 +568,7 @@ func _bag_can_drop(at: Vector2, data) -> bool:
 		return false
 	var i: int = int(data.stock)
 	var run = main.run
-	if not (i >= 0 and i < run.shop.stock.size() and run.shop.stock[i].type in ["ball", "engraving"]):
+	if not _bag_bound(i):
 		return false
 	var slot: int = _bag_slot_at(at)
 	if slot != _bag_hover_to:
@@ -566,6 +618,10 @@ func _buy_into_bag(at: Vector2, data, slot: int) -> void:
 	var run = main.run
 	var i: int = int(data.stock)
 	var item: Dictionary = run.shop.stock[i]
+	if item.get("currency", "cash") == "ball":
+		_end_stock_drag()
+		_sell_ball_for(i, slot)
+		return
 	var block: String = run.buy_block(i)
 	var ok: bool = run.buy_ball_onto(i, slot)
 	_end_stock_drag()
@@ -591,8 +647,40 @@ func _end_bag_drag() -> void:
 		bag_box.queue_redraw()
 
 
+## The back room: give up the ball in `slot` for stock item `i` (a House Rule), for good.
+func _sell_ball_for(i: int, slot: int) -> void:
+	var run = main.run
+	var item: Dictionary = run.shop.stock[i]
+	var block: String = run.buy_block(i)
+	var gone: String = Balls.ball_name(run.balls[slot]) if slot >= 0 and slot < run.balls.size() else ""
+	var at_g: Vector2 = main.fx.local(bag_box.get_global_transform() * _bag_slot_rect(slot).get_center()) if slot >= 0 else Vector2.ZERO
+	sell_for = -1
+	sell_confirm = -1
+	if not run.buy_with_ball(i, slot):
+		Sfx.play("click")
+		status_lbl.text = block if block != "" else "That can't go there."
+		_bag_grow(false)
+		refresh()
+		return
+	main.profile.note_used(item.id)
+	Sfx.play("bust")
+	Sfx.play("buy")
+	main.fx.burst(at_g, 26, [P.DANGER, P.CREAM, P.GOLD], 120.0)
+	main.fx.pop_text(at_g - Vector2(0, 14), "GONE FOR GOOD", P.DANGER)
+	main.fx.banner(Content.HOUSE_RULES[item.id].name.to_upper(), P.GOLD, 1.0, 120, 8)
+	status_lbl.text = "The Pit Boss takes your %s. Every table throws one ball fewer now; %s is yours." % [gone, Content.HOUSE_RULES[item.id].name]
+	_bag_grow(false)
+	refresh()
+
+
 ## Stop a tap-to-move (tapped elsewhere, Esc, or the Cage changed): the bag folds back.
 func _cancel_bag_pick() -> void:
+	if sell_for >= 0:
+		sell_for = -1
+		sell_confirm = -1
+		if drag_bag < 0 and drag_stock < 0:
+			_bag_grow(false)
+		return
 	if bag_pick < 0:
 		return
 	bag_pick = -1
@@ -606,6 +694,18 @@ func _bag_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and drag_bag < 0 and drag_stock < 0:
 		var at: int = _bag_slot_at(e.position)
 		var run = main.run
+		if sell_for >= 0:   # the back room: tap the ball you'll give up (a fancy one asks twice)
+			if at >= 0:
+				var b: Dictionary = run.balls[at]
+				var fancy: bool = str(b.get("kind", "ivory")) != "ivory" or str(b.get("eng", "")) != ""
+				if fancy and sell_confirm != at:
+					sell_confirm = at
+					Sfx.play("click")
+					bag_box.queue_redraw()
+				else:
+					_sell_ball_for(sell_for, at)
+			bag_box.accept_event()
+			return
 		if bag_pick >= 0:
 			var from: int = bag_pick
 			bag_pick = -1
@@ -625,7 +725,7 @@ func _bag_input(e: InputEvent) -> void:
 			status_lbl.text = "Tap where the %s should be thrown (tap it again to leave it)." % Balls.ball_name(run.balls[at])
 			bag_box.accept_event()
 			return
-	if bag_pick >= 0:   # picking a spot: light the slot under the pointer
+	if bag_pick >= 0 or sell_for >= 0:   # picking a spot: light the slot under the pointer
 		if e is InputEventMouseMotion:
 			var h: int = _bag_slot_at(e.position)
 			if h != _bag_hover_to:
@@ -642,6 +742,98 @@ func _bag_input(e: InputEvent) -> void:
 	var throws: int = main.run.throws_next_table()
 	var when: String = ("THROWN %s AT THE NEXT TABLE" % ordinal(slot + 1).to_upper()) if slot < throws else "SITS OUT THE NEXT TABLE"
 	main.card_near(bag_box, InfoCard.for_text(Balls.ball_name(b), when, Balls.ball_desc(b) + "\nDrag it, or tap it then tap a slot, to change when it's thrown.", icon))
+
+
+## The House Rule slots box: the title line's height (the slots sit under it).
+func _rules_top() -> float:
+	return float(P.label_size()) + 6.0
+
+
+## Where the slots start: just under the title.
+func _rules_slots_y() -> float:
+	return _rules_top() + 1.0
+
+
+## A rule slot's size: as big as the box's width allows, up to a rack token.
+func _rule_slot_size(w: float) -> float:
+	var n: int = maxi(1, main.run.relic_slots() if main != null and main.run != null else Content.RELIC_SLOTS)
+	var cap: float = 30.0 * P.ui_k() if portrait else 22.0
+	return floor(minf(cap, (w - 8.0) / n - 3.0))
+
+
+func _drag_rule_item() -> Dictionary:
+	if drag_stock < 0 or drag_stock >= main.run.shop.stock.size():
+		return {}
+	var it: Dictionary = main.run.shop.stock[drag_stock]
+	return it if it.type == "rule" and it.get("currency", "cash") != "ball" else {}
+
+
+func _fill_rules_box(run) -> void:
+	var ts: float = _rule_slot_size(rules_box.size.x)
+	rule_slot_ctrls = RulesRow.fill(rules_slots, main, run, ts)
+	P.place(rules_slots, Vector2(4, _rules_slots_y()), Vector2(rules_box.size.x - 8.0, ts))
+	for sc in rule_slot_ctrls:
+		if sc is Token:
+			var r: String = sc.get_meta("rule")
+			sc.pressed.connect(func():
+				if mode == "sell":   # SELL mode: a tap on a rule offers it for sale
+					selling_rules = true
+					refresh()
+				else:
+					main.card_near(sc, InfoCard.for_rule(r, false)))
+			sc.long_pressed = func(): main.open_info("rules")
+	rules_box.queue_redraw()
+
+
+func _draw_rules_box() -> void:
+	var c := rules_box
+	var run = main.run
+	var lit: bool = not _drag_rule_item().is_empty()
+	Art.rbox(c, Rect2(Vector2.ZERO, c.size), Color(P.PANEL, 0.7), Color(P.GOLD, 0.25 + (0.5 if lit else 0.0)), 3)
+	var full: bool = run.felt.house_rules.size() >= run.relic_slots()
+	var head: String = "HOUSE RULES %d/%d" % [run.felt.house_rules.size(), run.relic_slots()]
+	if lit:
+		head = "DROP ON ONE TO SWAP" if full and not bool(_drag_rule_item().get("level_up", false)) else "DROP IN A SLOT"
+	Art.text(c, P.font(), Vector2(5, _rules_top() - 3.0), head, P.FONT_SMALL, P.GOLD if lit else P.DIM)
+	Art.text(c, P.font(), Vector2(c.size.x - 5.0 - P.font().get_string_size("RUN >", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, _rules_top() - 3.0), "RUN >", P.FONT_SMALL, Color(P.CREAM, 0.6))
+	for sc in rule_slot_ctrls:   # empty slots pulse gold while a rule is held over the box
+		if not sc is Token and is_instance_valid(sc) and bool(sc.get_meta("lit", false)) != lit:
+			sc.set_meta("lit", lit)
+			sc.queue_redraw()
+	if lit and full:   # a full box: every rule you own could be the one that goes
+		for sc in rule_slot_ctrls:
+			if sc is Token and is_instance_valid(sc):
+				var rr := Rect2(sc.position + rules_slots.position, sc.size).grow(1.0)
+				Art.rbox(c, rr, Color(0, 0, 0, 0), Color(P.DANGER, 0.5 + 0.5 * sin(t * 7.0)), 3, 1)
+
+
+func _rules_slot_at(at: Vector2) -> Control:
+	for sc in rule_slot_ctrls:
+		if is_instance_valid(sc) and Rect2(sc.position + rules_slots.position, sc.size).grow(2.0).has_point(at):
+			return sc
+	return null
+
+
+func _rules_can_drop(_at: Vector2, data) -> bool:
+	return data is Dictionary and data.has("stock") and int(data.stock) == drag_stock and not _drag_rule_item().is_empty()
+
+
+## A Pit Boss rule dropped in the slots: an empty slot buys it; with the slots full, the rule it
+## lands on is the one swapped out (for its sell value, as the chooser does).
+func _rules_drop(at: Vector2, data) -> void:
+	var run = main.run
+	var i: int = int(data.stock)
+	var sc: Control = _rules_slot_at(at)
+	var target: String = str(sc.get_meta("rule")) if sc != null else ""
+	var item: Dictionary = run.shop.stock[i]
+	_on_stock_dropped(i, "")
+	if target != "" and run.shop.get("pending_rule", "") == item.id:
+		var back: int = run.rule_sell_value(target)
+		if run.swap_rule(target):
+			var at_g: Vector2 = main.fx.local(rules_box.get_global_transform() * at)
+			main.fx.burst(at_g, 20, [P.GOLD, P.CREAM, P.CYAN], 110.0)
+			main.fx.pop_text(at_g - Vector2(0, 16), "SWAPPED! +$%d" % back, P.GOLD)
+			refresh()
 
 
 func _draw_buy_zone(z: Control) -> void:
@@ -670,7 +862,7 @@ func _draw_buy_zone(z: Control) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if bag_pick < 0 or not is_visible_in_tree():
+	if (bag_pick < 0 and sell_for < 0) or not is_visible_in_tree():
 		return
 	if e.is_action_pressed("ui_cancel"):
 		_cancel_bag_pick()
@@ -690,6 +882,8 @@ func _end_stock_drag() -> void:
 	drag_stock = -1
 	for z in buy_zones:
 		z.visible = false
+	if rules_box != null:
+		rules_box.queue_redraw()
 	if bag_box != null:
 		_bag_grow(false)
 		bag_box.queue_redraw()
@@ -721,6 +915,11 @@ func _start_stock_drag(i: int) -> void:
 	picked = -1
 	main.hide_card()
 	var item: Dictionary = run.shop.stock[i]
+	if item.get("currency", "cash") == "ball":   # the back room: drop it on the ball you'll give up
+		Placing.clear(felt_view)
+		status_lbl.text = "Drop it on the ball you'll give up for good: every table throws one fewer."
+		_bag_grow(true)
+		return
 	match item.type:
 		"chip":
 			Placing.mark_kind(felt_view, run, item.id, item.get("flaw", ""))
@@ -733,12 +932,20 @@ func _start_stock_drag(i: int) -> void:
 			status_lbl.text = "Drop it on the ball in your BAG it should %s." % ("replace" if item.type == "ball" else "go on")
 			_bag_grow(true)
 			return   # balls go in the bag, not the rack
+		"rule":
+			Placing.clear(felt_view)
+			status_lbl.text = "Drop it in one of your HOUSE RULE slots (or your RACK) to buy it." if run.felt.house_rules.size() < run.relic_slots() or item.get("level_up", false) \
+				else "Your rule slots are full: drop it on the rule it replaces (that one sells for its value)."
 		_:
 			Placing.clear(felt_view)
 			status_lbl.text = "Drop it in your RACK to buy it."
 	for z in buy_zones:
 		z.visible = true
 		z.queue_redraw()
+	if item.type == "rule":   # the slots take the place of the drop zone beside the felt, lit
+		buy_zones[1].visible = false
+		rules_box.move_to_front()
+		rules_box.queue_redraw()
 
 
 ## Drag to buy: an item from the counter dropped on the felt (`key`) or a buy zone ("").
@@ -802,6 +1009,10 @@ func _process(delta: float) -> void:
 		if drag_stock >= 0:
 			rack_box.queue_redraw()   # the boxes pulse while you drag
 			bag_box.queue_redraw()
+			rules_box.queue_redraw()
+			for sc in rule_slot_ctrls:
+				if is_instance_valid(sc) and not sc is Token:
+					sc.queue_redraw()
 		elif P.ambient() and main.run.balls.any(func(b): return str(b.get("eng", "")) != ""):
 			bag_box.queue_redraw()   # enchanted balls move
 		# The hovered square's chips: how often they pay, worked out a few pockets a frame.
@@ -825,9 +1036,14 @@ func _draw_cage() -> void:
 	var cash_s: String = "$%d" % run.cash
 	Art.text(c, font, Vector2(170, 18 + dy * 0.5), cash_s, 16, P.GOLD)
 	if run.overflow > 0 or "dealer" in run.shop.get("vendors", []):
-		var sx: float = maxf(222.0, 178.0 + font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
-		Art.text(c, P.font(), Vector2(sx, 2 + lh), "SPARE TAKE" if dy <= 0.0 or not portrait else "SPARE", 8, P.DIM)
-		Art.text(c, P.font(), Vector2(sx, 4 + 2.0 * lh), P.num_fit(run.overflow, maxf(48.0, c.size.x * 0.12)), 8, P.VIOLET)
+		# Spare Take reads like money: its own mark (the violet jar) and a big number beside the cash.
+		var sx: float = 178.0 + font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var room: float = (night_track.position.x - 4.0 if not portrait else c.size.x * 0.62) - sx
+		var ts: String = P.num_fit(run.overflow, maxf(24.0, room - 16.0))
+		var tsz: int = 16 if font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 18.0 <= room else 8
+		var tw: float = Art.take_amount(c, font, Vector2(sx, 18 + dy * 0.5), ts, tsz, P.VIOLET)
+		if tw + 4.0 + P.font().get_string_size("SPARE", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= room:
+			Art.text(c, P.font(), Vector2(sx + tw + 4.0, 18 + dy * 0.5), "SPARE", 8, P.DIM)
 	for win in windows:
 		_draw_window(c, win.rect, win.vendor)
 
@@ -845,7 +1061,7 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 		c.draw_circle(Vector2(w.get_center().x, w.position.y + 4), 46.0 - i * 11.0, Color(1, 0.85, 0.5, 0.02 + i * 0.008), true, -1.0, false)
 	var wdy: float = _dy()
 	Art.text(c, P.title_font(), Vector2(w.get_center().x, w.position.y + 14 + wdy * 0.5), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
-	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25 + wdy), {"cash": "CASH", "stack": "PAY IN CHIPS (NEXT TABLE)", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
+	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25 + wdy), {"cash": "CASH", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
 	# The counter: an oxblood baize inset the stock sits on (warm, like the rest of the room).
 	var counter_r := Rect2(w.position.x + 5, w.position.y + 31 + wdy, w.size.x - 10, w.size.y - 36 - wdy)
 	Art.rbox(c, counter_r, P.PANEL_HI, Color(accent, 0.3), 4)
@@ -1085,12 +1301,9 @@ func refresh() -> void:
 		if k == "inside":
 			hand_tok = hb
 	var rules := shop_rules
-	var rl := []
-	for r in run.felt.house_rules:
-		rl.append(Content.HOUSE_RULES[r].name)
-	rules.text = "HOUSE RULES %d/%d  [+ MORE]\n%s" % [rl.size(), run.relic_slots(), ", ".join(rl) if not rl.is_empty() else "none yet"]
+	rules.text = ""   # the rules themselves sit in their slots above; this is the rest of the run in words
 	if run.aim != "":   # the build checklist at a glance (tap: the BUILD tab)
-		rules.text = "BUILD %s %s\n" % [Builds.name_of(run.aim).to_upper(), Coach.progress(run)] + rules.text
+		rules.text = "BUILD %s %s" % [Builds.name_of(run.aim).to_upper(), Coach.progress(run)]
 	if run.balls.any(func(b): return not Balls.is_plain(b)):
 		rules.text += "\nBAG: " + _bag_text(run)
 	if not run.vouchers.is_empty() or not run.favours.is_empty():
@@ -1100,9 +1313,11 @@ func refresh() -> void:
 		for f in run.favours:
 			vn.append(Content.FAVOURS[f].name + " (next)")
 		rules.text += "\nPERKS: " + ", ".join(vn)
+	rules.text = rules.text.strip_edges()
+	_fill_rules_box(run)
 	var nxt := "NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.night_plan()[run.table_idx].target)]
 	nxt += "  (hand %d+%d%s" % [run.hand_size.inside, run.hand_size.outside, ("+%d wild" % run.hand_size.wild) if int(run.hand_size.wild) > 0 else ""]
-	nxt += (", -%d a spin to the Pit Boss)" % run.hand_owed) if run.hand_owed > 0 else ")"
+	nxt += ")"
 	for l in run.next_table_lines():
 		nxt += "\n" + l
 	next_lbl.text = nxt
@@ -1703,6 +1918,9 @@ func _build_windows(run) -> void:
 			tok.price = "SOLD" if item.sold else run.price_text(item)
 			if TOK.x < 44.0:   # narrow tokens on a busy counter: shorten the tag so it fits
 				tok.price = tok.price.replace(" DUE", "").replace(" CHIPS", " CH").replace(" TAKE", " TK")
+			tok.price_kind = {"take": "take", "ball": "ball"}.get(item.get("currency", ""), "")
+			if item.get("backroom", false):
+				tok.ribbon = "BACK ROOM"
 			if item.type in ["chip", "upgrade", "rule"]:
 				tok.rarity = Content.rarity_of(item.id)
 				tok.pick = run.aim_active() and Builds.wants(run.aim, item.id) and not item.sold
@@ -1804,8 +2022,8 @@ func _describe_stock(i: int) -> void:
 	var body: String = run.item_desc(item)
 	if v != "cashier" and v != "pit_boss" and item.type != "loan":
 		body += "\n" + Content.VENDORS[v].blurb
-	if item.currency == "stack":
-		body += "\n%s takes %s off every spin's hand at the next table (you can spare %d)." % [vname, run.price_text(item).to_lower(), maxi(0, run.stack_spare())]
+	if item.currency == "ball":
+		body += "\nTHE BACK ROOM: costs one ball from your bag, for good. Every table throws one fewer (never below %d). Drop it on the ball you'll give up." % Content.MIN_THROWS
 	var mk: int = run.price_markup(item)
 	if mk > 0 and not item.sold:
 		var why := []
@@ -1934,6 +2152,21 @@ func _reserve(i: int) -> void:
 func _buy(i: int) -> void:
 	var run = main.run
 	var item: Dictionary = run.shop.stock[i]
+	if item.get("currency", "cash") == "ball":   # the back room: pick the ball to give up first
+		var block: String = run.buy_block(i)
+		if block != "":
+			_describe("Can't buy that", block)
+			Sfx.play("click")
+			return
+		main.hide_card()
+		bag_pick = -1
+		sell_for = i
+		sell_confirm = -1
+		_bag_grow(true)
+		_bag_hover_to = -1
+		Sfx.play("click")
+		status_lbl.text = "Tap the ball you'll give up for %s. It's gone for good: every table throws one fewer." % Content.HOUSE_RULES[item.id].name
+		return
 	var owned_twin: bool = item.type == "chip" and run.felt.perm_chips().any(func(c): return c.kind == item.id and c.flaw == item.get("flaw", ""))
 	if run.buy(i):
 		picked = -1
@@ -1966,9 +2199,9 @@ func _buy(i: int) -> void:
 		if item.type == "loan":
 			_describe("Already borrowed", "Each loan once per visit.")
 		elif item.get("currency", "cash") == "take":
-			_describe("Not enough spare Take", "The Dealer takes what you scored past each payment. You have %s." % P.num(run.overflow))
-		elif item.get("currency", "cash") == "stack":
-			_describe("Can't buy that", "The Pit Boss won't leave you a hand smaller than %d chips, or your House Rule slots are full." % Content.MIN_HAND)
+			_describe("Not enough spare Take", "%s takes what you scored past each payment. You have %s." % [Content.VENDORS[item.vendor].name, P.num(run.overflow)])
+		elif item.get("currency", "cash") == "ball":
+			_describe("Can't spare a ball", "Every table needs at least %d balls, or your House Rule slots are full." % Content.MIN_THROWS)
 		else:
 			_describe("Can't buy that", "Not enough cash, or your House Rule slots are full.")
 

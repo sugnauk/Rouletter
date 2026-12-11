@@ -3,6 +3,15 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 0.3.65
+- **The spin score reads TAKE x MULT = TOTAL.** While a spin is counted, a blue TAKE box adds up what your bets and chips paid (losses come off it), and a red MULT box climbs with every multiplier. When the count is done, "= TOTAL" lands, rolling up from 0. This replaces the old "x10 HITS" badge, which counted payouts but looked like a multiplier.
+- **Less screen shake while counting.** The big multiplier and total moments shake the screen about 40% less; the numbers and words in the score shake instead.
+- **The Pit Boss takes spare Take.** His House Rules cost spare Take (what you scored past a table's payment) instead of chips off your next hand: 6 + 3 for each rule you own, scaled by the night.
+- **The Pit Boss's back room.** He keeps his best rule (legendary, else rare) out back, with a BACK ROOM ribbon. It costs one ball from your bag, for good: your bag opens up, you pick the ball (a fancy ball asks twice), and every later table throws one fewer. He won't take you below 4 throws.
+- **Take has its own sign.** A little violet jar marks Take wherever it shows, as $ marks cash: the Cage's spare Take (now big, next to your cash), Pit Boss prices, the table's payment meter, the TABLE CLEARED tally and the score's TAKE box.
+- **House Rule slots, always on show.** The Cage shows your House Rules as a row of slots, filled and empty (like your ball bag). Drag a Pit Boss rule into an empty slot to buy it; with every slot full, drop it on the rule it should replace (that one sells for its value). RUN > opens the full list. The table's tray shows the same slots, so you can see how many are left.
+- **Your bag grows with your throws.** When Extra Ball favours or a late night give you more throws than balls, plain balls join your bag, so every throw is a ball you can see, move, replace and enchant (the bag opens wide enough for eight or more).
+
 ## 0.3.64
 - **Reorder your balls in the Cage, easily.** Your bag is thrown in order (slot 1 first), and you can now rearrange it for free between tables:
   - **Drag** a ball in the bag: the bag opens up over the felt with six big slots, and shows the new order before you let go.

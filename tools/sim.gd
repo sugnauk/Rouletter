@@ -26,6 +26,7 @@ const Profile := preload("res://core/profile.gd")
 const Preview := preload("res://core/preview.gd")
 
 var smart := false
+var backroom: bool = not ("backroom=0" in OS.get_cmdline_user_args())   ## `backroom=0`: the bot never sells a ball
 var strength := false  ## `strength`: rank every item by how much it adds to late-game builds
 var snapshots := []     ## late-game runs saved for the strength report (run.to_dict())
 var run_mode := ""     ## `mode=<id>`: every run in this run mode (Content.STARTERS)
@@ -610,7 +611,9 @@ func bot_shop(run) -> void:
 		# and rules that level what it owns or play off what it has.
 		if smart and item.type == "chip" and val.get(i, 0.0) <= 0.002 and run.felt.perm_chips().size() >= 3:
 			continue
-		if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 2:
+		if item.currency == "ball":   # the back room: a legendary rule for a ball, only with balls to spare
+			if backroom and smart and Content.rarity_of(item.id) == "legendary" and run.throws_next_table() - 1 >= 5:
+				run.buy_with_ball(i, _plainest_ball(run))
 			continue
 		# Like a player: box chips are the reliable start; past night 2 they can't keep up, so skip them.
 		if item.type == "chip" and run.night >= 2 and "box" in Content.tags_of(item.id):
@@ -922,7 +925,9 @@ func _build_shop(run) -> void:
 			var item: Dictionary = run.shop.stock[i]
 			if not run.can_afford(item) or run.buy_block(i) != "":
 				continue
-			if item.currency == "stack" and run.stack_spare() - run.price_of(item) < 2:
+			if item.currency == "ball":
+				if backroom and Content.rarity_of(item.id) == "legendary" and run.throws_next_table() - 1 >= 5:
+					any = run.buy_with_ball(i, _plainest_ball(run)) or any
 				continue
 			if item.type == "rule" and run.can_swap_rule(item.id):
 				var drop := ""
@@ -970,3 +975,11 @@ func _build_shop(run) -> void:
 	bot_shop(run)
 	smart = was
 	_build_place(run)
+
+
+## The ball the bot would miss least: the last Ivory in the bag (else the last ball).
+func _plainest_ball(run) -> int:
+	for k in range(run.balls.size() - 1, -1, -1):
+		if run.balls[k].get("kind", "ivory") == "ivory" and str(run.balls[k].get("eng", "")) == "":
+			return k
+	return run.balls.size() - 1

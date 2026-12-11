@@ -794,6 +794,9 @@ func _draw_tally(font: Font, small: Font) -> void:
 		draw_string(small, Vector2(box.position.x + 10, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_DIM, a))
 		var vw := small.get_string_size(r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 		draw_string(small, Vector2(box.end.x - 10 - vw, y), r[1], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(r[2], a))
+		if r.size() > 3 and r[3] == "take":   # a Take amount carries the Take mark, as cash carries its $
+			var mh: float = round(ls * 0.72)
+			Art.take_mark(self, Vector2(box.end.x - 12 - vw - maxf(1.0, round(mh / 8.0)) * 8.0, y - mh), mh, Color(P.VIOLET, a))
 
 
 ## The magic rake: a gold-glowing T of light. It glides in from the left, sweeps across each
