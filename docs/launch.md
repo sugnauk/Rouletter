@@ -68,6 +68,6 @@ Rouletter shows simulated gambling: roulette with pretend money. There is no rea
 See `tools/steam/README.md`. In short:
 1. **Achievements:** in Steamworks, add the 47 achievements from `tools/steam/achievements.csv`, with their icons from `tools/steam/achievement_icons/`.
 2. **Steam Cloud:** turn on **Auto-Cloud** for the `user://` files listed in `tools/steam/README.md`.
-3. **Uploads:** put the App ID and depot IDs in `tools/steam/app_build.vdf`. Add the repo secrets `STEAM_USERNAME` and `STEAM_CONFIG_VDF`, and set the repository variable `STEAM_APP_ID`. The `desktop.yml` upload job then pushes every release build to a beta branch.
+3. **Uploads:** set the repository variables `STEAM_APP_ID` and `GODOTSTEAM_URL`, and the secrets `STEAM_USERNAME` and `STEAM_CONFIG_VDF`. The `steam.yml` workflow then uploads each release to the beta branch `staging`.
 4. **Content survey and store page:** fill them in from `docs/store/`.
 5. **Steam Deck:** request a Steam Deck compatibility review. The game supports gamepads throughout and has been checked at 1280x800.

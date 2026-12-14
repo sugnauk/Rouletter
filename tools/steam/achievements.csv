@@ -1,0 +1,48 @@
+api_name,display_name,description,group,hidden,icon,icon_locked
+FEAT_STRAIGHT_UP,"Straight Up","Hit a straight-up number.",Spins,0,FEAT_STRAIGHT_UP.png,FEAT_STRAIGHT_UP_locked.png
+FEAT_INSIDE_JOB,"Inside Job","Win a split, corner, street or line bet.",Spins,0,FEAT_INSIDE_JOB.png,FEAT_INSIDE_JOB_locked.png
+FEAT_ZERO_HERO,"Zero Hero","Score Take on a spin that lands on a zero.",Spins,0,FEAT_ZERO_HERO.png,FEAT_ZERO_HERO_locked.png
+FEAT_HIGH_ROLLER,"High Roller","Have 20 or more chips riding on one spin.",Spins,0,FEAT_HIGH_ROLLER.png,FEAT_HIGH_ROLLER_locked.png
+FEAT_BIG_NIGHT,"Big Night","Score 100 or more Take in a single spin.",Spins,0,FEAT_BIG_NIGHT.png,FEAT_BIG_NIGHT_locked.png
+FEAT_JACKPOT,"Jackpot","Pay a whole table's payment with one spin.",Spins,0,FEAT_JACKPOT.png,FEAT_JACKPOT_locked.png
+FEAT_TRIPLE_X,"Multiplied","Score a spin with two or more multipliers.",Spins,0,FEAT_TRIPLE_X.png,FEAT_TRIPLE_X_locked.png
+FEAT_LAST_GASP,"Last Gasp","Clear a table on its very last spin.",Tables,0,FEAT_LAST_GASP.png,FEAT_LAST_GASP_locked.png
+FEAT_CLEAN_SWEEP,"Clean Sweep","Clear a table with 4 or more spins to spare.",Tables,0,FEAT_CLEAN_SWEEP.png,FEAT_CLEAN_SWEEP_locked.png
+FEAT_FULL_HOUSE,"Full House","Own 5 House Rules at once.",Tables,0,FEAT_FULL_HOUSE.png,FEAT_FULL_HOUSE_locked.png
+FEAT_STACKED_FELT,"Stacked Felt","Have 8 permanent chips on the felt.",Tables,0,FEAT_STACKED_FELT.png,FEAT_STACKED_FELT_locked.png
+FEAT_SPARE_CHANGE,"Spare Change","Bank 50 spare Take in one run.",Tables,0,FEAT_SPARE_CHANGE.png,FEAT_SPARE_CHANGE_locked.png
+FEAT_BEAT_ACCOUNTANT,"Balanced Books","Beat The Accountant.",Enforcers,0,FEAT_BEAT_ACCOUNTANT.png,FEAT_BEAT_ACCOUNTANT_locked.png
+FEAT_BEAT_ORO,"Off the Green","Beat Madame Oro.",Enforcers,0,FEAT_BEAT_ORO.png,FEAT_BEAT_ORO_locked.png
+FEAT_BEAT_VIC,"Thawed","Beat Vic ""The Rake"".",Enforcers,0,FEAT_BEAT_VIC.png,FEAT_BEAT_VIC_locked.png
+FEAT_BEAT_SAL,"Uncalled For","Beat Big Sal.",Enforcers,0,FEAT_BEAT_SAL.png,FEAT_BEAT_SAL_locked.png
+FEAT_LAST_BALL_ENFORCER,"Paid in the Nick of Time","Pay an Enforcer with your very last ball.",Enforcers,0,FEAT_LAST_BALL_ENFORCER.png,FEAT_LAST_BALL_ENFORCER_locked.png
+FEAT_ONE_SPIN_TABLE,"One and Done","Clear a table on its first spin.",Tables,0,FEAT_ONE_SPIN_TABLE.png,FEAT_ONE_SPIN_TABLE_locked.png
+FEAT_COMEBACK,"The Comeback","With one ball left and under half the payment, clear the table anyway.",Spins,0,FEAT_COMEBACK.png,FEAT_COMEBACK_locked.png
+FEAT_LEVEL_FIVE,"Seasoned","Raise a permanent chip to level 5.",Tables,0,FEAT_LEVEL_FIVE.png,FEAT_LEVEL_FIVE_locked.png
+FEAT_NO_OUTSIDE_WIN,"Inside Man","Win a run without ever betting on an outside box.",Runs,0,FEAT_NO_OUTSIDE_WIN.png,FEAT_NO_OUTSIDE_WIN_locked.png
+FEAT_PAID_IN_FULL,"Made It","Win a run: reach its Take goal.",Runs,0,FEAT_PAID_IN_FULL.png,FEAT_PAID_IN_FULL_locked.png
+FEAT_FRENCH_WIN,"Très Bien","Win a run on the French wheel.",Wheels,0,FEAT_FRENCH_WIN.png,FEAT_FRENCH_WIN_locked.png
+FEAT_EURO_WIN,"Continental","Win a run on the European wheel.",Wheels,0,FEAT_EURO_WIN.png,FEAT_EURO_WIN_locked.png
+FEAT_GRADED,"Paper Climber","Win a run at Grade 3 or higher.",Challenges,0,FEAT_GRADED.png,FEAT_GRADED_locked.png
+FEAT_VANCE_PAPER,"Vance's Own","Win a run at Grade 9.",Challenges,0,FEAT_VANCE_PAPER.png,FEAT_VANCE_PAPER_locked.png
+FEAT_HARD_WAY,"The Hard Way","Win a run on the Zero Wheel, the Crooked Wheel or the Cheater's Wheel.",Wheels,0,FEAT_HARD_WAY.png,FEAT_HARD_WAY_locked.png
+FEAT_MINI_WIN,"Small Wonder","Win a run on the Mini wheel.",Wheels,0,FEAT_MINI_WIN.png,FEAT_MINI_WIN_locked.png
+FEAT_CAROUSEL_WIN,"Carousel Rider","Win a run on the Carousel.",Wheels,0,FEAT_CAROUSEL_WIN.png,FEAT_CAROUSEL_WIN_locked.png
+FEAT_TWIN_WIN,"Seeing Double","Win a run on the Twin Ball wheel.",Wheels,0,FEAT_TWIN_WIN.png,FEAT_TWIN_WIN_locked.png
+FEAT_CROOKED_WIN,"Bent Pins","Win a run on the Crooked Wheel.",Wheels,0,FEAT_CROOKED_WIN.png,FEAT_CROOKED_WIN_locked.png
+FEAT_GRAND_TOUR,"Grand Tour","Win a run on every wheel.",Wheels,0,FEAT_GRAND_TOUR.png,FEAT_GRAND_TOUR_locked.png
+FEAT_CH_NO_OUTSIDE,"Nothing on the Outside","Win the No Outside Bets challenge.",Challenges,0,FEAT_CH_NO_OUTSIDE.png,FEAT_CH_NO_OUTSIDE_locked.png
+FEAT_CH_FENCE_RUN,"Fell Off a Truck","Win The Fence's Run challenge.",Challenges,0,FEAT_CH_FENCE_RUN.png,FEAT_CH_FENCE_RUN_locked.png
+FEAT_CH_GAUNTLET,"Ran the Gauntlet","Win the Enforcer Gauntlet challenge.",Challenges,0,FEAT_CH_GAUNTLET.png,FEAT_CH_GAUNTLET_locked.png
+FEAT_CH_SHOESTRING,"On a Shoestring","Win the Shoestring challenge.",Challenges,0,FEAT_CH_SHOESTRING.png,FEAT_CH_SHOESTRING_locked.png
+FEAT_CH_MASTER,"Hard Way Round","Win any challenge at Level III.",Challenges,0,FEAT_CH_MASTER.png,FEAT_CH_MASTER_locked.png
+FEAT_WEEKLY_WIN,"Weekly Winner","Win a weekly challenge run.",Challenges,0,FEAT_WEEKLY_WIN.png,FEAT_WEEKLY_WIN_locked.png
+FEAT_LEAN_BUILD,"Travelling Light","Win a run with 3 or fewer kinds of permanent chip.",Runs,0,FEAT_LEAN_BUILD.png,FEAT_LEAN_BUILD_locked.png
+FEAT_MONSTER_SPIN,"Monster Spin","Score 10,000 or more Take in a single spin.",Spins,0,FEAT_MONSTER_SPIN.png,FEAT_MONSTER_SPIN_locked.png
+FEAT_MILLIONAIRE,"Millionaire","Score 1,000,000 or more Take in a single spin.",Spins,0,FEAT_MILLIONAIRE.png,FEAT_MILLIONAIRE_locked.png
+FEAT_TALL_ORDER,"Tall Order","Raise one permanent chip to level 10.",Tables,0,FEAT_TALL_ORDER.png,FEAT_TALL_ORDER_locked.png
+FEAT_ONE_COLOUR,"Monochrome","Win a run with every number chip on one colour.",Runs,0,FEAT_ONE_COLOUR.png,FEAT_ONE_COLOUR_locked.png
+FEAT_STACK_OF_FIVE,"Five High","Score a spin with five or more multipliers.",Spins,0,FEAT_STACK_OF_FIVE.png,FEAT_STACK_OF_FIVE_locked.png
+FEAT_BEAT_BOOKIE,"Odds On","Beat The Bookie.",Enforcers,0,FEAT_BEAT_BOOKIE.png,FEAT_BEAT_BOOKIE_locked.png
+FEAT_BEAT_SWEEPER,"Swept Up","Beat The Sweeper.",Enforcers,0,FEAT_BEAT_SWEEPER.png,FEAT_BEAT_SWEEPER_locked.png
+FEAT_BEAT_CARDSHARP,"Card Counter","Beat The Cardsharp.",Enforcers,0,FEAT_BEAT_CARDSHARP.png,FEAT_BEAT_CARDSHARP_locked.png
