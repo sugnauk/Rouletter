@@ -22,6 +22,24 @@ Things the game still needs from you (search the repo for `TODO(launch)` once th
 - **The price.** Similar indie roguelikes sit at $9.99 to $14.99. Steam's regional pricing suggestions fill in the rest.
 - **Where the privacy policy lives** (`docs/privacy.md` is served by GitHub Pages as `https://sugnauk.github.io/Rouletter/privacy.html` once `main` deploys).
 
+## Decide: the free builds
+Today every push to `main` publishes the **whole game for free**: the web build on GitHub Pages
+(`deploy-web.yml`) and Windows/Linux/macOS downloads as GitHub Releases (`desktop.yml`). The repo
+itself is public. For a paid Steam game, pick one before the store page goes up:
+
+- **Keep a free web demo, stop free downloads (recommended).** Turn the web build into a demo
+  (for example nights 1 and 2 only, with a "Wishlist on Steam" card at the end), stop attaching
+  desktop builds to GitHub Releases, and make the repo private. A demo also lets you join Steam
+  Next Fest.
+- **Go fully paid.** Stop the Pages deploy (keep only `privacy.html` there) and the desktop
+  Releases, and make the repo private.
+- **Stay open.** Keep everything free and public and sell on Steam for convenience and support.
+  Some players will pay, but expect far fewer sales.
+
+Making the repo private changes GitHub Pages: on a free GitHub plan, Pages needs a public repo,
+so host `privacy.html` elsewhere (any static host) or keep a tiny public repo just for it.
+None of this is done yet: it is your call.
+
 ## Timeline
 A path you can start this week. Dates assume you open the account now; slide them if not.
 

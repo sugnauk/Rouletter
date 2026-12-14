@@ -81,4 +81,6 @@ jobs:
             exit 0
           fi
           awk -v ver="## $v" '$0==ver{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md > notes.md
-          gh release create "v$v" dist/* --title "Rouletter $v" --notes-file notes.md --target "$GITHUB_SHA"
+          pre=""
+          case "$v" in *-*) pre="--prerelease";; esac   # 1.0.0-rc1 and the like
+          gh release create "v$v" dist/* --title "Rouletter $v" --notes-file notes.md --target "$GITHUB_SHA" $pre

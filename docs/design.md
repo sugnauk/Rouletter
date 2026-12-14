@@ -80,6 +80,8 @@ Every entry has an originality `note` in `core/content.gd`.
   - `preview.gd`: cached "what if" previews for the felt and the Cage
   - `profile.gd`, `story.gd` and `content.gd`
   - `game.gd`: the autoload
+  - `safe_file.gd`: crash-safe saves (write `.tmp`, keep the last good file as `.bak`, rename into place; loads fall back to `.bak`). The profile and run saves go through it, and `main.gd` saves on window close, focus loss and Quit.
+  - `platform.gd`: the storefront layer. Without the `Steam` singleton (web, GitHub builds, tests) every call is a no-op; in the Steam build (GodotSteam) Feats unlock achievements named `FEAT_<ID>`. Steam setup lives in `tools/steam/` and `.github/workflows/steam.yml`.
 - **`scenes/main.gd`:** the screen router.
 - **`scenes/screens/*`:** title, select, table, shop, end and pawn screens. The table screen's helpers:
   - `table_count.gd`: the three-beat count;

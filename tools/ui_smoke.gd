@@ -571,7 +571,14 @@ func _process(delta: float) -> void:
 		[42.3, func():
 			main.dialogue.visible = false
 			main.show_screen("credits")],
-		[42.6, func(): shot("18_credits")],
+		[42.6, func():
+			shot("18_credits")
+			main.screens.credits._toggle_licences()],
+		[42.65, func():
+			shot("18b_licences")
+			var lt: String = main.screens.credits.lic_box.get_parsed_text()
+			print("LICENCES: %s (%d chars)" % ["PASS" if "Permission is hereby granted" in lt and "SIL OPEN FONT LICENSE" in lt else "FAIL", lt.length()])
+			main.screens.credits._back()],
 		[42.7, func():
 			main.profile.add_history({"wheel": "european", "acts": 1, "nights": 2, "take": 140, "best_spin": 60, "won": false})
 			main.profile.add_history({"wheel": "french", "acts": 1, "nights": 4, "take": 520, "best_spin": 210, "won": true})

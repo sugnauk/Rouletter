@@ -14,7 +14,8 @@ const SECTIONS := [
 		["theme", "Theme", "The colours of the menus, panels and buttons. NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
 		["text_size", "Text size", "How big the text and buttons are everywhere: labels, prices, your rack and the Cage. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read. On phones nothing goes below a readable size.", ["SMALL", "MEDIUM", "LARGE"]],
 		["orientation", "Orientation", "AUTO turns with your phone. LANDSCAPE or PORTRAIT keeps that layout however you hold it: the game turns to stay upright in your hand.", ["AUTO", "LANDSCAPE", "PORTRAIT"], "touch"],
-		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit"],
+		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit", "web"],
+		["fullscreen", "Full screen", "ON fills the screen; OFF plays in a window you can resize. F11 or Alt+Enter switches it anywhere.", ["ON", "OFF"], "desktop"],
 		["crt", "CRT filter", "Scanlines and a soft vignette over the whole screen (F2 toggles it anywhere).", ["ON", "OFF"]],
 		["cb_marks", "Colour-blind aid", "A small cross on every red square of the felt, so red and black don't rely on colour alone.", ["ON", "OFF"]],
 	]],
@@ -53,6 +54,9 @@ var reset_btn: Button
 var reset_confirm := false
 var back_btn
 var credits_btn
+var feedback_btn
+## Where "Feedback" goes: a support page, a form or a mailto: link. Hidden while it's blank.
+const FEEDBACK_URL := ""   # TODO(launch): your support URL (also on the Steam page)
 var _tall := false
 
 
@@ -90,6 +94,8 @@ func setup() -> void:
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	back_btn = P.button(self, "Back", func(): main.close_options(), Vector2(80, 22))
 	credits_btn = P.button(self, "Credits", func(): main.show_screen("credits"), Vector2(80, 22))
+	feedback_btn = P.button(self, "Feedback", func(): OS.shell_open(FEEDBACK_URL), Vector2(88, 22))
+	feedback_btn.visible = FEEDBACK_URL != ""
 	reset_btn = P.button(self, "Reset progress", _reset, Vector2(140, 22))
 	relayout(P.portrait)
 
@@ -195,6 +201,7 @@ func relayout(tall: bool) -> void:
 		P.place(panel, Vector2(16, 512), Vector2(328, 86))
 		P.place(back_btn, Vector2(16, 606))
 		P.place(credits_btn, Vector2(104, 606))
+		P.place(feedback_btn, Vector2(192, 606))
 		P.place(reset_btn, Vector2(204, 606))
 	else:
 		list_a.add_child(cards[0])
@@ -211,6 +218,7 @@ func relayout(tall: bool) -> void:
 		P.place(panel, Vector2(16, dy), Vector2(608, 322.0 - dy))
 		P.place(back_btn, Vector2(16, 328))
 		P.place(credits_btn, Vector2(104, 328))
+		P.place(feedback_btn, Vector2(192, 328))
 		P.place(reset_btn, Vector2(484, 328))
 	var ds: ScrollContainer = panel.get_node("dscroll")
 	P.place(ds, Vector2(6, 4), panel.custom_minimum_size - Vector2(12, 8))
@@ -226,7 +234,7 @@ func refresh() -> void:
 	var s: Dictionary = main.profile.settings
 	for k in rows:
 		var r: Dictionary = rows[k]
-		r.box.visible = r.def.size() < 5 or show_touch
+		r.box.visible = r.def.size() < 5 or _row_shown(str(r.def[4]), k, s)
 		var kind = r.def[3]
 		if kind is Array:
 			var on := _current(k, s)
@@ -239,6 +247,20 @@ func refresh() -> void:
 			r.val.text = "FULL" if fit >= 0.999 else "%d%%  TOP" % int(round(fit * 100.0))
 
 
+## Rows for one kind of device: "touch" (phones), "desktop" (a window to manage), "web" (a
+## phone browser's cut-off page; also shown wherever it's already been changed).
+func _row_shown(tag: String, k: String, s: Dictionary) -> bool:
+	var browser_or_phone := OS.has_feature("web") or OS.has_feature("mobile")
+	match tag:
+		"touch":
+			return show_touch
+		"desktop":
+			return not browser_or_phone
+		"web":
+			return browser_or_phone or show_touch or float(s.get(k, 1.0)) < 0.999
+	return true
+
+
 ## Which choice is lit for a setting: the index into its labels (ON is 0, OFF is 1 for toggles).
 func _current(k: String, s: Dictionary) -> int:
 	if k == "speed":
@@ -247,6 +269,9 @@ func _current(k: String, s: Dictionary) -> int:
 		return clampi(int(s.get(k, -1)) + 1, 0, 3)
 	if k == "theme":
 		return maxi(0, P.THEME_ORDER.find(str(s.get(k, P.DEFAULT_THEME))))
+	if k == "fullscreen":   # what the window is now (F11, or a --windowed launch), not just the setting
+		var m := get_window().mode
+		return 0 if m == Window.MODE_FULLSCREEN or m == Window.MODE_EXCLUSIVE_FULLSCREEN else 1
 	var v = s.get(k, Profile.DEFAULT_SETTINGS.get(k, 0))
 	if v is bool:
 		return 0 if v else 1

@@ -94,6 +94,8 @@ func _ready() -> void:
 	P.touch = DisplayServer.is_touchscreen_available() or "touch" in OS.get_cmdline_user_args()
 	apply_styles()
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
+	if not bool(profile.settings.get("fullscreen", true)):   # they chose a window last time
+		_apply_window(false)
 	Platform.start()   # Steam, in the Steam build: Feats already earned become achievements
 	Platform.sync(profile.feats)
 	rotor = Control.new()
@@ -1481,6 +1483,8 @@ func set_option(key: String, value) -> void:
 		dialogue.relayout()
 	if key == "orientation":
 		lock_screen()
+	if key == "fullscreen":
+		_apply_window(bool(value))
 	if key == "theme":
 		save_profile()
 		if not (options_return in ["table", "shop"]):   # mid-run it waits until you're back home
@@ -1543,10 +1547,25 @@ func cycle_speed() -> void:
 
 func toggle_fullscreen() -> void:
 	var w := get_window()
-	if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+	var full := w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	set_option("fullscreen", not full)   # remembered, and the Options row follows
+	if screens.options.visible:
+		screens.options.refresh()
+
+
+## Full screen or a 1280x720 window (Options > Full screen, F11, Alt+Enter). The project starts
+## full screen; a player who chose a window gets one again next launch.
+func _apply_window(full: bool) -> void:
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		if OS.has_feature("web"):   # the browser decides; F11 still asks it
+			get_window().mode = Window.MODE_FULLSCREEN if full else Window.MODE_WINDOWED
+		return
+	var w := get_window()
+	var is_full := w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	if full and not is_full:
+		w.mode = Window.MODE_FULLSCREEN
+	elif not full and is_full:
 		w.mode = Window.MODE_WINDOWED
 		w.size = Vector2i(1280, 720)
 		w.move_to_center()
-	else:
-		w.mode = Window.MODE_FULLSCREEN
 

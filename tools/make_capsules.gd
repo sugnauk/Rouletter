@@ -81,9 +81,9 @@ func _draw_over(c: Control, s: Dictionary) -> void:
 		return
 	var font := P.title_font()
 	var w1: float = font.get_string_size("ROULETTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	var size := maxi(10, int(W * s.w / w1 * 10.0))
+	var size := maxi(8, int(W * s.w / w1 * 10.0) / 8 * 8)   # multiples of 8 keep Jersey 10 pixel-exact
 	var centre := Vector2(W * s.logo.x, H * s.logo.y)
-	var tag_size := maxi(6, size / 3)
+	var tag_size := maxi(8, size / 3 / 8 * 8)
 	if not s.get("bare", false):   # a soft shade behind the words so they read over the felt
 		for i in range(6):
 			var g := Vector2(W * s.w * (0.62 + i * 0.06), size * (0.75 + i * 0.16) + (tag_size if s.tag else 0))

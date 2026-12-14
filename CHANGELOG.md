@@ -3,6 +3,18 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc1
+Launch preparation for Steam (see `docs/launch.md`). The first release candidate.
+- **Saves can't be torn.** The profile and the run save are written to a temporary file, then swapped in, keeping the last good save as a backup; if a save is ever unreadable, the game loads the backup. The game also saves when you close the window, switch away, or press Quit.
+- **Full screen is an option.** Options > Display > Full screen (ON / OFF) on desktop, remembered between launches; F11 and Alt+Enter flip the same setting. Screen fit now shows only in browsers and on phones, where it helps.
+- **Licences.** Credits > Licences lists Godot's licence and every component inside it, both fonts' SIL Open Font Licence, and GodotSteam's in the Steam build. Release builds pack the font licence texts.
+- **Steam ready, switched off until there's an App ID.** The 47 Feats become Steam achievements (`FEAT_<ID>`), already-earned ones sync at launch, and the Steam build workflow uploads Windows and Linux builds to a `staging` branch. Steam Cloud and Deck notes are in `tools/steam/README.md`; the game checks fine at the Deck's 1280x800, mouse and pad.
+- **Store kit.** `docs/store/`: capsules and library art baked from the home-screen table (`-- capsules`), 1080p screenshots (`tools/store_shots.sh`), raw trailer clips (`tools/trailer.sh`), store copy, tags, requirements and content-survey answers. `docs/privacy.md` goes up with the web build as `privacy.html`.
+- **Text audit.** Every chip's text checked against what it actually does (`tools/chip_audit.gd`); the tutorial and guides' lines checked for real-casino advice (there was none).
+- **Release builds skip developer tools.** Command-line smoke and screenshot modes need `tools/`, which isn't exported, so a stray argument can't crash a release build.
+- **Feedback link.** Options gets a Feedback button once a support URL is set.
+- **Version numbering.** Pre-releases are `-rcN`; GitHub Releases for them are marked as pre-releases.
+
 ## 0.3.65
 - **The spin score reads TAKE x MULT = TOTAL.** While a spin is counted, a blue TAKE box adds up what your bets and chips paid (losses come off it), and a red MULT box climbs with every multiplier. When the count is done, "= TOTAL" lands, rolling up from 0. This replaces the old "x10 HITS" badge, which counted payouts but looked like a multiplier.
 - **Less screen shake while counting.** The big multiplier and total moments shake the screen about 40% less; the numbers and words in the score shake instead.
