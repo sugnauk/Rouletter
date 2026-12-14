@@ -13,6 +13,7 @@ signal table_cleared(info: Dictionary)
 signal run_ended(won: bool)
 signal table_skipped(info: Dictionary)
 
+const SafeFile := preload("res://core/safe_file.gd")
 const Board := preload("res://core/board.gd")
 const Coach := preload("res://core/coach.gd")
 const Content := preload("res://core/content.gd")
@@ -373,20 +374,11 @@ func from_dict(d_in: Dictionary) -> bool:
 func save_to(path: String) -> bool:
 	if phase != Phase.TABLE and phase != Phase.SHOP:
 		return false
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_var(to_dict())
-	return true
+	return SafeFile.write(path, to_dict())
 
 
 func load_from(path: String) -> bool:
-	if not FileAccess.file_exists(path):
-		return false
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return false
-	var d = f.get_var()
+	var d = SafeFile.read_var(path)   # the save, or its backup if the save is damaged
 	return d is Dictionary and from_dict(d)
 
 

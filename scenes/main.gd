@@ -4,6 +4,8 @@
 
 const P := preload("res://scenes/ui/palette.gd")
 const Tutorial := preload("res://core/tutorial.gd")
+const SafeFile := preload("res://core/safe_file.gd")
+const Platform := preload("res://core/platform.gd")
 const Coach := preload("res://core/coach.gd")
 const BuildReel := preload("res://scenes/ui/build_reel.gd")
 const DialogueBox := preload("res://scenes/ui/dialogue_box.gd")
@@ -92,6 +94,8 @@ func _ready() -> void:
 	P.touch = DisplayServer.is_touchscreen_available() or "touch" in OS.get_cmdline_user_args()
 	apply_styles()
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
+	Platform.start()   # Steam, in the Steam build: Feats already earned become achievements
+	Platform.sync(profile.feats)
 	rotor = Control.new()
 	rotor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rotor)
@@ -504,14 +508,28 @@ func _watch_page() -> void:
 		win.addEventListener("pagehide", _page_cb)
 
 
+## Closing the window, alt-tabbing away, the Steam overlay quitting the game, a Deck suspending:
+## save first, so nothing since the last spin is lost.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		save_now()
+
+
+func save_now() -> void:
+	if profile == null:
+		return
+	if run != null and current in ["table", "shop"]:
+		save_run()
+	save_profile()
+
+
 func has_saved_run() -> bool:
-	return FileAccess.file_exists(run_save_path())
+	return SafeFile.exists(run_save_path())
 
 
 func delete_saved_run() -> void:
 	set_session_open(false)
-	if has_saved_run():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(run_save_path()))
+	SafeFile.remove(run_save_path())   # with its backup, so a deleted run can't come back
 
 
 func continue_run() -> void:
@@ -682,6 +700,7 @@ func check_feats(event: String, ctx: Dictionary) -> void:
 		var f: Dictionary = Feats.FEATS[id]
 		profile.feats.append(id)
 		profile.markers += f.reward
+		Platform.unlock(id)
 		run_feats.append(id)
 		fx.toast("FEAT: " + f.name.to_upper(), "+%d Marker%s" % [f.reward, "" if f.reward == 1 else "s"])
 		if id == "millionaire":

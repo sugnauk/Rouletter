@@ -4,6 +4,7 @@ extends Node
 
 const RunState := preload("res://core/run_state.gd")
 const Profile := preload("res://core/profile.gd")
+const SafeFile := preload("res://core/safe_file.gd")
 
 var run = RunState.new()
 var profile = Profile.new()
@@ -13,9 +14,12 @@ var reopen := ""       ## the UI was just rebuilt for a new theme: open this scr
 
 func _ready() -> void:
 	# `-- profile=user://other.json` keeps test or tool runs away from the real save.
+	var tools_here := ResourceLoader.exists("res://tools/ui_smoke.gd")   # (release builds leave tools/ out)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("profile="):
 			profile.save_path = a.substr(8)
+		elif not tools_here:
+			continue
 		elif a == "splash":
 			fast_ui = true
 			add_child(load("res://tools/make_splash.gd").new())
@@ -44,8 +48,7 @@ func _ready() -> void:
 			profile.settings.theme = a.substr(6)
 	if profile.was_reset:   # a profile from before 0.3.15 started over: its run goes too, once
 		var run_path: String = profile.save_path.get_basename() + "_run.save"
-		if FileAccess.file_exists(run_path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(run_path))
+		SafeFile.remove(run_path)
 		profile.save()
 
 

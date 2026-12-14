@@ -5,6 +5,7 @@ extends RefCounted
 
 const Content := preload("res://core/content.gd")
 const Wheels := preload("res://core/wheels.gd")
+const SafeFile := preload("res://core/safe_file.gd")
 
 const DEFAULT_PATH := "user://profile.json"
 
@@ -403,20 +404,14 @@ func from_dict(d_in: Dictionary) -> void:
 func save(path: String = "") -> bool:
 	if path == "":
 		path = save_path
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(to_dict(), "  "))
-	return true
+	return SafeFile.write(path, JSON.stringify(to_dict(), "  "))
 
 
 func load_from(path: String = "") -> bool:
 	if path == "":
 		path = save_path
-	if not FileAccess.file_exists(path):
-		return false
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var parsed = SafeFile.read_json(path)   # the save, or its backup if the save is damaged
+	if parsed == null:
 		return false
 	from_dict(parsed)
 	return true
