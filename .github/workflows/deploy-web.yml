@@ -57,6 +57,7 @@ jobs:
           ./godot --headless --path . --export-release "Web" build/web/index.html
           test -f build/web/index.html
           cp fonts/Silkscreen-Regular.ttf build/web/  # used by the themed loading page
+          python3 tools/md_page.py docs/privacy.md build/web/privacy.html  # the store's privacy-policy URL
 
       - uses: actions/upload-pages-artifact@v3
         with:

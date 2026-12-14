@@ -9,3 +9,4 @@ __pycache__/
 # Steam (see tools/steam/README.md)
 steam_appid.txt
 /addons/godotsteam/
+/docs/store/trailer/

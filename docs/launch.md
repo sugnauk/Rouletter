@@ -20,7 +20,7 @@ Things the game still needs from you (search the repo for `TODO(launch)` once th
 - **Your credit name** and **studio / seller name** (credits screen, store page).
 - **A support email or URL** for the Options "Feedback" link and the store page. Keep it out of git until you're happy for it to be public.
 - **The price.** Similar indie roguelikes sit at $9.99 to $14.99. Steam's regional pricing suggestions fill in the rest.
-- **Where the privacy policy lives** (`docs/privacy.md`, served by GitHub Pages, is ready to use).
+- **Where the privacy policy lives** (`docs/privacy.md` is served by GitHub Pages as `https://sugnauk.github.io/Rouletter/privacy.html` once `main` deploys).
 
 ## Timeline
 A path you can start this week. Dates assume you open the account now; slide them if not.
@@ -37,7 +37,7 @@ Releasing during or just after a Next Fest you took part in works well; releasin
 
 ## Wishlist push and press
 - **Press kit:** `docs/store/` has the description, feature list and screenshots. Add the trailer once it's cut.
-- **Trailer:** raw clips come from `tools/capture_trailer.gd` (see `docs/store/README.md`). Keep it under a minute; show a big TAKE × MULT count in the first five seconds.
+- **Trailer:** raw clips come from `tools/trailer.sh` (see `docs/store/README.md`). Keep it under a minute; show a big TAKE × MULT count in the first five seconds.
 - **Where to post:** r/roguelikes, r/IndieGaming, r/godot, Bluesky, TikTok/Shorts clips of big counts, and roguelike YouTubers and streamers (send them keys once the build is ready).
 - **Steam Playtest** (a free, separate app page) can gather testers without spending wishlists.
 

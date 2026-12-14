@@ -23,6 +23,9 @@ func _ready() -> void:
 		elif a == "splash":
 			fast_ui = true
 			add_child(load("res://tools/make_splash.gd").new())
+		elif a == "capsules":   # Steam store art (tools/make_capsules.gd)
+			fast_ui = true
+			add_child(load("res://tools/make_capsules.gd").new())
 		elif a.begins_with("smoke="):
 			fast_ui = true
 			var driver: Node = load("res://tools/ui_smoke.gd").new()
