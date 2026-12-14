@@ -1,0 +1,14 @@
+Rouletter
+Copyright (c) 2026 the developer. All rights reserved.
+(TODO(launch): replace "the developer" with your name or studio, here and in credits_screen.gd.)
+
+This repository is published so the game can be built and played in a browser. That does not
+license it: no permission is given to copy, modify, redistribute or sell Rouletter, its code, art,
+text or audio, in whole or in part, without the copyright holder's written permission.
+
+Third-party components keep their own licences, which apply only to them:
+- Godot Engine: MIT licence (https://godotengine.org/license). The full text, with the engine's
+  own third-party components, is in the game under Options > Credits > Third-party licences.
+- Silkscreen and Jersey 10 fonts: SIL Open Font License 1.1 (fonts/Silkscreen-OFL.txt,
+  fonts/Jersey10-OFL.txt).
+- GodotSteam (Steam build only): MIT licence.

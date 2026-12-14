@@ -17,6 +17,7 @@ const LINES := [
 const CREATOR := ""   # TODO(launch): your credit name, e.g. "Your Name"
 ## The studio or seller name shown on Steam (left blank until you fill it in).
 const STUDIO := ""    # TODO(launch): studio / seller name
+const YEAR := "2026"
 const OFL := ["res://fonts/Silkscreen-OFL.txt", "res://fonts/Jersey10-OFL.txt"]
 
 var main
@@ -45,11 +46,11 @@ func setup() -> void:
 		P.place(b, Vector2(32, y + 13), Vector2(576, 20))
 		rows.append([head, b])
 		y += 36
-	ver_lbl = P.label(self, "Version %s  (%s)" % [Version.label(), Version.BUILD], P.FONT_SMALL, P.MONO_DIM)
+	ver_lbl = P.label(self, "%s   Version %s  (%s)" % [copyright(), Version.label(), Version.BUILD], P.FONT_SMALL, P.MONO_DIM)
 	P.place(ver_lbl, Vector2(32, y + 4))
 	back_btn = P.button(self, "Back", _back, Vector2(80, 22))
 	P.place(back_btn, Vector2(16, 326))
-	lic_btn = P.button(self, "Licences", _toggle_licences, Vector2(96, 22))
+	lic_btn = P.button(self, "Third-party licences", _toggle_licences, Vector2(176, 22))
 	P.place(lic_btn, Vector2(104, 326))
 	lic_box = RichTextLabel.new()   # every licence the shipped game must carry, in a font with full coverage
 	lic_box.visible = false
@@ -86,8 +87,17 @@ func _toggle_licences() -> void:
 ## The notices a release build has to ship: Godot's MIT licence and every third-party component
 ## inside the engine (from the engine itself, so they match the exact build), the fonts' SIL Open
 ## Font Licence, and GodotSteam's MIT licence when the Steam build carries it.
+static func copyright() -> String:
+	var owner: String = STUDIO if STUDIO != "" else (CREATOR if CREATOR != "" else "the developer")
+	return "Rouletter (c) %s %s. All rights reserved." % [YEAR, owner]
+
+
 static func licence_text() -> String:
-	var t := "ROULETTER  -  THIRD-PARTY LICENCES\n\n"
+	var t := copyright() + "\n\n"
+	t += "THIRD-PARTY LICENCES\n"
+	t += "Rouletter is built with the open-source software and fonts below. Their licences apply only to "
+	t += "those components, which their authors let any game include. They do not cover Rouletter itself "
+	t += "and give no permission to copy or redistribute the game.\n\n"
 	t += "== Godot Engine ==\n" + Engine.get_license_text() + "\n\n"
 	for path in OFL:
 		if FileAccess.file_exists(path):

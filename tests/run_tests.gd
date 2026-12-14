@@ -698,6 +698,8 @@ func test_licences() -> void:
 	check("Permission is hereby granted" in t and "Godot Engine" in t, "licences: Godot's MIT text is shipped")
 	check(t.count("SIL OPEN FONT LICENSE") >= 2, "licences: both fonts' OFL texts are shipped")
 	check("FreeType" in t, "licences: the engine's third-party components are listed")
+	check(t.begins_with("Rouletter (c)") and "All rights reserved" in t.substr(0, 80), "licences: the game's own copyright comes first")
+	check(t.find("do not cover Rouletter itself") < t.find("Permission is hereby granted"), "licences: says third-party terms don't cover the game, before Godot's text")
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
 	check(presets.count('include_filter="fonts/*.txt"') == 4, "licences: every export preset packs the OFL texts")
 
