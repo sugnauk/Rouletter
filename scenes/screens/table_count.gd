@@ -20,6 +20,7 @@ var _last_tick := 0
 var _meter_at := Vector2.ZERO
 var shown_tier := 0   ## the highest win title shown during this spin's count (Moments.TITLES)
 var _title_shown := -1   ## the last title word put up
+var _climb_top := 0      ## the title the total climbs to (its last rung)
 
 
 func _init(table) -> void:
@@ -279,20 +280,18 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	else:
 		t.spin_mult = 1.0
 		t.spin_base = res.take
-	t.shown_score = 0.0
 	t.score_totalled = true
-	t.spin_score = res.take
+	_climb_top = Moments.win_tier(res.take, _target)
+	t.rung_passed = _on_rung
+	t.start_climb(res.take, _target)   # the total climbs its title ladder; every rung stacks a title (_on_rung)
 	t.score_pop = 1.0
 	t.base_pop = 1.0
 	t.mult_pop = 1.0
-	t.score_jitter = maxf(t.score_jitter, 2.0 + minf(4.0, Moments.win_tier(res.take) * 1.0))
+	t.score_jitter = maxf(t.score_jitter, 2.0 + minf(4.0, Moments.win_tier(res.take, _target) * 1.0))
 	if res.take > 0.0:
 		var hp: Vector2 = fx.local(t.score_view.get_global_transform() * Vector2(t.score_view.size.x * 0.6, 24.0))
 		fx.burst(hp, 20, [P.GOLD, P.CREAM], 110.0)
-		var tier: int = Moments.win_tier(res.take)
-		if tier >= 1 and res.take < _target:   # the title for the finished total (a table-paying spin gets its own, below)
-			shown_tier = tier
-			_title_banner(tier, false)
+		shown_tier = _climb_top   # the climb puts each title up as it passes (_on_rung)
 	if res.events.is_empty():
 		t.score_rows.append({"kind": "push", "text": "%s %s - nothing on it" % [B.label(res.pocket), B.colour_name(res.pocket).to_upper()], "amount": "0", "icon": ""})
 	t.receipt = receipt(res)
@@ -308,6 +307,10 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	var ratio: float = res.take / maxf(1.0, target)
 	var exceptional: bool = final_ball or ratio >= 1.0 or (personal_best and res.take >= 20.0) or t.hits >= 5
 	if res.take > 0.0:
+		var waited := 0.0
+		while t.climbing() and waited < 4.0:   # the big calls wait for the last rung of the climb
+			await t.get_tree().process_frame
+			waited += t.get_process_delta_time() / maxf(0.01, Engine.time_scale)
 		t.meter_pulse = 1.0
 		_coins(ratio)
 		if ratio >= 0.4 or final_ball:
@@ -320,8 +323,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			Sfx.play("sting")
 			main.buzz("jackpot")
 		elif ratio >= 1.0:
-			# One spin paid the whole table: the full treatment, named for how big it was.
-			_title_banner(Moments.win_tier(res.take), true)
+			# One spin paid the whole table: the full treatment (the climb has already named it, JACKPOT!! or up).
 			fx.flash(0.7)
 			main.shake(3.5, 0.5)
 			fx.coin_rain(60)
@@ -343,7 +345,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		if final_ball or ratio >= 0.4 or shown_tier >= 1:   # a big win: the felt flares and its rare chips glint hard
 			t.felt_view.flare_sweep()
 		_note_titles(res.take)
-		var legend: bool = Moments.title_id(Moments.win_tier(res.take)) == "legendary"
+		var legend: bool = Moments.title_id(Moments.win_tier(res.take, _target)) == "legendary"
 		if (exceptional and not t.fast()) or legend:
 			Engine.time_scale = (0.3 if legend else 0.45) * t.main.base_time_scale()
 			await t.get_tree().create_timer(1.1 if legend else 0.35, true, false, true).timeout
@@ -370,6 +372,12 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	await _wait(0.6 if exceptional else 0.25)
 
 
+## The climb passed a rung: stack its title. The last rung is the spin's word.
+func _on_rung(tier: int) -> void:
+	if tier >= 1:
+		_title_banner(tier, tier == _climb_top)
+
+
 ## A win title over the felt. `final`: the spin's last word (it paid the table, or it's the
 ## biggest title yet), so it holds longer and lands harder. Every step up the ladder hits harder
 ## than the last; LEGENDARY gets the works.
@@ -382,9 +390,14 @@ func _title_banner(tier: int, final: bool) -> void:
 	if not (final and tier == _title_shown):   # the spin's last word doesn't repeat a title already up
 		fx.callout(T[1], T[3], T[4], style)   # each title up the ladder stacks on top of the last
 	_title_shown = tier
+	if not final:   # a rung on the way up: a pop that grows, the sting a step higher each time
+		fx.burst(_meter_at, 6 + 3 * lvl, [T[3], P.CREAM], 80.0 + 10.0 * lvl)
+		t.main.shake(0.4 + 0.25 * lvl, 0.08 + 0.02 * lvl)
+		Sfx.play("sting", 1.0 + 0.06 * tier)
+		return
 	fx.burst(_meter_at, 10 + 6 * lvl, [T[3], P.CREAM, P.GOLD], 100.0 + 15.0 * lvl)
 	t.main.shake(0.6 + 0.36 * lvl, 0.12 + 0.03 * lvl)
-	Sfx.play("sting", 1.0 + 0.05 * tier)
+	Sfx.play("sting", 1.0 + 0.06 * tier)
 	if lvl >= 5:
 		fx.edge_pulse(T[3], 0.4 + 0.06 * lvl)
 		t.main.buzz("big")
@@ -408,7 +421,7 @@ func _note_titles(take: float) -> void:
 	if t.main.in_demo() or t.main.run.is_practice():   # a demo felt (or a Sandbox run) isn't on your record
 		return
 	var prof = t.main.profile
-	var top: int = Moments.win_tier(take)
+	var top: int = Moments.win_tier(take, _target)
 	var newest := ""
 	for i in range(1, top + 1):
 		if prof.note_title(Moments.title_id(i), take):

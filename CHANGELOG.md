@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc2
+- **Win titles build to a crescendo.** When a spin's total lands, the count climbs at a quickening beat, and every title it passes stacks into a tower: NICE!, GOOD!, GREAT!, HOT!, ON FIRE!, HUGE!, MASSIVE!, JACKPOT!!, MONSTER!!, INSANE!!, OBSCENE!!!, GODLIKE!!!, LEGENDARY!!!!. Each rung is bigger, hotter in colour (cream to red to magenta to blue to white-hot, then gold) and pitched higher than the last. The big-win, paid-the-table and personal-best moments land after the top rung.
+- **Titles are measured against the table's payment, not a fixed number.** GOOD! at 5% of what the table wants, HUGE! at half, JACKPOT!! when one spin pays the whole table, LEGENDARY!!!! at five times it. The same share earns the same title on any night.
+- **Casebook titles match the new ladder.** Each row says what share it needs. Titles from the old ladder that no longer exist (WHALE, MYTHIC and others) are no longer listed.
+
 ## 1.0.0-rc1
 Launch preparation for Steam (see `docs/launch.md`). The first release candidate.
 - **Saves can't be torn.** The profile and the run save are written to a temporary file, then swapped in, keeping the last good save as a backup; if a save is ever unreadable, the game loads the backup. The game also saves when you close the window, switch away, or press Quit.

@@ -21,6 +21,7 @@ var portrait := false   ## `-- portrait`: a short tour of the portrait layouts (
 var gallery := false    ## `-- gallery`: every wheel's table, one screenshot each
 var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
+var _climb_log := []   ## the title rungs a staged climb passed (features)
 var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
 var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
 var _auto_from := 0
@@ -1737,13 +1738,30 @@ func _features_plan() -> Array:
 			shot("f08_info_spin")
 			main.info_panel.close()
 			main.screens.table._dismiss_score()
-			main.screens.table.count._title_banner(9, true)],   # OBSCENE!!
-		[19.9, func(): shot("f09_title_obscene")],
-		[21.5, func(): main.screens.table.count._title_banner(13, true)],   # LEGENDARY!!!
-		[21.65, func(): shot("f10_legendary_slam")],
-		[22.2, func(): shot("f11_legendary_mid")],
-		[23.4, func(): shot("f12_legendary_late")],
-		[24.2, func():
+			# A real climb: 44,078 Take against a 12,000 payment tops out at OBSCENE!!! (3.67x),
+			# stacking every rung on the way (GOOD, GREAT, HOT ... JACKPOT, MONSTER, INSANE).
+			var t = main.screens.table
+			var M = load("res://scenes/ui/moments.gd")
+			t.count._climb_top = M.win_tier(44078.0, 12000.0)
+			t.count._title_shown = -1
+			t.score_totalled = true
+			t.spin_score_vis = true
+			_climb_log = []
+			t.rung_passed = func(tier: int):
+				_climb_log.append(tier)
+				t.count._on_rung(tier)
+			t.start_climb(44078.0, 12000.0)
+			print("CLIMB: %.2fs to %s" % [t.climb_dur, M.TITLES[t.count._climb_top][1]])],
+		[20.5, func(): shot("f09a_climb_mid")],
+		[22.4, func():
+			shot("f09_title_obscene")
+			var t = main.screens.table
+			print("CLIMB RUNGS: %s %s" % [str(_climb_log), "OK" if not t.climbing() and _climb_log.size() == t.count._climb_top and _climb_log == range(1, t.count._climb_top + 1) else "FAIL"])],
+		[23.1, func(): main.screens.table.count._title_banner(12, true)],   # LEGENDARY!!!!
+		[23.25, func(): shot("f10_legendary_slam")],
+		[23.8, func(): shot("f11_legendary_mid")],
+		[25, func(): shot("f12_legendary_late")],
+		[25.8, func():
 			var r = main.run
 			r._open_shop()
 			r.shop.vendors = ["cashier", "ballmaker"]
@@ -1752,34 +1770,34 @@ func _features_plan() -> Array:
 				r.shop.stock.append({"type": "ball", "id": e[0], "eng": e[1], "icon": "ball:%s:%s" % e, "price": Content.BALLS[e[0]].price + int(Content.ENCHANTS[e[1]].price),
 					"vendor": "ballmaker", "currency": "cash", "sold": false})
 			main.show_screen("shop")],
-		[24.9, func():
+		[26.5, func():
 			_close_dialogue()
 			var sh = main.screens.shop
 			var bi: int = main.run.shop.stock.size() - 3
 			main.card_near(sh.counter, preload("res://scenes/ui/info_card.gd").for_stock(main.run, bi))],
-		[25.4, func():
+		[27, func():
 			shot("f14_ballmaker_enchanted")
 			main.hide_card(true)
 			main.run.night = 4   # upstairs, mid-run: the Floor paid, the High Roller next
 			main.run.table_idx = 1
 			main.screens.shop.refresh()],
-		[25.7, func():
+		[27.3, func():
 			shot("f15_cage_night_track")
 			main.show_night()],
-		[26.3, func():
+		[27.9, func():
 			shot("f16_night_card")
 			print("NIGHT CARD: ", "OK" if main.night_card.is_open() and main.night_card.plan.size() == 3 and main.night_card.plan[2].boss else "FAIL")
 			main.night_card.close()
 			main.open_info("night")],
-		[26.9, func():
+		[28.5, func():
 			shot("f17_info_night")
 			main.info_panel.close()],
-		[27.2, func():
+		[28.8, func():
 			for i in [1, 3, 6, 9]:
-				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), load("res://scenes/ui/moments.gd").TITLES[i][2] * 1.7)
+				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), (load("res://scenes/ui/moments.gd").TITLES[i][2] + 0.1) * 5000.0)
 			main.screens.casebook.tab = "titles"
 			main.show_screen("casebook")],
-		[28.0, func():
+		[29.6, func():
 			shot("f13_casebook_titles")
 			var r = main.run
 			r.night = 7
@@ -1791,7 +1809,7 @@ func _features_plan() -> Array:
 			r.table.target = 1e12
 			r.table.spins_left = 12
 			main.show_screen("table")],
-		[28.8, func():
+		[30.4, func():
 			_close_dialogue()
 			var t = main.screens.table
 			main.run.place_bet("RED", 1)
@@ -1799,8 +1817,8 @@ func _features_plan() -> Array:
 			_auto_from = int(main.run.table.spins_used)
 			print("AUTO SHOWN: ", "OK" if t.auto_btn.visible else "FAIL")
 			t._toggle_auto()],
-		[29.6, func(): shot("f18_autospin")],
-		[38.0, func():
+		[31.2, func(): shot("f18_autospin")],
+		[39.6, func():
 			var t = main.screens.table
 			var thrown: int = int(main.run.table.spins_used) - _auto_from
 			print("AUTO SPIN: ", "OK (%d spins)" % thrown if thrown >= 2 else "FAIL (%d)" % thrown)
@@ -1813,15 +1831,15 @@ func _features_plan() -> Array:
 				pr.equip_style("decor", id)
 			main.apply_styles()
 			main.quit_to_title()],
-		[39.5, func():
+		[41.1, func():
 			print("DECOR: ", "OK" if main.profile.decor() == ["fern", "lucky_cat", "panda"] else "FAIL %s" % [main.profile.decor()])
 			shot("f19_home_decor")
 			main.screens.pawn.tab = "styles"
 			main.show_screen("pawn")],
-		[40.4, func():
+		[42, func():
 			main.screens.pawn._style_hover("decor", "fishbowl")
 			main.screens.pawn.queue_redraw()],
-		[40.9, func():
+		[42.5, func():
 			shot("f20_pawn_decor")
 			get_tree().quit()],
 	]

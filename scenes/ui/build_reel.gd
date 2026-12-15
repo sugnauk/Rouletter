@@ -35,6 +35,9 @@ var t := 0.0
 var line_t := 0.0
 var phase := "reel"           ## reel | pick
 var score := 0.0              ## the running Take shown big
+## The reel's titles measure against a late table's payment (about night 9), as if each of these
+## felts were facing one: the builds land between OBSCENE and LEGENDARY.
+const REEL_PAYMENT := 400000.0
 var final_take := 0.0
 var _token := 0               ## bumps on every reel change, so a skipped count stops
 var who := Guides.WEI
@@ -152,7 +155,7 @@ func _count(r: Dictionary, tok: int) -> void:
 			_:
 				continue
 		score = maxf(score, running)
-		var tier: int = Moments.win_tier(score)
+		var tier: int = Moments.win_tier(score, REEL_PAYMENT)
 		if tier > shown_tier and tier >= 1:
 			shown_tier = tier
 			var T: Array = Moments.TITLES[tier]
@@ -162,7 +165,7 @@ func _count(r: Dictionary, tok: int) -> void:
 	if tok != _token:
 		return
 	score = final_take
-	var top: int = Moments.win_tier(final_take)
+	var top: int = Moments.win_tier(final_take, REEL_PAYMENT)
 	if top > shown_tier:
 		var T2: Array = Moments.TITLES[top]
 		fx.callout(T2[1], T2[3], T2[4], "legendary" if T2[0] == "legendary" else "wave")

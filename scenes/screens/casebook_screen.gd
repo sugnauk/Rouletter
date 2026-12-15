@@ -4,7 +4,7 @@ extends Control
 ##               bars for seen / bought / unlocked. Locked items point at the Pawn Shop.
 ##   STORY       every story scene you've seen, by chapter, ready to replay.
 ##   HOW TO PLAY short guide pages; Uncle Wei and Auntie Mei can talk you through each one again.
-##   TITLES      every win title a spin can earn, NOT BAD! to LEGENDARY!!!, and the ones you've reached.
+##   TITLES      every win title a spin can earn, NICE! to LEGENDARY!!!!, and the ones you've reached.
 ##   RUNS        your recent runs and this week's weekly-challenge results.
 ## (Feats live in the Pawn Shop, next to the unlocks they pay for.)
 
@@ -42,7 +42,7 @@ const GUIDE := [
 	["Enforcers and stashes", "The third table each night belongs to an Enforcer, who bends one rule against you. Beat their payment anyway and raid their stash: a trophy House Rule sold nowhere else, or a rare chip.", []],
 	["Perks", "Perks are one-off services from the Cage that last the run: an extra reroll, a cheaper High Roller table, a bigger Cashier, cash for unused balls and more. They don't take a felt slot.", ["event"]],
 	["The goal and playing on", "Every run chases 1,000,000 Take (5,000,000 in Act II), usually around night 10. Reach it and you've won. The run goes on until a table beats you, each asking more than the last, and still counts as a win.", ["spare"]],
-	["Reading a hit", "When the ball lands, the words stack up on a steady beat: the pocket, streaks, each multiplier slamming in on top, then the titles as the score climbs (NOT BAD, JACKPOT, MONSTER and beyond). The list beside the wheel shows every line of the count.", []],
+	["Reading a hit", "When the ball lands, the words stack up on a steady beat: the pocket, streaks, each multiplier slamming in on top, then the titles, stacking up as the score climbs (GOOD, HOT, HUGE, MONSTER and on up to LEGENDARY). The list beside the wheel shows every line of the count.", []],
 	["Speed, controls and saving", "The > button by MENU (or F) cycles the speed. Right-click takes a bet back, Shift takes one chip, Ctrl clears an area, R flips REBET; on a phone, hold a bet. With a controller, the stick moves a cursor: A clicks (hold to drag), B takes a bet back, X spins, Y flips REBET, LB undoes, RB clears your bets, START opens the menu. The run saves every spin: close the app and it picks straight back up.", []],
 ]
 
@@ -401,7 +401,7 @@ func _titles() -> void:
 		if T[0] == "haha" or got.has(T[0]):
 			have += 1
 	_header("WIN TITLES", "%d / %d" % [have, n], float(have) / n, P.GOLD)
-	summary_lbl.text = "TITLES  every spin earns one: the bigger the Take, the bigger the title"
+	summary_lbl.text = "TITLES  every spin earns one, by its Take against the table's payment"
 	for i in range(n):
 		var T: Array = Moments.TITLES[i]
 		var id: String = T[0]
@@ -410,7 +410,7 @@ func _titles() -> void:
 		row.custom_minimum_size = Vector2(list_w - 12, 26)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		list.add_child(row)
-		var from: String = "any win" if T[2] <= 0.0 else "from %s Take" % P.num(T[2])
+		var from: String = "any win" if T[2] <= 0.0 else ("one spin pays the table" if is_equal_approx(T[2], 1.0) else "%d%% of the payment" % int(round(T[2] * 100.0)))
 		row.draw.connect(func():
 			var r := Rect2(Vector2.ZERO, row.size)
 			Art.rbox(row, r, Color(0, 0, 0, 0.25), T[3].darkened(0.5) if reached else P.MONO_LINE.darkened(0.6), 3)
@@ -441,7 +441,7 @@ func _titles() -> void:
 				else:
 					body = "Locked. Score %s or more Take in a single spin to earn it." % P.num(T[2])
 				_show(T[1] if reached else "? ? ?", body))
-	_show("WIN TITLES", "Every spin's Take earns a title, shouted over the felt as the count climbs. Reach one and it's yours for good. The ladder runs from a few chips to decillions: LEGENDARY takes a near-perfect build.")
+	_show("WIN TITLES", "Every spin earns a title, measured against the table's payment and stacked over the felt as the count climbs: GOOD at 5%, HUGE at half, JACKPOT when one spin pays the whole table, and on up to LEGENDARY at five times it. Reach one and it's yours for good.")
 
 
 func _runs() -> void:

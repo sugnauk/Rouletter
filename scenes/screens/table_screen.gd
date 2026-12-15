@@ -125,6 +125,11 @@ var spin_mult := 1.0        ## the multipliers stacked: the MULT box
 var base_pop := 0.0
 var mult_pop := 0.0
 var score_totalled := false ## the count is done: "= TOTAL" shows after TAKE x MULT
+var climb_t := -1.0         ## the total's climb (Moments.climb_value): seconds in, or -1 when not climbing
+var climb_dur := 1.0
+var climb_tier := 0         ## the highest title the climb has passed
+var title_payment := 1.0    ## the payment this spin's titles measure against (Moments.win_tier)
+var rung_passed: Callable   ## called with each title tier the climb passes, in order (table_count.gd)
 var score_jitter := 0.0     ## the words shake instead of the screen (decays)
 var score_slam := 0.0      ## the counter just rolled over to another digit on a big win (1 -> 0)
 var _score_digits := 0     ## digits the counter shows (a new one slams in)
@@ -144,6 +149,23 @@ var take_per_spin := 0.0
 
 
 ## Fastest speed (the >> button): a short wheel spin and a brisk count.
+## Count the spin's total up its title ladder (Moments.climb_value): every rung passed calls
+## `rung_passed`, the beat quickening towards the top.
+func start_climb(total: float, payment: float) -> void:
+	title_payment = maxf(1.0, payment)
+	spin_score = total
+	shown_score = 0.0
+	climb_tier = 0
+	climb_dur = Moments.climb_duration(total, title_payment, fast(), main.fx.call_beat)
+	climb_t = 0.0 if total > 0.0 else -1.0
+	if total <= 0.0:
+		shown_score = total
+
+
+func climbing() -> bool:
+	return climb_t >= 0.0
+
+
 func fast() -> bool:
 	return main.short_spins()
 
@@ -924,7 +946,23 @@ func _process(delta: float) -> void:
 		mult_pop = maxf(0.0, mult_pop - delta * 3.0)
 		score_jitter = maxf(0.0, score_jitter - delta * 8.0)
 		score_view.queue_redraw()
-	if not is_equal_approx(shown_score, spin_score):
+	if climb_t >= 0.0:   # the total, climbing its ladder rung by rung
+		var was_c: float = floor(shown_score)
+		climb_t += delta
+		shown_score = Moments.climb_value(spin_score, title_payment, climb_t / climb_dur)
+		if floor(shown_score) != was_c:
+			score_pop = maxf(score_pop, 0.32)
+		var tier_now: int = Moments.win_tier(shown_score, title_payment)
+		while climb_tier < tier_now:
+			climb_tier += 1
+			if rung_passed.is_valid():
+				rung_passed.call(climb_tier)
+		if climb_t >= climb_dur:
+			climb_t = -1.0
+			shown_score = spin_score
+		_score_escalate(delta)
+		score_view.queue_redraw()
+	elif not is_equal_approx(shown_score, spin_score):
 		var gap: float = absf(spin_score - shown_score)
 		var was: float = floor(shown_score)
 		# Fast while it's far off, slowing for the last few digits: the big numbers land with weight.
@@ -933,7 +971,7 @@ func _process(delta: float) -> void:
 			score_pop = maxf(score_pop, 0.32)
 		_score_escalate(delta)
 		score_view.queue_redraw()
-	elif spin_score_vis and Moments.win_tier(shown_score) >= 1:
+	elif spin_score_vis and Moments.win_tier(shown_score, title_payment) >= 1:
 		score_view.queue_redraw()   # a big number keeps dancing while it's up
 	score_slam = maxf(0.0, score_slam - delta * 3.0)
 	var cash: int = main.run.cash
@@ -1043,6 +1081,7 @@ func refresh() -> void:
 		spin_base = 0.0
 		spin_mult = 1.0
 		score_totalled = false
+		climb_t = -1.0
 		score_hold = 0.0
 		last_pocket = -99
 		last_pocket2 = -99
@@ -1652,7 +1691,7 @@ func _draw_tray(c: Control) -> void:
 ## As the counter climbs into big numbers: every new digit slams in (a flash, a clack, a shake),
 ## and from MONSTER up it sheds sparks as it counts.
 func _score_escalate(delta: float) -> void:
-	var tier: int = Moments.win_tier(shown_score)
+	var tier: int = Moments.win_tier(shown_score, title_payment)
 	var digits: int = str(int(round(shown_score))).length()
 	if digits > _score_digits:
 		if tier >= 3 and _score_digits > 0:
@@ -1676,11 +1715,11 @@ func score_num_at() -> Vector2:
 
 
 ## The counter, wild: drawn letter by letter. By title tier (Moments.TITLES):
-##   1+ (NICE ONE)    a warm glow and a jitter
+##   1+ (GOOD)        a warm glow and a jitter
 ##   2+ (ON FIRE)     each digit waves and burns gold to orange
-##   3+ (JACKPOT)     bigger, and each new digit slams in with a flash
-##   5+ (HIGH ROLLER) rainbow digits and an afterimage trail
-##   6+ (MONSTER)     sparks pour off it, the shake grows
+##   3+ (HOT)         bigger, and each new digit slams in with a flash
+##   5+ (HUGE)        rainbow digits and an afterimage trail
+##   6+ (MASSIVE)     sparks pour off it, the shake grows
 ## Returns its width.
 ## The header's sum: [TAKE] x [MULT], then = TOTAL. Boxes pop as they change; the words shake.
 func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: float) -> void:
@@ -1690,7 +1729,7 @@ func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: flo
 	var labels := true
 	var nsz := 16
 	var tsz := 24 if score_pop > 0.3 else 16
-	var tier: int = Moments.win_tier(shown_score) if score_totalled and spin_score > 0 else 0
+	var tier: int = Moments.win_tier(shown_score, title_payment) if score_totalled and spin_score > 0 else 0
 	if tier >= 3:
 		tsz = 24
 	var widths := func(ns: int, ts: int, ta: String, ma: String, to: String) -> float:
@@ -2107,6 +2146,7 @@ func _on_spin() -> void:
 	spin_base = 0.0
 	spin_mult = 1.0
 	score_totalled = false
+	climb_t = -1.0
 	spin_score = 0.0
 	shown_score = 0.0
 	_score_digits = 0

@@ -1765,9 +1765,9 @@ func test_speed() -> void:
 	var o2 = Profile.new()
 	o2.from_dict(o.to_dict())
 	check(o2.settings.orientation == 1, "orientation survives a save")
-	# The win titles climb from NOT BAD! (no more HAHA!), each one at least as loud as the last.
+	# The win titles climb from NICE! (no more HAHA!), each one at least as loud as the last.
 	var Moments := preload("res://scenes/ui/moments.gd")
-	check(Moments.TITLES[0][1] == "NOT BAD!" and Moments.TITLES[1][1] == "NICE ONE!", "the titles start at NOT BAD!")
+	check(Moments.TITLES[0][1] == "NICE!" and Moments.TITLES[1][1] == "GOOD!", "the titles start at NICE!, then GOOD!")
 	for i in range(Moments.TITLES.size()):
 		check(not str(Moments.TITLES[i][1]).contains("HAHA"), "no HAHA title")
 		if i > 0:
@@ -4239,24 +4239,63 @@ func test_itemised_count() -> void:
 
 func test_win_titles() -> void:
 	var M := preload("res://scenes/ui/moments.gd")
-	check(M.TITLES.size() == 14, "14 win titles")
-	var want := [[20.0, "haha"], [49.0, "haha"], [50.0, "not_bad"], [124.0, "not_bad"], [125.0, "on_fire"], [499.0, "on_fire"],
-		[500.0, "jackpot"], [5000.0, "big_shot"], [1.2e6, "monster"], [3.0e15, "mythic"], [2.0e18, "cosmic"], [9.9e32, "godlike"], [1.0e33, "legendary"], [1e60, "legendary"]]
+	check(M.TITLES.size() == 13, "13 win titles")
+	# Measured against the table's payment: JACKPOT!! is one spin paying the table, LEGENDARY!!!! five.
+	var pay := 1000.0
+	var want := [[1.0, "haha"], [49.0, "haha"], [50.0, "not_bad"], [100.0, "great"], [200.0, "hot"], [350.0, "on_fire"],
+		[500.0, "huge"], [750.0, "massive"], [999.0, "massive"], [1000.0, "jackpot"], [1500.0, "monster"], [2000.0, "insane"],
+		[3000.0, "obscene"], [4000.0, "godlike"], [4999.0, "godlike"], [5000.0, "legendary"], [1.0e9, "legendary"]]
 	for w in want:
-		check(M.title_id(M.win_tier(w[0])) == w[1], "a spin of %s is %s" % [preload("res://core/num.gd").num(w[0]), w[1]])
+		check(M.title_id(M.win_tier(w[0], pay)) == w[1], "%s on a %s payment is %s" % [str(w[0]), str(pay), w[1]])
+	check(M.win_tier(5.0e6, 1.0e6) == M.win_tier(5000.0, 1000.0), "the same share earns the same title on any night")
+	check(M.win_tier(0.0, 100.0) == 0 and M.win_tier(-5.0, 100.0) == 0, "no win, no title")
 	var rising := true
 	for i in range(1, M.TITLES.size()):
-		rising = rising and M.TITLES[i][2] > M.TITLES[i - 1][2] and M.TITLES[i][5] >= M.TITLES[i - 1][5]
-	check(rising, "each title needs more Take and plays at least as big as the one below")
+		var a: Array = M.TITLES[i - 1]
+		var b: Array = M.TITLES[i]
+		rising = rising and b[2] > a[2] and b[5] >= a[5] and b[4] >= a[4] and b[1].count("!") >= a[1].count("!")
+	check(rising, "each title needs a bigger share, and is at least as big, loud and !-marked as the one below")
+	var eights := true
+	for T in M.TITLES:
+		eights = eights and int(T[4]) % 8 == 0
+	check(eights, "title sizes are multiples of 8 (Jersey 10 stays pixel-exact)")
+	check(M.TITLES[M.TITLES.size() - 1][0] == "legendary" and is_equal_approx(M.TITLES[M.TITLES.size() - 1][2], 5.0), "LEGENDARY is five times the payment")
+	# The climb: rung by rung, evenly paced in log space, quickening, ending on the total.
+	for total in [30.0, 800.0, 1000.0, 4321.0, 9.0e6]:
+		var last := -1.0
+		var mono := true
+		var crossed := []
+		for k in range(201):
+			var v: float = M.climb_value(total, pay, k / 200.0)
+			mono = mono and v >= last - 1e-6
+			var tr: int = M.win_tier(v, pay)
+			if crossed.is_empty() or tr != crossed.back():
+				crossed.append(tr)
+			last = v
+		check(mono and is_zero_approx(M.climb_value(total, pay, 0.0)) and is_equal_approx(M.climb_value(total, pay, 1.0), total), "the climb to %s rises from 0 to the total" % str(total))
+		var in_order := true
+		for i in range(1, crossed.size()):
+			in_order = in_order and crossed[i] == crossed[i - 1] + 1
+		check(in_order and crossed.back() == M.win_tier(total, pay), "the climb to %s passes every rung in order, none skipped" % str(total))
+	var w: Array = M.climb_weights(9.0e6, pay)
+	var quickening := true
+	for i in range(1, w.size() - 1):
+		quickening = quickening and w[i] < w[i - 1]
+	check(quickening and w.back() < w[w.size() - 2], "each rung comes quicker than the last, and the top is a short breath")
+	var d: float = M.climb_duration(9.0e6, pay, false, 0.16)
+	var gaps_ok := true
+	for i in range(1, w.size() - 1):   # (the last stretch is the slam, not a rung)
+		gaps_ok = gaps_ok and w[i] * d >= 0.16 - 1e-6
+	check(gaps_ok and d <= 3.2, "rungs land at least a beat apart, and the climb stays short (%.2fs)" % d)
+	check(M.climb_duration(9.0e6, pay, true, 0.07) < d, "Fastest climbs quicker")
 	var p = Profile.new()
-	check(p.note_title("whale", 2.0e8, "2026-11-30") and not p.note_title("whale", 1.0e8), "a title is new only the first time")
-	p.note_title("whale", 5.0e8)
-	check(float(p.titles.whale.take) == 5.0e8, "a title keeps your best spin")
-	var d: Dictionary = JSON.parse_string(JSON.stringify(p.to_dict())) if p.has_method("to_dict") else {}
-	if not d.is_empty():
-		var q = Profile.new()
-		q.from_dict(d) if q.has_method("from_dict") else null
-		check(q.titles.has("whale"), "titles are saved")
+	check(p.note_title("monster", 2000.0, "2026-11-30") and not p.note_title("monster", 1000.0), "a title is new only the first time")
+	p.note_title("monster", 5000.0)
+	check(float(p.titles.monster.take) == 5000.0, "a title keeps your best spin")
+	var dd: Dictionary = JSON.parse_string(JSON.stringify(p.to_dict()))
+	var q = Profile.new()
+	q.from_dict(dd)
+	check(q.titles.has("monster"), "titles are saved")
 
 
 func test_enchants() -> void:
