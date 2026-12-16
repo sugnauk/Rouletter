@@ -12,7 +12,7 @@ Written 14 December 2026; price and demo decided 16 December 2026.
 | Store copy, tags, requirements, content survey | ready | `docs/store/description.md`, `content_survey.md` |
 | Screenshots (8 at 1920×1080) | ready | staged from scripted tours; swap in shots from your own best runs if you can |
 | Capsules and library art | placeholder | baked from the home-screen table; a commissioned capsule is worth it |
-| Trailer | **not cut** | raw clips only (`tools/trailer.sh`); cut 30–60 s in any editor |
+| Trailer | draft | 38 s auto-cut (`tools/cut_trailer.sh`, see `docs/store/README.md`); re-cut from real runs for launch |
 | Privacy policy | text ready | needs a home once the repo is private (see below) |
 | Credit / studio name, support email or URL | **missing** | `TODO(launch)` in the repo |
 | Free builds hidden | **not yet** | checklist below |

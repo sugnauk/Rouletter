@@ -61,6 +61,9 @@ func _process(delta: float) -> void:
 		_lessons_done = true
 		if not coach:
 			_lessons_seen()   # The guides' lessons would stop the scripted tours (the coach plan shows them)
+		if "nomusic" in OS.get_cmdline_user_args():   # trailer clips: sound effects only, music is laid under later
+			main.profile.settings.music = 0.0
+			Sfx.set_volumes(0.0, main.profile.settings.sfx)
 	var run = main.run
 	if "themeswitch" in OS.get_cmdline_user_args():
 		_run_plan(_themeswitch_plan())
