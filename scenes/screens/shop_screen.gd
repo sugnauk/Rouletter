@@ -976,7 +976,6 @@ func _on_stock_dropped(i: int, key: String) -> void:
 	var block: String = run.buy_block(i)
 	var tp := _token_pos(i)
 	var owned_twin: bool = item.type == "chip" and run.felt.perm_chips().any(func(c): return c.kind == item.id and c.flaw == item.get("flaw", ""))
-	var twin_here: bool = item.type == "chip" and key != "" and run.felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == item.id)
 	var got: String = run.buy_onto(i, key)
 	_end_stock_drag()
 	if got == "":
@@ -995,8 +994,8 @@ func _on_stock_dropped(i: int, key: String) -> void:
 		var at: Vector2 = main.fx.local(felt_view.key_global(key))
 		felt_view.pop(key)
 		main.fx.burst(at, 24, [P.GOLD, P.CREAM, P.chip_color(item.id)], 120.0)
-		main.fx.pop_text(at - Vector2(0, 12), "LEVEL UP!" if twin_here else "SOLD!", P.GOOD if twin_here else P.GOLD)
-		Sfx.play("stack" if twin_here else "chip_place")
+		main.fx.pop_text(at - Vector2(0, 12), "SOLD!", P.GOLD)
+		Sfx.play("chip_place")
 		main.buzz("place")
 		selected_item = 0 if not run.inventory.is_empty() else -1
 	else:
@@ -2241,14 +2240,11 @@ func _place_selected(key: String) -> void:
 	if selected_item < 0 or selected_item >= run.inventory.size():
 		return
 	var kind: String = run.inventory[selected_item].kind
-	var twin: bool = run.felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind)
 	if run.place_chip(selected_item, key):
 		selected_item = 0 if not run.inventory.is_empty() else -1
 		felt_view.pop(key)
-		main.fx.burst(main.fx.local(felt_view.key_global(key)), 10 if not twin else 20, [P.GOLD, P.CREAM] if not twin else [P.GOOD, P.GOLD, P.CREAM], 60.0)
-		if twin:
-			main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), "LEVEL UP!", P.GOOD)
-		Sfx.play("stack" if twin else "chip_place")
+		main.fx.burst(main.fx.local(felt_view.key_global(key)), 10, [P.GOLD, P.CREAM], 60.0)
+		Sfx.play("chip_place")
 		main.buzz("place")
 		refresh()
 	else:

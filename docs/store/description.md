@@ -25,7 +25,7 @@ each with a payment due. Reach the table's Take before your balls run out, or th
 - 42 House Rules that change how every spin scores.
 - A bag of 24 balls with 26 enchantments and engravings: glass balls that shatter, gold balls that
   pay double, balls that strike numbers like lightning.
-- Stack twins to level them up, then watch TAKE × MULT climb from dozens to decillions.
+- Polish and grow your chips, spread copies across the felt, then watch TAKE × MULT climb from dozens to decillions.
 
 **Visit the Cage between tables**
 Cashier, Pit Boss, Ballmaker, Tailor, the Fence: every window sells something different, for a

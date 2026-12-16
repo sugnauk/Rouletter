@@ -1,6 +1,6 @@
 extends RefCounted
 ## Shared by the table and the Cage while you're placing a chip from the rack: mark every spot
-## it may go (and where its twin already sits, so it would level up), and draw it as a ghost.
+## it may go (never its twin's square: copies go on separate spots), and draw it as a ghost.
 
 const P := preload("res://scenes/ui/palette.gd")
 
@@ -13,16 +13,14 @@ static func mark(felt_view, run, selected_item: int) -> void:
 		clear(felt_view)
 
 
-## Light every spot a chip of `kind` may go (twins in green), dim the rest (see felt_view).
+## Light every spot a chip of `kind` may go, dim the rest (see felt_view). A twin's square isn't lit:
+## copies of a chip go on separate spots.
 static func mark_kind(felt_view, run, kind: String, flaw: String = "") -> void:
 	clear(felt_view)
 	for k in run.felt.board.all_bet_keys():
 		if not run.can_place_chip(kind, k):
 			continue
-		if run.felt.chips_on(k).any(func(c): return not c.is_bet() and c.kind == kind and c.flaw == flaw):
-			felt_view.twins[k] = true
-		else:
-			felt_view.legal[k] = true
+		felt_view.legal[k] = true
 	felt_view.ghost = kind
 	felt_view.ghost_col = P.chip_color(kind)
 	felt_view.queue_redraw()

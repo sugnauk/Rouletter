@@ -49,7 +49,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	for c in w.chips:
 		if c.kind == "magnet" and Board.is_straight(c.bet):
 			var n := Board.straight_number(c.bet)
-			if n != pocket and pocket in B.neighbours(n):
+			if n != pocket and pocket in B.neighbours(n) and not w.chips_on(pkey).any(func(o): return o.kind == "magnet"):   # twins never share a spot
 				res.effects.append({"type": "move", "id": c.id, "from": c.bet, "to": pkey})
 				res.log.chips.append("Magnet slides from %s onto %s" % [B.label(n), B.label(pocket)])
 				c.bet = pkey

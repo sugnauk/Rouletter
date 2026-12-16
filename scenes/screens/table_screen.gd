@@ -1271,7 +1271,7 @@ func _select_item(i: int) -> void:
 	selected_item = -1 if selected_item == i else i
 	Sfx.play("click")
 	if selected_item >= 0:
-		_status("Placing %s: click a lit spot (green levels up your twin). Right-click to cancel." % Content.CHIPS[main.run.inventory[i].kind].name)
+		_status("Placing %s: click a lit spot. Right-click to cancel." % Content.CHIPS[main.run.inventory[i].kind].name)
 	_refresh_tokens()
 
 
@@ -1297,7 +1297,6 @@ func _place_selected(key: String) -> void:
 	if selected_item < 0 or selected_item >= run.inventory.size():
 		return
 	var kind: String = run.inventory[selected_item].kind
-	var twin: bool = run.felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind)
 	if main.tutorial_on() and not main.tutorial.allows("place", key, kind, run.felt.board):
 		_refuse(key, main.tutorial.status(run.felt.board))
 		main.tutorial_says(main.tutorial.refusal("place", key, run.felt.board))
@@ -1306,12 +1305,10 @@ func _place_selected(key: String) -> void:
 		main.tutorial_did("place", key)
 		selected_item = 0 if not run.inventory.is_empty() else -1
 		felt_view.pop(key)
-		main.fx.burst(main.fx.local(felt_view.key_global(key)), 8 if not twin else 20, [P.GOLD, P.CREAM] if not twin else [P.GOOD, P.GOLD, P.CREAM], 60.0)
-		main.fx.clatter(main.fx.local(felt_view.key_global(key)), P.GOLD if not twin else P.GOOD, 10 if not twin else 18)
-		main.fx.glint(main.fx.local(felt_view.key_global(key)), 6 if not twin else 12)
-		if twin:
-			main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), "LEVEL UP!", P.GOOD)
-		Sfx.play("stack" if twin else "chip_place")
+		main.fx.burst(main.fx.local(felt_view.key_global(key)), 8, [P.GOLD, P.CREAM], 60.0)
+		main.fx.clatter(main.fx.local(felt_view.key_global(key)), P.GOLD, 10)
+		main.fx.glint(main.fx.local(felt_view.key_global(key)), 6)
+		Sfx.play("chip_place")
 		main.buzz("place")
 		_status("Placed. Next: %s." % Content.CHIPS[run.inventory[0].kind].name if selected_item >= 0 else "Placed.", true)
 		_refresh_tokens()

@@ -826,11 +826,13 @@ func test_rarity_and_levels() -> void:
 		counts[k] += 1
 	check(counts.perm > counts.kingmaker * 3 and counts.kingmaker > 100, "commons outnumber legendaries (%d vs %d)" % [counts.perm, counts.kingmaker])
 	check(Content.rarity_of("kingmaker") == "legendary" and Content.rarity_of("perm") == "common", "rarity lookup")
-	# Levelling: a twin stacked on its chip raises its value.
+	# Twins never share a spot: a copy goes on a square of its own.
 	run.inventory = [{"kind": "magnet", "value": 1}, {"kind": "magnet", "value": 1}]
-	check(run.place_chip(0, "S9") and run.place_chip(0, "S9"), "place twins")
-	var m: Array = run.felt.chips_on("S9").filter(func(c): return c.kind == "magnet")
-	check(m.size() == 1 and m[0].value == 2, "twins merge into a level 2 chip")
+	check(run.place_chip(0, "S9") and not run.place_chip(0, "S9"), "a twin can't go on its twin's square")
+	check(not run.can_place_chip("magnet", "S9") and run.can_place_chip("magnet", "S10"), "...but any other square is fine")
+	check(run.place_chip(0, "S10"), "place the twin apart")
+	var m: Array = run.felt.perm_chips().filter(func(c): return c.kind == "magnet")
+	check(m.size() == 2 and m.all(func(c): return c.value == 1 and c.copies == 1), "two separate level 1 chips")
 	# Levels matter for the specials.
 	var k2 = felt("european", [["kingmaker", "S7", 2], ["perm", "RED", 2]])
 	near(Resolver.resolve_spin(k2, 7).take, (70.0 + 2.0) * 2.0, "level 2 Kingmaker: x2 (x1.5, +0.5 a level)")
@@ -1426,13 +1428,16 @@ func test_long_term() -> void:
 	check(op.is_unlocked("rich") and not "banker_kit" in op.unlocked and op.markers == 12, "old kits: Banker's -> Rich Mode, others refunded (%d)" % op.markers)
 
 
-## Stacking a chip on its twin must never be worse than owning the two chips apart.
+## Twins can no longer stack, but stacks from old saves (copies > 1) must keep working, and never be worse than apart.
 func test_stacking_twins() -> void:
 	var run = new_run()
 	run.inventory = [{"kind": "kingmaker", "value": 1}, {"kind": "kingmaker", "value": 1}]
-	check(run.place_chip(0, "S17") and run.place_chip(0, "S17"), "stack two Kingmakers")
+	check(run.place_chip(0, "S17") and not run.place_chip(0, "S17"), "two Kingmakers can't stack")
+	# Old saves can still hold a stack (copies > 1): it keeps working.
 	var k = run.felt.chips_on("S17")[0]
-	check(k.value == 2 and k.copies == 2, "level 2 from 2 chips")
+	k.value = 2
+	k.copies = 2
+	run.inventory.clear()
 	var f = felt("european", [["bet", "S17", 1], ["kingmaker", "S17", 2]])
 	f.chips[1].copies = 2
 	var apart = felt("european", [["bet", "S17", 1], ["kingmaker", "S17", 1], ["kingmaker", "S17", 1]])
@@ -2111,7 +2116,7 @@ func test_tutorial() -> void:
 	check(not tu.did("bet", "BLACK", b) and tu.did("bet", "S2", b), "...a box bet doesn't count; a black number does")
 	check(tu.want() == "spin_free", "then free play")
 	tu.did("shop")
-	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("levels up")), "Cage 2: twins level up")
+	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("spot of its own")), "Cage 2: copies go on their own spots")
 	tu.did("talk")
 	tu.did("buy")
 	tu.did("leave")
@@ -2150,7 +2155,7 @@ func test_tutorial() -> void:
 	check(bad.is_empty(), "every tutorial line has a guide, a mood, a real target, and is short and plain %s" % [bad])
 	var keyed := func(match_text: String) -> bool:
 		return T.STEPS.any(func(st): return st.say.any(func(l): return l.get("key", false) and str(l.text).contains(match_text)))
-	for word in ["TAKE", "TARGET", "felt chips", "Even Stevens", "REBET", "CASH", "interest", "levels up", "x2"]:
+	for word in ["TAKE", "TARGET", "felt chips", "Even Stevens", "REBET", "CASH", "interest", "a level", "x2"]:
 		check(keyed.call(word) or T.STEPS.any(func(st): return st.say.any(func(l): return str(l.text).contains(word))), "a line teaches: %s" % word)
 	# The money lines quote the real numbers, and lost chips are explained.
 	var said := []
@@ -2245,12 +2250,12 @@ func test_coach() -> void:
 		{"type": "chip", "id": "black_cat", "vendor": "cashier", "currency": "cash", "price": 4, "sold": false},
 		{"type": "chip", "id": "crown", "vendor": "cashier", "currency": "cash", "price": 6, "sold": false},
 		{"type": "chip", "id": "pillar", "vendor": "cashier", "currency": "cash", "price": 6, "sold": false}]
-	check(Co.best_index(run) == 2, "a twin of a chip you own ranks first (it levels up)")
-	var adv: Array = Co.cage_advice(run)
-	check(not adv.is_empty() and str(adv[0].text).contains("level"), "...and the advice says it levels up")
-	run.shop.stock[2].sold = true
-	check(Co.best_index(run) == 1, "then a core piece of the build")
+	check(Co.best_index(run) == 1, "a core piece of the build ranks first")
 	run.shop.stock[1].sold = true
+	check(Co.best_index(run) == 2, "then a copy of a chip you own")
+	var adv: Array = Co.cage_advice(run)
+	check(not adv.is_empty() and str(adv[0].text).contains("second spot"), "...and the advice says it backs a second spot")
+	run.shop.stock[2].sold = true
 	check(Co.best_index(run) == -1 and str(Co.cage_advice(run)[0].text).contains("Nothing here"), "nothing for the build: save it")
 	# Spread thin: most felt chips off the area.
 	run.inventory = []
@@ -2403,8 +2408,9 @@ func test_provisional_placement() -> void:
 	run.spin(17)
 	run.inventory = [{"kind": "perm", "value": 1}]
 	c2 = run.felt.chips_on("S9")[0]   # spins hand back a fresh felt
-	check(run.place_chip(0, "S9") and c2.value == 2 and c2.copies == 2, "stack a twin in the Cage")
-	check(run.pick_up(c2.id) and c2.value == 1 and c2.copies == 1 and run.inventory.back().value == 1 and run.cash == cash0 + (run.cash - cash0), "moving it is free and only takes the new chip off")
+	check(not run.place_chip(0, "S9") and run.place_chip(0, "S10") and c2.value == 1 and c2.copies == 1, "a twin goes on its own square in the Cage")
+	var c3 = run.felt.chips_on("S10")[0]
+	check(run.pick_up(c3.id) and run.inventory.back().value == 1 and run.felt.chips_on("S9")[0] == c2, "moving it is free and leaves its twin alone")
 	# Sticky chips placed this turn can still be picked back up.
 	run.inventory = [{"kind": "perm", "value": 1, "flaw": "sticky"}]
 	run.place_chip(0, "S20")
@@ -3480,7 +3486,7 @@ func test_no_felt_limit() -> void:
 		check(run.place_chip(run.inventory.size() - 1, "S%d" % (i + 1)), "chip %d (%s) goes down: no felt limit" % [i + 1, kinds[i]])
 	check(run.felt.perm_chips().size() == kinds.size(), "ten different chips on the felt")
 	run.inventory.append({"kind": "magnet", "value": 1})
-	check(run.place_chip(run.inventory.size() - 1, "S1") and run.felt.chips_on("S1")[0].value == 2, "a twin still stacks and levels")
+	check(not run.place_chip(run.inventory.size() - 1, "S1") and run.place_chip(run.inventory.size() - 1, "S11"), "a twin goes down on a square of its own")
 	run.phase = RunState.Phase.SHOP
 	run.shop = {"stock": [{"type": "chip", "id": "sentinel", "price": 6, "currency": "cash", "vendor": "cashier", "sold": false}], "pending_upgrade": "", "pending_ball": {}}
 	run.cash = 99

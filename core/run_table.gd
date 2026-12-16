@@ -963,6 +963,8 @@ func take_back(key: String) -> bool:
 func can_place_chip(kind: String, key: String) -> bool:
 	if not felt.board.has_bet(key):
 		return false
+	if felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind):
+		return false   # copies of a chip go on separate spots: twins never share one
 	var straight := Board.is_straight(key)
 	if Content.CHIPS.get(kind, {}).get("zero_only", false):
 		return straight and Board.straight_number(key) <= 0
@@ -1000,17 +1002,6 @@ func place_chip(index: int, key: String) -> bool:
 	if not can_place_chip(item.kind, key):
 		return false
 	inventory.remove_at(index)
-	for c in felt.chips_on(key):
-		# Stacking a chip on its twin levels it up instead of adding a second chip.
-		if not c.is_bet() and c.kind == item.kind and c.flaw == item.get("flaw", ""):
-			c.value += item.value
-			c.copies += int(item.get("copies", 1))
-			var f: Dictionary = fresh.get(str(c.id), {"value": 0, "copies": 0, "whole": false})
-			f.value += item.value
-			f.copies += int(item.get("copies", 1))
-			fresh[str(c.id)] = f
-			changed.emit()
-			return true
 	var nc = felt.add_chip(item.kind, key, item.value, item.get("flaw", ""))
 	if item.kind == "lightning_rod" and felt.struck.is_empty():
 		_strike()
@@ -1026,8 +1017,8 @@ func is_fresh(chip_id: int) -> bool:
 	return fresh.has(str(chip_id))
 
 
-## Pick a provisional chip back up into the rack, free. If it was stacked onto a twin, only the
-## part added this turn comes back off the stack.
+## Pick a provisional chip back up into the rack, free. (A chip stacked onto its twin by an old
+## save comes back off the stack by the part added this turn.)
 func unplace(chip_id: int) -> bool:
 	var c = felt.find(chip_id)
 	if (phase != Phase.TABLE and phase != Phase.SHOP) or c == null or c.is_bet() or not is_fresh(chip_id):

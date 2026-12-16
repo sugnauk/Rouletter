@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc3
+- **Twins no longer stack.** A second copy of a chip can't go on the square its twin is on; it goes on a square of its own, so both copies pay on their own numbers. Dropping a copy on its twin used to merge them into one chip a level higher. Levels now come from Chip Polish and the chips that grow (Snowball, Ledger, Echo, Seedling and others). Felt upgrades and House Rules still level up when you buy them again.
+- **Magnets** don't slide onto a square another Magnet is already on.
+- **Text follows the rule.** Chip cards no longer mention stacking, and stack-only chips (Keystone, Respin and others) say levels don't raise them. The guides, the night-1 tutorial, the coach's Cage advice and the BUILD checklist teach Polish and spreading copies out, and a copy of a chip you own is no longer the coach's top pick.
+- **Old saves keep working.** A stack already on the felt from an earlier version still counts every chip in it, and still moves and sells as one.
+
 ## 1.0.0-rc2
 - **Win titles build to a crescendo.** When a spin's total lands, the count climbs at a quickening beat, and every title it passes stacks into a tower: NICE!, GOOD!, GREAT!, HOT!, ON FIRE!, HUGE!, MASSIVE!, JACKPOT!!, MONSTER!!, INSANE!!, OBSCENE!!!, GODLIKE!!!, LEGENDARY!!!!. Each rung is bigger, hotter in colour (cream to red to magenta to blue to white-hot, then gold) and pitched higher than the last. The big-win, paid-the-table and personal-best moments land after the top rung.
 - **Titles are measured against the table's payment, not a fixed number.** GOOD! at 5% of what the table wants, HUGE! at half, JACKPOT!! when one spin pays the whole table, LEGENDARY!!!! at five times it. The same share earns the same title on any night.
