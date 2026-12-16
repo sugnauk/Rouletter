@@ -1,8 +1,21 @@
 # Launch plan: Steam first
 
-Rouletter launches on **Steam** first as a **premium game** (one price, no ads, no in-app purchases). Phones come later. This page lists what has to happen, in order, and what only you (the developer) can do. Steam's rules change, so check each step against the Steamworks documentation when you reach it.
+Rouletter launches on **Steam** first as a **premium game at £2.99** (one price, no demo, no ads, no in-app purchases). Phones come later. This page lists what has to happen, in order, and what only you (the developer) can do. Steam's rules change, so check each step against the Steamworks documentation when you reach it.
 
-Written 14 December 2026.
+Written 14 December 2026; price and demo decided 16 December 2026.
+
+## Where things stand
+| | State | Notes |
+|---|---|---|
+| The game | ready (1.0.0-rc2) | tests and scripted tours pass |
+| Steam achievements, Cloud notes, upload workflow | ready, switched off | needs the App ID (`tools/steam/README.md`) |
+| Store copy, tags, requirements, content survey | ready | `docs/store/description.md`, `content_survey.md` |
+| Screenshots (8 at 1920×1080) | ready | staged from scripted tours; swap in shots from your own best runs if you can |
+| Capsules and library art | placeholder | baked from the home-screen table; a commissioned capsule is worth it |
+| Trailer | **not cut** | raw clips only (`tools/trailer.sh`); cut 30–60 s in any editor |
+| Privacy policy | text ready | needs a home once the repo is private (see below) |
+| Credit / studio name, support email or URL | **missing** | `TODO(launch)` in the repo |
+| Free builds hidden | **not yet** | checklist below |
 
 ## What only you can do
 These need a person, money or an identity, so the repo can't do them:
@@ -14,31 +27,31 @@ These need a person, money or an identity, so the repo can't do them:
 | Fill in the store page, upload capsules and screenshots, answer the content survey | | store page review: a few working days |
 | Put the page up as **Coming Soon** | | **at least 2 weeks** before release (longer is better: wishlists) |
 | Upload a build and request a build review | | a few working days |
-| Set the price and press Release | | |
+| Set the price (**£2.99**: US base $3.99, set GBP to £2.99 by hand, accept Steam's suggestions elsewhere) and press Release | | |
 
 Things the game still needs from you (search the repo for `TODO(launch)` once they are wired in):
 - **Your credit name** and **studio / seller name** (credits screen, store page).
 - **A support email or URL** for the Options "Feedback" link and the store page. Keep it out of git until you're happy for it to be public.
-- **The price.** Similar indie roguelikes sit at $9.99 to $14.99. Steam's regional pricing suggestions fill in the rest.
+- **The price: decided, £2.99** (US $3.99). Steam keeps 30%, so the $100 fee is paid back after roughly 330 sales at $3.99 (gross). An optional 10–20% launch discount is allowed under Steam's discount rules; check them in Steamworks before setting one.
 - **Where the privacy policy lives** (`docs/privacy.md` is served by GitHub Pages as `https://sugnauk.github.io/Rouletter/privacy.html` once `main` deploys).
 
-## Decide: the free builds
-Today every push to `main` publishes the **whole game for free**: the web build on GitHub Pages
-(`deploy-web.yml`) and Windows/Linux/macOS downloads as GitHub Releases (`desktop.yml`). The repo
-itself is public. For a paid Steam game, pick one before the store page goes up:
+## Decided: fully paid, no demo
+Rouletter sells on Steam only, with no free demo. Today the **whole game is still free**: the repo
+is public, every push to `main` publishes it to GitHub Pages (`deploy-web.yml`), and version
+changes on `main` attach Windows/Linux/macOS downloads to GitHub Releases (`desktop.yml`;
+v0.3.39 to v0.3.65 are up now). Hide it before the store page goes up:
 
-- **Keep a free web demo, stop free downloads (recommended).** Turn the web build into a demo
-  (for example nights 1 and 2 only, with a "Wishlist on Steam" card at the end), stop attaching
-  desktop builds to GitHub Releases, and make the repo private. A demo also lets you join Steam
-  Next Fest.
-- **Go fully paid.** Stop the Pages deploy (keep only `privacy.html` there) and the desktop
-  Releases, and make the repo private.
-- **Stay open.** Keep everything free and public and sell on Steam for convenience and support.
-  Some players will pay, but expect far fewer sales.
+1. **Don't merge to `main`** until step 2 is done: a merge publishes the full game again.
+2. **Stop publishing the game.** Make `deploy-web.yml` publish only `privacy.html` (or turn it
+   off), and drop the "Publish GitHub Release" step from `desktop.yml` (keep the artifact builds
+   for checking exports). Claude can make this change when you ask.
+3. **Delete the old GitHub Releases** and their tags (repo > Releases).
+4. **Make the repo private** (Settings > General > Danger Zone). On a free GitHub plan Pages then
+   stops, so host `privacy.html` elsewhere (a tiny public repo or any static host) and use that URL
+   on the store page. Private repos also get a limited number of free Actions minutes a month.
+5. **Drop the "Play in your browser" link** from `README.md`.
 
-Making the repo private changes GitHub Pages: on a free GitHub plan, Pages needs a public repo,
-so host `privacy.html` elsewhere (any static host) or keep a tiny public repo just for it.
-None of this is done yet: it is your call.
+Copies already downloaded can't be recalled, but they are old pre-launch builds.
 
 ## Timeline
 A path you can start this week. Dates assume you open the account now; slide them if not.
@@ -48,10 +61,10 @@ A path you can start this week. Dates assume you open the account now; slide the
 | 14 Dec 2026 | Open Steamworks, pay the fee. Repo: release-ready build, Steam integration, store assets. |
 | 21 Dec | App ID arrives: drop it into `tools/steam/` (see "Steam setup" below). Build the store page from `docs/store/`. Submit it for review. |
 | 4 Jan 2027 | Store page live as **Coming Soon**. Start the wishlist push (below). Run a playtest round with `docs/playtest.md`. |
-| Jan to Feb | Fix playtest findings, upload the build, request build review. Optional: a free **demo** for the next Steam Next Fest (Fests run in February, June and October; sign-up closes weeks before). |
+| Jan to Feb | Fix playtest findings, upload the build, request build review. Hide the free builds (checklist above). |
 | Feb or later | Release. Pick a date clear of big launches in the genre. |
 
-Releasing during or just after a Next Fest you took part in works well; releasing with almost no wishlists does not. A common target is a few thousand wishlists before release.
+Steam Next Fest needs a demo, so it's out; wishlists come from the Coming Soon page, short clips of big counts, streamers and Steam Playtest. Releasing with almost no wishlists goes badly. A common target is a few thousand wishlists before release.
 
 ## Wishlist push and press
 - **Press kit:** `docs/store/` has the description, feature list and screenshots. Add the trailer once it's cut.

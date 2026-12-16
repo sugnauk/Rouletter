@@ -7,6 +7,7 @@ the last number; a bigger change of direction bumps the middle one.
 - **Win titles build to a crescendo.** When a spin's total lands, the count climbs at a quickening beat, and every title it passes stacks into a tower: NICE!, GOOD!, GREAT!, HOT!, ON FIRE!, HUGE!, MASSIVE!, JACKPOT!!, MONSTER!!, INSANE!!, OBSCENE!!!, GODLIKE!!!, LEGENDARY!!!!. Each rung is bigger, hotter in colour (cream to red to magenta to blue to white-hot, then gold) and pitched higher than the last. The big-win, paid-the-table and personal-best moments land after the top rung.
 - **Titles are measured against the table's payment, not a fixed number.** GOOD! at 5% of what the table wants, HUGE! at half, JACKPOT!! when one spin pays the whole table, LEGENDARY!!!! at five times it. The same share earns the same title on any night.
 - **Casebook titles match the new ladder.** Each row says what share it needs. Titles from the old ladder that no longer exist (WHALE, MYTHIC and others) are no longer listed.
+- **Launch plan:** premium on Steam at £2.99, no demo (`docs/launch.md`). Store screenshots retaken with the new titles.
 
 ## 1.0.0-rc1
 Launch preparation for Steam (see `docs/launch.md`). The first release candidate.

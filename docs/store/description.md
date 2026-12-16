@@ -65,6 +65,9 @@ Cozy (only if playtesters say so).
 Genre: Strategy, Indie. Category: Single-player, Steam Achievements, Steam Cloud, Full
 controller support (once checked on a pad end to end), Family Sharing.
 
+## Price
+US $3.99 base, £2.99 in the UK (set by hand), Steam's suggestions for other currencies. No demo, no in-app purchases.
+
 ## System requirements
 
 | | Minimum | Recommended |
