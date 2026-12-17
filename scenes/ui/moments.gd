@@ -3,7 +3,7 @@ extends RefCounted
 ## so tests can check them; table_screen.gd plays the moments and table_count.gd the slams.
 
 ## The staged moments a decisive throw (one that would pay the table off) can play.
-const MOMENTS := ["lean", "spotlight", "cutin", "freeze", "wobble"]
+const MOMENTS := ["lean", "spotlight", "cutin", "freeze", "wobble", "closeup"]
 ## How the ball settles on a decisive throw or a near miss (wheel_view.gd spin_to's `finish`).
 const FINISHES := ["teeter", "rattle", "overshoot"]
 

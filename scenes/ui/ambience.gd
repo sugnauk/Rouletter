@@ -10,6 +10,38 @@ const P := preload("res://scenes/ui/palette.gd")
 ## Fixed pools, no allocations per frame.
 
 const MAX_PASSERS := 2
+const FLAKES := 46
+
+## The season dressing the room (Options > Seasonal: on by default): "winter" (1 Dec - 6 Jan:
+## red, green and gold lights, snow drifting past), "halloween" (20 Oct - 2 Nov: orange and
+## violet lights, falling leaves), "valentine" (8 - 14 Feb: pink lights), or "".
+static var seasonal_on := true
+var season := ""
+var _season_t := 2.0
+var flakes: Array = []     ## {x, y, v, sway, r}: snow or leaves, in front of the room
+
+
+static func season_for(date: Dictionary) -> String:
+	var m: int = int(date.get("month", 1))
+	var d: int = int(date.get("day", 1))
+	if (m == 12) or (m == 1 and d <= 6):
+		return "winter"
+	if (m == 10 and d >= 20) or (m == 11 and d <= 2):
+		return "halloween"
+	if m == 2 and d >= 8 and d <= 14:
+		return "valentine"
+	return ""
+
+
+static func current_season() -> String:
+	return season_for(Time.get_date_dict_from_system()) if seasonal_on else ""
+
+
+const SEASON_COLS := {
+	"winter": ["#ff4a4a", "#4ade80", "#ffd98a", "#f4f4ff", "#ffb347"],
+	"halloween": ["#ff8a1f", "#a855f7", "#ffb347", "#ff8a1f", "#7c3aed"],
+	"valentine": ["#ff6b8b", "#ff9ab0", "#ffd98a", "#ff4d79", "#ffc2d1"],
+}
 
 var t := 0.0
 var bokeh: Array = []      ## {x, y, r, c, ph, vx, flash}
@@ -30,6 +62,17 @@ func _init(seed_v: int = 7, count: int = 34, top: float = 0.04, bottom: float = 
 			"wp": rng.randf() * TAU, "wf": rng.randf_range(0.25, 0.45)})
 	for i in range(MAX_PASSERS):
 		passers.append({"on": false, "x": 0.0, "dir": 1.0, "speed": 0.04, "h": 0.3, "hat": false, "tray": false})
+	for i in range(FLAKES):
+		flakes.append({"x": rng.randf(), "y": rng.randf(), "v": rng.randf_range(0.02, 0.05), "sway": rng.randf() * TAU, "r": rng.randf_range(0.6, 1.6)})
+	set_season(current_season())
+
+
+## Dress the room for `s` ("" for the usual lights): the bokeh take the season's colours.
+func set_season(s_in: String) -> void:
+	season = s_in
+	var cols: Array = SEASON_COLS.get(season, ["#ffb347", "#ff6b8b", "#ffd98a", "#ffb347", "#7fb8ff"])
+	for i in range(bokeh.size()):
+		bokeh[i].c = Color(cols[i % cols.size()])
 
 
 ## Move everything on by `delta` seconds at `level` (0 = frozen).
@@ -38,9 +81,22 @@ func update(delta: float, level: float) -> void:
 		return
 	var d := delta * (0.6 + 0.4 * level)   # calm also moves a little slower
 	t += d
+	_season_t -= delta
+	if _season_t <= 0.0:   # the Options switch (or midnight) can change the season
+		_season_t = 2.0
+		var want := current_season()
+		if want != season:
+			set_season(want)
 	for b in bokeh:
 		b.x = fposmod(b.x + b.vx * d, 1.0)
 		b.flash = maxf(0.0, b.flash - d * 0.8)
+	if season in ["winter", "halloween"]:
+		for f in flakes:   # snow (or leaves) drifting down past the room
+			f.y += f.v * d * (0.6 if season == "halloween" else 1.0)
+			f.sway += d * 1.3
+			if f.y > 1.02:
+				f.y = -0.02
+				f.x = rng.randf()
 	# People walking past, out of focus.
 	_next_passer -= d
 	if _next_passer <= 0.0:
@@ -103,6 +159,17 @@ func draw_back(ci: CanvasItem, size: Vector2, level: float, s: float = 1.0) -> v
 
 func draw_front(ci: CanvasItem, size: Vector2, level: float, s: float = 1.0) -> void:
 	var a_mul: float = 0.5 + 0.5 * clampf(level, 0.0, 1.0)
+	if season in ["winter", "halloween"] and level > 0.0:
+		var fa: float = (0.55 if season == "winter" else 0.7) * a_mul * (0.5 if P.LIGHT else 1.0)
+		for f in flakes:
+			var fp := Vector2((f.x + 0.012 * sin(f.sway)) * size.x, f.y * size.y).round()
+			if season == "winter":
+				var fr: float = maxf(1.0, round(f.r * s))
+				ci.draw_rect(Rect2(fp, Vector2(fr, fr)), Color(0.95, 0.97, 1.0, fa * (0.5 + 0.3 * f.r)))
+			else:   # a leaf: two pixels, turning as it falls
+				var lc := Color("#c2410c") if f.r > 1.1 else Color("#d97706")
+				var w: float = round(2.0 * s) if sin(f.sway * 2.0) > 0.0 else round(1.0 * s)
+				ci.draw_rect(Rect2(fp, Vector2(maxf(1.0, w), maxf(1.0, round(s)))), Color(lc, fa))
 	if glint.on:
 		var g: float = sin(glint.age / 0.6 * PI)
 		var c := Vector2(glint.x * size.x, glint.y * size.y).round()

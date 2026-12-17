@@ -97,8 +97,27 @@ static func _px(x: float, y: float, w: float, h: float, col: Color) -> void:
 	_ci.draw_rect(Rect2(_o + Vector2(x0, y0) * _u, Vector2(x1 - x0, y1 - y0) * _u), col)
 
 
-## Draw `who` into `r` (any size; square works best).
-static func draw(ci: CanvasItem, who: String, r: Rect2) -> void:
+## Is `who` blinking at time `t` (seconds)? A quick blink every few seconds, each face on its own beat.
+static func blinking(who: String, t: float) -> bool:
+	if t < 0.0:
+		return false
+	var period: float = 3.2 + float(absi(hash(who)) % 17) / 10.0
+	return fmod(t + float(absi(hash(who)) % 100) / 37.0, period) < 0.13
+
+
+## Is the mouth open at time `t` while talking? (About seven syllables a second.)
+static func mouth_open(t: float, talking: bool) -> bool:
+	return talking and t >= 0.0 and fmod(t * 7.0, 1.0) < 0.5
+
+
+## Draw `who` into `r` (any size; square works best). With a time `t` (seconds, >= 0) the face
+## lives: it blinks now and then, the mouth moves while `talking`, and `mood` (a line's mood,
+## such as surprised or angry) shows on the face. Without one, the still smiling frame.
+static func draw(ci: CanvasItem, who: String, r: Rect2, t: float = -1.0, talking: bool = false, mood: String = "smile") -> void:
+	var bl: bool = blinking(who, t)
+	var op: bool = mouth_open(t, talking)
+	if mood in ["", "talk"]:
+		mood = "smile"
 	_ci = ci
 	_o = r.position
 	_u = r.size.x / 48.0
@@ -117,14 +136,14 @@ static func draw(ci: CanvasItem, who: String, r: Rect2) -> void:
 		_backdrop(Color(Guides.recipe(who).get("bg", "#202028")))
 	if who == Guides.BOTH:
 		var half := Rect2(r.position, Vector2(r.size.x / 2.0, r.size.y))
-		ci.draw_texture_rect_region(Guides.texture(Guides.WEI, "smile", false, false), half, Rect2(18, 1, 20, 40))
-		ci.draw_texture_rect_region(Guides.texture(Guides.MEI, "smile", false, false), Rect2(half.position + Vector2(half.size.x, 0), half.size), Rect2(18, 1, 20, 40))
+		ci.draw_texture_rect_region(Guides.texture(Guides.WEI, mood, blinking(Guides.WEI, t), op), half, Rect2(18, 1, 20, 40))
+		ci.draw_texture_rect_region(Guides.texture(Guides.MEI, mood, blinking(Guides.MEI, t), op), Rect2(half.position + Vector2(half.size.x, 0), half.size), Rect2(18, 1, 20, 40))
 	elif "twins" in Guides.recipe(who).get("extras", []):
 		# Two of them in one frame: the dark-haired one behind and to the right, the fair one in front.
-		ci.draw_texture_rect_region(Guides.texture(who, "smile", false, false, 1), r, Rect2(Vector2(0, 0), crop.size))
-		ci.draw_texture_rect_region(Guides.texture(who, "smile", false, false), r, Rect2(crop.position + Vector2(4, 0), crop.size))
+		ci.draw_texture_rect_region(Guides.texture(who, mood, blinking(who + "2", t), op, 1), r, Rect2(Vector2(0, 0), crop.size))
+		ci.draw_texture_rect_region(Guides.texture(who, mood, bl, op), r, Rect2(crop.position + Vector2(4, 0), crop.size))
 	else:
-		ci.draw_texture_rect_region(Guides.texture(who, "smile", false, false), r, crop)
+		ci.draw_texture_rect_region(Guides.texture(who, mood, bl, op), r, crop)
 	# A thin gold frame.
 	ci.draw_rect(r, P.K_GOLD.darkened(0.1), false, 1.0)
 

@@ -2,6 +2,7 @@
 ## Screen router. Owns the screens, the dialogue overlay, screen shake and the CRT filter.
 ## Game rules live in res://core; screens only draw state and forward input.
 
+const Ambience := preload("res://scenes/ui/ambience.gd")
 const P := preload("res://scenes/ui/palette.gd")
 const Tutorial := preload("res://core/tutorial.gd")
 const SafeFile := preload("res://core/safe_file.gd")
@@ -95,6 +96,7 @@ func _ready() -> void:
 	P.text_level = int(profile.settings.get("text_size", 1))
 	P.touch = DisplayServer.is_touchscreen_available() or "touch" in OS.get_cmdline_user_args()
 	apply_styles()
+	Ambience.seasonal_on = bool(profile.settings.get("seasonal", true))
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
 	if not bool(profile.settings.get("fullscreen", true)):   # they chose a window last time
 		_apply_window(false)
@@ -1529,6 +1531,8 @@ func set_option(key: String, value) -> void:
 	apply_particles()
 	if key == "lang":
 		Lang.apply(str(value))
+	if key == "seasonal":
+		Ambience.seasonal_on = bool(value)
 	if key == "tutorial" and bool(value):   # back on: every lesson plays again
 		profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 	if key == "tutorial" and not bool(value) and tutorial != null:   # off mid-run: the guided night ends here

@@ -2519,6 +2519,14 @@ func _moment_at(kind: String, after: float) -> void:
 				get_tree().create_timer(0.32, true, false, true).timeout.connect(func():
 					if lean_active:
 						Engine.time_scale = 0.55 * main.base_time_scale()))
+		"closeup":
+			# The camera follows the ball down: the wheel grows and slides so the ball stays centred
+			# while it skitters over the frets; every hop clacks.
+			tw.tween_property(lean_dim, "color:a", 0.6, 0.35)
+			tw.tween_property(wheel_view, "zoom", 1.75, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(wheel_view, "focus_k", 0.85, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			Sfx.play("heartbeat")
+			main.fx.edge_pulse(P.CREAM, 0.6)
 		"wobble":
 			tw.tween_property(lean_dim, "color:a", 0.4, 0.4)
 			tw.tween_property(wheel_view, "zoom", 1.08, 0.4)
@@ -2624,6 +2632,7 @@ func _lean_out() -> void:
 	tw.tween_property(spot_cone, "modulate:a", 0.0, 0.3)
 	tw.tween_property(wheel_view, "spot", 0.0, 0.4)
 	tw.tween_property(wheel_view, "tilt", 0.0, 0.2)
+	tw.tween_property(wheel_view, "focus_k", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(func():
 		if not _phone_zoomed:
 			wheel_view.z_index = 0

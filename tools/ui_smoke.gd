@@ -2383,8 +2383,10 @@ func _moments_plan() -> Array:
 	var plan := [[0.6, func():
 		main.profile.seen_beats.append("tutorial_done")
 		main.profile.best_grade = 2
+		main.profile.settings.speed = 0   # NORMAL: the moments only play out at full length
+		main.apply_speed()
 		main.start_run("european")]]
-	var kinds := ["lean", "spotlight", "cutin", "freeze", "wobble", "spotlight_red", "slow"]
+	var kinds := ["lean", "spotlight", "cutin", "freeze", "wobble", "closeup", "spotlight_red", "slow"]
 	for i in range(kinds.size()):
 		var k: String = kinds[i]
 		var t0: float = 1.6 + i * 4.0

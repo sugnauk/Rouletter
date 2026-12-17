@@ -32,6 +32,7 @@ const SECTIONS := [
 		["shake", "Screen shake", "Shake on big wins and busts.", ["ON", "OFF"]],
 		["particles", "Particles", "How many coins, sparks and chips fly on a win. AUTO is MEDIUM on phones and the web, HIGH elsewhere. Drop it to LOW if a big spin stutters.", ["AUTO", "LOW", "MED", "HIGH"]],
 		["motion", "Room motion", "The casino around you: drifting lights, people passing. ON keeps it lively on the home screen and calm behind play; CALM keeps it calm everywhere; OFF holds it still.", ["ON", "CALM", "OFF"]],
+		["seasonal", "Seasonal", "Dresses the casino for the time of year: festive lights and snow in December, autumn leaves around Halloween, pink lights for Valentine's week.", ["ON", "OFF"]],
 		["cards", "Loading cards", "The themed cards between screens. OFF switches screens instantly.", ["ON", "OFF"]],
 		["vibrate", "Vibration", "A little buzz on hits, big wins and placing chips: Android vibrates; iPhones (iOS 18+) give a light haptic tick instead.", ["ON", "OFF"], "touch"],
 	]],

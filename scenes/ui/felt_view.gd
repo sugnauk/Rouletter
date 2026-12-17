@@ -1074,6 +1074,12 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 	if pinned.has(k):
 		_ci.draw_rect(Rect2(fp + Vector2(rad - 2, -rad - 5), Vector2(1, 4)), P.K_CREAM)
 		_ci.draw_circle(fp + Vector2(rad - 1.5, -rad - 5), 1.8, P.RED, true, -1.0, false)
+	# Soft shadows first (down and to the right, away from the lamp), so no shadow falls on a chip.
+	for i in range(n):
+		var sp0 := (first + Vector2(i * spacing, 0)).floor()
+		var sr: float = rad * scale
+		_ci.draw_circle(sp0 + Vector2(1.0, 1.5), sr + 0.5, Color(0, 0, 0, 0.22), true, -1.0, false)
+		_ci.draw_circle(sp0 + Vector2(1.5, 2.5), sr, Color(0, 0, 0, 0.18), true, -1.0, false)
 	for i in range(n):
 		var e: Dictionary = entries[i]
 		var p := (first + Vector2(i * spacing, 0)).floor()

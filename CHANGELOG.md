@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc6
+- **Faces that move.** Portraits blink, and their mouths move while they talk, in the dialogue box and on the Enforcer cards.
+- **Chip shadows.** Chips on the felt cast a soft shadow, so they sit on the cloth instead of floating over it.
+- **Ball close-up.** A new big moment: the camera leans in and follows the ball round the wheel as it slows.
+- **Seasons.** The casino dresses for the time of year: festive lights and snow in December, autumn colours and falling leaves around Halloween, pink lights in Valentine's week. Options > Seasonal turns it off.
+
 ## 1.0.0-rc5
 - **Cage undo.** An UNDO button beside the speed and MENU buttons (or Ctrl+Z) takes back your last buy, sale, move or placement in this Cage visit, a step at a time. A reroll, or anything left to chance, can't be taken back: it clears the undo history, so undo never lets you peek at luck.
 - **Best spot.** While you place a chip, the spot where it would add the most Take a spin (with your last layout) gets a cream rim and a star. It's worked out a slice at a time, so the game never stalls.

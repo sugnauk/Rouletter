@@ -217,6 +217,6 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(pr.get_center().x - 10, 0), Vector2(pr.get_center().x + 10, 0),
 			Vector2(pr.end.x + 10, pr.end.y + 6), Vector2(pr.position.x - 10, pr.end.y + 6)]), Color(1.0, 0.85, 0.6, 0.07 * spot))
 		Art.rbox(self, pr.grow(2), Color(0, 0, 0, 0), Color(accent, 0.9 * a), 3)
-		Portraits.draw(self, who, pr)
+		Portraits.draw(self, who, pr, elapsed, elapsed > 0.4 and elapsed < 1.6, "smile")
 		var sweep: float = clampf((elapsed - 0.35) / 0.3, 0.0, 1.0)
 		draw_rect(Rect2(card.position.x + 10, c.y + 12, (w - 20) * sweep, 2), Color(P.K_DANGER, 0.9 * a))
