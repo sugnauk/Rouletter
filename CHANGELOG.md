@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc8
+- **Race your ghost.** In the Daily and the Weekly, your best run of the day (or week) becomes a ghost: the night map says how far ahead of it, or behind, you are after each table you clear.
+- **Save slots.** Options > Save slot (at the home screen): three separate saves, each with its own Markers, unlocks, Feats, Casebook and run in progress. Slot 1 is your existing save.
+- **Pictures.** F9 saves what's on screen as a PNG in the save folder's `pictures/` (not in the web build: use your browser's screenshot).
+- **American wheel eased.** Its payments drop from 65% to 55% of the European wheel's; the smart bot won 7% of American runs against about 21% elsewhere.
+
 ## 1.0.0-rc7
 - **Builds found.** The Casebook's TITLES page now lists the game's builds below the win titles. End a run holding three of a build's signature chips (two for the colour builds) and it's found for good, with your best Take alongside; the rest show as silhouettes, and their card names the signature chips you've already seen.
 - **Dealer voice, ready for recordings.** The dealer calls "No more bets" and the winning number when the recorded lines are installed (`audio/voice/`, listed in `docs/voice_lines.md`). Without them the game stays silent, as before. Options > Dealer voice turns them off.

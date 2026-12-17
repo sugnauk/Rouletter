@@ -1803,6 +1803,7 @@ func _features_plan() -> Array:
 			main.screens.casebook.tab = "titles"
 			main.show_screen("casebook")],
 		[29.3, func():
+			print("PICTURE: ", "OK" if main.save_picture() != "" else "FAIL")
 			shot("f13_casebook_titles")
 			main.screens.casebook.scroll.scroll_vertical = 100000],
 		[29.6, func():

@@ -22,6 +22,7 @@ const SECTIONS := [
 	]],
 	["GAMEPLAY", [
 		["speed", "Game speed", "NORMAL takes its time. FAST is brisk. FASTEST also cuts the wheel spin and the count short. The >> button at the table (or F) switches it.", ["NORMAL", "FAST", "FASTEST"]],
+		["slot", "Save slot", "Three separate saves, each with its own Markers, unlocks, Feats, Casebook and run in progress (handy for sharing a computer). Switch at the home screen; your options travel with each slot.", ["1", "2", "3"], "home"],
 		["tutorial", "Tutorial", "Uncle Wei and Auntie Mei point out each part of the game the first time you meet it. Turning it back ON replays every lesson from the start.", ["ON", "OFF"]],
 		["instant_count", "Count", "ANIMATED counts a spin line by line. INSTANT shows the whole count at once and moves straight on (the tutorial still takes its time).", ["INSTANT", "ANIMATED"]],
 		["cash_warn", "Cash warning", "Warns once a visit if you leave the Cage holding cash above the comps cap ($25) while something on the counter is affordable.", ["ON", "OFF"]],
@@ -42,7 +43,7 @@ const SECTIONS := [
 		["voice", "Dealer voice", "The dealer calls the bets and the numbers, where the recorded lines are installed.", ["ON", "OFF"]],
 	]],
 ]
-const KEYS_TEXT := "F11 full screen. At the table: Z undo, R rebet on/off, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
+const KEYS_TEXT := "F11 full screen. F9 saves a picture. At the table: Z undo, R rebet on/off, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
 
 var main
 var show_touch := false   ## the touch-only rows (orientation, vibration); the smoke run can force them
@@ -265,11 +266,15 @@ func _row_shown(tag: String, k: String, s: Dictionary) -> bool:
 			return browser_or_phone or show_touch or float(s.get(k, 1.0)) < 0.999
 		"lang":
 			return preload("res://core/lang.gd").row_visible()
+		"home":   # only away from a run
+			return main == null or main.options_return in ["", "title"]
 	return true
 
 
 ## Which choice is lit for a setting: the index into its labels (ON is 0, OFF is 1 for toggles).
 func _current(k: String, s: Dictionary) -> int:
+	if k == "slot":
+		return main.save_slot() - 1
 	if k == "speed":
 		return main.speed()
 	if k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH: shown from AUTO
@@ -309,6 +314,10 @@ func _choose(key: String, i: int) -> void:
 				_explain(d[2])
 	Sfx.play("click")
 	var cur = main.profile.settings.get(key, Profile.DEFAULT_SETTINGS.get(key, 0))
+	if key == "slot":
+		if i + 1 != main.save_slot():
+			main.switch_slot(i + 1)
+		return
 	if key == "speed":
 		while main.speed() != i:
 			main.cycle_speed()

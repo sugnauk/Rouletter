@@ -560,6 +560,10 @@ func _notes(e: Dictionary) -> Array:
 		out.append("Twist: " + Content.CONDITIONS[e.condition].name)
 	if e.job != "" and Content.OBJECTIVES.has(e.job):
 		out.append("Job: %s +$%d" % [Content.OBJECTIVES[e.job].name, Content.OBJECTIVES[e.job].cash])
+	if e.state in ["next", "now"]:
+		var g = main.ghost_gap()
+		if g != null:
+			out.append(("Ghost: $%s ahead of your best" if g >= 0.0 else "Ghost: $%s behind your best") % P.num(absf(g)))
 	if out.is_empty() and e.state == "later" and not e.boss:
 		out.append("Twist and job: ? (the Cage tells you)")
 	return out

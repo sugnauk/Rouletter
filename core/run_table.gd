@@ -90,6 +90,7 @@ var starter: String = ""         ## an alternative starting kit (Content.STARTER
 var weekly: String = ""          ## the weekly challenge's id ("W2917"), or ""
 var grade: int = 0               ## marker grade (difficulty), see Content.GRADES          ## first runs: vendors open up one at a time (see _vendor_open)
 var total_take: float = 0.0
+var take_marks: Array = []   ## total Take after each table cleared (the Daily ghost races these)
 var nights_cleared: int = 0
 var message: String = ""
 var last_result: Dictionary = {}
@@ -169,6 +170,7 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	night = 0
 	table_idx = 0
 	total_take = 0.0
+	take_marks = []
 	nights_cleared = 0
 	# Act I Enforcers in a random order, then Act II's, then the Owner last.
 	var act1 := []
@@ -316,7 +318,7 @@ const SAVE_VERSION := 5   ## run save format (see migrate())
 const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
-	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0}
+	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": []}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "hand_size", "hand_buys",
 	"hand_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -1536,6 +1538,7 @@ func _clear_table() -> void:
 				ci.value += ci.copies
 	overflow += maxf(0.0, floor(t - table.target))
 	total_take += t
+	take_marks.append(total_take)
 	felt.clear_bets()
 	felt.frozen_id = -1
 	var info := {"night": night, "table": table_idx, "take": t, "target": table.target,
@@ -1692,6 +1695,17 @@ func _lose(why: String) -> void:
 	phase = Phase.GAME_OVER
 	message = why
 	run_ended.emit(false)
+
+
+## Against a ghost's take_marks: how far ahead (+) or behind (-) this run is after the same number
+## of cleared tables, or null when the ghost never got that far (or there's nothing to compare).
+static func ghost_gap(mine: Array, ghost: Array):
+	if mine.is_empty() or ghost.is_empty():
+		return null
+	var i: int = mine.size() - 1
+	if i >= ghost.size():
+		return null
+	return float(mine[i]) - float(ghost[i])
 
 
 ## New players meet the extra systems one night at a time: side jobs from night 2, table

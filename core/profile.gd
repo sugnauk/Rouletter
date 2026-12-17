@@ -200,14 +200,14 @@ func shared_best(id: String) -> Dictionary:
 
 
 ## Record a Daily or Weekly result: the five best for that day or week, and the best of all.
-func record_shared(id: String, nights: int, take: int, won: bool, code: String) -> void:
+func record_shared(id: String, nights: int, take: int, won: bool, code: String, marks: Array = []) -> void:
 	var list: Array = shared_runs(id).filter(func(r): return r.id == id)   # an older day or week drops off
 	list.append({"id": id, "nights": nights, "take": take, "won": won, "code": code})
 	list.sort_custom(func(a, b): return [a.won, a.nights, a.take] > [b.won, b.nights, b.take])
 	list = list.slice(0, 5)
 	var best: Dictionary = shared_best(id)
 	if best.get("id", "") != id or nights > int(best.get("nights", -1)) or (won and not best.get("won", false)):
-		best = {"id": id, "nights": nights, "won": won, "take": take}
+		best = {"id": id, "nights": nights, "won": won, "take": take, "marks": marks.slice(0, 64)}
 	if is_daily(id):
 		daily_runs = list
 		daily_best = best

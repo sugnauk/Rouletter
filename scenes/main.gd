@@ -808,6 +808,19 @@ func _queue_scene(scene: Dictionary) -> void:
 		save_profile()
 
 
+## The Daily (or Weekly) ghost: your best run today, as total Take after each table it cleared.
+func ghost_marks() -> Array:
+	if run == null or run.weekly == "" or run.is_practice():
+		return []
+	var best: Dictionary = profile.shared_best(run.weekly)
+	return best.get("marks", []) if best.get("id", "") == run.weekly else []
+
+
+## How far ahead of the ghost this run is at its last cleared table (null: no ghost to race).
+func ghost_gap():
+	return RunState.ghost_gap(run.take_marks, ghost_marks()) if run != null else null
+
+
 func _on_run_ended(won_in: bool) -> void:
 	var won: bool = won_in or run.goal_reached()   # once the goal's reached, the run is a win however it ends
 	_drop_tutorial()
@@ -819,7 +832,7 @@ func _on_run_ended(won_in: bool) -> void:
 		profile.challenge_level[run.challenge] = maxi(int(profile.challenge_level.get(run.challenge, 0)), lvl)
 	if run.weekly != "":
 		var code: String = RunState.share_code(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won)
-		profile.record_shared(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won, code)
+		profile.record_shared(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won, code, run.take_marks)
 		last_share_code = code
 		DisplayServer.clipboard_set(code)
 		if not practice:
@@ -1361,8 +1374,28 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F2:
 			set_option("crt", not profile.settings.crt)
+		elif event.keycode == KEY_F9:
+			save_picture()
 		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
 			toggle_fullscreen()
+
+
+## F9: save what's on screen as a PNG in the game's Pictures folder (a best spin, a build to show off).
+func save_picture() -> String:
+	if OS.has_feature("web"):
+		fx.toast("NOT ON THE WEB", "Use your browser's or phone's screenshot instead.")
+		return ""
+	var img := get_viewport().get_texture().get_image()
+	if img == null:
+		return ""
+	DirAccess.make_dir_recursive_absolute("user://pictures")
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+	var path := "user://pictures/rouletter_%s.png" % stamp
+	if img.save_png(path) != OK:
+		return ""
+	Sfx.play("click")
+	fx.toast("PICTURE SAVED", "pictures/%s, in the save folder" % path.get_file())
+	return path
 
 
 # --- Pause menu ------------------------------------------------------------------------
@@ -1568,6 +1601,22 @@ func set_option(key: String, value) -> void:
 	save_profile()
 	if screens.has(current) and screens[current].visible:
 		screens[current].call("refresh")
+
+
+func save_slot() -> int:
+	var game := get_node_or_null("/root/Game")
+	return int(game.slot) if game != null else 1
+
+
+## Load another save slot and rebuild the interface around it (from the home screen only).
+func switch_slot(n: int) -> void:
+	var game := get_node_or_null("/root/Game")
+	if game == null or game.slot_fixed:
+		return
+	game.set_slot(n)
+	profile = game.profile
+	run = game.run
+	rebuild_ui("options")
 
 
 ## Rebuild the whole interface in the chosen theme (the screens bake their styles in when
