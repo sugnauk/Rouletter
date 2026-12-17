@@ -1,71 +1,32 @@
-# Balance report (bot, v0.0.38)
+# Balance report (1.0.0-rc10)
 
-From `godot --headless --path . --script res://tools/sim.gd -- runs=300 all report`: 300 runs per wheel, the full unlock pool, Act I, base marker. The bot is simple and greedy, so read this as where to look in playtests, not as verdicts.
+The smart (synergy) bot, 60 runs per wheel, full unlock pool, Act I, base marker:
 
-## Win rates
+    godot --headless --path . --script res://tools/sim.gd -- runs=60 all bot=smart wheel=<id>
 
-| Wheel | Win |
-|---|---|
-| French | 40% |
-| European | 37% |
-| Mini | 44% |
-| Triple Zero | 31% |
-| Sunrise | 30% |
-| American | 22% |
-| Cheater's | 6% |
+A win means the run reached its Take goal. The bot plays a decent build but no better, so people should do somewhat better.
 
-## Where runs end
+| Wheel | Win | Payment target |
+|---|---|---|
+| No Zero | 33% | |
+| Twin Ball | 32% | |
+| Mini | 23% | |
+| European | 22% | |
+| American (Zero Wheel) | 22% | 0.40 (was 0.65: 7%) |
+| French | 20% | |
+| Crooked | 20% | |
+| Carousel | 20% | |
 
-About **a third of lost runs end on the very first table** (Night 1, Floor). Most of the rest end on night 1's High Roller or the night-4 Enforcer.
+## The American retune
+The Zero Wheel (0, 00 and 000) won 7% of bot runs at payment target 0.65 and 7% at 0.55. Its runs were losing a table or two across nights 1 to 3, not falling short of the run goal. Lowering the run goal to 0.6x or 0.75x changed nothing; the per-wheel `goal` factor in `core/wheels.gd` stays available but no wheel uses it. Payment targets went 0.45 → 15%, 0.40 → 22%, 0.35 → 22%. It now ships at 0.40.
 
-| Table | Lost runs |
-|---|---|
-| N1 Floor | 438 |
-| N1 High Roller | 225 |
-| N4 Enforcer | 161 |
-| N1 Enforcer | 149 |
-| N2 Floor | 108 |
+## Nightly check
+`.github/workflows/balance-nightly.yml` runs 40 smart-bot runs on every wheel each night and fails if a wheel leaves the band in `tools/balance_band.txt` (12-45%). No Zero and Twin Ball sit at the top: no house edge, and two balls a spin. Watch them in playtests rather than tune them down now.
 
-**Watch in playtests:** does the first table feel like a fair start, or a coin flip?
-- The bot spreads a thin stack over two numbers there, and people may do better.
-- If players lose on table 1 too, lower night 1's payment (`NIGHT_BASE[0]` in `core/content.gd`, currently 9). Or let the first spin of a run never cost Take.
-
-## Enforcers (cleared / reached)
-
-| Enforcer | Cleared |
-|---|---|
-| The Timekeeper | 84% |
-| The Accountant | 86% |
-| Vic "The Rake" | 88% |
-| The Duchess | 90% |
-| Miss Tempo | 91% |
-| Madame Oro | 92% |
-| Countess Ilsa | 93% |
-| Big Sal | 93% |
-
-The Timekeeper (the payment grows each spin) and the Accountant (no outside bets) are the toughest for the bot.
-
-**Watch:** whether people find Ilsa and Sal too easy, and whether Timekeeper's growing payment feels fair or just mean.
-
-## Table conditions
-Tables with a condition (from night 2) are cleared about 94% of the time. Tables without one are cleared about 82%, but those include all of night 1, so this mostly measures build strength, not the conditions.
-
-**Watch:** do players notice the conditions and play around them?
-
-## Items
-How often the bot bought each item when it was on the counter:
-- **Chips:** bought 65-87% of the time. The bot buys chips first, so this says little about chips beyond "affordable".
-- **Felt upgrades:** 37-45%.
-- **House Rules:** 14-46%. Rules come from the Pit Boss, paid in chips off your next stack, and the bot rarely spares the chips.
-- **Rarely taken even when offered:** Rent Control 14%, Patron 15%, Purist 15%, Hot Hand 15%, Crowd Pleaser 17% and Last Call 19%.
-
-**Watch:** do people buy House Rules at all? Is the stack price a fair trade? Do the scaling rules (Crowd Pleaser, Purist) ever win a run?
-
-## Re-running
-```
-godot --headless --path . --script res://tools/sim.gd -- runs=300 all report
-```
-Use `act=2` for Act II, and `grade=N` for a harder marker.
+## Watch in playtests
+- **First tables:** most lost runs still end on nights 1 to 3. If players lose there more than the bot does, lower night 1's payment (`NIGHT_BASE` in `core/content.gd`).
+- **Sets:** do players buy copies for the set bonus (rc4), or ignore them?
+- **Puzzle nights:** each target was set by a hill-climb over layouts (`tools/make_puzzles.gd`). Are they hard enough?
 
 ---
 

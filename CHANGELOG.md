@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc10
+- **American wheel, fixed.** The Zero Wheel's payments are lower (target 0.65 → 0.40), and its bot win rate goes from 7% to 22%, in line with the other wheels (20-33%). rc9 was wrong about the cause: a smaller run goal changed nothing, because American runs were losing tables on nights 1 to 3. The goal factor stays in `core/wheels.gd` but no wheel uses it.
+- **Balance report rewritten** (`docs/balance_report.md`): current win rates for all eight wheels, the American retune, and what to watch in playtests.
+- **Controller check fixed.** The gamepad smoke's free-chip drag check now waits for the A release to be processed (it had failed on slow renderers since rc4; the game itself was fine).
+
 ## 1.0.0-rc9
 - **Puzzle nights.** A new mode on the wheel screen (MODE: PUZZLES), five handcrafted one-table problems. You get a fixed rack, no hand chips, and the dealer tells you where every ball will land; the payment is set so only a clever layout clears it (Two Calls, Overlap, Nine Lives, Corner Office, In the Spotlight). Every puzzle ships with a known solution, checked by the tests; `tools/make_puzzles.gd` searches layouts to set fair payments. Puzzles earn no Markers or records; the wheel screen counts how many you've solved.
 - **American wheel, take two.** rc8's cheaper American payments are undone: they didn't move its win rate, because American runs survive their tables but fall short of the run's Take goal. Wheels can now ask a smaller goal instead ("goal" in `core/wheels.gd`), shown on the wheel screen.
