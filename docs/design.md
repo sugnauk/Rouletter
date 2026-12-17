@@ -163,6 +163,15 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
   - Weekly share codes (`RunState.share_code`). An online leaderboard needs a server.
 - **Presentation:** Enforcer stings (`Sfx` cue `enforcer:<name>`), animated Enforcer cards, the victory theme, and felt/rail colours per wheel (`felt` / `rail` in `wheels.gd`).
 
+## Launch-candidate extras (1.0.0-rc5 to rc9)
+- **Puzzle nights** (`core/puzzles.gd`): one table, a fixed rack, no hand chips, known pockets. `RunState.start_puzzle()`; spins take their pockets from `puzzle_pockets`; clearing the table wins. Payments come from `tools/make_puzzles.gd` (hill-climbing over layouts with the real resolver); each puzzle stores a solution the tests replay, and the tests check a lazy layout falls short.
+- **Builds found** (`Builds.found_in`, `profile.builds_found`): a build is found when a run ends holding its signature chips (wanted chips shared by fewer than three builds). Shown under TITLES in the Casebook.
+- **Daily/Weekly ghost**: `run.take_marks` (total Take after each cleared table) is kept on the day's best result; the night card shows the gap.
+- **Save slots**: `Game.slot` (1-3) picks `profile.json` / `profile_N.json`; each slot has its own run save.
+- **Per-wheel goal**: `"goal"` in `wheels.gd` scales the run's Take goal for wheels whose Take runs thin.
+- **Dealer voice**: recorded lines only (`audio/voice/`, `docs/voice_lines.md`).
+- **Seasons**: `Ambience.season_for(date)` dresses the room (December, Halloween week, Valentine's week).
+
 ## Known gaps and next steps
 - Late-game scaling is mostly additive. It needs more multiplicative synergies (Balatro-style) so builds can explode.
 - Run saves (resuming mid-run), an endless mode, more Enforcers and a Floor 2 / Owner arc.

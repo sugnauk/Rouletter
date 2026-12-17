@@ -1454,6 +1454,12 @@ func _pad_plan() -> Array:
 		[8.1, func(): shot("g4_drag")],
 		[8.2, func(): _joy_button(JOY_BUTTON_A, false)],
 		[8.5, func():
+			_busy = true   # (A's release is queued input: on a slow renderer it lands a few frames later)
+			for i in range(20):
+				if not get_viewport().gui_is_dragging() and main.screens.shop.free_box == null:
+					break
+				await get_tree().create_timer(0.1).timeout
+			_busy = false
 			var now: int = main.run.inventory.size() + main.run.felt.perm_chips().size()
 			print("SMOKE CHECK PAD DRAG TAKES THE FREE CHIP: ", "PASS" if _pad_cash == 0 and now > _pad_inv and main.screens.shop.free_box == null else "FAIL box=%s items %d->%d open=%s dragging=%s" % [_pad_cash, _pad_inv, now, main.screens.shop.free_box != null, get_viewport().gui_is_dragging()])
 			shot("g5_bought")
