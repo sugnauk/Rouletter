@@ -14,7 +14,7 @@ const LINES := [
 ]
 
 ## Your name for the credits (left blank until you fill it in).
-const CREATOR := ""   # TODO(launch): your credit name, e.g. "Your Name"
+const CREATOR := "sugnauk"
 ## The studio or seller name shown on Steam (left blank until you fill it in).
 const STUDIO := ""    # TODO(launch): studio / seller name
 const YEAR := "2026"
