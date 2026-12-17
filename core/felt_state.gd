@@ -71,6 +71,7 @@ func copy():
 	f.hoard = hoard
 	f.bought = bought
 	f.flat_scale = flat_scale
+	f.sets = sets
 	return f
 
 
@@ -228,6 +229,26 @@ func chips_on(key: String) -> Array:
 		if c.bet == key:
 			out.append(c)
 	return out
+
+
+## Sets: copies of one kind of chip on separate spots level each other up. Two copies give
+## each +1 level for the spin, three or more give +2 (SET_MAX). Bet chips never form sets.
+const SET_MAX := 2
+var sets := true   ## off only in unit tests that measure one chip's own effect in isolation
+
+
+func set_size(kind: String) -> int:
+	if not sets or kind == "bet":
+		return 0
+	var n := 0
+	for c in chips:
+		if c.kind == kind:
+			n += 1
+	return n
+
+
+func set_bonus(kind: String) -> int:
+	return clampi(set_size(kind) - 1, 0, SET_MAX)
 
 
 func bet_chips() -> Array:

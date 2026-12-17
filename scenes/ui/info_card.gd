@@ -264,11 +264,16 @@ static func for_chip(c, run = null, live: bool = false) -> Dictionary:
 	var facts := ["LEVEL %d" % c.value]
 	if c.copies > 1:
 		facts.append("%d STACKED" % c.copies)
+	var set_n: int = run.felt.set_size(c.kind) if run != null else 0
+	if set_n > 1:
+		facts.append("SET x%d" % set_n)
 	if c.mod != "":
 		facts.append(Content.REFINES[c.mod].name.to_upper())
 	if c.flaw != "":
 		facts.append(Content.FLAWS[c.flaw].name.to_upper())
 	var body: String = spec.desc
+	if set_n > 1:
+		body += "\nSet of %d: each copy plays %d level%s higher." % [set_n, run.felt.set_bonus(c.kind), "" if run.felt.set_bonus(c.kind) == 1 else "s"]
 	if c.mod != "":
 		body += "\n%s: %s" % [Content.REFINES[c.mod].name, Content.REFINES[c.mod].desc]
 	if c.flaw != "":
@@ -350,7 +355,7 @@ static func for_item(item: Dictionary) -> Dictionary:
 	if item.get("flaw", "") != "":
 		body += "\n%s: %s" % [Content.FLAWS[item.flaw].name, Content.FLAWS[item.flaw].desc]
 	return {"icon": item.kind, "title": spec.name, "sub": "  ".join(facts), "body": body, "col": _rar_col(item.kind),
-		"detail": chip_detail(item.kind), "foot": "Click, then a lit spot (or drag it). Same chip = level up.", "foot_col": P.CYAN}
+		"detail": chip_detail(item.kind), "foot": "Click, then a lit spot (or drag it). Copies on other spots make a SET.", "foot_col": P.CYAN}
 
 
 ## A chip on offer somewhere that isn't the counter: a free chip, the stash, an opening pick.

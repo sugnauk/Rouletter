@@ -235,6 +235,51 @@ static func read_share_code(code: String) -> Dictionary:
 	return {"week": parts[1], "nights": parts[2].substr(1).to_int(), "take": parts[3].substr(1).to_int(), "won": parts[4] == "W", "body": body}
 
 
+## Short wheel tags for run codes.
+const WHEEL_TAGS := {"french": "FR", "european": "EU", "american": "US", "mini": "MI", "twin": "TW",
+	"crooked": "CR", "carousel": "CA", "no_zero": "NZ"}
+
+
+## A run code: everything needed to deal the same run again, e.g. EU-G2-48213 (European, grade 2,
+## seed 48213), EU-G3-A2-RICH-48213 (on upstairs, Rich Mode). Typed into the select screen's SEED
+## box, it sets the wheel, grade, length and kit as well as the seed.
+static func run_code(wheel: String, grade: int, acts: int, kit: String, seed_v: int) -> String:
+	var parts := [WHEEL_TAGS.get(wheel, "EU"), "G%d" % (grade + 1)]
+	if acts > 1:
+		parts.append("A%d" % acts)
+	if kit != "":
+		parts.append(kit.to_upper())
+	parts.append(str(seed_v))
+	return "-".join(parts)
+
+
+## Read a run code: {wheel, grade, acts, kit, seed}, or {} if it isn't one (a plain seed, say).
+static func read_run_code(text: String) -> Dictionary:
+	var parts := text.strip_edges().to_upper().replace(" ", "").split("-")
+	if parts.size() < 3 or parts.size() > 5:
+		return {}
+	var wheel := ""
+	for w in WHEEL_TAGS:
+		if WHEEL_TAGS[w] == parts[0]:
+			wheel = w
+	if wheel == "" or not parts[1].begins_with("G") or not parts[1].substr(1).is_valid_int() or not parts[-1].is_valid_int():
+		return {}
+	var out := {"wheel": wheel, "grade": clampi(parts[1].substr(1).to_int() - 1, 0, Content.GRADES.size() - 1), "acts": 1, "kit": "", "seed": absi(parts[-1].to_int())}
+	for p in parts.slice(2, parts.size() - 1):
+		if p.begins_with("A") and p.substr(1).is_valid_int():
+			out.acts = clampi(p.substr(1).to_int(), 1, 2)
+		elif Content.STARTERS.has(p.to_lower()):
+			out.kit = p.to_lower()
+		else:
+			return {}
+	return out
+
+
+## This run's code (see run_code).
+func my_run_code() -> String:
+	return run_code(wheel_id, grade, acts, starter, run_seed)
+
+
 ## A seed typed by a player: digits are used as-is, anything else is hashed.
 static func parse_seed(text: String) -> int:
 	var t := text.strip_edges()

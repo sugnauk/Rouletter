@@ -3,6 +3,18 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc4
+- **Sets.** Copies of a chip on separate spots now help each other: two copies each play a level higher, three or more play two levels higher. The bonus lasts for each spin and comes off afterwards, so it never piles up; chips that grow still grow exactly as far as they would alone. Flawed copies count; betting chips don't.
+- **You can see a set.** Chips in a set get a row of little green pips under their rim, one per copy, and their card says "SET x2" and how many levels it adds. A chip in your rack says copies make a set.
+- **The coach likes copies again.** A copy that starts or grows a set is a top pick in the Cage; once a set is full it drops back. The night-1 tutorial and the Levels guide mention sets.
+- **Balance.** The sim bot values copies for their sets; fresh win rates for every wheel are in `docs/balance_report.md`.
+- **More music.** The lounge tune gets a second chorus and a bridge (about 80 seconds before it repeats, up from 21). Upstairs (nights 5 to 8) has its own tune: the band in A minor, slower, with a muted trumpet. The menus have a quiet title tune. Music is now synthesised a few milliseconds a frame in the background, so a long tune never stalls the game; the band comes in as soon as its tune is ready.
+- **Steam leaderboards for the Daily and Weekly** (Steam build only). Each Daily and Weekly has its own board; your best result goes up when a run ends, and the end screen shows your rank and who's on top. Off Steam nothing changes. See `tools/steam/README.md`.
+- **Steam Rich Presence.** Friends see "Night 3 - European - needs 1.20K Take", "shopping in the Cage" or "In the lobby". Needs `tools/steam/rich_presence.vdf` uploaded in Steamworks.
+- **Run codes.** Every standard run has a code like `EU-G2-48213` (wheel, grade, seed, plus length and kit when they aren't the default). It's on the pause menu (click to copy), the end screen and in the copied summary; paste it into the SEED box and the wheel, grade, length and kit switch to match, so a friend can play the very same run.
+- **Cage juice.** Each thing you buy on a visit rings the till a little higher, with a SOLD! pop and an x2, x3 SPREE count; from the third buy, a burst of coins (not with Big moments set to REDUCED). Vendors have a word now and then when you buy from them.
+- **Language groundwork.** The menus, buttons and Options are translated into French, German, Spanish and Italian (drafts), with an Options > Language row that stays hidden until the chips, rules and story are translated too. See `docs/localisation.md`.
+
 ## 1.0.0-rc3
 - **Twins no longer stack.** A second copy of a chip can't go on the square its twin is on; it goes on a square of its own, so both copies pay on their own numbers. Dropping a copy on its twin used to merge them into one chip a level higher. Levels now come from Chip Polish and the chips that grow (Snowball, Ledger, Echo, Seedling and others). Felt upgrades and House Rules still level up when you buy them again.
 - **Magnets** don't slide onto a square another Magnet is already on.

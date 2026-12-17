@@ -30,7 +30,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding",
 	]:
@@ -53,6 +53,7 @@ func near(a: float, b: float, what: String, eps := 1e-9) -> void:
 
 func felt(wheel: String, chips: Array):
 	var f = FeltState.new(wheel)
+	f.sets = false   # these tests measure each chip on its own; test_sets covers sets
 	for c in chips:
 		f.add_chip(c[0], c[1], c[2])
 	return f
@@ -720,6 +721,26 @@ func test_platform() -> void:
 	Platform.unlock(Feats.FEATS.keys()[0])
 	Platform.sync(Feats.FEATS.keys())
 	check(true, "unlock and sync without Steam do nothing (no crash)")
+	# Leaderboards and Rich Presence (quiet without Steam).
+	var dp: Dictionary = RunState.daily_preset(1765000000)
+	var wp: Dictionary = RunState.weekly_preset(1765000000)
+	check(Platform.board_name(dp.id) == "DAILY_" + dp.id and Platform.board_name(wp.id) == "WEEKLY_" + wp.id and re.search(Platform.board_name(dp.id)) != null, "board names: DAILY_<day>, WEEKLY_<week>")
+	var lose8 := Platform.board_score(8, 1.0e300, false)
+	var win1 := Platform.board_score(1, 5.0, true)
+	var n3 := Platform.board_score(3, 1000.0, false)
+	var n3b := Platform.board_score(3, 2000.0, false)
+	check(win1 > lose8 and lose8 > n3b and n3b > n3 and n3 > 0, "board scores sort like the game: a win, then nights, then Take")
+	check(Platform.board_score(9, 1.0e308, true) <= 2147483647, "every score fits Steam's 32 bits")
+	var back := Platform.read_board_score(Platform.board_score(4, 123456.0, true))
+	check(back.won and back.nights == 4 and absf(back.take - 123456.0) / 123456.0 < 0.001, "a board score reads back (%s)" % str(back))
+	Platform.submit_score(dp.id, 3, 1000.0, false)
+	Platform.fetch_board(dp.id)
+	check(Platform.board(dp.id).is_empty() and Platform.board_line(dp.id) == "", "no Steam: no board, no line, no crash")
+	var pr = new_run()
+	check(Platform.presence_text("title") == "In the lobby" and Platform.presence_text("shop", pr).contains("Cage"), "presence: lobby and Cage")
+	var pt: String = Platform.presence_text("table", pr)
+	check(pt.begins_with("Night 1 - ") and pt.contains("Take") and pt.length() < 64, "presence at a table: %s" % pt)
+	Platform.set_presence(pt)
 
 
 ## Saves go through a temp file and keep the last good save as a backup: a damaged save loads
@@ -1429,6 +1450,105 @@ func test_long_term() -> void:
 
 
 ## Twins can no longer stack, but stacks from old saves (copies > 1) must keep working, and never be worse than apart.
+func test_languages() -> void:
+	var Lang = load("res://core/lang.gd")
+	var D = load("res://core/lang_data.gd")
+	var fonts := [load("res://fonts/Silkscreen-Regular.ttf"), load("res://fonts/Jersey10Rouletter-Regular.ttf")]
+	var bad := []
+	for en in D.STRINGS:
+		var row: Array = D.STRINGS[en]
+		if row.size() != Lang.CODES.size() - 1 or row.any(func(x): return str(x) == ""):
+			bad.append(en + " (missing)")
+			continue
+		for x in row:
+			if str(x).count("%") != en.count("%"):
+				bad.append(en + " (placeholders)")
+			if str(x).length() > maxi(12, int(en.length() * 1.6)):
+				bad.append("%s -> %s (too long)" % [en, x])
+			for ch in str(x):
+				for f in fonts:
+					if not f.has_char(ch.unicode_at(0)):
+						bad.append("%s: no glyph for '%s'" % [en, ch])
+	check(bad.is_empty(), "every translation is there, fits and has its glyphs %s" % str(bad.slice(0, 6)))
+	Lang.apply("fr")
+	check(TranslationServer.translate("Resume") == "Reprendre" and Lang.tr_text("SPIN") == "LANCER", "French: the pause menu and SPIN translate")
+	Lang.apply("de")
+	check(TranslationServer.translate("Back") == "Zurück", "German too")
+	Lang.apply("en")
+	check(TranslationServer.translate("Resume") == "Resume" and Lang.tr_text("SPIN") == "SPIN", "English is the keys")
+	check(not Lang.SHOW_ROW, "the Language row stays hidden until chips, rules and story are translated too")
+
+
+func test_cage_juice() -> void:
+	for v in Content.VENDORS:
+		var lines: Array = Content.VENDOR_BARKS.get(v, [])
+		check(lines.size() >= 3 and lines.all(func(l): return l.length() <= 40), "%s has short barks" % v)
+
+
+func test_run_codes() -> void:
+	var c: String = RunState.run_code("european", 1, 1, "", 48213)
+	check(c == "EU-G2-48213", "a plain run code: %s" % c)
+	var r: Dictionary = RunState.read_run_code(c)
+	check(r.wheel == "european" and r.grade == 1 and r.acts == 1 and r.kit == "" and r.seed == 48213, "...reads back")
+	var kit: String = Content.STARTERS.keys()[0]
+	var c2: String = RunState.run_code("no_zero", 3, 2, kit, 7)
+	var r2: Dictionary = RunState.read_run_code(" " + c2.to_lower() + " ")
+	check(r2.wheel == "no_zero" and r2.grade == 3 and r2.acts == 2 and r2.kit == kit and r2.seed == 7, "every part round-trips, whatever the case (%s)" % c2)
+	for w in Wheels.ORDER:
+		check(RunState.read_run_code(RunState.run_code(w, 0, 1, "", 1)).get("wheel", "") == w, "%s has a run-code tag" % w)
+	for bad in ["", "48213", "hello", "XX-G1-5", "EU-1-5", "EU-G1-A2-NOPE-5", "EU-G1-x", "RLT-W2917-N4-T1234-W-AB12"]:
+		check(RunState.read_run_code(bad).is_empty(), "not a run code: '%s'" % bad)
+	check(RunState.parse_seed("48213") == 48213, "a plain seed still works")
+	var run = new_run()
+	check(RunState.read_run_code(run.my_run_code()).seed == run.run_seed, "a run knows its own code")
+
+
+func test_sets() -> void:
+	var f = FeltState.new("european")
+	var a = f.add_chip("perm", "S9", 1)
+	check(f.set_size("perm") == 1 and f.set_bonus("perm") == 0, "one Keeper: no set")
+	near(Resolver.resolve_spin(f, 9).take, 35.0, "a lone Keeper pays 35")
+	f.add_chip("perm", "S10", 1)
+	check(f.set_size("perm") == 2 and f.set_bonus("perm") == 1, "two copies: a set, +1 level")
+	var r := Resolver.resolve_spin(f, 9)
+	near(r.take, 70.0, "a set of two: the Keeper on 9 plays level 2")
+	check(r.felt_after.find(a.id).value == 1, "...and is back to level 1 after the spin")
+	f.add_chip("perm", "S11", 1)
+	f.add_chip("perm", "S12", 1)
+	check(f.set_bonus("perm") == f.SET_MAX and f.SET_MAX == 2, "four copies: capped at +2")
+	near(Resolver.resolve_spin(f, 9).take, 105.0, "capped set: level 3")
+	f.add_chip("bet", "S13", 1)
+	f.add_chip("bet", "S14", 1)
+	check(f.set_size("bet") == 0, "betting chips never make sets")
+	f.add_chip("black_cat", "S2", 1).flaw = "cracked"
+	f.add_chip("black_cat", "S4", 1)
+	check(f.set_size("black_cat") == 2, "a flawed copy still counts")
+	# Growth during the spin is kept; only the set's levels come off.
+	var g = FeltState.new("european")
+	var g1 = g.add_chip("compounding", "S7", 1)
+	g.add_chip("compounding", "S8", 1)
+	var before: int = Resolver.resolve_spin(g.copy(), 20).felt_after.find(g1.id).value
+	var solo = FeltState.new("european")
+	var s1 = solo.add_chip("compounding", "S7", 1)
+	var solo_after: int = Resolver.resolve_spin(solo, 20).felt_after.find(s1.id).value
+	check(before == solo_after, "set levels are never kept: growth matches a lone chip's (%d vs %d)" % [before, solo_after])
+	var cap = FeltState.new("european")
+	var c7 = cap.add_chip("compounding", "S7", Content.COMPOUNDING_CAP - 1)
+	cap.add_chip("compounding", "S8", 1)
+	check(Resolver.resolve_spin(cap, 20).felt_after.find(c7.id).value == Content.COMPOUNDING_CAP, "a growth chip in a set still reaches its cap")
+	var off = FeltState.new("european")
+	off.sets = false
+	off.add_chip("perm", "S9", 1)
+	off.add_chip("perm", "S10", 1)
+	check(off.copy().sets == false and off.set_bonus("perm") == 0, "the test switch survives a copy")
+	# The card and the coach say so.
+	var run = new_run()
+	run.felt.add_chip("perm", "S9", 1)
+	run.felt.add_chip("perm", "S10", 1)
+	var card: Dictionary = load("res://scenes/ui/info_card.gd").for_chip(run.felt.chips[-1], run)
+	check(str(card.sub).contains("SET x2") and str(card.body).contains("1 level higher"), "the chip card shows the set")
+
+
 func test_stacking_twins() -> void:
 	var run = new_run()
 	run.inventory = [{"kind": "kingmaker", "value": 1}, {"kind": "kingmaker", "value": 1}]
@@ -2116,7 +2236,7 @@ func test_tutorial() -> void:
 	check(not tu.did("bet", "BLACK", b) and tu.did("bet", "S2", b), "...a box bet doesn't count; a black number does")
 	check(tu.want() == "spin_free", "then free play")
 	tu.did("shop")
-	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("spot of its own")), "Cage 2: copies go on their own spots")
+	check(tu.screen() == "shop" and T.STEPS[tu.idx].say.any(func(l): return str(l.text).contains("spot of its own") and str(l.text).contains("SET")), "Cage 2: copies go on their own spots and make a set")
 	tu.did("talk")
 	tu.did("buy")
 	tu.did("leave")
@@ -2250,12 +2370,12 @@ func test_coach() -> void:
 		{"type": "chip", "id": "black_cat", "vendor": "cashier", "currency": "cash", "price": 4, "sold": false},
 		{"type": "chip", "id": "crown", "vendor": "cashier", "currency": "cash", "price": 6, "sold": false},
 		{"type": "chip", "id": "pillar", "vendor": "cashier", "currency": "cash", "price": 6, "sold": false}]
-	check(Co.best_index(run) == 1, "a core piece of the build ranks first")
-	run.shop.stock[1].sold = true
-	check(Co.best_index(run) == 2, "then a copy of a chip you own")
+	check(Co.best_index(run) == 2, "a copy of a chip you own ranks first: it makes a set")
 	var adv: Array = Co.cage_advice(run)
-	check(not adv.is_empty() and str(adv[0].text).contains("second spot"), "...and the advice says it backs a second spot")
+	check(not adv.is_empty() and str(adv[0].text).contains("SET of 2"), "...and the advice says it makes a set")
 	run.shop.stock[2].sold = true
+	check(Co.best_index(run) == 1, "then a core piece of the build")
+	run.shop.stock[1].sold = true
 	check(Co.best_index(run) == -1 and str(Co.cage_advice(run)[0].text).contains("Nothing here"), "nothing for the build: save it")
 	# Spread thin: most felt chips off the area.
 	run.inventory = []
@@ -2593,11 +2713,14 @@ func test_profile() -> void:
 
 func test_music_synth() -> void:
 	var Music := preload("res://scenes/ui/music.gd")
-	for track in ["lounge", "enforcer", "victory"]:
+	for track in ["title", "lounge", "act2", "enforcer", "victory"]:
 		var t0 := Time.get_ticks_msec()
 		var w = Music.synth(track)
 		var secs: float = w.data.size() / 2.0 / Music.RATE
-		check(w.loop_mode == AudioStreamWAV.LOOP_FORWARD and secs > 10.0 and secs < 40.0, "%s loops (%.1fs)" % [track, secs])
+		check(w.loop_mode == AudioStreamWAV.LOOP_FORWARD and secs > 10.0 and secs < 100.0, "%s loops (%.1fs)" % [track, secs])
+		check(absf(secs - Music.length_of(track)) < 0.01, "%s is exactly its bars long" % track)
+		var ends := absi(w.data.decode_s16(0)) + absi(w.data.decode_s16(w.data.size() - 2))
+		check(ends < 600, "%s: the loop seam is quiet (%d)" % [track, ends])
 		var loud := 0
 		for i in range(0, w.data.size(), 64):
 			loud = maxi(loud, absi(w.data.decode_s16(i)))
@@ -2605,6 +2728,26 @@ func test_music_synth() -> void:
 		print("  music %s synthesised in %d ms" % [track, Time.get_ticks_msec() - t0])
 		var tw = Music.synth(track + "_tension")
 		check(tw.data.size() == w.data.size() and tw.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s tension layer matches the loop length" % track)
+	check(Music.length_of("lounge") > 75.0, "the lounge has a second chorus and a bridge (%.0fs)" % Music.length_of("lounge"))
+	check(Music.synth("lounge").data != Music.synth("act2").data, "upstairs has its own tune")
+	# Synthesis comes in small steps, so the game can spread it over frames.
+	var j: Dictionary = Music.job("lounge")
+	var worst := 0
+	for st in j.steps:
+		var t1 := Time.get_ticks_usec()
+		st.call()
+		worst = maxi(worst, Time.get_ticks_usec() - t1)
+	check(j.out[0] is AudioStreamWAV and j.out[0].data == Music.synth("lounge").data, "a job makes the same tune as synth()")
+	check(j.steps.size() > 100 and worst < 80000, "lounge: %d steps, the slowest %d us" % [j.steps.size(), worst])
+	var SfxNode = load("res://scenes/ui/sfx.gd").new()
+	get_root().add_child(SfxNode)
+	if SfxNode.music == null:
+		SfxNode._ready()   # the test tree isn't running yet
+	SfxNode.play_music("title")
+	check(SfxNode.music.stream == null and not SfxNode._jobs.is_empty(), "a tune not ready yet queues instead of hitching")
+	SfxNode.finish_jobs()
+	check(SfxNode._tracks.has("title") and SfxNode._tracks.has("title_tension") and SfxNode.music.stream == SfxNode._tracks.title, "...and starts once it is")
+	SfxNode.queue_free()
 
 
 func test_sfx_synth() -> void:

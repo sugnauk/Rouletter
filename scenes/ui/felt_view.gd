@@ -1025,7 +1025,7 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 	var hidden: int = perms.size() - shown
 	for c in perms.slice(0, shown):
 		entries.append({"col": P.chip_color(c.kind), "kind": c.kind, "value": c.value, "frozen": c.id == run.felt.frozen_id, "mod": c.mod,
-			"fresh": run.fresh.has(str(c.id))})
+			"fresh": run.fresh.has(str(c.id)), "set": run.felt.set_size(c.kind)})
 	if hidden > 0:
 		entries.append({"col": P.BLACK, "kind": "more", "value": hidden, "frozen": false})
 	var is_line := line_rects.has(k)
@@ -1075,6 +1075,10 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			var mc: Color = P.K_CYAN if e.mod == "focused" else P.K_GOOD
 			var mp := p + Vector2(-rad, -rad + 1)
 			_ci.draw_colored_polygon(PackedVector2Array([mp + Vector2(0, -2), mp + Vector2(2, 0), mp + Vector2(0, 2), mp + Vector2(-2, 0)]), mc)
+		if e.get("set", 0) > 1:
+			# Part of a set: a little green link of pips under its left rim, one per copy (max 3).
+			for si in range(mini(3, e.set)):
+				_ci.draw_rect(Rect2(p + Vector2(-rad + si * 3.0, rad - 1.0), Vector2(2, 2)), P.K_GOOD)
 		# Shine (not on a bet: its count sits there), and a slow gold halo on legendary chips.
 		if e.kind != "bet":
 			_ci.draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))

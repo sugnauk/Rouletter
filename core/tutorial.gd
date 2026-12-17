@@ -90,7 +90,7 @@ const STEPS := [
 	{"screen": "table", "want": "spin_free", "point": "", "say": []},
 	# --- Cage 2: making chips stronger --------------------------------------------------------------
 	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "A second copy of a chip goes on a spot of its own: two numbers, both paying.", "target": "rack", "mood": "point", "key": true},
+		{"who": "Auntie Mei", "text": "A second copy goes on a spot of its own and makes a SET: both play a level up.", "target": "rack", "mood": "point", "key": true},
 		{"who": "Uncle Wei", "text": "Chip Polish adds a level, and level 2 pays double. Same spot, more money.", "target": "rack", "mood": "talk"},
 		{"who": "Auntie Mei", "text": "+1 IN or +1 OUT puts one more chip in every hand, all run.", "target": "hand", "mood": "point", "key": true},
 		{"who": "Uncle Wei", "text": "SPARE is Take past the target. The Dealer trades favours for it.", "target": "cash", "mood": "talk", "key": true}]},

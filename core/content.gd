@@ -171,6 +171,16 @@ const FENCE_SHARE := 0.5
 const ALWAYS_VENDOR := "cashier"
 const FELT_VENDOR := "tailor"           ## always beside the Cashier: felt upgrades have their own window
 ## A line from each Cage vendor when their window opens: always the first time, now and then after.
+## A vendor's word when you buy from them (now and then: see the Cage's spree).
+const VENDOR_BARKS := {
+	"cashier": ["Pleasure.", "Next.", "Counted. Twice.", "Don't spend it all at once.", "Cash is king."],
+	"pit_boss": ["The house thanks you.", "Spend it while you've got it.", "Rules are rules.", "Good choice. For me."],
+	"dealer": ["Our secret.", "Quietly does it.", "Consider it dealt.", "Nobody saw a thing."],
+	"ballmaker": ["She'll roll true. Mostly.", "Mind the spin.", "Polished it myself.", "Lucky? We'll see."],
+	"tailor": ["Measured once, stitched for good.", "Fine work, that.", "It'll wear well.", "Mind my seams."],
+	"fence": ["Never saw you.", "No receipts.", "Fell off a truck.", "Pleasure doing business."],
+}
+
 const VENDOR_QUIPS := {
 	"cashier": ["Cash on the counter. I don't do credit, and I don't do sad stories.",
 		"Anything you buy goes on the felt before you leave my window. House policy.",

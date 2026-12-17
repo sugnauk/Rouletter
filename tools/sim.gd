@@ -515,7 +515,7 @@ func build_value(run, kind: String, flaw: String = "") -> float:
 	var g: float = maxf(0.0, best_key(run, kind, flaw)[1])
 	var mult := 1.0
 	if run.owns_kind(kind):
-		mult += 0.3
+		mult += 0.8 if run.felt.set_size(kind) <= run.felt.SET_MAX else 0.3   # a copy levels the whole set
 	for c in run.felt.perm_chips():
 		if c.kind != kind and (c.kind in Content.PAIRS.get(kind, []) or kind in Content.PAIRS.get(c.kind, [])):
 			mult += 0.5

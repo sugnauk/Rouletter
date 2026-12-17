@@ -78,8 +78,8 @@ func setup() -> void:
 		seed_edit.add_theme_stylebox_override(st, sb)
 	seed_edit.add_theme_color_override("font_color", P.CREAM)
 	seed_edit.add_theme_color_override("font_placeholder_color", P.DIM)
-	seed_edit.text_changed.connect(func(_t):
-		if mode in ["weekly", "daily"]:
+	seed_edit.text_changed.connect(func(t):
+		if _apply_run_code(t) or mode in ["weekly", "daily"]:
 			refresh())
 	P.place(seed_edit, Vector2(374, 23), Vector2(110, 14))
 	add_child(seed_edit)
@@ -221,8 +221,32 @@ func _flow() -> void:
 		P.fit_label(diff_info)
 
 
+## A run code pasted into the SEED box (EU-G2-48213) sets the wheel, grade, length and kit to
+## match, as far as this profile has them; what's missing is said in the lock line.
+var code_note := ""
+
+
+func _apply_run_code(text: String) -> bool:
+	var rc: Dictionary = RunState.read_run_code(text)
+	code_note = ""
+	if rc.is_empty():
+		return false
+	mode = ""
+	selected = rc.wheel
+	acts = rc.acts
+	var top: int = main.profile.max_grade()
+	grade = mini(rc.grade, top)
+	if rc.grade > top:
+		code_note = "That code is grade %d: you can play up to grade %d so far." % [rc.grade + 1, top + 1]
+	kit = rc.kit if rc.kit == "" or main.profile.is_unlocked(rc.kit) else ""
+	if rc.kit != "" and kit == "":
+		code_note = "That code uses %s, which you haven't unlocked yet." % Content.STARTERS[rc.kit].name
+	return true
+
+
 func _deal() -> void:
-	var opts := {"seed": RunState.parse_seed(seed_edit.text), "starter": kit if mode == "" else ""}
+	var rc: Dictionary = RunState.read_run_code(seed_edit.text)
+	var opts := {"seed": rc.seed if not rc.is_empty() else RunState.parse_seed(seed_edit.text), "starter": kit if mode == "" else ""}
 	if mode in ["weekly", "daily"]:
 		var w: Dictionary = _preset()
 		opts = {"seed": w.seed, "weekly": w.id}
@@ -437,7 +461,7 @@ func refresh() -> void:
 	wheel_view.queue_redraw()
 	var need_runs: int = Wheels.get_def(selected).get("unlock_runs", 0)
 	if unlocked:
-		lock_lbl.text = ""
+		lock_lbl.text = code_note if RunState.read_run_code(seed_edit.text) != {} else ""
 	elif need_runs > 0:
 		lock_lbl.text = "LOCKED  -  unlocks after your %s game" % ["", "1st", "2nd", "3rd"][mini(need_runs, 3)]
 	else:

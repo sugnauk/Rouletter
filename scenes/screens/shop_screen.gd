@@ -1014,6 +1014,51 @@ func _on_stock_dropped(i: int, key: String) -> void:
 		status_lbl.text = "%s can't go there, so it's in your rack. %s" % [Content.CHIPS[item.id].name, Content.place_hint(item.id)]
 
 
+## Cage juice: each thing bought on this visit rings up a little higher (x2, x3 SPREE), lands a
+## SOLD stamp on its window, and now and then the vendor has a word. Only for feel.
+var _spree_visit := ""
+var _spree_sold := {}      ## stock index -> true, for what was already sold when last looked
+var spree := 0             ## things bought on this visit
+var _bark_at := -99.0      ## when a vendor last spoke (seconds of Cage time)
+
+
+func _check_spree(run) -> void:
+	var visit := "%d-%d-%d" % [run.night, run.table_idx, int(run.shop.get("reroll", 0))]
+	var fresh := visit != _spree_visit
+	if fresh:   # a new visit or a reroll: start counting from what's sold now
+		if visit.get_slice("-", 0) + visit.get_slice("-", 1) != _spree_visit.get_slice("-", 0) + _spree_visit.get_slice("-", 1):
+			spree = 0
+		_spree_visit = visit
+		_spree_sold = {}
+	var stock: Array = run.shop.get("stock", [])
+	for i in range(stock.size()):
+		if stock[i].get("sold", false) and not _spree_sold.has(i):
+			_spree_sold[i] = true
+			if not fresh:
+				_rang_up(stock[i])
+
+
+func _rang_up(item: Dictionary) -> void:
+	spree += 1
+	var v: String = item.get("vendor", "")
+	var at := Vector2(P.W / 2.0, 80.0)
+	for win in windows:
+		if win.vendor == v and is_instance_valid(counter):
+			at = main.fx.local(counter.get_global_transform() * win.rect.get_center())
+	if main.fast_ui:
+		return
+	Sfx.play("cash", 1.0 + 0.09 * mini(spree - 1, 8))   # the till rings higher with every buy
+	main.fx.pop_text(at + Vector2(0, -6), "SOLD!", P.GOLD, 0.7)
+	if spree >= 2:
+		main.fx.pop_text(at + Vector2(0, 8), "x%d SPREE" % spree, P.GOOD if spree < 4 else P.VIOLET, 1.0)
+		if spree >= 3 and main.profile.settings.get("big_fx", true):
+			main.fx.burst(at, 6 + 3 * mini(spree, 6), [P.K_GOLD, P.K_CREAM])
+	if Content.VENDOR_BARKS.has(v) and t - _bark_at > 6.0 and (spree == 1 or randf() < 0.45):
+		_bark_at = t
+		var lines: Array = Content.VENDOR_BARKS[v]
+		main.quip(Content.VENDORS[v].name, lines[randi() % lines.size()], 0.15)
+
+
 func _process(delta: float) -> void:
 	if visible:
 		t += delta
@@ -1247,6 +1292,7 @@ func refresh() -> void:
 	var run = main.run
 	if run.phase != RunState.Phase.SHOP:
 		return
+	_check_spree(run)
 	# Forget the picked item if the counter changed under it (bought, rerolled, a new visit).
 	if picked >= 0 and (picked >= run.shop.stock.size() or run.shop.stock[picked].sold or not is_same(run.shop.stock[picked], picked_ref)):
 		picked = -1

@@ -66,6 +66,26 @@ It runs by hand (Actions > Steam builds > Run workflow), or on a push to `main` 
 - **Windows:** `Rouletter.exe`;
 - **Linux:** `Rouletter.x86_64` (also used by the Deck).
 
+## Leaderboards
+
+Every Daily and Weekly gets its own board, made by the game the first time someone finishes it:
+`DAILY_D<day>` and `WEEKLY_W<week>` (`core/platform.gd`). Nothing needs setting up in Steamworks;
+boards are created with "descending, numeric". Steam keeps each player's best.
+
+A board score is one 32-bit number (`Platform.board_score`): a win adds 1,000,000,000, each
+night cleared 100,000,000, and the Take goes in on a log scale (6 decimal places of log10), so
+the order matches the game's own records. The Steam community page shows that raw number; the
+game decodes it. The details array holds `[nights, won]`.
+
+The end screen of a Daily or Weekly shows your rank and the leader once Steam answers. Off Steam
+nothing changes: the local record and share code work as before.
+
+## Rich Presence
+
+Friends see what you're doing ("Night 3 - European - needs 1.20K Take", "Night 2 - shopping in
+the Cage", "In the lobby"). Upload `tools/steam/rich_presence.vdf` in Steamworks under
+Community > Rich Presence Localization (English), or presence shows only the raw token.
+
 ## Steam Deck
 These are the Deck Verified checks the game is built for:
 - **Controller:** works with the built-in controller throughout, on the gamepad cursor and buttons. The `gamepad` UI smoke covers this.

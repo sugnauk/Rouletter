@@ -21,7 +21,7 @@ const LESSONS := {
 		["Only a few slots, so take the ones your build feeds. A rule that multiplies your area is gold.", "rules", "W"]]},
 	"levels": {"covers": ["level"], "lines": [
 		["Another one of those! Twins can't share a spot: put this one on a different square and both pay.", "rack", "W"],
-		["Levels come from Chip Polish and chips that grow. A level 3 chip pays three times a level 1.", "", "M"]]},
+		["Levels come from Chip Polish, chips that grow and SETS (copies on other spots). Level 3 pays three times level 1.", "", "M"]]},
 	"clusters": {"covers": [], "lines": [
 		["These chips pay for your other chips nearby. That's why we keep saying: one area, piled high.", "", "W"],
 		["Cluster chips sit on the lines between numbers and multiply the chips under them. Overlap them.", "", "M"]]},

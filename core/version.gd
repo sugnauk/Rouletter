@@ -4,7 +4,7 @@ extends RefCounted
 ## The deploy workflow overwrites BUILD with the commit hash and build time, so "dev" means a
 ## local/editor run.
 
-const VERSION := "1.0.0-rc3"
+const VERSION := "1.0.0-rc4"
 const BUILD := "dev"
 
 

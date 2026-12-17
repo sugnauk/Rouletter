@@ -1057,7 +1057,7 @@ static func plaque(ci: CanvasItem, r: Rect2, dark: bool = false) -> void:
 static func text(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int, col: Color, centered: bool = false) -> void:
 	if size == P.FONT:
 		size = P.label_size()
-	text8(ci, font, pos, s, size, col, centered)
+	text8(ci, font, pos, preload("res://core/lang.gd").tr_text(s), size, col, centered)
 
 
 ## Text at exactly `size`, whatever the Text size option says.

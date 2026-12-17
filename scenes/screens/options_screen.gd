@@ -11,6 +11,7 @@ const Profile := preload("res://core/profile.gd")
 ## toggle (bool), "vol" for a volume, "fit" for Screen fit. "touch" rows only show on touch screens.
 const SECTIONS := [
 	["DISPLAY", [
+		["lang", "Language", "The language of the menus and buttons. Chip, rule and story text is still in English for now.", ["EN", "FR", "DE", "ES", "IT"], "lang"],
 		["theme", "Theme", "The colours of the menus, panels and buttons. NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
 		["text_size", "Text size", "How big the text and buttons are everywhere: labels, prices, your rack and the Cage. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read. On phones nothing goes below a readable size.", ["SMALL", "MEDIUM", "LARGE"]],
 		["orientation", "Orientation", "AUTO turns with your phone. LANDSCAPE or PORTRAIT keeps that layout however you hold it: the game turns to stay upright in your hand.", ["AUTO", "LANDSCAPE", "PORTRAIT"], "touch"],
@@ -258,6 +259,8 @@ func _row_shown(tag: String, k: String, s: Dictionary) -> bool:
 			return not browser_or_phone
 		"web":
 			return browser_or_phone or show_touch or float(s.get(k, 1.0)) < 0.999
+		"lang":
+			return preload("res://core/lang.gd").row_visible()
 	return true
 
 
@@ -269,6 +272,8 @@ func _current(k: String, s: Dictionary) -> int:
 		return clampi(int(s.get(k, -1)) + 1, 0, 3)
 	if k == "theme":
 		return maxi(0, P.THEME_ORDER.find(str(s.get(k, P.DEFAULT_THEME))))
+	if k == "lang":
+		return maxi(0, preload("res://core/lang.gd").CODES.find(preload("res://core/lang.gd").current()))
 	if k == "fullscreen":   # what the window is now (F11, or a --windowed launch), not just the setting
 		var m := get_window().mode
 		return 0 if m == Window.MODE_FULLSCREEN or m == Window.MODE_EXCLUSIVE_FULLSCREEN else 1
@@ -311,6 +316,10 @@ func _choose(key: String, i: int) -> void:
 			if main.options_return in ["table", "shop"]:
 				detail.text = "%s it is. It takes over when you're back at the home screen." % ["Noir", "Green Baize", "Velvet", "Classic", "Ivory"][i]
 				refresh()
+		return
+	if key == "lang":
+		main.set_option(key, preload("res://core/lang.gd").CODES[i])
+		refresh()
 		return
 	if key == "particles":
 		main.set_option(key, i - 1)

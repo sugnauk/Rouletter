@@ -876,6 +876,7 @@ func _process(delta: float) -> void:
 		[63.7, func():
 			var on: Array = main.run.felt.chips_on("S20").filter(func(c): return c.kind == "black_cat")
 			print("DRAG-TO-BUY: ", ("OK placed on 20, cash %d" % main.run.cash) if not on.is_empty() else "FAILED")
+			print("SMOKE CHECK CAGE SPREE: ", "PASS" if main.screens.shop.spree >= 1 else "FAIL (spree %d)" % main.screens.shop.spree)
 			shot("45_after_drag")],
 		[64, func():
 			main.run.start_run(11, "european", main.profile.unlocked)

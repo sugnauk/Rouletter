@@ -21,6 +21,9 @@ var _duck_to := 1.0
 var _duck_hold := 0.0
 var _tracks: Dictionary = {}
 var current_track := ""
+var _jobs: Array = []          ## music being synthesised a slice at a time: [{name, job, i}]
+
+const JOB_BUDGET_MS := 5        ## per frame for music synthesis, so nothing ever hitches
 
 const Music := preload("res://scenes/ui/music.gd")
 const SFX_DB := -8.0
@@ -49,6 +52,7 @@ func duck(level: float, secs: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_run_jobs()
 	_duck_hold = maxf(0.0, _duck_hold - delta)
 	var want: float = _duck_to if _duck_hold > 0.0 else 1.0
 	if not is_equal_approx(_duck, want):
@@ -61,30 +65,81 @@ func _process(delta: float) -> void:
 	tension_player.volume_db = MUSIC_DB + linear_to_db(maxf(0.0001, lin)) if lin > 0.001 else -80.0
 
 
-## Switch the background loop ("lounge" / "enforcer"), synthesising it the first time.
+## Switch the background loop (see Music.TRACKS). A tune that isn't ready yet is synthesised
+## first (a slice a frame, this one ahead of the rest); the band comes in once it is.
 func play_music(track: String) -> void:
 	if track == current_track or music == null:
 		return
 	current_track = track
-	if not _tracks.has(track):
-		_tracks[track] = Music.load_track(track)
+	if not (_tracks.has(track) and _tracks.has(track + "_tension")):
+		preload_track(track, true)
+		return   # _run_jobs starts it when it's ready
+	_start(track)
+
+
+func _start(track: String) -> void:
 	music.stream = _tracks[track]
-	var tk := track + "_tension"
-	if not _tracks.has(tk):
-		_tracks[tk] = Music.synth(tk)
-	tension_player.stream = _tracks[tk]
+	tension_player.stream = _tracks[track + "_tension"]
+	music.stop()
+	tension_player.stop()
 	_apply_music_volume()
 	if music_volume > 0.0:
 		music.play()
 		tension_player.play()  # started together so the layer stays in time
 
 
-## Synthesise a track ahead of time so switching to it later doesn't hitch.
-func preload_track(track: String) -> void:
-	if not _tracks.has(track):
-		_tracks[track] = Music.load_track(track)
-	if not _tracks.has(track + "_tension"):
-		_tracks[track + "_tension"] = Music.synth(track + "_tension")
+## Get a tune ready ahead of time so switching to it later is instant. A file in res://audio
+## loads at once; a synthesised tune joins the queue (`urgent`: at the front).
+func preload_track(track: String, urgent: bool = false) -> void:
+	for name in [track, track + "_tension"]:
+		if _tracks.has(name):
+			continue
+		var queued := -1
+		for i in range(_jobs.size()):
+			if _jobs[i].name == name:
+				queued = i
+		if queued >= 0:
+			if urgent:
+				_jobs.push_front(_jobs.pop_at(queued))
+			continue
+		if not name.ends_with("_tension"):
+			var st: AudioStream = Music.load_file(name)
+			if st != null:
+				_tracks[name] = st
+				continue
+		var entry := {"name": name, "job": Music.job(name), "i": 0}
+		if urgent:
+			_jobs.push_front(entry)
+		else:
+			_jobs.append(entry)
+	if urgent and _jobs.size() >= 2 and _jobs[1].name == track and _jobs[0].name == track + "_tension":
+		_jobs.push_front(_jobs.pop_at(1))   # the tune before its tension layer
+
+
+## Run queued synthesis steps until this frame's budget is spent.
+func _run_jobs() -> void:
+	var t0 := Time.get_ticks_msec()
+	while not _jobs.is_empty() and Time.get_ticks_msec() - t0 < JOB_BUDGET_MS:
+		var e: Dictionary = _jobs[0]
+		var steps: Array = e.job.steps
+		steps[e.i].call()
+		e.i += 1
+		if e.i >= steps.size():
+			_tracks[e.name] = e.job.out[0]
+			_jobs.pop_front()
+			if _tracks.has(current_track) and _tracks.has(current_track + "_tension") and music.stream != _tracks[current_track]:
+				_start(current_track)
+
+
+## Every synthesised tune ready (tests and tools): run the queue to the end.
+func finish_jobs() -> void:
+	while not _jobs.is_empty():
+		var e: Dictionary = _jobs.pop_front()
+		for st in e.job.steps:
+			st.call()
+		_tracks[e.name] = e.job.out[0]
+	if current_track != "" and _tracks.has(current_track) and music.stream != _tracks[current_track]:
+		_start(current_track)
 
 
 func set_volumes(music_v: float, sfx_v: float) -> void:

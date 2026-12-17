@@ -136,8 +136,13 @@ static func rank_stock(run) -> Array:
 		var score := 0.0
 		var why := ""
 		if it.type == "chip" and run.owns_kind(id, it.get("flaw", "")):
-			score = 70.0
-			why = "Another %s, for a second spot in your build: twins can't share a square, so both pay." % name_of(id)
+			var have: int = run.felt.set_size(id)
+			if have <= run.felt.SET_MAX:
+				score = 90.0
+				why = "Another %s makes a SET of %d: it goes on a second spot and every copy plays a level higher." % [name_of(id), have + 1]
+			else:
+				score = 65.0
+				why = "Another %s pays from a second spot, but your set is already full (+%d levels)." % [name_of(id), run.felt.SET_MAX]
 		elif it.type == "upgrade" and Content.UPGRADES.get(id, {}).get("target", "") == "chip":
 			if run.felt.perm_chips().is_empty():
 				continue

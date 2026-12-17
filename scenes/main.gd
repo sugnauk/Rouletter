@@ -6,6 +6,7 @@ const P := preload("res://scenes/ui/palette.gd")
 const Tutorial := preload("res://core/tutorial.gd")
 const SafeFile := preload("res://core/safe_file.gd")
 const Platform := preload("res://core/platform.gd")
+const Lang := preload("res://core/lang.gd")
 const Coach := preload("res://core/coach.gd")
 const BuildReel := preload("res://scenes/ui/build_reel.gd")
 const DialogueBox := preload("res://scenes/ui/dialogue_box.gd")
@@ -96,6 +97,7 @@ func _ready() -> void:
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
 	if not bool(profile.settings.get("fullscreen", true)):   # they chose a window last time
 		_apply_window(false)
+	Lang.apply(Lang.wanted(str(profile.settings.get("lang", "en"))))
 	Platform.start()   # Steam, in the Steam build: Feats already earned become achievements
 	Platform.sync(profile.feats)
 	rotor = Control.new()
@@ -168,8 +170,11 @@ func _ready() -> void:
 	crt.visible = profile.settings.crt
 	Sfx.set_volumes(profile.settings.music, profile.settings.sfx)
 	apply_speed()
-	Sfx.play_music.call_deferred("lounge")
-	get_tree().create_timer(4.0).timeout.connect(func(): Sfx.preload_track("enforcer"))
+	Sfx.play_music.call_deferred("title")
+	# The band's other tunes are synthesised a little later, one at a time, so nothing hitches.
+	for i in range(3):
+		var tk: String = ["lounge", "enforcer", "act2"][i]
+		get_tree().create_timer(3.0 + 2.0 * i).timeout.connect(func(): Sfx.preload_track(tk))
 	var tl := CanvasLayer.new()
 	tl.layer = 9
 	top_rotor = Control.new()
@@ -443,10 +448,9 @@ func show_screen(n: String) -> void:
 	if n == "table" or n == "shop":
 		save_run()
 		set_session_open(true)
-	if n == "end" and last_summary.get("won", false):
-		Sfx.play_music("victory")
-	else:
-		Sfx.play_music("enforcer" if n == "table" and not run.table.is_empty() and run.table.boss else "lounge")
+	if n != "card":
+		Sfx.play_music(music_for(n))
+		Platform.set_presence(Platform.presence_text(n, run if n in ["table", "shop"] else null))
 	if n != "table":
 		Sfx.set_tension(0.0)
 
@@ -547,6 +551,18 @@ func continue_run() -> void:
 
 ## Switch screens behind a themed loading card (title + subtitle), or instantly when the
 ## card is empty or the UI runs in fast mode. Queued story lines play once the card lifts.
+## The band's tune for a screen: the title tune in the menus, the lounge at the tables (a minor
+## key upstairs, from night 5), the Enforcer's theme at his table, victory after a won run.
+func music_for(n: String) -> String:
+	if n == "end":
+		return "victory" if last_summary.get("won", false) else "title"
+	if n in ["table", "shop"] and run != null:
+		if n == "table" and not run.table.is_empty() and run.table.boss:
+			return "enforcer"
+		return "act2" if run.upstairs() else "lounge"
+	return "title"
+
+
 func go(n: String, title: String = "", subtitle: String = "", accent: Color = P.GOLD, who: String = "") -> void:
 	if title == "" or fast_ui or not profile.settings.cards:
 		show_screen(n)
@@ -787,6 +803,8 @@ func _on_run_ended(won_in: bool) -> void:
 		profile.record_shared(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won, code)
 		last_share_code = code
 		DisplayServer.clipboard_set(code)
+		if not practice:
+			Platform.submit_score(run.weekly, run.nights_cleared, run.total_take, won)
 	if won and not practice and not run.wheel_id in profile.wheels_won:
 		profile.wheels_won.append(run.wheel_id)
 	var paid: int = int(minf(run.goal_progress(), 9.0e18))
@@ -1470,6 +1488,8 @@ func apply_particles() -> void:
 func set_option(key: String, value) -> void:
 	profile.settings[key] = value
 	apply_particles()
+	if key == "lang":
+		Lang.apply(str(value))
 	if key == "tutorial" and bool(value):   # back on: every lesson plays again
 		profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 	if key == "tutorial" and not bool(value) and tutorial != null:   # off mid-run: the guided night ends here
