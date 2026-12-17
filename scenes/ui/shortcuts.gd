@@ -22,6 +22,7 @@ const SECTIONS := {
 		["Ctrl+1 2 3", "", "Save the bets on the felt as a layout"],
 		["O", "", "Odds view: each bet's chance and payout"],
 		["L", "", "The spin log"],
+		["Click a Trick", "A on a Trick", "Play it (from Night 3; single use)"],
 	]],
 	"shop": ["IN THE CAGE", [
 		["Drag", "Hold A", "Buy: drop it in your rack, the bag or a lit spot on the felt"],

@@ -93,7 +93,8 @@ var weekly: String = ""          ## the weekly challenge's id ("W2917"), or ""
 var grade: int = 0               ## marker grade (difficulty), see Content.GRADES          ## first runs: vendors open up one at a time (see _vendor_open)
 var total_take: float = 0.0
 var take_marks: Array = []   ## total Take after each table cleared (the Daily ghost races these)
-var landings: Array = []     ## where the balls landed this run, oldest first (the hot/cold strip; LANDINGS_MAX kept)
+var landings: Array = []
+var tricks: Array = []   ## Tricks held (ids, Content.TRICKS), at most Content.TRICK_SLOTS     ## where the balls landed this run, oldest first (the hot/cold strip; LANDINGS_MAX kept)
 const LANDINGS_MAX := 60
 var nights_cleared: int = 0
 var message: String = ""
@@ -352,7 +353,7 @@ const SAVE_VERSION := 5   ## run save format (see migrate())
 const OPTIONAL_FIELDS := {"puzzle": "", "puzzle_pockets": [], "run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
-	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": [], "landings": []}
+	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": [], "landings": [], "tricks": []}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "hand_size", "hand_buys",
 	"hand_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -1337,6 +1338,58 @@ func _note_landing(p: int) -> void:
 		landings = landings.slice(landings.size() - LANDINGS_MAX)
 
 
+## Why trick slot `i` can't be played right now ("" when it can).
+func trick_block(i: int) -> String:
+	if i < 0 or i >= tricks.size():
+		return "No trick there."
+	if phase != Phase.TABLE or demo or puzzle != "":
+		return "Tricks are played at the table, before a spin."
+	if is_called_spin():
+		return "Not on a called spin."
+	var id: String = tricks[i]
+	if id in table.get("armed", []):
+		return "%s is already waiting on this spin." % Content.TRICKS[id].name
+	if id == "tell" and int(table.get("peek", -99)) != -99:
+		return "You already know where this one's going."
+	return ""
+
+
+## Play trick slot `i`: it's used up. The Tell and Ace Up the Sleeve work now; the rest wait for the spin.
+func play_trick(i: int) -> bool:
+	if trick_block(i) != "":
+		return false
+	var id: String = tricks[i]
+	tricks.remove_at(i)
+	match id:
+		"tell":
+			table.peek = _draw_pocket()
+		"sleeve":
+			table.hand.wild = int(table.hand.get("wild", 0)) + 2
+			table.stack = hand_count(table.hand)
+		_:
+			var a: Array = table.get("armed", [])
+			a.append(id)
+			table.armed = a
+	note("Trick: played %s" % Content.TRICKS[id].name)
+	changed.emit()
+	return true
+
+
+## The pockets The Tell lit (the ball lands in one of them), or [] if it isn't in play.
+func tell_pockets() -> Array:
+	var p: int = int(table.get("peek", -99)) if phase == Phase.TABLE else -99
+	if p == -99:
+		return []
+	var order: Array = felt.board.order
+	var at: int = order.find(p)
+	if at < 0:
+		return [p]
+	var out := []
+	for d in range(-Content.TELL_SPREAD, Content.TELL_SPREAD + 1):
+		out.append(order[posmod(at + d, order.size())])
+	return out
+
+
 ## The hot/cold strip, for show only (every spin is independent): over the last `window` landings,
 ## the most frequent numbers (seen at least twice) and the numbers that have gone longest unseen.
 ## {"hot": [[pocket, count], ...], "cold": [[pocket, spins_since], ...], "n": landings looked at}
@@ -1375,6 +1428,12 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	table_offer = []
 	if puzzle != "" and forced_pocket == -99 and not puzzle_pockets.is_empty():   # the dealer said where it goes
 		forced_pocket = int(puzzle_pockets[mini(int(table.spins_used), puzzle_pockets.size() - 1)])
+	var peek: int = int(table.get("peek", -99))   # The Tell saw where this one goes
+	table.peek = -99
+	if forced_pocket == -99 and peek != -99:
+		forced_pocket = peek
+	var armed: Array = table.get("armed", [])
+	table.armed = []
 	var pocket: int = forced_pocket if forced_pocket != -99 else _draw_pocket()
 	var twin: bool = felt.board.def.get("twin", false)
 	var pocket2: int = (forced_second if forced_second != -99 else _draw_pocket()) if twin else -99
@@ -1403,6 +1462,17 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		felt.boss_rule = ""
 	var before = felt
 	var res := Resolver.resolve_twin(felt, pocket, pocket2) if twin else Resolver.resolve_spin(felt, pocket)
+	if "second" in armed and res.take <= 0.0 and not twin and not keys.is_empty():   # Second Chance
+		var first: int = pocket
+		pocket = _draw_pocket()
+		res = Resolver.resolve_spin(felt, pocket)
+		res.log.rules.append("Second Chance: %d missed, thrown again" % first)
+		res.second_from = first
+	var pin_bets := {}
+	if "pin" in armed:   # Safety Pin: every bet now on the felt is still there after the spin
+		for c in felt.chips:
+			if c.is_bet():
+				pin_bets[c.bet] = int(pin_bets.get(c.bet, 0)) + int(c.value)
 	if not demo:
 		_note_landing(int(res.get("pocket", pocket)))
 		if twin:
@@ -1422,7 +1492,18 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	Balls.apply(res, before, ball, draw, rnd, once)
 	table.once = once
 	res.ball = ball
+	if "double" in armed and res.take > 0.0:   # Double Down
+		res.take *= 2.0
+		res.events.append({"kind": "mult", "key": "", "amount": 2.0, "label": "Double Down"})
+		res.log.rules.append("Double Down: x2")
 	felt = res.felt_after
+	for k in pin_bets:
+		if not felt.chips_on(k).any(func(c): return c.is_bet()):
+			felt.add_chip("bet", k, pin_bets[k])
+			res.pinned = int(res.get("pinned", 0)) + 1
+	if not pin_bets.is_empty():
+		res.log.rules.append("Safety Pin: losing bets stay on the felt")
+	res.tricks = armed
 	_strike()
 	_after_throw(ball, res)
 	if felt.arc_start >= 0:   # the Carousel's arc moves on (backwards, at the Ringmaster's table)

@@ -269,6 +269,7 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 							if synergy_score(run, run.table_offer[i].id) > synergy_score(run, run.table_offer[best].id):
 								best = i
 					run.take_table_offer(best)
+				bot_tricks(run)
 				bot_bet(run)
 				var boss_now: String = run.table.enforcer if run.table.boss else ""
 				var cond_now: String = run.table.get("condition", "")
@@ -577,12 +578,22 @@ func bot_bag_slot(run) -> int:
 	return best if best >= 0 else 0
 
 
+## Tricks: the bot saves them for a table's last ball (or plays one when the holder is full).
+func bot_tricks(run) -> void:
+	if run.tricks.is_empty():
+		return
+	if run.table.spins_left > 1 and run.tricks.size() < Content.TRICK_SLOTS:
+		return
+	for i in range(run.tricks.size() - 1, -1, -1):
+		run.play_trick(i)
+
+
 ## Cash items first (chips, upgrades), Dealer perks with spare Take, then House Rules only if
 ## the Pit Boss's price leaves a healthy stack; never borrow.
 func bot_shop(run) -> void:
 	_take_free_chip(run)
 	var order := []
-	for t in ["chip", "upgrade", "ball", "engraving", "voucher", "favour", "rule"]:
+	for t in ["chip", "upgrade", "ball", "engraving", "voucher", "favour", "rule", "trick"]:
 		for i in range(run.shop.stock.size()):
 			if run.shop.stock[i].type == t:
 				order.append(i)
@@ -719,6 +730,7 @@ func _study_run(wheel: String, bot: String, sd: int, unlocks: Array) -> Dictiona
 					"target": float(run.table.target), "avail": int(run.table.spins_left), "used": 0, "take": 0.0, "best": 0.0, "cleared": false}
 			if not run.table_offer.is_empty():
 				run.take_table_offer(_pick_offer(run))
+			bot_tricks(run)
 			if bot in BUILDS:
 				_build_bet(run)
 			else:

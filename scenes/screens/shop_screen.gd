@@ -1556,6 +1556,8 @@ func refresh() -> void:
 		for f in run.favours:
 			vn.append(Content.FAVOURS[f].name + " (next)")
 		rules.text += "\nPERKS: " + ", ".join(vn)
+	if not run.tricks.is_empty():
+		rules.text += "\nTRICKS %d/%d: %s" % [run.tricks.size(), Content.TRICK_SLOTS, ", ".join(run.tricks.map(func(k): return Content.TRICKS[k].name))]
 	rules.text = rules.text.strip_edges()
 	_fill_rules_box(run)
 	# One line in the top bar; the hand, the table's rules and the rest are in its tooltip.
@@ -2186,7 +2188,7 @@ func _build_windows(run) -> void:
 			tok.wobble = not tok.dim and run.buy_block(i) == ""
 			tok.disabled = item.sold
 			var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
-				"favour": "FAVOUR (next table)", "voucher": "PERK (whole run)", "ball": "BALL", "engraving": "ENCHANTMENT"}[item.type]
+				"favour": "FAVOUR (next table)", "voucher": "PERK (whole run)", "ball": "BALL", "engraving": "ENCHANTMENT", "trick": "TRICK (single use)"}[item.type]
 			var vname: String = Content.VENDORS[v].name
 			tok.hover_target = func(_s):
 				_describe_stock(i)
@@ -2262,7 +2264,7 @@ func _describe_stock(i: int) -> void:
 	var item: Dictionary = run.shop.stock[i]
 	var v: String = item.vendor
 	var tag: String = {"chip": "CHIP", "upgrade": "FELT UPGRADE", "rule": "HOUSE RULE", "loan": "LOAN",
-		"favour": "FAVOUR (next table)", "voucher": "PERK (whole run)", "ball": "BALL", "engraving": "ENCHANTMENT"}[item.type]
+		"favour": "FAVOUR (next table)", "voucher": "PERK (whole run)", "ball": "BALL", "engraving": "ENCHANTMENT", "trick": "TRICK (single use)"}[item.type]
 	var vname: String = Content.VENDORS[v].name
 	var body: String = run.item_desc(item)
 	if v != "cashier" and v != "pit_boss" and item.type != "loan":

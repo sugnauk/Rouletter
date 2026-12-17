@@ -30,6 +30,9 @@ const TIPS := {
 	"free_chip": {"id": "tip_free_chip", "lines": [
 		{"speaker": "Uncle Wei", "text": "Each night, in the Cage after the first table, the house slips you a free chip. Pick one of three: each pushes your build a different way."},
 		{"speaker": "Auntie Mei", "text": "The Cage gets dearer as the night goes on, so make them count."}]},
+	"trick": {"id": "tip_trick", "lines": [
+		{"speaker": "Auntie Mei", "text": "That little card at the Cashier's window is a Trick. Not a chip: you hold two, and each one works once."},
+		{"speaker": "Uncle Wei", "text": "Play it at the table, before the spin. I save mine for the last ball. She says that's why I lose."}]},
 	"job": {"id": "tip_job", "lines": [
 		{"speaker": "Uncle Wei", "text": "See the side job over the felt? Optional. Pull it off before you clear and you pocket a little extra."}]},
 	"condition": {"id": "tip_condition", "lines": [

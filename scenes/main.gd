@@ -659,6 +659,8 @@ func route() -> void:
 				tip("spare")
 			if run.shop.stock.any(func(it): return it.get("flaw", "") != ""):
 				tip("flaw")
+			if run.shop.stock.any(func(it): return it.type == "trick"):
+				tip("trick")
 			if run.shop.stock.any(func(it): return it.type in ["chip", "upgrade", "rule"] and Content.rarity_of(it.id) != "common"):
 				tip("rarity")
 			if run.just_reached:   # the goal's reached: stamp it, then the house lets you play on

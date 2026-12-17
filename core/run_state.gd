@@ -506,6 +506,9 @@ func _vendor_stock(v: String) -> Array:
 				out.append({"type": "chip", "id": k, "price": Content.CHIPS[k].price})
 			if not Content.FELT_VENDOR in shop.get("vendors", []):   # One Window: the Cashier sews too
 				out.append_array(_felt_stock(1))
+			if night >= Content.TRICKS_FROM_NIGHT and puzzle == "":   # a Trick, from Night 3
+				var tk: String = rng.pick(Content.TRICKS.keys())
+				out.append({"type": "trick", "id": tk, "icon": "trick:" + tk, "price": Content.TRICKS[tk].price})
 		"tailor":
 			out = _felt_stock(Content.TAILOR_UPGRADES)
 		"dealer":
@@ -719,6 +722,8 @@ func item_name(item: Dictionary) -> String:
 			return Content.FAVOURS[item.id].name
 		"voucher":
 			return Content.VOUCHERS[item.id].name + " perk"
+		"trick":
+			return Content.TRICKS[item.id].name + " (Trick)"
 		"upgrade":
 			return Content.UPGRADES[item.id].name
 		"ball":
@@ -739,6 +744,8 @@ func item_desc(item: Dictionary) -> String:
 			return Content.FAVOURS[item.id].desc
 		"voucher":
 			return Content.VOUCHERS[item.id].desc
+		"trick":
+			return Content.TRICKS[item.id].desc + " Single use."
 		"upgrade":
 			return Content.UPGRADES[item.id].desc
 		"ball":
@@ -772,6 +779,8 @@ func buy_block(i: int) -> String:
 		return "Not enough cash."
 	if item.type == "rule" and not can_gain_rule(item.id) and not can_swap_rule(item.id):
 		return "Your House Rule slots are full."
+	if item.type == "trick" and tricks.size() >= Content.TRICK_SLOTS:
+		return "You can hold %d Tricks: play one at the table first." % Content.TRICK_SLOTS
 	if item.type == "upgrade" and _targets_for(item.id).is_empty():
 		if Content.UPGRADES[item.id].target == "chip":
 			return "No chips on the felt to polish."
@@ -821,6 +830,8 @@ func buy(i: int, ball_slot: int = -1) -> bool:
 		return false
 	if item.type == "rule" and not can_gain_rule(item.id) and not can_swap_rule(item.id):
 		return false
+	if item.type == "trick" and tricks.size() >= Content.TRICK_SLOTS:
+		return false
 	if item.get("currency", "cash") == "ball" and (ball_slot < 0 or ball_slot >= balls.size()):
 		return false   # the back room needs the ball you're giving up (buy_with_ball)
 	match item.get("currency", "cash"):
@@ -853,6 +864,8 @@ func buy(i: int, ball_slot: int = -1) -> bool:
 			favours.append(item.id)
 		"voucher":
 			vouchers.append(item.id)
+		"trick":
+			tricks.append(item.id)
 		"ball", "engraving":
 			shop.pending_ball = {"type": item.type, "id": item.id, "num": int(item.get("num", -1)), "eng": str(item.get("eng", ""))}
 	_fit_bag()   # more throws (an Extra Spin, a rule): the bag grows to hold them

@@ -440,6 +440,9 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 	if id.begins_with("eng:"):
 		ball(ci, c, 4.5 * s, "ivory", id.substr(4))
 		return
+	if id.begins_with("trick:"):   # Tricks are cards, not chips
+		trick_card(ci, id.substr(6), c, s)
+		return
 	if tiny:
 		_tiny(ci, id, c)
 		return
@@ -1222,3 +1225,44 @@ static func decor(ci: CanvasItem, id: String, c: Vector2, s: float, t: float = 0
 		for p in ([[0, 0], [1, 0], [0, 1], [1, 1], [-1 if right else 2, 0], [-1 if right else 2, 1]]):
 			var col: Color = Color("#ff8c2a") if p[0] in [0, 1] else Color("#ffb347")
 			ci.draw_rect(Rect2(o + Vector2((fx + p[0]) * s, (fy + p[1]) * s), Vector2(px, px)), col)
+
+
+## A Trick: a small playing card (cream face, violet border, a corner pip) with its glyph.
+static func trick_card(ci: CanvasItem, id: String, c: Vector2, s: float = 1.0) -> void:
+	var w: float = 9.0 * s
+	var h: float = 12.0 * s
+	var r := Rect2(c - Vector2(w, h) / 2.0, Vector2(w, h))
+	ci.draw_rect(Rect2(r.position + Vector2(s, s), r.size), Color(0, 0, 0, 0.45))
+	ci.draw_rect(r, Color("#a061e8"))
+	var face := r.grow(-maxf(1.0, s))
+	ci.draw_rect(face, Color("#f4ead5"))
+	var ink := Color("#5a2a8a")
+	var red := Color("#b8262d")
+	ci.draw_rect(Rect2(face.position + Vector2(s * 0.5, s * 0.5), Vector2(s, s)), red)   # the corner pip
+	var g := face.get_center() + Vector2(0, s * 0.5)
+	var u: float = s
+	match id:
+		"tell":   # an eye
+			var pts := PackedVector2Array()
+			for i in range(16):
+				var a: float = TAU * i / 16.0
+				pts.append(g + Vector2(cos(a) * 3.2 * u, sin(a) * 1.8 * u))
+			ci.draw_colored_polygon(pts, ink)
+			ci.draw_circle(g, 1.2 * u, Color("#f4ead5"))
+			ci.draw_circle(g, 0.7 * u, red)
+		"sleeve":   # two wild chips
+			ci.draw_circle(g + Vector2(-1.3, 0.8) * u, 1.8 * u, ink)
+			ci.draw_circle(g + Vector2(1.3, -0.8) * u, 1.8 * u, red)
+			ci.draw_circle(g + Vector2(1.3, -0.8) * u, 0.7 * u, Color("#f4ead5"))
+		"pin":   # a pin through the felt
+			ci.draw_line(g + Vector2(-2.5, 2.5) * u, g + Vector2(2.0, -2.0) * u, ink, maxf(1.0, 0.8 * u))
+			ci.draw_circle(g + Vector2(2.2, -2.2) * u, 1.1 * u, red)
+		"double":   # two stacked pips: x2
+			ci.draw_rect(Rect2(g + Vector2(-2.5, -3.0) * u, Vector2(3.0, 3.0) * u), red)
+			ci.draw_rect(Rect2(g + Vector2(-0.5, 0.0) * u, Vector2(3.0, 3.0) * u), ink)
+		"second":   # a ball and its echo
+			ci.draw_circle(g + Vector2(-1.2, 0.6) * u, 1.6 * u, Color(ink, 0.45))
+			ci.draw_circle(g + Vector2(1.0, -0.6) * u, 1.6 * u, ink)
+			ci.draw_circle(g + Vector2(0.6, -1.0) * u, 0.5 * u, Color("#f4ead5"))
+		_:
+			ci.draw_circle(g, 1.5 * u, ink)

@@ -71,6 +71,8 @@ var rules_lbl: Label
 var menu_btn
 var info_btn   ## opens the run at a glance: rules, felt, bag
 var odds_btn   ## % : the odds view (each bet's chance and payout on the felt)
+var trick_view: Control       ## the Trick holder (bottom of the House Rules bay): two cards, tap to play
+var _trick_tapped := -1       ## touch: the slot tapped once (its card shows); a second tap plays it
 var layout_btns: Array = []   ## the BET bay's 1 2 3: saved bet layouts (click: lay it; right-click or hold: save)
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
@@ -330,6 +332,15 @@ func setup() -> void:
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
 			main.open_info("rules"))
 	P.place(rules_lbl, Vector2(RIGHT_X, 146))
+	trick_view = Control.new()
+	trick_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	trick_view.draw.connect(_draw_tricks)
+	trick_view.gui_input.connect(_trick_input)
+	trick_view.mouse_exited.connect(func():
+		main.hide_card()
+		trick_view.set_meta("hover", -1)
+		trick_view.queue_redraw())
+	add_child(trick_view)
 	rules_flow = GridContainer.new()
 	rules_flow.columns = 6
 	rules_flow.add_theme_constant_override("h_separation", 4)
@@ -460,6 +471,7 @@ func relayout(tall: bool) -> void:
 		P.place(rules_lbl, Vector2(rx + 2, tr.position.y + 4))
 		P.place(rules_flow, Vector2(rx, tr.position.y + ty0))
 		rules_flow.columns = maxi(2, int((150.0 + ex - floor(ex / 2.0)) / (_rule_ts() + 4.0)))
+		_place_tricks(Rect2(rx, tr.position.y, tr.end.x - rx - 2, tr.size.y))
 		_place_hud_btns()
 	else:
 		var top0: float = 8.0 + 2.0 * bh
@@ -514,6 +526,7 @@ func relayout(tall: bool) -> void:
 		P.place(rules_lbl, Vector2(252, tr.position.y + 4))
 		P.place(rules_flow, Vector2(250, tr.position.y + ty0))
 		rules_flow.columns = maxi(2, int(106.0 / (_rule_ts() + 4.0)))
+		_place_tricks(Rect2(250, tr.position.y, tr.end.x - 252, tr.size.y))
 		_place_hud_btns()
 	_tray_top = tray_view.position.y
 	if not zoomed:
@@ -524,6 +537,122 @@ func relayout(tall: bool) -> void:
 	queue_redraw()
 	for c in [hud, balls_view, stack_view, gauge_view, history_view, score_view, tray_view]:
 		c.queue_redraw()
+
+
+## --- Tricks -----------------------------------------------------------------------------------
+
+const TRICK_CARD := Vector2(18, 24)
+
+
+func _tricks_shown() -> bool:
+	var run = main.run
+	if run == null or main.in_demo() or main.tutorial_on() or run.puzzle != "":
+		return false
+	return not run.tricks.is_empty() or run.night >= Content.TRICKS_FROM_NIGHT or not run.table.get("armed", []).is_empty()
+
+
+## The holder sits along the bottom of the House Rules bay.
+func _place_tricks(bay: Rect2) -> void:
+	var h: float = TRICK_CARD.y + P.label_size() + 6.0
+	P.place(trick_view, Vector2(bay.position.x + 2, bay.end.y - h - 3), Vector2(bay.size.x - 2, h))
+
+
+func _trick_slot_rect(i: int) -> Rect2:
+	return Rect2(Vector2(2 + i * (TRICK_CARD.x + 4), P.label_size() + 3), TRICK_CARD)
+
+
+func _draw_tricks() -> void:
+	var run = main.run
+	if run == null:
+		return
+	var v := trick_view
+	var fs: int = P.label_size()
+	Art.text(v, P.font(), Vector2(2, fs), "TRICKS %d/%d" % [run.tricks.size(), Content.TRICK_SLOTS], fs, P.DIM)
+	var hover: int = int(v.get_meta("hover", -1))
+	for i in range(Content.TRICK_SLOTS):
+		var r := _trick_slot_rect(i)
+		if i < run.tricks.size():
+			var ok: bool = run.trick_block(i) == "" and not spinning
+			if i == hover or i == _trick_tapped:
+				v.draw_rect(r.grow(1), Color(P.GOLD, 0.8), false, 1.0)
+			Art.trick_card(v, run.tricks[i], r.get_center(), 2.0)
+			if not ok:
+				v.draw_rect(r, Color(0, 0, 0, 0.45))
+		else:
+			Art.rbox(v, r, Color(P.PANEL, 0.6), Color(P.LINE, 0.25), 2, 1)
+	# What's waiting on this spin, beside the cards.
+	var armed: Array = run.table.get("armed", [])
+	var short := {"double": "TAKE x2", "pin": "PINNED", "second": "2ND CHANCE"}
+	var bits: Array = armed.map(func(a): return short.get(a, Content.TRICKS[a].name.to_upper()))
+	if not run.tell_pockets().is_empty():
+		bits.push_front("TELL %d" % int(run.table.peek))
+	if not bits.is_empty():
+		var x0: float = _trick_slot_rect(Content.TRICK_SLOTS - 1).end.x + 6
+		for k in range(bits.size()):
+			Art.text(v, P.font(), Vector2(x0, fs + 4 + (k + 1) * (fs + 1)), bits[k], fs, P.GOLD)
+
+
+func _trick_at(at: Vector2) -> int:
+	for i in range(mini(main.run.tricks.size(), Content.TRICK_SLOTS)):
+		if _trick_slot_rect(i).grow(1).has_point(at):
+			return i
+	return -1
+
+
+func _trick_input(e: InputEvent) -> void:
+	var run = main.run
+	if e is InputEventMouseMotion:
+		var i := _trick_at(e.position)
+		if i != int(trick_view.get_meta("hover", -1)):
+			trick_view.set_meta("hover", i)
+			trick_view.queue_redraw()
+			if i >= 0:
+				main.card_near(trick_view, InfoCard.for_trick(run.tricks[i]))
+				var why: String = run.trick_block(i)
+				_status("Click to play %s. %s" % [Content.TRICKS[run.tricks[i]].name, why] if why != "" else "Click to play %s: %s" % [Content.TRICKS[run.tricks[i]].name, Content.TRICKS[run.tricks[i]].desc])
+			else:
+				main.hide_card()
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		var i := _trick_at(e.position)
+		if i < 0:
+			return
+		if main.touch_mode and _trick_tapped != i:   # touch: the first tap shows its card
+			_trick_tapped = i
+			main.card_near(trick_view, InfoCard.for_trick(run.tricks[i]))
+			_status("Tap again to play %s." % Content.TRICKS[run.tricks[i]].name, true)
+			trick_view.queue_redraw()
+			return
+		play_trick(i)
+		accept_event()
+
+
+## Play trick slot `i` (a click, a second tap, or the smoke test).
+func play_trick(i: int) -> bool:
+	var run = main.run
+	_trick_tapped = -1
+	if spinning:
+		return false
+	var why: String = run.trick_block(i)
+	if why != "":
+		_status(why, true)
+		Sfx.play("deny")
+		return false
+	var id: String = run.tricks[i]
+	var at: Vector2 = main.fx.local(trick_view.get_global_transform() * _trick_slot_rect(i).get_center())
+	if not run.play_trick(i):
+		return false
+	main.hide_card(true)
+	Sfx.play("buy")
+	main.fx.burst(at, 16, [P.VIOLET, P.GOLD, P.CREAM])
+	main.fx.pop_text(at - Vector2(0, 34), Content.TRICKS[id].name.to_upper(), P.VIOLET.lightened(0.35), 1.4)
+	var msg: String = {"tell": "The Tell: the ball will land in one of the lit numbers.",
+		"sleeve": "+2 wild chips in your hand, this spin.",
+		"pin": "Safety Pin: this spin, losing bets stay on the felt.",
+		"double": "Double Down: this spin's Take x2.",
+		"second": "Second Chance: if this ball misses every bet, it's thrown again."}.get(id, "")
+	refresh()
+	_status(msg, true)
+	return true
 
 
 ## The top bar's buttons: MENU, speed and i share the plaque's height and centre line, with 4px
@@ -1197,6 +1326,9 @@ func refresh() -> void:
 	if felt_view.odds_on != odds_on:
 		felt_view.set_odds(odds_on)
 	odds_btn.add_theme_color_override("font_color", P.GOLD if odds_on else P.CREAM)
+	trick_view.visible = _tricks_shown()
+	trick_view.queue_redraw()
+	felt_view.tell = run.tell_pockets()
 	for lb in layout_btns:   # saved layouts wait until the guided night is over
 		lb.visible = not main.tutorial_on() and not main.in_demo() and run.puzzle == ""
 	_style_layouts()

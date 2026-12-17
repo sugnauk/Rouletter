@@ -398,6 +398,11 @@ static func for_stock(run, i: int) -> Dictionary:
 			icon = Content.VOUCHERS[item.id].icon
 			detail = str(Content.VOUCHERS[item.id].get("more", ""))
 			sub = "PERK (WHOLE RUN)"
+		"trick":
+			icon = item.icon
+			detail = str(Content.TRICKS[item.id].get("more", "")) + ("\n" if Content.TRICKS[item.id].has("more") else "") \
+				+ "You hold %d at most; play them at the table before a spin." % Content.TRICK_SLOTS
+			sub = "TRICK (SINGLE USE)"
 		"loan":
 			icon = "loan"
 			sub = "LOAN"
@@ -500,3 +505,12 @@ static func _rar_col(id: String) -> Color:
 		"mythic":
 			return P.mythic()
 	return P.LINE
+
+
+## A Trick held at the table (slot `i`), for its hover card.
+static func for_trick(id: String) -> Dictionary:
+	var t: Dictionary = Content.TRICKS[id]
+	var d := for_text(t.name, "TRICK (SINGLE USE)", t.desc, "trick:" + id)
+	if t.has("more"):
+		d.detail = str(t.more)
+	return d

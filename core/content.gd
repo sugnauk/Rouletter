@@ -137,6 +137,27 @@ const NIGHT_ROOMS := [
 ]
 
 
+## Tricks: single-use cards, not chips. The Cashier deals one from Night 3; you hold two at most
+## and play them at the table, before a spin. "now": works the moment you play it; otherwise it
+## waits on the felt for the next spin.
+const TRICKS := {
+	"tell": {"name": "The Tell", "price": 4, "now": true,
+		"desc": "See where the next ball is heading: the nine pockets around it light up on the felt.",
+		"more": "The ball still has to land; it will land in one of them."},
+	"sleeve": {"name": "Ace Up the Sleeve", "price": 3, "now": true,
+		"desc": "+2 wild chips in your hand, this spin only. Wild chips go on any bet."},
+	"pin": {"name": "Safety Pin", "price": 3,
+		"desc": "This spin, losing bets stay on the felt like winners do."},
+	"double": {"name": "Double Down", "price": 5,
+		"desc": "This spin's Take x2."},
+	"second": {"name": "Second Chance", "price": 4,
+		"desc": "If this spin's ball would miss every bet, it's thrown again (once)."},
+}
+const TRICK_SLOTS := 2          ## tricks you can hold
+const TRICKS_FROM_NIGHT := 2    ## the Cashier deals them from Night 3 (0-based night 2)
+const TELL_SPREAD := 4          ## The Tell lights the pocket and this many either side on the wheel
+
+
 const VOUCHERS := {
 	"comp_card": {"name": "Comp Card", "icon": "perk_comp_card", "rarity": "rare", "price": 10,
 		"desc": "+$2 per table cleared, all run."},

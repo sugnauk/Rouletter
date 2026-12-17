@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc13
+- **Tricks.** A new kind of item: single-use cards, not chips. From Night 3 the Cashier deals one Trick a visit; you hold two at most, in the TRICKS holder at the bottom of the table's House Rules bay, and play one by clicking it (tap twice on a phone) before a spin.
+  - **The Tell** ($4): the nine numbers around where the next ball will land light up on the felt.
+  - **Ace Up the Sleeve** ($3): +2 wild chips in your hand, this spin.
+  - **Safety Pin** ($3): this spin, losing bets stay on the felt like winners do.
+  - **Double Down** ($5): this spin's Take x2.
+  - **Second Chance** ($4): if this spin's ball would miss every bet, it's thrown again.
+- Tricks are saved with the run, listed in the Cage beside your perks, and on the shortcuts card. The guides explain them the first time one turns up.
+- **Balance check.** The sim bot buys Tricks with spare cash and plays them on a table's last ball. Over 200 runs a wheel, the average win rate went from 14.0% to 13.5%, within noise: Tricks are a choice, not a power jump.
+
 ## 1.0.0-rc12
 - **Hot and cold numbers.** The LAST NUMBERS strip names the two hottest numbers (seen most in the last 37 spins) and, after 12 spins, the two coldest. Its tooltip says what's true: every spin is independent and it's only for show. Options > Hot & cold turns it off.
 - **Odds view.** The new % button by the cash (or O) shows each bet's chance of hitting this spin and what it pays, in a tag on the felt. With no bets down, every outside box shows its odds.

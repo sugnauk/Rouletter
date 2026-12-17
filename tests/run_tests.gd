@@ -33,7 +33,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -893,7 +893,7 @@ func test_tailor_window() -> void:
 	run._restock()
 	var cash: Array = run.shop.stock.filter(func(it): return it.vendor == "cashier")
 	var felt: Array = run.shop.stock.filter(func(it): return it.vendor == "tailor")
-	check(cash.all(func(it): return it.type == "chip"), "the Cashier sells chips only")
+	check(cash.all(func(it): return it.type in ["chip", "trick"]), "the Cashier sells chips (and from Night 3 a Trick) only")
 	check(felt.size() == Content.TAILOR_UPGRADES and felt.all(func(it): return it.type == "upgrade"), "the Tailor sells felt upgrades")
 	check(felt.size() < 2 or felt[0].id != felt[1].id, "the Tailor's two upgrades differ")
 	run.grade = 7
@@ -5296,3 +5296,86 @@ func test_table_tools() -> void:
 	var t: String = Short.text_for("table", false)
 	check("SPACE" in t and "ANYWHERE" in t and "F11" in t, "table keys listed")
 	check("L3" in Short.text_for("", true) and not "SPACE" in Short.text_for("", true), "pad card lists pad buttons only")
+
+
+## rc13 Tricks: single-use cards from Night 3, two at most, played at the table.
+func test_tricks() -> void:
+	# The Cashier deals one from Night 3, never before.
+	var early = RunState.new()
+	early.start_run(31, "european", Profile.default_unlocks())
+	early.cash = 99
+	early._open_shop()
+	check(not early.shop.stock.any(func(it): return it.type == "trick"), "no Tricks on nights 1-2")
+	var r = RunState.new()
+	r.start_run(32, "european", Profile.default_unlocks())
+	r.night = Content.TRICKS_FROM_NIGHT
+	r.cash = 999
+	r._open_shop()
+	var ti := -1
+	for i in range(r.shop.stock.size()):
+		if r.shop.stock[i].type == "trick":
+			ti = i
+	check(ti >= 0 and r.shop.stock[ti].vendor == "cashier", "the Cashier deals a Trick from Night 3")
+	check(r.buy_block(ti) == "" and r.buy_onto(ti, "") == "bought" and r.tricks.size() == 1, "bought into the holder")
+	r.tricks.append("double")
+	r.shop.stock.append({"type": "trick", "id": "pin", "price": 3, "vendor": "cashier", "currency": "cash", "sold": false})
+	check(r.buy_block(r.shop.stock.size() - 1) != "" and not r.buy(r.shop.stock.size() - 1), "holder full at %d" % Content.TRICK_SLOTS)
+	check(r.trick_block(0) != "", "not played in the Cage")
+	var d: Dictionary = r.to_dict()
+	var back = RunState.new()
+	check(back.from_dict(d) and back.tricks.size() == 2, "Tricks saved")
+	# Double Down: the spin's Take x2.
+	var a = new_run()
+	var b = new_run()
+	for run in [a, b]:
+		run.place_bet("RED", 2)
+		run.place_bet("S17", 2)
+	a.tricks = ["double"]
+	check(a.play_trick(0) and a.tricks.is_empty() and "double" in a.table.armed, "Double Down waits for the spin")
+	check(a.trick_block(0) != "", "used up")
+	var ra: Dictionary = a.spin(17)
+	var rb: Dictionary = b.spin(17)
+	check(rb.take > 0.0 and is_equal_approx(ra.take, rb.take * 2.0), "Double Down doubles the Take (%s vs %s)" % [ra.take, rb.take])
+	check(a.table.get("armed", []).is_empty(), "spent after one spin")
+	# Safety Pin: losing bets stay on the felt.
+	var c = new_run()
+	c.place_bet("BLACK", 1)
+	c.tricks = ["pin"]
+	c.play_trick(0)
+	c.spin(1)   # 1 is red: BLACK loses
+	check(c.felt.chips_on("BLACK").any(func(x): return x.is_bet()), "Safety Pin keeps the losing bet")
+	var c2 = new_run()
+	c2.place_bet("BLACK", 1)
+	c2.spin(1)
+	check(not c2.felt.chips_on("BLACK").any(func(x): return x.is_bet()), "without it the losing bet goes")
+	# The Tell: the next ball lands among the lit pockets.
+	for sd in range(20):
+		var t = new_run("european", 500 + sd)
+		t.tricks = ["tell"]
+		t.play_trick(0)
+		var lit: Array = t.tell_pockets()
+		t.place_bet("RED", 1)
+		var rt: Dictionary = t.spin()
+		check(lit.size() == 2 * Content.TELL_SPREAD + 1 and int(rt.pocket) in lit, "The Tell was right (%d in %s)" % [int(rt.pocket), str(lit)])
+		check(t.tell_pockets().is_empty(), "the Tell clears after the spin")
+	# Ace Up the Sleeve: +2 wild chips now.
+	var w = new_run()
+	var before: int = w.table.stack
+	w.tricks = ["sleeve"]
+	w.play_trick(0)
+	check(w.table.stack == before + 2 and int(w.table.hand.wild) >= 2, "+2 wild chips")
+	# Second Chance: a miss is thrown again.
+	var sc = new_run()
+	sc.place_bet("S17", 1)
+	sc.tricks = ["second"]
+	sc.play_trick(0)
+	var rs: Dictionary = sc.spin(5)
+	check(int(rs.get("second_from", -1)) == 5, "a miss is thrown again")
+	var sc2 = new_run()
+	sc2.place_bet("S17", 1)
+	sc2.tricks = ["second"]
+	sc2.play_trick(0)
+	check(not sc2.spin(17).has("second_from"), "a hit isn't thrown again")
+	# Every Trick has a card and a text.
+	for k in Content.TRICKS:
+		check(Content.TRICKS[k].name != "" and Content.TRICKS[k].desc != "" and int(Content.TRICKS[k].price) > 0, "%s is complete" % k)

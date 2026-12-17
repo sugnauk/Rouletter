@@ -128,7 +128,7 @@ func _enter_tree() -> void:
 		odds_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		odds_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 		odds_layer.draw.connect(_draw_odds)
-		odds_layer.visible = odds_on
+		odds_layer.visible = odds_on or not tell.is_empty()
 		add_child(odds_layer)
 
 
@@ -137,7 +137,7 @@ func _enter_tree() -> void:
 func set_odds(on: bool) -> void:
 	odds_on = on
 	if odds_layer != null:
-		odds_layer.visible = on
+		odds_layer.visible = on or not tell.is_empty()
 		odds_layer.queue_redraw()
 
 
@@ -163,10 +163,27 @@ static func pay_text(x: float) -> String:
 	return ("%d:1" % int(round(x))) if absf(x - round(x)) < 0.05 else ("%.1f:1" % x)
 
 
+## The Tell's lit numbers (cyan frames): the ball lands in one of them.
+var tell: Array = []:
+	set(v):
+		if v != tell:
+			tell = v
+			if odds_layer != null:
+				odds_layer.visible = odds_on or not tell.is_empty()
+				odds_layer.queue_redraw()
+
+
 func _draw_odds() -> void:
-	if not odds_on or run == null or rects.is_empty():
+	if run == null or rects.is_empty():
 		return
 	var l := odds_layer
+	for p in tell:
+		var tr: Rect2 = rects.get("S%d" % int(p), Rect2())
+		if tr.size != Vector2.ZERO:
+			l.draw_rect(tr.grow(-1), Color(P.K_CYAN, 0.22))
+			l.draw_rect(tr.grow(-1), P.K_CYAN, false, 2.0)
+	if not odds_on:
+		return
 	var font := P.font()
 	var fs: int = P.FONT_SMALL
 	var keys: Array = []

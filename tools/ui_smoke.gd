@@ -3086,19 +3086,43 @@ func _tools_plan() -> Array:
 			main.screens.table._toggle_odds()
 			main.screens.table._layout_slot(0, false)],
 		[2.2, func(): shot("t04_layout_laid")],
+		[2.21, func():
+			main.run.tricks = ["tell", "double"]
+			main.screens.table.refresh()],
+		[2.24, func(): shot("t08_tricks_held")],
+		[2.25, func():
+			main.screens.table.play_trick(0)
+			main.screens.table.play_trick(0)],
+		[2.4, func(): shot("t09_tell_and_double")],
 		[2.3, func(): main.open_shortcuts()],
 		[2.5, func(): shot("t05_shortcuts")],
 		[2.6, func():
 			main.shortcuts.close()
 			main.shortcuts.open("", true)],
 		[2.8, func(): shot("t06_shortcuts_pad")],
-		[2.9, func():
+		[2.9, func():   # a Cage on Night 3: the Cashier deals a Trick
 			main.shortcuts.close()
-			main.quit_to_title()],
-		[3.4, func(): main.begin_flow()],
-		[4.2, func(): _close_dialogue()],
-		[4.6, func(): shot("t07_mastery")],
-		[4.8, func(): get_tree().quit()],
+			var r = main.run
+			r.tricks = ["pin"]
+			r.night = Content.TRICKS_FROM_NIGHT
+			r.cash = 40
+			_finish_table()],
+		[3.0, func():
+			_close_dialogue()
+			main.run.shop.offer = []
+			main.run.shop.bonus = []
+			main.screens.shop._close_free_pick()
+			main.screens.shop.refresh()],
+		[3.1, func():
+			for i in range(main.run.shop.stock.size()):
+				if main.run.shop.stock[i].type == "trick":
+					main.screens.shop._describe_stock(i)],
+		[3.2, func(): shot("t10_cage_trick")],
+		[3.3, func(): main.quit_to_title()],
+		[3.8, func(): main.begin_flow()],
+		[4.6, func(): _close_dialogue()],
+		[5.0, func(): shot("t07_mastery")],
+		[5.2, func(): get_tree().quit()],
 	]
 
 
