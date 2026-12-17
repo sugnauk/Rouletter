@@ -1092,13 +1092,29 @@ static func take_mark(ci: CanvasItem, pos: Vector2, h: float, col: Color = P.VIO
 static func take_amount(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int, col: Color = P.VIOLET, centered: bool = false, mark_col: Color = Color(0, 0, 0, 0)) -> float:
 	if size == P.FONT:   # the label size follows the Text size option, as Art.text does
 		size = P.label_size()
-	var h: float = round(clampf(font.get_ascent(size) * 0.8, size * 0.6, size * 1.4))   # the digits' height in this font
-	var mw: float = maxf(1.0, round(h / 8.0)) * 8.0 + 1.0
+	var h: float = digit_h(font, size)
+	var mw: float = take_mark_w(font, size)
 	var tw: float = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x: float = pos.x - (mw + tw) / 2.0 if centered else pos.x
 	take_mark(ci, Vector2(x, pos.y - h), h, col if mark_col.a <= 0.0 else mark_col)
 	text8(ci, font, Vector2(x + mw, pos.y), s, size, col)
 	return mw + tw
+
+
+## How tall a capital or digit stands in `font` at `size` (what reads as the line's height).
+static func digit_h(font: Font, size: int) -> float:
+	return round(clampf(font.get_ascent(size) * 0.8, size * 0.6, size * 1.4))
+
+
+## How wide the Take jar beside an amount at `size` is (its gap included).
+static func take_mark_w(font: Font, size: int) -> float:
+	return maxf(1.0, round(digit_h(font, size) / 8.0)) * 8.0 + 1.0
+
+
+## The baseline that sets a line of `font` at `size` visually centred on `mid_y` (capitals and
+## digits: their tops and the baseline sit equally either side of it).
+static func baseline_for(font: Font, size: int, mid_y: float) -> float:
+	return round(mid_y + digit_h(font, size) / 2.0)
 
 
 ## Centred neon lettering in the title font with a soft glow. `on` < 1 dims it (flicker).

@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc11
+- **The Cage, lined up.** The top bar's plaque, cash, Spare Take, night track and NEXT line share one centre line; UNDO, speed and MENU are one height, evenly spaced and inside the margin. The NEXT line is one line (your hand and the table's extras are in its tooltip). Counter chips and prices sit inside the counter, the reroll/IN/OUT buttons, bag and rack share the counter's edges, and the rack's chips and label are centred in it. SWAP BOSS sits under NEXT TABLE instead of over the House Rules.
+- **The table's top bar, lined up.** The i, speed and MENU buttons match the plaque's height and sit on the right margin, the cash sits just before them, and the Take meter fills the rest. Rack chips no longer cover the RACK heading.
+- **Other screens.** The wheel screen's seed field no longer overlaps the mode button, and the grade name no longer runs under the grade arrows. The Pawn Shop's and Casebook's tabs end on the panels' right edge. Casebook tiles show rarity by their frame, without tags overlapping their neighbours. The pause menu's version has its own line. On phones, the Cage's plaque is snug so the cash and Spare Take fit before the buttons.
+- **Layout check.** A new `-- layout` smoke takes shots of every screen and checks the Cage's edges, insets and button row.
+
 ## 1.0.0-rc10
 - **American wheel, fixed.** The Zero Wheel's payments are lower (target 0.65 → 0.40), and its bot win rate goes from 7% to 22%, in line with the other wheels (20-33%). rc9 was wrong about the cause: a smaller run goal changed nothing, because American runs were losing tables on nights 1 to 3. The goal factor stays in `core/wheels.gd` but no wheel uses it.
 - **Balance report rewritten** (`docs/balance_report.md`): current win rates for all eight wheels, the American retune, and what to watch in playtests.

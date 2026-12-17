@@ -78,9 +78,9 @@ func open() -> void:
 	_label_fast()
 	skip_btn.visible = main.tutorial_on()
 	var r = main.run
-	var lines := ["SEED %d   -   v%s" % [r.run_seed, preload("res://core/version.gd").VERSION]]
+	var lines := ["SEED %d" % r.run_seed]
 	if r.challenge == "" and r.weekly == "":
-		lines = ["RUN CODE %s (click to copy)   -   v%s" % [r.my_run_code(), preload("res://core/version.gd").VERSION]]
+		lines = ["RUN CODE %s (click to copy)" % r.my_run_code()]
 	if r.challenge != "":
 		lines[0] += "  -  " + Content.CHALLENGES[r.challenge].name.to_upper()
 	elif r.weekly != "":
@@ -96,6 +96,7 @@ func open() -> void:
 		for x in src.slice(0, 3):
 			bits.append("%s $%d" % [x[0], x[1]])
 		lines.append("MONEY: " + ", ".join(bits))
+	lines.append("v%s" % preload("res://core/version.gd").VERSION)
 	info.text = "\n".join(lines)
 	confirm = false
 	abandon_btn.text = "Abandon run"

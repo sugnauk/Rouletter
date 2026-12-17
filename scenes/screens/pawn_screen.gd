@@ -123,7 +123,7 @@ func relayout(tall: bool) -> void:
 		if tall:
 			P.place(tab_btns[TABS[i][0]], Vector2(16 + i * 112, 28), Vector2(104, 16))
 		else:
-			P.place(tab_btns[TABS[i][0]], Vector2(400 + i * 74, 6), Vector2(70, 16))
+			P.place(tab_btns[TABS[i][0]], Vector2(624 - (TABS.size() - i) * 74 + 4, 6), Vector2(70, 16))   # right edge on the bar's
 	sub_lbl.visible = not tall
 	P.place(sub_lbl, Vector2(176, 12))
 	P.place(bar_view, Vector2(16, 48) if tall else Vector2(16, 28), Vector2(328, 36) if tall else Vector2(608, 22))
@@ -141,7 +141,9 @@ func relayout(tall: bool) -> void:
 	else:
 		detail.add_theme_font_size_override("normal_font_size", P.FONT_SMALL)
 		detail.add_theme_font_override("normal_font", P.font())
-	P.place(back_btn, Vector2(16, 612) if tall else Vector2(16, 326))
+	# BACK's bottom edge lines up with the detail panel's.
+	var bk_h: float = back_btn.get_combined_minimum_size().y
+	P.place(back_btn, Vector2(16, 612) if tall else Vector2(16, panel.position.y + panel.size.y - bk_h))
 	if main != null and visible:
 		refresh()
 

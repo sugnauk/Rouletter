@@ -289,6 +289,19 @@ const UPGRADE_COLORS := {
 const FONT_PATH := "res://fonts/Silkscreen-Regular.ttf"
 const TITLE_FONT_PATH := "res://fonts/Jersey10Rouletter-Regular.ttf"
 const FONT_SMALL := 8
+const MARGIN := 8.0   ## the screen's outer margin (panels and buttons stop this far from the edge)
+const GUTTER := 8.0   ## the gap between neighbouring panels
+
+
+## The top bar shared by the Cage and the table: the line its plaque, money, track and buttons
+## are centred on, and the height of its buttons. `dy`: how much taller small text is than 8px.
+static func header_mid(dy: float) -> float:
+	return 13.0 + dy / 2.0
+
+
+static func header_btn_h(dy: float) -> float:
+	return 16.0 + dy
+
 const FONT := 8
 const FONT_BIG := 16
 const FONT_HUGE := 24

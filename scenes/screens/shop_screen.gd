@@ -68,6 +68,8 @@ var _cash_warned := ""        ## the visit we already warned about leaving with 
 const UNDO_MAX := 12
 var swap_btn: Button    ## before the boss: pay to face a different Enforcer tonight
 const NB_W := 150.0      ## NEXT TABLE's width in landscape
+const BOTTOM := 354.0    ## landscape: where the bottom row stops
+var _nb_rect := Rect2()  ## landscape: NEXT TABLE's whole spot (SWAP BOSS takes its foot when shown)
 var _leaving := false    ## NEXT TABLE was pressed: its pop is playing before the table loads
 var mb                  ## MENU
 var chips_lbl: Label
@@ -148,7 +150,10 @@ func setup() -> void:
 	P.place(next_lbl, Vector2(8, 318), Vector2(200, 40))
 	next_lbl.add_theme_constant_override("line_spacing", -2)
 	next_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
-	next_lbl.mouse_entered.connect(func(): _describe("NEXT TABLE", main.run.next_table_detail()))
+	next_lbl.mouse_entered.connect(func():
+		var r = main.run
+		var hand := "Your hand: %d inside + %d outside chips every spin%s." % [r.hand_size.inside, r.hand_size.outside, (" + %d wild" % r.hand_size.wild) if int(r.hand_size.wild) > 0 else ""]
+		_describe("NEXT TABLE", (hand + "\n" + r.next_table_detail()).strip_edges()))
 	next_lbl.gui_input.connect(func(e):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
 			main.show_night())
@@ -261,13 +266,29 @@ func _dy() -> float:
 
 
 ## The service tokens (reroll, +1 IN, +1 OUT): bigger on a phone held upright.
+const SVC_SEP := 4.0   ## between the service tokens
+const COL_GAP := 3.0   ## between the service row, the bag and the rack
+
+
 func _svc_size() -> Vector2:
-	return Vector2(40, 44) * (P.ui_k() if portrait else 1.0)
+	if portrait:
+		return Vector2(40, 44) * P.ui_k()
+	# Landscape: three tokens fill the column beside the counter exactly.
+	var col_w: float = P.W - P.MARGIN - (CAGE.end.x + P.GUTTER)
+	return Vector2(floor((col_w - 2.0 * SVC_SEP) / 3.0), 40)
 
 
 ## Rack tokens in the Cage's rack box.
 func _rack_ts() -> float:
-	return round(24.0 * (P.ui_k() if portrait else minf(P.ui_k(), 1.0 + _dy() / 16.0)))
+	var ts: float = round(24.0 * (P.ui_k() if portrait else minf(P.ui_k(), 1.0 + _dy() / 16.0)))
+	if rack_box != null and rack_box.size.y > 0.0:
+		ts = minf(ts, rack_box.size.y - 6.0)   # inside the box, with a little room above and below
+	return ts
+
+
+## Where the rack's tokens start: after the RACK label.
+func _rack_label_w() -> float:
+	return 12.0 + P.font().get_string_size("RACK", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 
 
 func relayout(tall: bool) -> void:
@@ -300,24 +321,27 @@ func relayout(tall: bool) -> void:
 	if not tall:
 		CAGE = Rect2(8, 28 + dy, 470 + ex, cage_h)
 		CHOICE = Rect2(8, 28 + dy, 470 + ex, 150)
-		P.place(service_box, Vector2(488 + ex, 30 + dy * 0.5))
-		# Beside the counter: your bag of balls, then your rack. Purchases are a short drag away.
-		P.place(bag_box, Vector2(488 + ex, 74 + dy * 0.5), Vector2(146, 25 + dy))
-		P.place(rack_box, Vector2(488 + ex, 101 + dy * 1.5), Vector2(146, 30 + dy * 0.5))
+		# Beside the counter, one column flush with its top and bottom and the screen's margin:
+		# the service tokens, your bag of balls, then your rack. Purchases are a short drag away.
+		var col_x: float = CAGE.end.x + P.GUTTER
+		var col_w: float = P.W - P.MARGIN - col_x
+		var sv: Vector2 = _svc_size()
+		service_box.add_theme_constant_override("separation", int(SVC_SEP))
+		P.place(service_box, Vector2(col_x, CAGE.position.y), Vector2(col_w, sv.y))
+		P.place(bag_box, Vector2(col_x, CAGE.position.y + sv.y + COL_GAP), Vector2(col_w, 25 + dy))
+		var rack_y: float = bag_box.position.y + bag_box.size.y + COL_GAP
+		P.place(rack_box, Vector2(col_x, rack_y), Vector2(col_w, CAGE.end.y - rack_y))
 		P.place(dp, Vector2(8, 132), Vector2(624 + ex, 30))
 		P.place(desc_title, Vector2(6, 3), Vector2(500, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
 		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
-		P.place(night_track, Vector2(276 + ex, 4), Vector2(44, 20))
-		P.place(next_lbl, Vector2(322 + ex, 4), Vector2(204, 20))
-		# NEXT TABLE: a big hero button in the bottom-right corner, where your eye ends up.
-		var nbh: float = 34.0 + 4.0 * dy
-		P.place(nb, Vector2(P.W - 8 - NB_W, 354 - nbh), Vector2(NB_W, nbh))
-		P.place(mb, Vector2(594 + ex, 6))
-		P.place(speed_btn, Vector2(564 + ex, 6))
-		P.place(undo_btn, Vector2(530 + ex, 6), Vector2(32, 14))
+		_place_header(P.W - P.MARGIN, 276 + ex)
 		P.place(felt_view, Vector2(floor(8 + (624 + ex - fs.x) / 2.0), felt_y))
 		var by: float = felt_y + fs.y + 4
+		# NEXT TABLE: a big hero button in the bottom-right corner, where your eye ends up; its top
+		# lines up with the modes and the House Rules beside it, its right edge with the rack's.
+		_nb_rect = Rect2(P.W - P.MARGIN - NB_W, by, NB_W, BOTTOM - by)
+		P.place(nb, _nb_rect.position, _nb_rect.size)
 		P.place(mode_box, Vector2(8, by), Vector2(200, 0))
 		P.place(buy_btn, Vector2(214, by), Vector2(120, 16))
 		P.place(status_lbl, Vector2(8, by + 22), Vector2(330, 356 - by - 22))
@@ -327,11 +351,13 @@ func relayout(tall: bool) -> void:
 		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status_lbl.max_lines_visible = -1
 		rack_lbl.visible = false
-		P.place(rack, Vector2(522 + ex + dy * 2.0, 103 + dy * 1.5), Vector2(110 - dy * 2.0, 0))
-		var rbw: float = 288 + ex - NB_W - 8
+		var rl: float = _rack_label_w()
+		var rts: float = _rack_ts()
+		P.place(rack, Vector2(rack_box.position.x + rl, round(rack_box.position.y + (rack_box.size.y - rts) / 2.0)), Vector2(rack_box.size.x - rl - 4.0, 0))
+		var rbw: float = _nb_rect.position.x - P.GUTTER - 346.0
 		var rbh: float = _rules_slots_y() + _rule_slot_size(rbw) + 4.0
 		P.place(rules_box, Vector2(346, by), Vector2(rbw, rbh))
-		P.place(shop_rules, Vector2(346, by + rbh + 2.0), Vector2(rbw, maxf(0.0, 356 - by - rbh - 2.0)))
+		P.place(shop_rules, Vector2(346, by + rbh + 2.0), Vector2(rbw, maxf(0.0, BOTTOM + 2.0 - by - rbh - 2.0)))
 		P.place(buy_zones[0], rack_box.position, rack_box.size)
 		P.place(buy_zones[1], Vector2(342, by - 2), Vector2(294 + ex - NB_W - 8, 358 - by))
 	else:
@@ -351,15 +377,13 @@ func relayout(tall: bool) -> void:
 		P.place(desc_title, Vector2(6, 3), Vector2(232, 10))
 		P.place(desc_body, Vector2(6, 15), Vector2(232, 10))
 		P.place(buy_btn, Vector2(214, 580 + ey), Vector2(142, 22))   # the bottom bar, over NEXT TABLE
-		P.place(mb, Vector2(314, 6))
-		P.place(speed_btn, Vector2(284, 6))
-		P.place(undo_btn, Vector2(250, 6), Vector2(32, 14))
+		_place_header(P.W - P.MARGIN, -1.0)
 		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), felt_y))
 		var by: float = felt_y + fs.y + 4
 		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
 		rack_lbl.visible = false
-		var rl: float = 12.0 + P.font().get_string_size("RACK", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-		P.place(rack, rack_box.position + Vector2(rl, 2.0 + dy), Vector2(rack_box.size.x - rl - 4.0, 0))
+		var rl: float = _rack_label_w()
+		P.place(rack, Vector2(rack_box.position.x + rl, round(rack_box.position.y + (rack_box.size.y - _rack_ts()) / 2.0)), Vector2(rack_box.size.x - rl - 4.0, 0))
 		var rbh2: float = _rules_slots_y() + _rule_slot_size(344.0) + 4.0
 		P.place(rules_box, Vector2(8, by), Vector2(344, rbh2))
 		P.place(shop_rules, Vector2(8, by + rbh2 + 2.0), Vector2(344, maxf(0.0, 540 + ey - by - rbh2 - 2.0)))
@@ -385,6 +409,32 @@ func relayout(tall: bool) -> void:
 		refresh()
 
 
+## The top bar's controls: MENU, speed and UNDO share one height and 4px gaps, right-aligned to
+## `right`, centred on the header line; the night track and the NEXT line sit before them (from
+## `track_x`; -1: portrait, where they live in the bottom bar).
+func _place_header(right: float, track_x: float) -> void:
+	var dy: float = _dy()
+	var mid: float = P.header_mid(dy)
+	var h: float = P.header_btn_h(dy)
+	var x: float = right
+	for pair in [[mb, 40.0], [speed_btn, 26.0], [undo_btn, 34.0]]:
+		var b: Button = pair[0]
+		var w: float = maxf(pair[1], P.font().get_string_size("MENU" if b == mb else ("UNDO" if b == undo_btn else ">>>"), HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0)
+		b.custom_minimum_size = Vector2(w, h)
+		x -= w
+		P.place(b, Vector2(x, round(mid - h / 2.0)), Vector2(w, h))
+		x -= 4.0
+	if track_x < 0.0:
+		return
+	P.place(night_track, Vector2(track_x, round(mid - 10.0)), Vector2(44, 20))
+	var lh: float = float(P.label_size()) + 4.0
+	next_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	next_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	next_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var nx: float = track_x + 46.0
+	P.place(next_lbl, Vector2(nx, round(mid - lh / 2.0)), Vector2(maxf(0.0, undo_btn.position.x - 6.0 - nx), lh))
+
+
 ## The glowing "DROP TO BUY" target shown while an item is dragged off the counter.
 ## The rack: a framed box beside the counter. Empty, it says what it's for.
 func _draw_rack_box() -> void:
@@ -393,10 +443,13 @@ func _draw_rack_box() -> void:
 	var held: bool = drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and not _bag_bound(drag_stock)
 	var glow: float = 0.55 + 0.45 * sin(t * 7.0) if held else 0.0
 	Art.rbox(c, r, Color(P.PANEL, 0.85), P.GOLD.lerp(P.CREAM, glow * 0.4) if held else Color(P.GOLD, 0.55), 4, 1)
-	Art.text(c, P.font(), Vector2(6, 9 + _dy()), "RACK", 8, P.GOLD, false)
-	if main.run.inventory.is_empty():
-		var tip: String = "DRAG HERE TO BUY" if P.font().get_string_size("DRAG HERE TO BUY", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x < r.size.x - 8 else "DRAG HERE"
-		Art.text(c, P.font(), Vector2(r.size.x / 2.0, r.size.y - 5.0), tip, 8, Color(P.CREAM, 0.55), true)
+	var base: float = Art.baseline_for(P.font(), P.label_size(), r.size.y / 2.0)   # centred on the box
+	Art.text(c, P.font(), Vector2(6, base), "RACK", 8, P.GOLD, false)
+	if main.run.inventory.is_empty():   # the hint fills the room right of the label
+		var rl: float = _rack_label_w()
+		var room: float = r.size.x - rl - 6.0
+		var tip: String = "DRAG HERE TO BUY" if P.font().get_string_size("DRAG HERE TO BUY", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= room else "DRAG HERE"
+		Art.text(c, P.font(), Vector2(rl + room / 2.0, base), tip, 8, Color(P.CREAM, 0.55), true)
 
 
 var bag_big := false      ## a Ballmaker ball is being dragged: the bag spreads out over the felt
@@ -804,10 +857,14 @@ func _draw_rules_box() -> void:
 	Art.rbox(c, Rect2(Vector2.ZERO, c.size), Color(P.PANEL, 0.7), Color(P.GOLD, 0.25 + (0.5 if lit else 0.0)), 3)
 	var full: bool = run.felt.house_rules.size() >= run.relic_slots()
 	var head: String = "HOUSE RULES %d/%d" % [run.felt.house_rules.size(), run.relic_slots()]
+	var run_w: float = P.font().get_string_size("RUN >", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	if P.font().get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + run_w + 16.0 > c.size.x:
+		head = "RULES %d/%d" % [run.felt.house_rules.size(), run.relic_slots()]   # a narrow box: the short title
 	if lit:
 		head = "DROP ON ONE TO SWAP" if full and not bool(_drag_rule_item().get("level_up", false)) else "DROP IN A SLOT"
 	Art.text(c, P.font(), Vector2(5, _rules_top() - 3.0), head, P.FONT_SMALL, P.GOLD if lit else P.DIM)
-	Art.text(c, P.font(), Vector2(c.size.x - 5.0 - P.font().get_string_size("RUN >", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, _rules_top() - 3.0), "RUN >", P.FONT_SMALL, Color(P.CREAM, 0.6))
+	if not lit:   # (while a rule is held, the drop prompt takes the whole title line)
+		Art.text(c, P.font(), Vector2(c.size.x - 5.0 - run_w, _rules_top() - 3.0), "RUN >", P.FONT_SMALL, Color(P.CREAM, 0.6))
 	for sc in rule_slot_ctrls:   # empty slots pulse gold while a rule is held over the box
 		if not sc is Token and is_instance_valid(sc) and bool(sc.get_meta("lit", false)) != lit:
 			sc.set_meta("lit", lit)
@@ -1095,26 +1152,55 @@ func _process(delta: float) -> void:
 				_on_felt_hover(_jobs_key)
 
 
+## The header plaque's width: roomy on a wide screen, snug round "THE CAGE" on a phone, where the
+## cash, Spare Take and three buttons share the row.
+func _plaque_w() -> float:
+	if not portrait:
+		return 150.0
+	return P.title_font().get_string_size("THE CAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 16.0
+
+
+## Where the cash figure starts, just past the plaque.
+func _cash_x() -> float:
+	return P.MARGIN + _plaque_w() + 10.0
+
+
 func _draw_cage() -> void:
 	var c := cage_view
 	var run = main.run
 	var font := P.title_font()
-	# Header plaque.
+	# The top bar: plaque, cash, Spare Take and the night track all centred on one line.
 	var dy: float = _dy()
-	var lh: float = float(P.label_size())
-	Art.plaque(c, Rect2(8, 3, 150, 20 + dy))
-	Art.text(c, font, Vector2(83, 17 + dy * 0.5), "THE CAGE", 8, P.CREAM, true)
+	var mid: float = P.header_mid(dy)
+	var pw: float = _plaque_w()
+	Art.plaque(c, Rect2(P.MARGIN, mid - 10.0 - dy / 2.0, pw, 20 + dy))
+	Art.text(c, font, Vector2(P.MARGIN + pw / 2.0, Art.baseline_for(font, P.label_size(), mid)), "THE CAGE", 8, P.CREAM, true)
 	var cash_s: String = "$%d" % run.cash
-	Art.text(c, font, Vector2(170, 18 + dy * 0.5), cash_s, 16, P.GOLD)
+	var cx: float = _cash_x()
+	Art.text(c, font, Vector2(cx, Art.baseline_for(font, 16, mid)), cash_s, 16, P.GOLD)
 	if run.overflow > 0 or "dealer" in run.shop.get("vendors", []):
-		# Spare Take reads like money: its own mark (the violet jar) and a big number beside the cash.
-		var sx: float = 178.0 + font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var room: float = (night_track.position.x - 4.0 if not portrait else c.size.x * 0.62) - sx
-		var ts: String = P.num_fit(run.overflow, maxf(24.0, room - 16.0))
-		var tsz: int = 16 if font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 18.0 <= room else 8
-		var tw: float = Art.take_amount(c, font, Vector2(sx, 18 + dy * 0.5), ts, tsz, P.VIOLET)
-		if tw + 4.0 + P.font().get_string_size("SPARE", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= room:
-			Art.text(c, P.font(), Vector2(sx + tw + 4.0, 18 + dy * 0.5), "SPARE", 8, P.DIM)
+		# Spare Take reads like money: its own mark (the violet jar) and a number beside the cash,
+		# big when it fits before the night track, smaller when it doesn't, and SPARE if there's room.
+		var sx: float = cx + font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 6.0
+		var room: float = (night_track.position.x - 10.0 if not portrait else undo_btn.position.x - 6.0) - sx
+		var tsz: int = P.label_size()   # (the smallest: Art.take_amount draws small text at the label size)
+		var ts: String = P.num_short(run.overflow)
+		for sz in [16, P.label_size()]:   # the biggest size, full or short, that fits before the track
+			var hit := false
+			for cand in [P.num(run.overflow), P.num_short(run.overflow)]:
+				if font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + Art.take_mark_w(font, sz) <= room:
+					tsz = sz
+					ts = cand
+					hit = true
+					break
+			if hit:
+				break
+		if font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x + Art.take_mark_w(font, tsz) > room:
+			return   # no room at all (a long cash figure on a phone): the jar's tooltip and NEXT carry it
+		var tw: float = Art.take_amount(c, font, Vector2(sx, Art.baseline_for(font, tsz, mid)), ts, tsz, P.VIOLET)
+		var lw: float = P.font().get_string_size("SPARE", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+		if tw + 4.0 + lw <= room:
+			Art.text(c, P.font(), Vector2(sx + tw + 4.0, Art.baseline_for(P.font(), P.label_size(), mid)), "SPARE", 8, P.DIM)
 	for win in windows:
 		_draw_window(c, win.rect, win.vendor)
 
@@ -1134,11 +1220,17 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	Art.text(c, P.title_font(), Vector2(w.get_center().x, w.position.y + 14 + wdy * 0.5), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
 	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25 + wdy), {"cash": "CASH", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
 	# The counter: an oxblood baize inset the stock sits on (warm, like the rest of the room).
-	var counter_r := Rect2(w.position.x + 5, w.position.y + 31 + wdy, w.size.x - 10, w.size.y - 36 - wdy)
+	var counter_r := _counter_rect(w)
 	Art.rbox(c, counter_r, P.PANEL_HI, Color(accent, 0.3), 4)
 	c.draw_rect(Rect2(counter_r.position.x + 4, counter_r.position.y + 1, counter_r.size.x - 8, 1), Color(1, 1, 1, 0.06))
 	if drag_stock >= 0 and drag_stock < main.run.shop.stock.size() and main.run.shop.stock[drag_stock].vendor == vendor:
 		_draw_pull(c, w, accent)
+
+
+## A vendor window's counter: the inset the stock sits on (drawing and token placement share it).
+func _counter_rect(w: Rect2) -> Rect2:
+	var top: float = 31.0 + _dy()
+	return Rect2(w.position.x + 5, w.position.y + top, w.size.x - 10, w.size.y - top - 5.0)
 
 
 ## The window an item is being dragged out of builds with it: the border brightens and thickens,
@@ -1466,12 +1558,8 @@ func refresh() -> void:
 		rules.text += "\nPERKS: " + ", ".join(vn)
 	rules.text = rules.text.strip_edges()
 	_fill_rules_box(run)
-	var nxt := "NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.night_plan()[run.table_idx].target)]
-	nxt += "  (hand %d+%d%s" % [run.hand_size.inside, run.hand_size.outside, ("+%d wild" % run.hand_size.wild) if int(run.hand_size.wild) > 0 else ""]
-	nxt += ")"
-	for l in run.next_table_lines():
-		nxt += "\n" + l
-	next_lbl.text = nxt
+	# One line in the top bar; the hand, the table's rules and the rest are in its tooltip.
+	next_lbl.text = "NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.night_plan()[run.table_idx].target)]
 	_place_swap(run)
 	night_track.queue_redraw()
 	next_lbl.add_theme_color_override("font_color", P.DANGER if run.table_idx == 2 else P.CREAM)
@@ -1930,8 +2018,13 @@ func _place_swap(run) -> void:
 			P.place(swap_btn, Vector2(212, 620 + ey), Vector2(144, 16))
 		else:
 			P.place(nb, Vector2(212, 584 + ey), Vector2(144, 52))
-	elif show:
-		P.place(swap_btn, Vector2(nb.position.x - 100, nb.position.y), Vector2(96, nb.size.y))
+	else:   # landscape: SWAP BOSS sits under NEXT TABLE, in the same column (never over the rules)
+		if show:
+			var sh: float = 16.0 + _dy()
+			P.place(nb, _nb_rect.position, Vector2(NB_W, _nb_rect.size.y - sh - 3.0))
+			P.place(swap_btn, Vector2(_nb_rect.position.x, _nb_rect.end.y - sh), Vector2(NB_W, sh))
+		else:
+			P.place(nb, _nb_rect.position, _nb_rect.size)
 
 
 func _swap_text() -> String:
@@ -1977,7 +2070,7 @@ func coach_target(name: String):
 		"felt":
 			return felt_view
 		"cash":   # the money figure in the header
-			return cage_view.get_global_transform() * Rect2(164, 2, 60, 22)
+			return cage_view.get_global_transform() * Rect2(_cash_x() - 4.0, 2, 60, 22 + _dy())
 		"vendor":   # the first seller's window: its name and how it takes payment
 			if windows.is_empty():
 				return null
@@ -2036,7 +2129,8 @@ func _build_windows(run) -> void:
 	var tw: float = floor((CAGE.size.x - (n_tok - nv) * SEP - 16.0 * nv - GAP * (nv - 1)) / n_tok)
 	var tk: float = P.ui_k() if portrait else 1.0   # bigger on an upright phone (the counter scrolls)
 	tw = clampf(tw, 36.0 * tk, 46.0 * tk)
-	var TOK := Vector2(tw, minf(round(tw * 62.0 / 46.0), CAGE.size.y - 36.0 - _dy()))
+	var counter_h: float = CAGE.size.y - 36.0 - _dy()   # (the counter inset: see _counter_rect)
+	var TOK := Vector2(tw, minf(round(tw * 62.0 / 46.0), counter_h - 6.0))
 	var widths := []
 	var total := 0.0
 	for v in run.shop.vendors:
@@ -2058,8 +2152,8 @@ func _build_windows(run) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", int(SEP))
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		var top: float = 32.0 + _dy()
-		P.place(row, Vector2(r.position.x, r.position.y + top + (r.size.y - top - TOK.y) / 2.0), Vector2(r.size.x, TOK.y))
+		var cr: Rect2 = _counter_rect(r)   # the cards sit centred on the counter inset, inside it
+		P.place(row, Vector2(r.position.x, round(cr.position.y + (cr.size.y - TOK.y) / 2.0)), Vector2(r.size.x, TOK.y))
 		counter.add_child(row)
 		if groups[v].is_empty():
 			P.label(row, "SOLD OUT", P.FONT_SMALL, P.DIM)
@@ -2261,6 +2355,7 @@ func _refresh_rack() -> void:
 		var ts: float = _rack_ts()   # small, to fit the rack box beside the counter (bigger at Large text)
 		var tok = Token.new(item.kind, Vector2(ts, ts))
 		tok.rarity = Content.rarity_of(item.kind)
+		tok.no_ribbon = true   # (the frame shows the rarity: a ribbon would overhang the rack box)
 		tok.badge = "x%d" % item.value if item.value > 1 else ""
 		if item.get("flaw", "") != "":
 			tok.badge = Content.FLAWS[item.flaw].short

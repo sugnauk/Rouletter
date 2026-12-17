@@ -116,6 +116,9 @@ func _process(delta: float) -> void:
 	if menus:
 		_run_plan(_menus_plan())
 		return
+	if "layout" in OS.get_cmdline_user_args():   # `-- layout`: the Cage in its busy states, then every screen
+		_run_plan(_layout_plan())
+		return
 	if perf:
 		if _storm:
 			_storm_tick(delta)
@@ -2317,6 +2320,121 @@ func _menus_plan() -> Array:
 		[3.35, func(): shot("m5_credits")],
 		[5.2, func(): get_tree().quit()],
 	]
+
+
+## The Cage with a rare chip in the rack, Spare Take, the Enforcer next; then the other screens.
+## Prints "SMOKE CHECK CAGE LAYOUT" (edges line up, nothing spills its box).
+func _layout_plan() -> Array:
+	var cage = func(tidx: int, spare: int):
+		main.profile.seen_beats.append("tutorial_done")
+		main.start_run("european", 1, 0, {"seed": 20261})
+		_close_dialogue()
+		var r = main.run
+		for k in range(tidx + 1):   # clear tables up to the one before `tidx + 1` (1: the Enforcer is next)
+			_close_dialogue()
+			_finish_table()
+			if k < tidx:
+				r.shop.offer = []
+				r.shop.bonus = []
+				r.leave_shop()
+				main.route()
+		_close_dialogue()
+		r.shop.offer = []
+		r.shop.bonus = []
+		r.overflow = spare
+		var rare := ""
+		for k in Content.CHIPS:
+			if Content.rarity_of(k) == "rare":
+				rare = k
+				break
+		r.inventory = [{"kind": rare, "value": 2}]
+		main.screens.shop._close_free_pick()
+		main.screens.shop.refresh()
+	return [
+		[0.6, func(): cage.call(1, 16)],
+		[1.4, func():
+			_close_dialogue()
+			shot("L1_cage")
+			_cage_layout_check()],
+		[1.5, func(): cage.call(0, 0)],
+		[2.3, func():
+			_close_dialogue()
+			main.run.inventory = []
+			main.screens.shop.refresh()],
+		[2.6, func():
+			shot("L2_cage_empty")
+			_cage_layout_check()],
+		[2.7, func():
+			main.set_option("text_size", 2)
+			main.rebuild_ui("shop") if main.has_method("rebuild_ui") else null],
+		[3.4, func(): cage.call(1, 1234)],
+		[4.2, func():
+			_close_dialogue()
+			shot("L3_cage_large")
+			_cage_layout_check()
+			main.set_option("text_size", 1)
+			main.rebuild_ui("shop") if main.has_method("rebuild_ui") else null],
+		[4.8, func():
+			main.start_run("european", 1, 0, {"seed": 20262})
+			_close_dialogue()],
+		[5.2, func(): _close_dialogue()],
+		[5.4, func(): shot("L4_table")],
+		[5.5, func(): main.show_screen("title")],
+		[6.2, func(): shot("L5_title")],
+		[6.3, func(): main.show_screen("select")],
+		[6.9, func(): shot("L6_select")],
+		[7.0, func(): main.show_screen("pawn")],
+		[7.6, func(): shot("L7_pawn")],
+		[7.7, func(): main.open_options()],
+		[8.2, func(): shot("L8_options")],
+		[8.3, func():
+			main.screens.casebook.tab = "collection"
+			main.show_screen("casebook")
+			main.screens.casebook.refresh()],
+		[8.9, func(): shot("L9_casebook")],
+		[9.0, func(): main.open_pause() if main.has_method("open_pause") else null],
+		[9.5, func(): shot("L10_pause")],
+		[9.6, func(): get_tree().quit()],
+	]
+
+
+## The Cage's grid: the service row, bag and rack share the column's edges, the rack ends with the
+## counter, every token sits inside its counter, the header buttons match.
+func _cage_layout_check() -> void:
+	var sh = main.screens.shop
+	var bad := []
+	var col_l: float = sh.bag_box.position.x
+	var col_r: float = sh.bag_box.position.x + sh.bag_box.size.x
+	var sb: Rect2 = Rect2(sh.service_box.position, sh.service_box.size)
+	if absf(sb.position.x - col_l) > 0.5 or absf(sb.end.x - col_r) > 1.5:
+		bad.append("service %s vs column %.1f-%.1f" % [sb, col_l, col_r])
+	var rb: Rect2 = Rect2(sh.rack_box.position, sh.rack_box.size)
+	if absf(rb.position.x - col_l) > 0.5 or absf(rb.end.x - col_r) > 0.5:
+		bad.append("rack x %s" % rb)
+	if absf(rb.end.y - sh.CAGE.end.y) > 0.5 or absf(sb.position.y - sh.CAGE.position.y) > 0.5:
+		bad.append("column y %.1f-%.1f vs cage %.1f-%.1f" % [sb.position.y, rb.end.y, sh.CAGE.position.y, sh.CAGE.end.y])
+	for w in sh.windows:
+		var cr: Rect2 = sh._counter_rect(w.rect)
+		for pair in sh.stock_toks:
+			var tok = pair[1]
+			if tok == null or not is_instance_valid(tok) or not tok.is_inside_tree():
+				continue
+			var g: Rect2 = Rect2(tok.global_position, tok.size)
+			if g.intersects(w.rect) and not cr.grow(0.5).encloses(g):
+				bad.append("token %s outside counter %s" % [g, cr])
+	for t in sh.rack.get_children():
+		var g: Rect2 = Rect2(t.global_position, t.size)
+		if not rb.encloses(g):
+			bad.append("rack token %s outside %s" % [g, rb])
+	var btns := [sh.undo_btn, sh.speed_btn, sh.mb]
+	for b in btns:
+		if absf(b.size.y - sh.mb.size.y) > 0.5 or absf(b.position.y + b.size.y / 2.0 - (sh.mb.position.y + sh.mb.size.y / 2.0)) > 0.5:
+			bad.append("button %s %s" % [b.text, Rect2(b.position, b.size)])
+	if sh.mb.position.x + sh.mb.size.x > P.W - 8.0 + 0.5:
+		bad.append("MENU past the margin")
+	if sh.next_lbl.position.x + sh.next_lbl.size.x > sh.undo_btn.position.x:
+		bad.append("NEXT runs into UNDO")
+	print("SMOKE CHECK CAGE LAYOUT: ", "PASS" if bad.is_empty() else "FAIL " + "; ".join(bad))
 
 
 func _items_plan() -> Array:

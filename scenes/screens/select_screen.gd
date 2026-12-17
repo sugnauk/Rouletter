@@ -176,18 +176,22 @@ func relayout(tall: bool) -> void:
 	else:
 		P.place(mode_btn, Vector2(344, 4))
 		P.place(kit_btn, Vector2(486, 4))
-		P.place(seed_lbl, Vector2(344, 28))
-		P.place(seed_edit, Vector2(374, 23), Vector2(110, 14))
+		# The seed row sits under the mode/kit buttons, spanning the same width as the wheel panel,
+		# with its label centred on the field.
+		var sy: float = mode_btn.position.y + maxf(mode_btn.size.y, mode_btn.get_combined_minimum_size().y) + 3.0
+		var lh: float = seed_lbl.get_combined_minimum_size().y
+		P.place(seed_edit, Vector2(374, sy), Vector2(250, 14))
+		P.place(seed_lbl, Vector2(344, sy + round((14.0 - lh) / 2.0)))
 		P.place(wheel_view, Vector2(58, 48), Vector2(232, 232))
 		P.place(browse[0], Vector2(16, 132))
 		P.place(browse[1], Vector2(298, 132))
 		P.place(lock_lbl, Vector2(16, 286), Vector2(316, 14))
 		P.place(dots, Vector2(16, 304), Vector2(316, 8))
-		P.place(panel, Vector2(344, 46), Vector2(280, 204))
+		P.place(panel, Vector2(344, 46), Vector2(280, 194))
 		P.place(style_lbl, Vector2(8, 42), Vector2(264, 12))
 		P.place(desc_lbl, Vector2(8, 56), Vector2(264, 74))
 		P.place(stat_lbl, Vector2(8, 132), Vector2(264, 72))
-		_place_diff(Rect2(344, 254, 280, 62))
+		_place_diff(Rect2(344, 244, 280, 72))
 		P.place(level_btn, Vector2(126, 322))
 		P.place(act_btn, Vector2(334, 322))
 		P.place(go_btn, Vector2(504, 322))
@@ -346,11 +350,15 @@ func _place_diff(r: Rect2) -> void:
 	P.place(diff_panel, r.position, r.size)
 	var n: int = Content.GRADES.size()
 	var lw: float = n * 14.0
-	P.place(diff_arrows[0], Vector2(r.size.x - lw - 58, 2), Vector2(22, 18))
-	P.place(diff_ladder, Vector2(r.size.x - lw - 32, 4), Vector2(lw, 14))
-	P.place(diff_arrows[1], Vector2(r.size.x - 30, 2), Vector2(22, 18))
-	P.place(diff_name, Vector2(8, 22), Vector2(r.size.x - 16, 12))
-	P.place(diff_info, Vector2(8, 34), Vector2(r.size.x - 16, r.size.y - 36))
+	# The arrows grow with the text size; the ladder centres on them and the grade's name starts
+	# below them, so the three never overlap.
+	var ah: float = maxf(18.0, diff_arrows[0].get_combined_minimum_size().y)
+	P.place(diff_arrows[0], Vector2(r.size.x - lw - 58, 2), Vector2(22, ah))
+	P.place(diff_ladder, Vector2(r.size.x - lw - 32, 2 + round((ah - 14.0) / 2.0)), Vector2(lw, 14))
+	P.place(diff_arrows[1], Vector2(r.size.x - 30, 2), Vector2(22, ah))
+	P.place(diff_name, Vector2(8, ah + 2), Vector2(r.size.x - 16, 12))
+	var iy: float = ah + 18.0   # the name's glyphs end ~14px below its top
+	P.place(diff_info, Vector2(8, iy), Vector2(r.size.x - 16, r.size.y - iy - 2))
 	P.fit_label(diff_info)
 
 
@@ -457,6 +465,9 @@ func refresh() -> void:
 		selected = str(Puzzles.PUZZLES[puzzle_i].wheel)
 	kit_btn.text = "RUN MODE: " + ("STANDARD" if kit == "" else Content.STARTERS[kit].name.to_upper())
 	kit_btn.visible = mode == "" and Content.STARTERS.keys().any(func(k): return prof.is_unlocked(k))
+	if not P.portrait:   # alone, MODE spans the panel's width like the seed row under it
+		mode_btn.custom_minimum_size.x = 138.0 if kit_btn.visible else 280.0
+		mode_btn.size.x = mode_btn.custom_minimum_size.x
 	var shared: bool = mode in ["weekly", "daily"]
 	seed_lbl.text = "CODE" if shared else "SEED"
 	seed_edit.placeholder_text = "a friend's code" if shared else "random"

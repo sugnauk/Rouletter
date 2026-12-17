@@ -442,9 +442,7 @@ func relayout(tall: bool) -> void:
 		P.place(rules_lbl, Vector2(rx + 2, tr.position.y + 4))
 		P.place(rules_flow, Vector2(rx, tr.position.y + ty0))
 		rules_flow.columns = maxi(2, int((150.0 + ex - floor(ex / 2.0)) / (_rule_ts() + 4.0)))
-		P.place(menu_btn, Vector2(RIGHT_X + ex + 76, 6), Vector2(40, 12))
-		P.place(speed_btn, Vector2(RIGHT_X + ex + 52, 6), Vector2(22, 12))
-		P.place(info_btn, Vector2(RIGHT_X + ex + 32, 6), Vector2(18, 12))
+		_place_hud_btns()
 	else:
 		var top0: float = 8.0 + 2.0 * bh
 		P.place(hud, Vector2.ZERO, Vector2(360, top0))
@@ -497,9 +495,7 @@ func relayout(tall: bool) -> void:
 		P.place(rules_lbl, Vector2(252, tr.position.y + 4))
 		P.place(rules_flow, Vector2(250, tr.position.y + ty0))
 		rules_flow.columns = maxi(2, int(106.0 / (_rule_ts() + 4.0)))
-		P.place(menu_btn, Vector2(316, 4))
-		P.place(speed_btn, Vector2(286, 4))
-		P.place(info_btn, Vector2(258, 4), Vector2(24, 12))
+		_place_hud_btns()
 	_tray_top = tray_view.position.y
 	if not zoomed:
 		felt_view.position = felt_home
@@ -509,6 +505,30 @@ func relayout(tall: bool) -> void:
 	queue_redraw()
 	for c in [hud, balls_view, stack_view, gauge_view, history_view, score_view, tray_view]:
 		c.queue_redraw()
+
+
+## The top bar's buttons: MENU, speed and i share the plaque's height and centre line, with 4px
+## gaps, right-aligned to the screen's margin.
+func _place_hud_btns() -> void:
+	var bh: float = _bar_h()
+	var x: float = P.W - P.MARGIN
+	for pair in [[menu_btn, 40.0, "MENU"], [speed_btn, 26.0, ">>>"], [info_btn, 20.0, "i"]]:
+		var b: Button = pair[0]
+		var w: float = maxf(pair[1], P.font().get_string_size(pair[2], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0)
+		b.custom_minimum_size = Vector2(w, bh)
+		x -= w
+		P.place(b, Vector2(x, 3), Vector2(w, bh))
+		x -= 4.0
+
+
+## Landscape: the Take meter runs from the plaque to the cash, which sits right-aligned before
+## the buttons (room kept for a four-digit sum).
+func _meter_rect() -> Rect2:
+	var bh: float = _bar_h()
+	if portrait:
+		return Rect2(P.MARGIN, 5 + bh, P.W - 2.0 * P.MARGIN, bh)
+	var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	return Rect2(MID_X, 3, maxf(120.0, info_btn.position.x - 8.0 - cash_room - 8.0 - MID_X), bh)
 
 
 ## How much taller a row of small text is than at 8px (0, 4 or 8: Options > Text size, phones).
@@ -833,8 +853,9 @@ func coach_target(name: String):
 		"rebet":
 			return rebet_btn
 		"cash":   # the $ figure in the HUD (drawn there, so a rect round it)
-			var at := Vector2(212, 0) if portrait else Vector2(RIGHT_X + _ex() + 2, 0)
-			return hud.get_global_transform() * Rect2(at + Vector2(-3, 2), Vector2(36, 18))
+			var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+			var at := Vector2(212, 0) if portrait else Vector2(info_btn.position.x - 8.0 - cash_room, 0)
+			return hud.get_global_transform() * Rect2(at + Vector2(-3, 2), Vector2(cash_room + 6.0, _bar_h()))
 	return null
 
 
@@ -1235,6 +1256,7 @@ func _refresh_tokens() -> void:
 			main.hide_card()
 			felt_view.preview = {}
 			felt_view.queue_redraw()
+		tok.no_ribbon = true   # the tag would cover the RACK heading above the row
 		tok.pressed.connect(_select_item.bind(i))
 		rack_grid.add_child(tok)
 	Placing.mark(felt_view, run, selected_item)
@@ -1344,11 +1366,11 @@ func _draw_hud(c: Control) -> void:
 	var font := P.title_font()
 	# Portrait: the night plaque and cash on one row, the payment bar full width under them.
 	var bh: float = _bar_h()
-	var plaque := Rect2(4, 3, 200, bh) if portrait else Rect2(4, 3, 176, bh)
+	var plaque := Rect2(P.MARGIN, 3, 196, bh) if portrait else Rect2(P.MARGIN, 3, MID_X - 8.0 - P.MARGIN, bh)
 	Art.plaque(c, plaque)
 	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), ("PUZZLE  " + str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()) if run.puzzle != "" else "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
 	# Take meter.
-	var mr := Rect2(4, 5 + bh, 352, bh) if portrait else Rect2(MID_X, 3, 330 + _ex(), bh)
+	var mr := _meter_rect()
 	meter_rect = mr
 	Art.plaque(c, mr, true)
 	var inner := Rect2(mr.position + Vector2(3, 3), mr.size - Vector2(6, 6))
@@ -1419,7 +1441,9 @@ func _draw_hud(c: Control) -> void:
 	else:
 		Art.text(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt, 8, mcol, true)
 	# Cash.
-	Art.text(c, font, Vector2(212, _base(3, bh)) if portrait else Vector2(RIGHT_X + _ex() + 2, _base(3, bh)), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
+	var cash_s: String = "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash))
+	var cash_x: float = 212.0 if portrait else info_btn.position.x - 8.0 - font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	Art.text(c, font, Vector2(cash_x, _base(3, bh)), cash_s, 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
 
 
 ## The meter line in full digits (TAKE 1,250 / 8,000   NEED 6,750), dropping NEED and then

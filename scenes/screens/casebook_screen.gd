@@ -125,7 +125,11 @@ func setup() -> void:
 func relayout(tall: bool) -> void:
 	var k: float = P.text_k()
 	list_w = 328.0 if tall else lerpf(LIST_W, 272.0, P.text_k())
-	var x := 16.0 if tall else 196.0
+	var x := 16.0
+	if not tall:   # right-aligned to the detail panel's edge
+		x = 624.0 + 4.0
+		for t in TABS:
+			x -= (80.0 if t[0] != "guide" else 96.0) + 4.0
 	for t in TABS:
 		var w: float = (60.0 if t[0] != "guide" else 76.0) if tall else (80.0 if t[0] != "guide" else 96.0)
 		P.place(tab_btns[t[0]], Vector2(x, 28 if tall else 6), Vector2(w, 16))
@@ -245,6 +249,7 @@ func _collection() -> void:
 			var tok = Token.new(table[id].get("icon", id) if known or used else "", Vector2(26, 26))
 			tok.mono = true
 			tok.rarity = Content.rarity_of(id)
+			tok.no_ribbon = true   # the frame shows rarity; tags would overlap their neighbours here
 			tok.selected = used
 			tok.dim = not known and not used
 			tok.badge = ("%dM" % table[id].unlock) if is_locked else ("" if known or used else "?")
