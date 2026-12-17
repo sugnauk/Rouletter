@@ -68,6 +68,7 @@ var pause
 var night_card   ## tonight's three tables (scenes/ui/night_card.gd)
 var info_panel   ## the run at a glance: rules, felt chips, bag (scenes/ui/run_info.gd)
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
+var pin_card   ## a card pinned in place (P or middle-click while a card shows), till P again
 var options_return := ""   ## screen the Options screen goes back to (when opened mid-run)
 var fast_ui := false
 var shake_t := 0.0
@@ -141,6 +142,9 @@ func _ready() -> void:
 	card = InfoCard.new()
 	card.z_index = 60
 	frame.add_child(card)
+	pin_card = InfoCard.new()
+	pin_card.z_index = 59
+	frame.add_child(pin_card)
 	dialogue = DialogueBox.new()
 	dialogue.z_index = 60
 	frame.add_child(dialogue)
@@ -425,6 +429,8 @@ func show_screen(n: String) -> void:
 		return
 	for s in screens.values():
 		s.visible = false
+	if pin_card != null:
+		pin_card.hide_card()   # a pin belongs to the screen it was pinned on
 	if backdrop != null:   # tonight's room lights the casino behind play
 		backdrop.room = run.room() if n in ["table", "shop"] and run != null else {}
 	var changed: bool = current != n
@@ -668,6 +674,15 @@ func route() -> void:
 func begin_flow() -> void:
 	_drop_tutorial()
 	show_screen("select")
+
+
+## The wheel screen with a run code typed in (the Casebook's PLAY AGAIN).
+func replay_code(code: String) -> void:
+	begin_flow()
+	var sel = screens.get("select")
+	if sel != null and sel.get("seed_edit") != null:
+		sel.seed_edit.text = code
+		sel.seed_edit.text_changed.emit(code)
 
 
 ## opts: {seed (0 = random), challenge, starter, weekly}
@@ -1334,6 +1349,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F and in_run() and not dialogue.is_open():
 			cycle_speed()
 			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_P and not dialogue.is_open():
+			toggle_pin()
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F2:
 			set_option("crt", not profile.settings.crt)
 		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
@@ -1439,7 +1457,28 @@ func confirm_pick(id: String, show: Callable) -> bool:
 const CARD_TAP_GRACE := 150   ## ms: a card opened by this same tap isn't closed by it
 
 
+## Pin the card that's showing where it is (it stays while you look elsewhere), or, with none
+## showing, unpin. A new pin replaces the old one.
+func toggle_pin() -> bool:
+	if card.visible and not card.data.is_empty():
+		var d: Dictionary = card.data.duplicate()
+		d["pinned"] = true
+		pin_card.show_at(card.position - Vector2(14, 10), d)
+		pin_card.position = card.position
+		card.hide_card()
+		Sfx.play("chip_place")
+		return true
+	if pin_card.visible:
+		pin_card.hide_card()
+		Sfx.play("chip_remove")
+	return false
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_MIDDLE and (card.visible or pin_card.visible):
+		toggle_pin()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		touch_mode = true
 		# The next press anywhere closes a card a tap opened earlier (not the one this tap opens).

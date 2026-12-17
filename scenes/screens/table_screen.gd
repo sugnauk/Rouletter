@@ -167,7 +167,12 @@ func climbing() -> bool:
 
 
 func fast() -> bool:
-	return main.short_spins()
+	return main.short_spins() or instant()
+
+
+## Options > Count: INSTANT skips the count's pauses (the lines still show, all at once).
+func instant() -> bool:
+	return bool(main.profile.settings.get("instant_count", false)) and not main.tutorial_on()
 
 
 func setup() -> void:
@@ -2182,11 +2187,18 @@ func _on_spin() -> void:
 	if staging != "" and main.big_fx() and main.profile.settings.shake:
 		var kind: String = force_moment if force_moment != "" else ("slow" if staging == "slow" else Moments.pick(run.table.boss, last_moment))
 		_moment_at(kind, maxf(0.1, dur - 0.8))
+	elif dur >= 2.0:
+		_roll_hold(dur - 1.5)
 	force_moment = ""
 	await wheel_view.spin_done
+	var held := _held
+	_held = false
 	_lean_out()
 	_spin_zoom_out()
 	Sfx.play("ball_drop")
+	if held:   # the band lets go of its held chord: a hit on a winner, a fall on a miss
+		Sfx.duck(1.0, 0.0)
+		Sfx.play("land_hit" if _land_ratio > 0.0 else "land_miss")
 	main.buzz("place")
 	main.shake(1.2, 0.1)
 	_land_punch(pocket)
@@ -2388,6 +2400,20 @@ func _on_hop(pocket: int, n: int) -> void:
 
 ## The landing, sized to what it pays before the count even starts: a win bursts gold out of the
 ## pocket and kicks the wheel; a big one more so. A blank lands with just the thud.
+var _held := false   ## the band is holding its chord for this throw (see _roll_hold)
+
+
+## Every throw that isn't a big moment: as the ball slows the band drops back and holds a chord,
+## and the landing answers it (land_hit / land_miss). Big moments have their own staging.
+func _roll_hold(after: float) -> void:
+	await get_tree().create_timer(after).timeout
+	if not spinning or not wheel_view.animating or lean_active:
+		return
+	_held = true
+	Sfx.duck(0.55, 2.0)
+	Sfx.play("roll_hold")
+
+
 func _land_punch(pocket: int) -> void:
 	if _land_ratio <= 0.0 or not main.big_fx():
 		return

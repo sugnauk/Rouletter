@@ -553,6 +553,9 @@ func _notes(e: Dictionary) -> Array:
 	var out := []
 	if e.boss and e.enforcer != "":
 		out.append(Content.ENFORCERS[e.enforcer].desc)
+		var nxt: String = main.run.next_enforcer()
+		if main.run.challenge != "gauntlet" and nxt != "" and Content.ENFORCERS.has(nxt):
+			out.append("Next night: %s" % Content.ENFORCERS[nxt].name)
 	if e.condition != "" and Content.CONDITIONS.has(e.condition):
 		out.append("Twist: " + Content.CONDITIONS[e.condition].name)
 	if e.job != "" and Content.OBJECTIVES.has(e.job):

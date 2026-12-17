@@ -3,6 +3,18 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc5
+- **Cage undo.** An UNDO button beside the speed and MENU buttons (or Ctrl+Z) takes back your last buy, sale, move or placement in this Cage visit, a step at a time. A reroll, or anything left to chance, can't be taken back: it clears the undo history, so undo never lets you peek at luck.
+- **Best spot.** While you place a chip, the spot where it would add the most Take a spin (with your last layout) gets a cream rim and a star. It's worked out a slice at a time, so the game never stalls.
+- **The next Enforcer, a night ahead.** On the night map the Enforcer's booth says who runs tomorrow night's Enforcer table.
+- **Leaving with idle cash.** Leaving the Cage holding cash above the comps cap while something on the counter is affordable now gets one gentle warning a visit (press NEXT TABLE again to go). Options > Cash warning turns it off; it never shows with Compound Interest or in the tutorial.
+- **Instant count.** Options > Count: INSTANT shows a spin's whole count at once and moves straight on.
+- **Pin a card.** Press P (or middle-click) while an info card is showing to pin it in place while you look elsewhere; P again unpins it.
+- **The band follows the ball.** On ordinary throws the music drops back and holds a chord as the ball slows, then hits a bright chord when it lands on a winner (or falls away on a miss). Big moments keep their own staging.
+- **Daily twists.** Every Daily now has a twist, the same for everyone: Payday, Fat Hand, Bargain Bin, Lucky Strike, Lights Out, High Interest, Marathon or Short Fuse. Like run modes, each help raises the payments. The wheel screen names today's twist.
+- **Casebook runs.** The last 30 runs are kept (up from 10). SHOW filters them (all, won, lost, or one wheel), and a standard run's details have PLAY AGAIN, which opens the wheel screen with that run's code typed in.
+- **Fix:** long tips on the loading cards wrap onto two lines instead of running past the card.
+
 ## 1.0.0-rc4
 - **Sets.** Copies of a chip on separate spots now help each other: two copies each play a level higher, three or more play two levels higher. The bonus lasts for each spin and comes off afterwards, so it never piles up; chips that grow still grow exactly as far as they would alone. Flawed copies count; betting chips don't.
 - **You can see a set.** Chips in a set get a row of little green pips under their rim, one per copy, and their card says "SET x2" and how many levels it adds. A chip in your rack says copies make a set.

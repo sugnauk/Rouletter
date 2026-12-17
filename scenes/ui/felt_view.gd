@@ -10,6 +10,7 @@ signal stock_dropped(index: int, key: String)  ## a Cage counter item was dragge
 
 const P := preload("res://scenes/ui/palette.gd")
 const Board := preload("res://core/board.gd")
+const Placing := preload("res://scenes/ui/placing.gd")
 const Content := preload("res://core/content.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const WheelArt := preload("res://scenes/ui/wheel_art.gd")
@@ -41,6 +42,8 @@ var targets: Array = []          ## keys to highlight (upgrade placement)
 ## Placing a chip: where it may go (thin gold outline), where its twin sits (green: it'll level
 ## up), and the chip itself drawn as a ghost under the pointer.
 var legal: Dictionary = {}
+var best_key := ""                ## while placing: the spot that adds the most Take (a star; see Placing)
+var best_job: Dictionary = {}     ## that spot being worked out, a slice a frame
 var twins: Dictionary = {}
 var ghost: String = ""
 var ghost_col: Color = P.K_GOLD
@@ -393,6 +396,11 @@ var _has_upgrade_art := false   ## an upgrade's cloth is on show (it moves: keep
 
 
 func _process(delta: float) -> void:
+	if not best_job.is_empty() and not best_job.has("done"):
+		if Placing.step_best(best_job, 3000):
+			best_key = str(best_job.done) if legal.has(str(best_job.done)) else ""
+			if live_layer != null:
+				live_layer.queue_redraw()
 	# Ambient shimmer (glowing legal spots, fresh chips, gold rings, legendary chips) only needs
 	# about 20 redraws a second; a busy felt is costly to draw every frame.
 	_ambient_t -= delta
@@ -714,6 +722,17 @@ func _draw_live() -> void:
 			_cell(r.grow(-1.0), k, Color(P.K_GOLD, wa * (0.14 + 0.1 * pulse)))
 			ci.draw_rect(r.grow(-1.0), Color(P.K_GOLD, wa * pulse), false, 2.0)
 			ci.draw_rect(r.grow(1.0), Color(P.K_CREAM, wa * pulse * 0.5), false, 1.0)
+	if best_key != "" and legal.has(best_key):   # the best spot for what you're placing: a cream rim and a star
+		var br: Rect2 = _cell_r.get(best_key, line_rects.get(best_key, Rect2()))
+		if br.size != Vector2.ZERO:
+			ci.draw_rect(br.grow(1.0), Color(P.K_CREAM, 0.55 + 0.45 * glow), false, 2.0)
+			var sc := br.position + Vector2(br.size.x - 3.0, 3.0)
+			var pts := PackedVector2Array()
+			for j in range(10):
+				var rr: float = 3.2 if j % 2 == 0 else 1.4
+				var an: float = -PI / 2.0 + j * PI / 5.0
+				pts.append(sc + Vector2(cos(an), sin(an)) * rr)
+			ci.draw_colored_polygon(pts, Color(P.K_CREAM, 0.7 + 0.3 * glow))
 	for k in line_rects:
 		var r: Rect2 = line_rects[k]
 		if legal.has(k) or twins.has(k):

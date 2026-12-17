@@ -18,6 +18,7 @@ const Board := preload("res://core/board.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 const Moments := preload("res://scenes/ui/moments.gd")
+const RunState := preload("res://core/run_state.gd")
 
 const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["titles", "TITLES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
 const LIST_W := 372.0
@@ -444,13 +445,41 @@ func _titles() -> void:
 	_show("WIN TITLES", "Every spin earns a title, measured against the table's payment and stacked over the felt as the count climbs: GOOD at 5%, HUGE at half, JACKPOT when one spin pays the whole table, and on up to LEGENDARY at five times it. Reach one and it's yours for good.")
 
 
+var run_filter := "all"   ## RUNS: "all", "won", "lost", or a wheel id
+
+
+## The filters the RUNS page cycles through: all, won, lost, then each wheel you've played.
+func run_filters() -> Array:
+	var out := ["all", "won", "lost"]
+	for e in main.profile.history:
+		if not e.wheel in out:
+			out.append(e.wheel)
+	return out
+
+
+func _filter_name(f: String) -> String:
+	if f in ["all", "won", "lost"]:
+		return f.to_upper()
+	return (Wheels.get_def(f).name if Wheels.WHEELS.has(f) else f).to_upper()
+
+
 func _runs() -> void:
 	var prof = main.profile
-	var h: Array = prof.history
+	if not run_filter in run_filters():
+		run_filter = "all"
+	var h: Array = RunState.filter_history(prof.history, run_filter)
 	var wins := h.filter(func(e): return e.won).size()
 	_header("RECENT RUNS", "%d won of %d" % [wins, h.size()], float(wins) / maxf(1.0, h.size()))
+	if not prof.history.is_empty():
+		var fb = P.button(list, "SHOW: %s  (click to change)" % _filter_name(run_filter), func():
+			var fs: Array = run_filters()
+			run_filter = fs[(fs.find(run_filter) + 1) % fs.size()]
+			Sfx.play("click")
+			refresh(), Vector2(list_w - 12, 16), P.FONT_SMALL)
+		fb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		fb.accent = P.CYAN
 	if h.is_empty():
-		P.label(list, "No runs yet. Your last 10 runs will be listed here.", P.FONT_SMALL, P.MONO_DIM)
+		P.label(list, "No runs yet. Your last %d runs will be listed here." % prof.HISTORY_MAX if prof.history.is_empty() else "No runs match this filter.", P.FONT_SMALL, P.MONO_DIM)
 	for e in h:
 		var wname: String = Wheels.get_def(e.wheel).name if Wheels.WHEELS.has(e.wheel) else e.wheel
 		var mode: String = ["", "", " (Act II)", " (endless)"][clampi(int(e.get("acts", 1)), 0, 3)]
@@ -459,18 +488,24 @@ func _runs() -> void:
 		elif e.get("weekly", "") != "":
 			mode = " - daily" if str(e.weekly).begins_with("D") else " - weekly"
 		var txt := "%s  %s%s  -  %d night%s, Take %s" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", P.num(e.take)]
-		var b = P.button(list, txt, func(): pass, Vector2(list_w - 12, 18), P.FONT_SMALL)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.accent = P.GOOD if e.won else P.MONO_LINE.darkened(0.4)
-		b.mouse_entered.connect(func():
+		var show_run := func():
 			var lines := ["%s on the %s%s." % ["Won" if e.won else "Lost", wname, mode],
 				"Nights cleared: %d.  Total Take: %s.  Best spin: +%s." % [e.nights, P.num(e.take), P.num(e.get("best_spin", 0))]]
 			if e.get("kit", []).size() > 0:
 				lines.append("Key chips: " + ", ".join(e.kit) + ".")
-			if e.get("seed", 0) != 0:
-				lines.append("Seed %d: type it on the wheel screen to play this run again." % e.seed)
-			_show("RUN", "\n".join(lines))
-			_show_build(e))
+			var code: String = RunState.replay_code_for(e)
+			if code != "":
+				lines.append("Run code %s: PLAY AGAIN deals the same run (same wheel, grade and luck)." % code)
+				_show("RUN", "\n".join(lines), "PLAY AGAIN", func(): main.replay_code(code))
+			else:
+				if e.get("seed", 0) != 0:
+					lines.append("Seed %d." % e.seed)
+				_show("RUN", "\n".join(lines))
+			_show_build(e)
+		var b = P.button(list, txt, show_run, Vector2(list_w - 12, 18), P.FONT_SMALL)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.accent = P.GOOD if e.won else P.MONO_LINE.darkened(0.4)
+		b.mouse_entered.connect(show_run)
 	for sec in [["TODAY'S DAILY", prof.daily_runs, "Daily"], ["THIS WEEK'S CHALLENGE", prof.weekly_runs, "Weekly"]]:
 		var shared: Array = sec[1]
 		if shared.is_empty():
@@ -483,7 +518,7 @@ func _runs() -> void:
 				_show("SHARE CODE COPIED", "%s\n\nPaste it to a friend; they can compare it in %s mode on the wheel screen." % [r.code, mode_name]), Vector2(list_w - 12, 18), P.FONT_SMALL)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %s" % [prof.runs, prof.wins, prof.best_night, P.num(prof.best_take)]
-	_show("YOUR RUNS", "Your last 10 runs, newest first. Hover one for its details and seed. Weekly results can be clicked to copy their share code.")
+	_show("YOUR RUNS", "Your last %d runs, newest first. Hover or click one for its details; PLAY AGAIN deals the same run. SHOW filters the list. Weekly results can be clicked to copy their share code." % prof.HISTORY_MAX)
 
 
 ## The run's final felt as a little picture under its details: every number square, with a gold

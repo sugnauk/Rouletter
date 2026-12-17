@@ -214,7 +214,8 @@ static func daily_preset(unix: int) -> Dictionary:
 	var day: int = int(floor(unix / 86400.0))
 	var wheels: Array = Wheels.ORDER
 	return {"id": "D%d" % day, "seed": day * 104729 + 7919, "wheel": wheels[(day * 3) % wheels.size()],
-		"grade": 0, "monday": Time.get_date_string_from_unix_time(day * 86400)}
+		"grade": 0, "monday": Time.get_date_string_from_unix_time(day * 86400),
+		"mod": Content.DAILY_ORDER[posmod(day * 5 + 3, Content.DAILY_ORDER.size())]}
 
 
 ## A short code for a weekly result, so friends can compare: RLT-W2917-N4-T1234-W-<check>.
@@ -251,6 +252,25 @@ static func run_code(wheel: String, grade: int, acts: int, kit: String, seed_v: 
 		parts.append(kit.to_upper())
 	parts.append(str(seed_v))
 	return "-".join(parts)
+
+
+## Past runs (Profile.history) by a Casebook filter: "all", "won", "lost" or a wheel id.
+static func filter_history(h: Array, f: String) -> Array:
+	match f:
+		"all":
+			return h
+		"won":
+			return h.filter(func(e): return e.won)
+		"lost":
+			return h.filter(func(e): return not e.won)
+	return h.filter(func(e): return e.wheel == f)
+
+
+## The run code that plays a past run again: standard runs only (not the Daily, Weekly or challenges).
+static func replay_code_for(e: Dictionary) -> String:
+	if int(e.get("seed", 0)) == 0 or str(e.get("challenge", "")) != "" or str(e.get("weekly", "")) != "":
+		return ""
+	return run_code(e.wheel, int(e.get("grade", 0)), int(e.get("acts", 1)), str(e.get("mode", "")), int(e.seed))
 
 
 ## Read a run code: {wheel, grade, acts, kit, seed}, or {} if it isn't one (a plain seed, say).
@@ -455,7 +475,7 @@ func current_target(idx: int = -1) -> float:
 
 ## This run's mode (Content.STARTERS), or {} for the standard rules.
 func mode() -> Dictionary:
-	return Content.STARTERS.get(starter, {})
+	return Content.STARTERS.get(starter, Content.DAILY_MODS.get(starter, {}))
 
 
 ## A practice run (Sandbox): it earns no Markers, Feats, titles or records.
@@ -540,6 +560,22 @@ func night_enforcer() -> String:
 ## Is table `idx` of this night an Enforcer table? (Every table is, in the Gauntlet.)
 func table_is_boss(idx: int) -> bool:
 	return idx == 2 or challenge == "gauntlet"
+
+
+## Who runs the Enforcer table on the next night (shown a night ahead on the night card).
+func next_enforcer() -> String:
+	if enforcer_order.is_empty():
+		return ""
+	return enforcer_order[(night + 1) % enforcer_order.size()]
+
+
+## Cash that earns nothing if you leave the Cage holding it: what's above the comps cap
+## (Compound Interest pays on every $10, so then nothing is idle).
+func idle_cash() -> int:
+	if felt.has_rule("compound_interest"):
+		return 0
+	var cap: int = Content.COMPS_PER * (Content.COMPS_MAX + int(mode().get("interest", 0)))
+	return maxi(0, cash - cap)
 
 
 func table_enforcer(idx: int) -> String:
@@ -653,7 +689,8 @@ func table_spins(idx: int = -1) -> int:
 		spins += felt.rule_level("patron")
 	if "patience" in vouchers:
 		spins += 1
-	spins += int(mode().get("spins", 0))
+	var ms: int = int(mode().get("spins", 0))
+	spins = spins + ms if ms >= 0 else maxi(mini(spins, 3), spins + ms)   # a mode that takes a ball never goes below 3
 	if felt.has_rule("klines_watch"):
 		spins += felt.rule_level("klines_watch")
 	if balls_sold > 0:   # the back room's price: never below MIN_THROWS (or the table's own count, if lower)

@@ -984,6 +984,20 @@ const STARTERS := {
 	"sandbox": {"name": "Sandbox", "unlock": 2, "cash": 46, "hand": 3, "spins": 2, "no_twists": true, "practice": true,
 		"desc": "Practice: $50 to start, +3 inside and +3 outside chips, +2 balls, no Enforcer twists. Earns no Markers, Feats or records."},
 }
+## The Daily's twist: one a day, the same for everyone (RunTable.daily_preset). Built from the
+## same levers as the run modes (Content.STARTERS), and like them each help raises the payments.
+const DAILY_MODS := {
+	"payday": {"name": "Payday", "cash": 12, "target_x": 1.1, "desc": "Start with +$12. Payments +10%."},
+	"fat_hand": {"name": "Fat Hand", "hand": 2, "target_x": 1.3, "desc": "+2 inside and +2 outside chips every spin. Payments +30%."},
+	"bargain_bin": {"name": "Bargain Bin", "discount": 2, "target_x": 1.25, "desc": "Everything in the Cage costs $2 less (min $1). Payments +25%."},
+	"lucky_strike": {"name": "Lucky Strike", "rare_balls": 3, "target_x": 1.25, "desc": "Your bag starts with three random rare balls. Payments +25%."},
+	"lights_out": {"name": "Lights Out", "no_twists": true, "target_x": 1.15, "desc": "No Enforcer twists tonight. Payments +15%."},
+	"high_interest": {"name": "High Interest", "interest": 4, "target_x": 1.1, "desc": "Interest pays up to $4 more when a table clears. Payments +10%."},
+	"marathon": {"name": "Marathon", "spins": 2, "target_x": 1.45, "desc": "+2 balls at every table. Payments +45%."},
+	"short_fuse": {"name": "Short Fuse", "spins": -1, "cash": 6, "target_x": 0.8, "desc": "One ball fewer at every table, +$6 to start. Payments -20%."},
+}
+const DAILY_ORDER := ["payday", "fat_hand", "bargain_bin", "lucky_strike", "lights_out", "high_interest", "marathon", "short_fuse"]
+
 ## Old starter kits (before 0.3.36): kept ones become a mode, the rest refund their Markers.
 const RETIRED_STARTERS := {"banker_kit": "rich", "collector_kit": 5, "high_roller_kit": 6}
 

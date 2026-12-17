@@ -69,6 +69,8 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 			_wrap(str(o.foot), font, o.get("foot_col", P.GOLD))
 	if str(d.get("foot", "")) != "" and not d.get("others", []).is_empty():
 		_wrap(str(d.foot), font, d.get("foot_col", P.GOLD))
+	if d.get("pinned", false):
+		_wrap("PINNED: press P (or middle-click) to unpin.", font, P.DIM)
 	_h = _measure()
 	# Too tall for the screen (a crowded square): drop the fine print, keeping every chip's
 	# name, facts, description and odds; at Large text, drop the odds next if it's still too tall.
@@ -152,6 +154,11 @@ func _draw() -> void:
 		var dd: float = fmod(tt * 120.0, per)
 		var sp := Vector2(dd, -1) if dd < size.x else (Vector2(size.x, dd - size.x) if dd < size.x + size.y else (Vector2(size.x - (dd - size.x - size.y), size.y) if dd < 2 * size.x + size.y else Vector2(-1, per - dd)))
 		draw_rect(Rect2(sp - Vector2(1.5, 1.5), Vector2(3, 3)), Color.WHITE)
+	if data.get("pinned", false):   # a red map pin in the top corner
+		var pc := Vector2(size.x - 8, 6)
+		draw_line(pc, pc + Vector2(-3, 6), P.CREAM, 1.0)
+		draw_circle(pc, 3.0, P.DANGER)
+		draw_circle(pc + Vector2(-0.8, -0.8), 1.0, Color(1, 1, 1, 0.7))
 	# The header: a soft band in the card's colour behind the icon, name and facts.
 	var hb: float = _d.head + 2
 	Art.rbox(self, Rect2(3, 3, size.x - 6, hb), Color(col, 0.16 if rar in ["rare", "legendary", "mythic"] else 0.08), Color(0, 0, 0, 0), 3)

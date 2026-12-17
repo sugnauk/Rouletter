@@ -250,6 +250,8 @@ func _deal() -> void:
 	if mode in ["weekly", "daily"]:
 		var w: Dictionary = _preset()
 		opts = {"seed": w.seed, "weekly": w.id}
+		if w.has("mod"):   # the Daily's twist
+			opts.starter = w.mod
 		main.start_run(w.wheel, 1, w.grade, opts)
 	elif mode != "":
 		opts.challenge = mode
@@ -485,7 +487,10 @@ func refresh() -> void:
 		var w: Dictionary = _preset()
 		var wb: Dictionary = prof.shared_best(w.id)
 		if mode == "daily":
-			desc_lbl.text = "DAILY, %s. A new wheel and seed every day, the same for everyone, on the House Marker." % w.monday
+			desc_lbl.text = "DAILY, %s. A new wheel, seed and twist every day, the same for everyone, on the House Marker." % w.monday
+			if Content.DAILY_MODS.has(w.get("mod", "")):
+				var dm: Dictionary = Content.DAILY_MODS[w.mod]
+				desc_lbl.text += "  TODAY'S TWIST, %s: %s" % [dm.name.to_upper(), dm.desc]
 		else:
 			desc_lbl.text = "WEEKLY CHALLENGE, week of %s. Same wheel, same seed, same Grade 2 marker for everyone this week." % w.monday
 		var mine: Array = prof.shared_runs(w.id).filter(func(r): return r.id == w.id)

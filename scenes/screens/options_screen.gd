@@ -23,6 +23,8 @@ const SECTIONS := [
 	["GAMEPLAY", [
 		["speed", "Game speed", "NORMAL takes its time. FAST is brisk. FASTEST also cuts the wheel spin and the count short. The >> button at the table (or F) switches it.", ["NORMAL", "FAST", "FASTEST"]],
 		["tutorial", "Tutorial", "Uncle Wei and Auntie Mei point out each part of the game the first time you meet it. Turning it back ON replays every lesson from the start.", ["ON", "OFF"]],
+		["instant_count", "Count", "ANIMATED counts a spin line by line. INSTANT shows the whole count at once and moves straight on (the tutorial still takes its time).", ["INSTANT", "ANIMATED"]],
+		["cash_warn", "Cash warning", "Warns once a visit if you leave the Cage holding cash above the comps cap ($25) while something on the counter is affordable.", ["ON", "OFF"]],
 		["zoom_felt", "Tap-to-zoom", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens.", ["ON", "OFF"]],
 	]],
 	["EFFECTS", [

@@ -30,11 +30,11 @@ var daily_runs: Array = []       ## today's Daily results (kept apart from the W
 var daily_best: Dictionary = {}  ## today's best Daily run
 var best_grade: int = -1     ## highest marker grade won (-1: none yet)
 var history: Array = []      ## the last runs, newest first: {wheel, acts, nights, take, best_spin, won}
-const HISTORY_MAX := 10
+const HISTORY_MAX := 30
 var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
-const DEFAULT_SETTINGS := {"lang": "en", "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
+const DEFAULT_SETTINGS := {"lang": "en", "instant_count": false, "cash_warn": true, "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
 	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0,
 	"theme": "noir", "theme_note": false, "fullscreen": true}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and

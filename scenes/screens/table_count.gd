@@ -28,6 +28,9 @@ func _init(table) -> void:
 
 
 func _wait(secs: float) -> void:
+	if t.instant():   # Options > Count: INSTANT - a frame, no pause
+		await t.get_tree().process_frame
+		return
 	await t.get_tree().create_timer(secs * (0.25 if t.fast() else 1.0)).timeout
 
 
@@ -346,17 +349,18 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			t.felt_view.flare_sweep()
 		_note_titles(res.take)
 		var legend: bool = Moments.title_id(Moments.win_tier(res.take, _target)) == "legendary"
-		if (exceptional and not t.fast()) or legend:
+		if ((exceptional and not t.fast()) or legend) and not t.instant():
 			Engine.time_scale = (0.3 if legend else 0.45) * t.main.base_time_scale()
 			await t.get_tree().create_timer(1.1 if legend else 0.35, true, false, true).timeout
 			t.main.apply_speed()
-		await fx.wait_callouts(1.5)   # let the last word land before the meter settles
+		if not t.instant():
+			await fx.wait_callouts(1.5)   # let the last word land before the meter settles
 		# The meter has mostly filled during the build; settle it on the real Take.
 		if _pour_tw != null and _pour_tw.is_valid():
 			_pour_tw.kill()
 		var tw: Tween = t.create_tween()
 		var settle: float = 0.55 if t.fast() or absf(after - t.shown_take) > 0.25 * _target else 0.3
-		tw.tween_method(_set_take, t.shown_take, after, settle * (0.4 if t.fast() else 1.0)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_method(_set_take, t.shown_take, after, 0.05 if t.instant() else settle * (0.4 if t.fast() else 1.0)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		await tw.finished
 	else:
 		if _pour_tw != null and _pour_tw.is_valid():

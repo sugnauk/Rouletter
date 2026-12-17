@@ -274,6 +274,20 @@ static func synth(cue: String) -> AudioStreamWAV:
 			for i in range(5):
 				_noise(s, i * 0.025, 0.03, 0.35 - i * 0.05)
 			_tone(s, 0.0, 0.25, 1800.0, 0.18, "sine", 700.0)
+		"roll_hold":
+			# The band holds its breath as the ball slows: a soft open chord that swells in.
+			for f in [146.8, 220.0, 293.7, 440.0]:
+				_swell(s, 0.0, 1.6, f, 0.07)
+		"land_hit":
+			# The ball drops into a winner: the band hits a bright chord, a cymbal behind it.
+			for f in [293.7, 370.0, 440.0, 587.3]:
+				_tone(s, 0.0, 0.55, f, 0.12, "sine")
+			_tone(s, 0.0, 0.3, 73.4, 0.3, "sine", 70.0)
+			_noise(s, 0.0, 0.35, 0.12)
+		"land_miss":
+			# A miss: the held chord falls away to a low, muted note.
+			_tone(s, 0.0, 0.4, 110.0, 0.18, "sine", 98.0)
+			_tone(s, 0.0, 0.3, 164.8, 0.08, "sine", 155.6)
 		"undo":
 			_tone(s, 0.0, 0.06, 1200.0, 0.22, "square")
 			_tone(s, 0.05, 0.08, 900.0, 0.18, "square")
@@ -415,6 +429,18 @@ static func _tone(s: Array, start: float, dur: float, freq: float, amp: float, w
 		phase += f / RATE
 		var v := sin(phase * TAU) if wave == "sine" else (1.0 if fmod(phase, 1.0) < 0.5 else -1.0) * 0.6
 		var env := minf(1.0, i / 60.0) * pow(1.0 - k, 2.0)
+		s[i0 + i] += v * amp * env
+
+
+## A sine that swells in over most of its length and lets go at the end (a held pad chord).
+static func _swell(s: Array, start: float, dur: float, freq: float, amp: float) -> void:
+	var i0 := int(start * RATE)
+	var n := int(dur * RATE)
+	_ensure(s, i0 + n)
+	for i in range(n):
+		var k := float(i) / n
+		var env := smoothstep(0.0, 0.75, k) * (1.0 - smoothstep(0.85, 1.0, k))
+		var v := sin(TAU * freq * i / RATE) + 0.25 * sin(TAU * freq * 2.0 * i / RATE)
 		s[i0 + i] += v * amp * env
 
 
