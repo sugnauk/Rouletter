@@ -173,6 +173,8 @@ func refresh() -> void:
 	if not main.run.best_spin_info.is_empty() and not main.fast_ui:
 		get_tree().create_timer(0.8).timeout.connect(replay_best)   # the recap opens on your best spin
 	var seed_txt: String = ("Run code %s" % main.run.my_run_code()) if main.run.challenge == "" and main.run.weekly == "" else ("Seed %d" % main.run.run_seed)
+	if main.run.puzzle != "":
+		seed_txt = "Puzzle: " + str(preload("res://core/puzzles.gd").get_def(main.run.puzzle).get("name", ""))
 	share_lbl.text = "v%s  -  %s%s" % [preload("res://core/version.gd").VERSION, seed_txt, ("  -  " + Content.CHALLENGES[main.run.challenge].name) if main.run.challenge != "" else ("  -  weekly " + main.run.weekly if main.run.weekly != "" else "")]
 	if main.run.weekly != "" and main.last_share_code != "":
 		share_lbl.text = "Weekly code (copied): %s" % main.last_share_code

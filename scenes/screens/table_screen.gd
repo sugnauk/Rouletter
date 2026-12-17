@@ -1346,7 +1346,7 @@ func _draw_hud(c: Control) -> void:
 	var bh: float = _bar_h()
 	var plaque := Rect2(4, 3, 200, bh) if portrait else Rect2(4, 3, 176, bh)
 	Art.plaque(c, plaque)
-	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
+	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), ("PUZZLE  " + str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()) if run.puzzle != "" else "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
 	# Take meter.
 	var mr := Rect2(4, 5 + bh, 352, bh) if portrait else Rect2(MID_X, 3, 330 + _ex(), bh)
 	meter_rect = mr
@@ -1627,10 +1627,20 @@ func _draw_gauges(c: Control) -> void:
 		Art.text(c, font, Vector2(tx, b2), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num_fit(take_per_spin, bw + 4.0 - tx), 8, P.CREAM)
 	# The run's goal: Take scored across every table, against what wins the run. The bar fills on a
 	# log scale, so the early nights still move it.
+	var b3: float = b2 + 6.0 + lh
+	if run.puzzle != "":   # a puzzle: the dealer's calls, the next one lit
+		Art.text(c, font, Vector2(4, b3), "BALLS", 8, P.DIM)
+		var x: float = 4.0 + bw
+		var used: int = int(run.table.get("spins_used", 0))
+		for i in range(run.puzzle_pockets.size() - 1, -1, -1):
+			var lab: String = str(run.felt.board.label(int(run.puzzle_pockets[i])))
+			x -= font.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+			Art.text(c, font, Vector2(x, b3), lab, 8, P.GOLD if i == used else (P.DIM if i < used else P.CREAM))
+			x -= 8.0
+		return
 	var mt: float = run.goal_total()
 	var mp: float = run.goal_progress()
 	var gk: float = clampf(log(1.0 + mp) / log(1.0 + mt), 0.0, 1.0)
-	var b3: float = b2 + 6.0 + lh
 	var owed := "%s TO GO" % P.num(mt - mp) if mp < mt else ("MADE IT +%d" % run.nights_past_goal() if run.goal_reached() else "MADE IT")
 	var glabel: String = "GOAL " + P.num(mt)
 	if not fits.call(glabel, owed):

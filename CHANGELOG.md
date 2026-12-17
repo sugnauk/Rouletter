@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc9
+- **Puzzle nights.** A new mode on the wheel screen (MODE: PUZZLES), five handcrafted one-table problems. You get a fixed rack, no hand chips, and the dealer tells you where every ball will land; the payment is set so only a clever layout clears it (Two Calls, Overlap, Nine Lives, Corner Office, In the Spotlight). Every puzzle ships with a known solution, checked by the tests; `tools/make_puzzles.gd` searches layouts to set fair payments. Puzzles earn no Markers or records; the wheel screen counts how many you've solved.
+- **American wheel, take two.** rc8's cheaper American payments are undone: they didn't move its win rate, because American runs survive their tables but fall short of the run's Take goal. Wheels can now ask a smaller goal instead ("goal" in `core/wheels.gd`), shown on the wheel screen.
+- **Steadier checks.** The screenshot smoke's main run uses a fixed seed, so a random Enforcer can no longer block its scripted throw, and the count check waits for a big spin to finish counting.
+
 ## 1.0.0-rc8
 - **Race your ghost.** In the Daily and the Weekly, your best run of the day (or week) becomes a ghost: the night map says how far ahead of it, or behind, you are after each table you clear.
 - **Save slots.** Options > Save slot (at the home screen): three separate saves, each with its own Markers, unlocks, Feats, Casebook and run in progress. Slot 1 is your existing save.

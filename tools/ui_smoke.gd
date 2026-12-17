@@ -146,7 +146,7 @@ func _process(delta: float) -> void:
 		[1.6, func(): shot("02_intro_dialogue")],
 		[1.7, func(): _close_dialogue()],
 		[2, func(): shot("03_select")],
-		[2.1, func(): main.start_run("european")],
+		[2.1, func(): main.start_run("european", 1, 0, {"seed": 20261}) ],   # a fixed seed: the same Enforcer every time
 		[2.3, func():
 			run.place_chip(0, "DOZ1")   # the European kit: Box Office, then a Magnet
 			var g := 0
@@ -499,6 +499,7 @@ func _process(delta: float) -> void:
 			main.profile.settings.speed = 0
 			main.profile.settings.big_fx = true
 			main.profile.settings.shake = true
+			run.felt.boss_rule = ""   # the seed is random: an Enforcer's twist (a called spin) would get in the way
 			run.table.target = 30
 			run.table.spins_left = 3
 			run.balls = []
@@ -509,12 +510,17 @@ func _process(delta: float) -> void:
 			t.refresh()
 			t.force_pocket = 17
 			_dbg_before = int(run.table.take)
+			_close_dialogue()   # the seed is random: an Enforcer's intro would block the throw
 			t._on_spin()],
 		[22.9, func():
 			shot("08g_lean")
 			print("LEAN: ", "OK" if main.screens.table.lean_active else "FAIL")],
-		[28.5, func():
+		[28.4, func():
 			var t = main.screens.table
+			for i in range(12):   # a big spin (the seed is random) can still be counting: give it a moment
+				if is_equal_approx(t.shown_score, t.spin_score):
+					break
+				await get_tree().create_timer(0.12).timeout
 			print("COUNT MATCH: ", "OK" if is_equal_approx(t.shown_score, t.spin_score) and t.spin_score > 0.0 else "FAIL %s %s" % [t.shown_score, t.spin_score])
 			if run.phase == 1:   # it paid the table: walk back to a table for the rest of the tour
 				run.shop.pending_upgrade = ""
@@ -1850,6 +1856,30 @@ func _features_plan() -> Array:
 			main.screens.pawn.queue_redraw()],
 		[42.5, func():
 			shot("f20_pawn_decor")
+			main.show_screen("select")
+			var sel = main.screens.select
+			sel.mode = "puzzle"
+			sel.puzzle_i = 1
+			sel.refresh()],
+		[43.2, func():
+			shot("f21_puzzle_select")
+			main.screens.select._deal()],
+		[44.4, func():
+			_close_dialogue()
+			var pz: Dictionary = load("res://core/puzzles.gd").PUZZLES[1]
+			var order: Array = pz.solution.duplicate()
+			order.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+			for pair in order:
+				main.run.place_chip(int(pair[0]), str(pair[1]))
+			main.screens.table.refresh()],
+		[45.0, func():
+			shot("f22_puzzle_table")
+			while main.run.phase == 0:
+				main.run.spin()
+			print("PUZZLE: ", "OK" if main.run.phase == 3 and main.run.puzzle in main.profile.puzzles_solved else "FAIL phase %d" % main.run.phase)
+			main.route()],
+		[46.5, func():
+			shot("f23_puzzle_end")
 			get_tree().quit()],
 	]
 

@@ -87,6 +87,8 @@ var used_outside := false        ## any outside bet placed this run (the "no out
 var run_seed: int = 0           ## the run's seed (shareable: the same seed deals the same run)
 var challenge: String = ""       ## a named challenge (Content.CHALLENGES), or ""
 var starter: String = ""         ## an alternative starting kit (Content.STARTERS), or "" for the wheel's
+var puzzle: String = ""          ## a puzzle night (core/puzzles.gd), or ""
+var puzzle_pockets: Array = []   ## where its balls land, in order (the dealer tells you)
 var weekly: String = ""          ## the weekly challenge's id ("W2917"), or ""
 var grade: int = 0               ## marker grade (difficulty), see Content.GRADES          ## first runs: vendors open up one at a time (see _vendor_open)
 var total_take: float = 0.0
@@ -99,6 +101,8 @@ var last_result: Dictionary = {}
 func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [], acts_in: int = 1, grade_in: int = 0, opts: Dictionary = {}) -> void:
 	run_seed = seed_in
 	challenge = opts.get("challenge", "")
+	puzzle = ""
+	puzzle_pockets = []
 	starter = opts.get("starter", "")
 	new_player = opts.get("new_player", false)
 	weekly = opts.get("weekly", "")
@@ -197,6 +201,34 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 		enforcer_order = rng.shuffle(act1) + rng.shuffle(act1)
 	shop = {}
 	_start_table()
+
+
+## A puzzle night (core/puzzles.gd `p`): one table, a fixed rack and no hand chips; the dealer
+## tells you where every ball will land, and the payment is set so only a clever layout clears it.
+func start_puzzle(p: Dictionary) -> void:
+	start_run(int(p.get("seed", 7)), str(p.get("wheel", "european")), [], 1, 0, {})
+	puzzle = str(p.id)
+	puzzle_pockets = p.pockets.duplicate()
+	inventory = []
+	for it in p.rack:
+		inventory.append(it.duplicate())
+	cash = 0
+	table_offer = []
+	felt.boss_rule = ""
+	felt.condition = ""
+	felt.clear_bets()
+	var n: int = puzzle_pockets.size()
+	table.target = float(p.target)
+	table.base_target = table.target
+	table.spins_left = n
+	table.base_spins = n
+	table.boss = false
+	table.enforcer = ""
+	table.condition = ""
+	table.objective = ""
+	table.hand_base = p.get("hand", {"inside": 0, "outside": 0}).duplicate()
+	deal_hand()
+	message = "The dealer's tells: " + ", ".join(puzzle_pockets.map(func(x): return str(felt.board.label(int(x)))))
 
 
 # --- Run saves ------------------------------------------------------------------------------
@@ -315,7 +347,7 @@ static func parse_seed(text: String) -> int:
 const SAVE_VERSION := 5   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
-const OPTIONAL_FIELDS := {"run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
+const OPTIONAL_FIELDS := {"puzzle": "", "puzzle_pockets": [], "run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
 	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": []}
@@ -482,7 +514,7 @@ func mode() -> Dictionary:
 
 ## A practice run (Sandbox): it earns no Markers, Feats, titles or records.
 func is_practice() -> bool:
-	return mode().get("practice", false)
+	return mode().get("practice", false) or puzzle != ""
 
 
 ## Is grade `n`'s twist in force? (Grades are cumulative.)
@@ -501,7 +533,8 @@ func nights_total() -> int:
 
 func goal_total() -> float:
 	var base: float = Content.GOAL_ACT1 if acts == 1 else Content.GOAL_ACT2
-	return base * (1.0 + Content.GOAL_GRADE_STEP * grade)
+	# A wheel whose Take runs thin (the American's double zero) asks a smaller goal ("goal" in wheels.gd).
+	return Content.big_round(base * (1.0 + Content.GOAL_GRADE_STEP * grade) * float(Wheels.get_def(wheel_id).get("goal", 1.0)))
 
 
 ## Take banked towards the goal: every table cleared, plus what this table has scored so far.
@@ -728,7 +761,7 @@ func skip_reward(idx: int = -1) -> String:
 ## Can the table you're at be skipped? Only a Floor or High Roller table, before its first spin,
 ## and not on the guided night (new players get it from night 2).
 func can_skip() -> bool:
-	return phase == Phase.TABLE and not table.is_empty() and not table.get("boss", false) \
+	return puzzle == "" and phase == Phase.TABLE and not table.is_empty() and not table.get("boss", false) \
 		and int(table.get("spins_used", 0)) == 0 and not safety_net and not demo and feature_on("skip")
 
 
@@ -1272,6 +1305,8 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	if not table_offer.is_empty():   # spinning passes on the free pick (the table screen asks first)
 		note("Free chip: passed by spinning (offered %s)" % ", ".join(table_offer.map(func(o): return Content.CHIPS[o.id].name)))
 	table_offer = []
+	if puzzle != "" and forced_pocket == -99 and not puzzle_pockets.is_empty():   # the dealer said where it goes
+		forced_pocket = int(puzzle_pockets[mini(int(table.spins_used), puzzle_pockets.size() - 1)])
 	var pocket: int = forced_pocket if forced_pocket != -99 else _draw_pocket()
 	var twin: bool = felt.board.def.get("twin", false)
 	var pocket2: int = (forced_second if forced_second != -99 else _draw_pocket()) if twin else -99
@@ -1489,6 +1524,15 @@ func _after_throw(ball: Dictionary, res: Dictionary) -> void:
 
 
 func _clear_table() -> void:
+	if puzzle != "":   # a puzzle is one table: clearing it solves it
+		note_table("solved", table.take)
+		total_take += table.take
+		take_marks.append(total_take)
+		nights_cleared = 1
+		phase = Phase.VICTORY
+		message = "Solved!"
+		run_ended.emit(true)
+		return
 	var t: float = table.take
 	var comps := mini(cash / Content.COMPS_PER, Content.COMPS_MAX + int(mode().get("interest", 0)))
 	# Cleared with balls to spare: the balls-left cash becomes one option of a bonus pick.

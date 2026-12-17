@@ -10,6 +10,7 @@ const Platform := preload("res://core/platform.gd")
 const Lang := preload("res://core/lang.gd")
 const Coach := preload("res://core/coach.gd")
 const Builds := preload("res://core/builds.gd")
+const Puzzles := preload("res://core/puzzles.gd")
 const BuildReel := preload("res://scenes/ui/build_reel.gd")
 const DialogueBox := preload("res://scenes/ui/dialogue_box.gd")
 const Backdrop := preload("res://scenes/ui/backdrop.gd")
@@ -604,6 +605,9 @@ func skip_table() -> Dictionary:
 
 ## The card shown before a table: night and table name, or the Enforcer's name and rule.
 func table_card() -> Array:
+	if run.puzzle != "":
+		var pz: Dictionary = Puzzles.get_def(run.puzzle)
+		return ["PUZZLE", "%s  -  pay %s  -  the balls: %s" % [pz.get("name", ""), P.num(run.table.target), ", ".join(run.puzzle_pockets.map(func(x): return str(run.felt.board.label(int(x)))))], P.CYAN]
 	if run.table.boss:
 		var e: Dictionary = Content.ENFORCERS[run.table.enforcer]
 		return ["NIGHT %d" % (run.night + 1), "%s  -  %s" % [e.name, e.desc], P.DANGER if not e.get("final", false) else P.GOLD, e.name]
@@ -625,7 +629,7 @@ func route() -> void:
 			# A new night opens on its night map, the boss last; so does any table you could
 			# skip (a choice to make, so it shows even with cards off).
 			var fresh_table: bool = int(run.table.get("spins_used", 0)) == 0 and not run.table.get("intro_seen", false)
-			if fresh_table and not fast_ui and not tutorial_on() \
+			if fresh_table and not fast_ui and not tutorial_on() and run.puzzle == "" \
 					and ((run.table_idx == 0 and profile.settings.cards) or run.can_skip()):
 				run.table.intro_seen = true
 				night_card.open(to_table)
@@ -702,14 +706,19 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	opts = opts.duplicate()
 	opts.new_player = opts.get("new_player", false) or (profile.best_night == 0 and profile.wins == 0)
 	Preview.clear()
-	run.start_run(seed_v, wheel, profile.unlocked, acts, g, opts)
+	if opts.get("puzzle", "") != "":
+		run.start_puzzle(Puzzles.get_def(str(opts.puzzle)))
+	else:
+		run.start_run(seed_v, wheel, profile.unlocked, acts, g, opts)
 	run_feats = []
 	last_layout = {}
 	Sfx.play("click")
 	# A brand-new player's first run on the European wheel is guided, one step at a time.
 	tutorial = null
 	_tut_said = -1
-	if opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "french" and opts.get("challenge", "") == "" \
+	if opts.get("puzzle", "") != "":
+		pass   # a puzzle explains itself
+	elif opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "french" and opts.get("challenge", "") == "" \
 			and opts.get("weekly", "") == "" and opts.get("starter", "") == ""):
 		tutorial = Tutorial.new()
 		tutorial.run_seed = run.run_seed
@@ -826,6 +835,14 @@ func _on_run_ended(won_in: bool) -> void:
 	_drop_tutorial()
 	delete_saved_run()
 	var practice: bool = run.is_practice()   # Sandbox: no Markers, Feats, titles or records
+	if run.puzzle != "":   # a puzzle night: only whether you solved it is kept
+		if won and run.puzzle not in profile.puzzles_solved:
+			profile.puzzles_solved.append(run.puzzle)
+			fx.toast("PUZZLE SOLVED", "%d of %d solved." % [profile.puzzles_solved.size(), Puzzles.PUZZLES.size()])
+		last_summary = {"won": won, "take": run.total_take, "nights": 0, "paid": run.total_take, "marker": run.table.get("target", 0.0),
+			"markers": 0, "feats": [], "best_spin": run.best_spin, "beaten": [], "mode": ""}
+		save_profile()
+		return
 	check_feats("end", {"won": won, "wheels_won": profile.wheels_won})
 	if won and run.challenge != "":
 		var lvl: int = run.grade / 2 + 1

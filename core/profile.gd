@@ -19,6 +19,7 @@ var total_paid: int = 0      ## lifetime dollars paid on markers (a stat)
 var best_take: float = 0.0       ## best single-run Take (a stat)
 var best_spin: float = 0.0       ## best single spin ever (personal-best celebrations)
 var feats: Array = []        ## Feats earned (core/feats.gd)
+var puzzles_solved: Array = []   ## puzzle nights solved (core/puzzles.gd ids)
 var builds_found: Dictionary = {}   ## Casebook BUILDS (core/builds.gd): id -> {take, date, wheel}
 var titles: Dictionary = {}  ## win titles reached (scenes/ui/moments.gd TITLES): id -> {take, date}
 var seen_items: Array = []   ## Almanac: content ids that have appeared in the Cage
@@ -330,7 +331,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "puzzles_solved": puzzles_solved, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -367,6 +368,7 @@ func from_dict(d_in: Dictionary) -> void:
 	feats = d.get("feats", [])
 	titles = d.get("titles", {})
 	builds_found = d.get("builds_found", {})
+	puzzles_solved = d.get("puzzles_solved", [])
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])
 	history = d.get("history", [])
