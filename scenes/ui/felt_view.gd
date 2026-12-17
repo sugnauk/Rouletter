@@ -77,6 +77,8 @@ var shine := true                ## off: no sweep, glints or aura (main turns it
 var shine_t := randf() * SHINE_EVERY
 var flare := 0.0                 ## 1 right after a big win, fading over its sweep: bigger, brighter glints
 var shine_layer: Control
+var odds_layer: Control
+var odds_on := false             ## the odds view: chance and payout tags on every bet (see set_odds)
 var _shine_s := -INF             ## where the band's centre line is this frame (x + y, felt pixels); -INF when idle
 var _shine_env := 0.0            ## the band's fade in and out over its sweep
 var _glint_spots: Array = []     ## shown rare and legendary chips: {p, rad, leg, ph}, refreshed on each felt redraw
@@ -120,6 +122,83 @@ func _enter_tree() -> void:
 		shine_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 		shine_layer.draw.connect(_draw_shine)
 		add_child(shine_layer)
+	if odds_layer == null:
+		odds_layer = Control.new()
+		odds_layer.name = "OddsLayer"
+		odds_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		odds_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		odds_layer.draw.connect(_draw_odds)
+		odds_layer.visible = odds_on
+		add_child(odds_layer)
+
+
+## The odds view (the table's % button, or O): every bet on the felt gets a tag with its chance
+## of hitting this spin and what it pays. With no bets down, the outside boxes show theirs.
+func set_odds(on: bool) -> void:
+	odds_on = on
+	if odds_layer != null:
+		odds_layer.visible = on
+		odds_layer.queue_redraw()
+
+
+## A bet's chance of winning on one throw: its numbers' share of the wheel (crooked pockets weigh more).
+func bet_chance(key: String) -> float:
+	var B = run.felt.board
+	if not B.has_bet(key):
+		return 0.0
+	var q := 0.0
+	for n in B.bet(key).numbers:
+		q += run.felt.pocket_chance(n)
+	return q
+
+
+## "2.7%", "18%": one decimal under 10%.
+static func pct_text(q: float) -> String:
+	var v: float = q * 100.0
+	return ("%.1f%%" % v) if v < 9.95 else ("%d%%" % int(round(v)))
+
+
+## "35:1", "1.5:1".
+static func pay_text(x: float) -> String:
+	return ("%d:1" % int(round(x))) if absf(x - round(x)) < 0.05 else ("%.1f:1" % x)
+
+
+func _draw_odds() -> void:
+	if not odds_on or run == null or rects.is_empty():
+		return
+	var l := odds_layer
+	var font := P.font()
+	var fs: int = P.FONT_SMALL
+	var keys: Array = []
+	for c in run.felt.chips:
+		if c.is_bet() and c.bet not in keys:
+			keys.append(c.bet)
+	if keys.is_empty():
+		for k in rects:
+			if not Board.is_straight(k) and run.felt.board.has_bet(k):
+				keys.append(k)
+	for k in keys:
+		var r: Rect2 = rects.get(k, line_rects.get(k, Rect2()))
+		if r.size == Vector2.ZERO:
+			continue
+		var t := "%s %s" % [pct_text(bet_chance(k)), pay_text(run.felt.payout_of(k))]
+		var tw: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var h: float = float(fs) + 2.0
+		# Under the chip on a number; on the bottom edge of an outside box (clear of its label);
+		# centred on a line zone (a split or corner is tiny).
+		var cy: float = r.get_center().y
+		if line_rects.has(k) and not rects.has(k):
+			pass
+		elif Board.is_straight(k):
+			cy = r.end.y - h / 2.0 - 1.0
+		elif r.size.y > r.size.x:   # a tall (portrait) box: its label sits at the bottom
+			cy = r.position.y + h / 2.0 + 2.0
+		else:
+			cy = r.end.y
+		var pr := Rect2(Vector2(round(r.get_center().x - tw / 2.0 - 2.0), round(cy - h / 2.0)), Vector2(ceil(tw) + 4.0, h))
+		l.draw_rect(pr, Color(0, 0, 0, 0.78))
+		l.draw_rect(Rect2(pr.position, Vector2(pr.size.x, 1)), Color(P.K_GOLD, 0.6))
+		l.draw_string(font, Vector2(pr.position.x + 2.0, pr.end.y - 2.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.K_CREAM)
 
 
 ## A big win: a sweep right now, with flaring glints (and the timer starts over from it).
@@ -517,7 +596,7 @@ func _draw() -> void:
 	_build_index()
 	_glint_spots = []
 	_live_spots = []
-	for l in [cloth_layer, top_layer, live_layer, shine_layer]:
+	for l in [cloth_layer, top_layer, live_layer, shine_layer, odds_layer]:
 		if l != null:
 			l.queue_redraw()   # the layers above follow the cloth (the chips may have moved)
 	_drawing = true

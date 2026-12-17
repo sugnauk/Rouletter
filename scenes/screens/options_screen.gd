@@ -26,6 +26,7 @@ const SECTIONS := [
 		["tutorial", "Tutorial", "Uncle Wei and Auntie Mei point out each part of the game the first time you meet it. Turning it back ON replays every lesson from the start.", ["ON", "OFF"]],
 		["instant_count", "Count", "ANIMATED counts a spin line by line. INSTANT shows the whole count at once and moves straight on (the tutorial still takes its time).", ["INSTANT", "ANIMATED"]],
 		["cash_warn", "Cash warning", "Warns once a visit if you leave the Cage holding cash above the comps cap ($25) while something on the counter is affordable.", ["ON", "OFF"]],
+		["hot_cold", "Hot & cold", "Marks the numbers that have landed most (HOT) and gone longest unseen (COLD) next to LAST NUMBERS. For show, like the boards in a real casino: every spin is independent, so it predicts nothing.", ["ON", "OFF"]],
 		["zoom_felt", "Tap-to-zoom", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens.", ["ON", "OFF"]],
 	]],
 	["EFFECTS", [
@@ -43,7 +44,7 @@ const SECTIONS := [
 		["voice", "Dealer voice", "The dealer calls the bets and the numbers, where the recorded lines are installed.", ["ON", "OFF"]],
 	]],
 ]
-const KEYS_TEXT := "F11 full screen. F9 saves a picture. At the table: Z undo, R rebet on/off, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
+const KEYS_TEXT := "F11 full screen. F9 saves a picture. ? or F1 lists every key. At the table: Z undo, R rebet on/off, C clear, Space spin, O odds, 1-3 lay a saved layout (Ctrl+1-3 saves).\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, L3 shortcuts, START menu."
 
 var main
 var show_touch := false   ## the touch-only rows (orientation, vibration); the smoke run can force them

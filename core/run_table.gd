@@ -93,6 +93,8 @@ var weekly: String = ""          ## the weekly challenge's id ("W2917"), or ""
 var grade: int = 0               ## marker grade (difficulty), see Content.GRADES          ## first runs: vendors open up one at a time (see _vendor_open)
 var total_take: float = 0.0
 var take_marks: Array = []   ## total Take after each table cleared (the Daily ghost races these)
+var landings: Array = []     ## where the balls landed this run, oldest first (the hot/cold strip; LANDINGS_MAX kept)
+const LANDINGS_MAX := 60
 var nights_cleared: int = 0
 var message: String = ""
 var last_result: Dictionary = {}
@@ -350,7 +352,7 @@ const SAVE_VERSION := 5   ## run save format (see migrate())
 const OPTIONAL_FIELDS := {"puzzle": "", "puzzle_pockets": [], "run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
-	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": []}
+	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": [], "landings": []}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "hand_size", "hand_buys",
 	"hand_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -1028,6 +1030,37 @@ func unbet(key: String, amount: int) -> int:
 	return 0
 
 
+## The betting chips on the felt now, as a layout: {bet key: chips}.
+func current_layout() -> Dictionary:
+	var l := {}
+	for c in felt.chips:
+		if c.is_bet():
+			l[c.bet] = int(l.get(c.bet, 0)) + c.value
+	return l
+
+
+## Lay a saved layout: the bets on the felt are picked up, then each bet goes down as far as the
+## hand (and the table's rules) allow. {"placed": chips laid, "short": chips that didn't fit}.
+func apply_layout(layout: Dictionary) -> Dictionary:
+	if phase != Phase.TABLE or is_called_spin():
+		return {"placed": 0, "short": 0}
+	clear_bets()
+	var placed := 0
+	var short := 0
+	for key in layout:
+		var want: int = int(layout[key])
+		if not felt.board.has_bet(key) or not can_bet_on(key):
+			short += want
+			continue
+		var amt: int = mini(want, hand_for(key))
+		if amt > 0 and place_bet(key, amt):
+			placed += amt
+			short += want - amt
+		else:
+			short += want
+	return {"placed": placed, "short": short}
+
+
 ## Pick up every betting chip on the felt (permanent chips stay put).
 func clear_bets(keep: Array = []) -> bool:
 	if phase != Phase.TABLE or is_called_spin():
@@ -1298,6 +1331,41 @@ func _draw_pocket() -> int:
 	return rng.pick_weighted(pockets, pockets.map(func(p): return felt.weight(p)))
 
 
+func _note_landing(p: int) -> void:
+	landings.append(p)
+	if landings.size() > LANDINGS_MAX:
+		landings = landings.slice(landings.size() - LANDINGS_MAX)
+
+
+## The hot/cold strip, for show only (every spin is independent): over the last `window` landings,
+## the most frequent numbers (seen at least twice) and the numbers that have gone longest unseen.
+## {"hot": [[pocket, count], ...], "cold": [[pocket, spins_since], ...], "n": landings looked at}
+func hot_cold(window: int = 37, top: int = 2) -> Dictionary:
+	var recent: Array = landings.slice(maxi(0, landings.size() - window))
+	var counts := {}
+	for p in recent:
+		counts[p] = int(counts.get(p, 0)) + 1
+	var hot: Array = []
+	for p in counts:
+		if counts[p] >= 2:
+			hot.append([p, counts[p]])
+	hot.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and _last_seen(a[0]) < _last_seen(b[0])))
+	var cold: Array = []
+	if landings.size() >= 12:   # too few spins and "cold" means nothing
+		for p in felt.board.pockets:
+			cold.append([p, _last_seen(p)])
+		cold.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))
+	return {"hot": hot.slice(0, top), "cold": cold.slice(0, top), "n": recent.size()}
+
+
+## Spins since `p` last landed (landings.size() + 1 if never in the record).
+func _last_seen(p: int) -> int:
+	for i in range(landings.size() - 1, -1, -1):
+		if int(landings[i]) == p:
+			return landings.size() - 1 - i
+	return landings.size() + 1
+
+
 func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	if phase != Phase.TABLE:
 		return {}
@@ -1335,6 +1403,10 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		felt.boss_rule = ""
 	var before = felt
 	var res := Resolver.resolve_twin(felt, pocket, pocket2) if twin else Resolver.resolve_spin(felt, pocket)
+	if not demo:
+		_note_landing(int(res.get("pocket", pocket)))
+		if twin:
+			_note_landing(pocket2)
 	if thief:
 		before.boss_rule = boss_rule
 		res.felt_after.boss_rule = boss_rule

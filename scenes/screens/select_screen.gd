@@ -16,6 +16,7 @@ var selected := "french"
 var wheel_view
 var lock_lbl: Label
 var index_lbl: Label
+var mastery_view: Control   ## MASTERY: one star per marker grade, lit up to the best grade won on this wheel
 var dots: Control
 var name_lbl: Label
 var desc_lbl: Label
@@ -98,6 +99,10 @@ func setup() -> void:
 	add_child(panel)
 	index_lbl = P.label(panel, "", P.FONT_SMALL, P.DIM)
 	P.place(index_lbl, Vector2(8, 6))
+	mastery_view = Control.new()   # a star for every grade won on this wheel, top right of the panel
+	mastery_view.mouse_filter = Control.MOUSE_FILTER_PASS
+	mastery_view.draw.connect(_draw_mastery)
+	panel.add_child(mastery_view)
 	name_lbl = P.label(panel, "", P.FONT_BIG, P.GOLD)
 	P.place(name_lbl, Vector2(8, 18))
 	style_lbl = P.label(panel, "", P.FONT_SMALL, P.CYAN)
@@ -437,6 +442,47 @@ func _refresh_diff() -> void:
 
 
 ## One dot per wheel; the current one is gold, locked ones are dim.
+const STAR_STEP := 9.0
+
+
+## A 7px pixel star (a plus with filled corners) at `c`.
+static func draw_star(ci: CanvasItem, c: Vector2, col: Color, lit: bool = true) -> void:
+	var pts := PackedVector2Array()
+	for i in range(10):
+		var a: float = -PI / 2.0 + i * PI / 5.0
+		pts.append(c + Vector2(cos(a), sin(a)) * (4.2 if i % 2 == 0 else 1.8))
+	if lit:
+		ci.draw_colored_polygon(pts, col)
+	else:
+		pts.append(pts[0])
+		ci.draw_polyline(pts, col, 1.0)
+
+
+func _draw_mastery() -> void:
+	if main == null:
+		return
+	var best: int = main.profile.wheel_mastery(selected)
+	var n: int = Content.GRADES.size()
+	for g in range(n):
+		var c := Vector2(mastery_view.size.x - 4.0 - (n - 1 - g) * STAR_STEP, mastery_view.size.y / 2.0)
+		if g <= best:
+			draw_star(mastery_view, c + Vector2(0, 1), Color(0, 0, 0, 0.5))
+			draw_star(mastery_view, c, grade_colour(g))
+		else:
+			draw_star(mastery_view, c, Color(P.DIM, 0.6), false)
+
+
+func _place_mastery() -> void:
+	var n: int = Content.GRADES.size()
+	var w: float = n * STAR_STEP + 2.0
+	var h: float = maxf(10.0, index_lbl.get_combined_minimum_size().y)
+	P.place(mastery_view, Vector2(panel.size.x - 8.0 - w, 6), Vector2(w, h))
+	var best: int = main.profile.wheel_mastery(selected) if main != null else -1
+	mastery_view.tooltip_text = ("Mastery: you've won here at every grade up to %d (%s)." % [best + 1, Content.GRADES[best].name] if best >= 0 \
+		else "Mastery: win a run on this wheel to light its first star; each harder grade won lights another.")
+	mastery_view.queue_redraw()
+
+
 func _draw_dots() -> void:
 	var n: int = Wheels.ORDER.size()
 	var x0: float = dots.size.x / 2.0 - (n - 1) * 6.0
@@ -444,6 +490,8 @@ func _draw_dots() -> void:
 		var id: String = Wheels.ORDER[i]
 		var col: Color = P.GOLD if id == selected else (P.CREAM if main.profile.is_unlocked(id) else P.DIM.darkened(0.4))
 		dots.draw_circle(Vector2(x0 + i * 12.0, 4), 3.0 if id == selected else 2.0, col, true, -1.0, false)
+		if main.profile.wheel_mastery(id) >= 0:   # a wheel you've beaten wears a ring
+			dots.draw_arc(Vector2(x0 + i * 12.0, 4), 4.5, 0.0, TAU, 16, Color(P.GOLD, 0.8), 1.0, false)
 
 
 func refresh() -> void:
@@ -497,6 +545,7 @@ func refresh() -> void:
 	else:
 		lock_lbl.text = "LOCKED  -  %d Markers at the Pawn Shop" % Wheels.get_def(selected).unlock
 	index_lbl.text = "WHEEL %d OF %d" % [Wheels.ORDER.find(selected) + 1, Wheels.ORDER.size()]
+	_place_mastery()
 	dots.queue_redraw()
 	var d: Dictionary = Wheels.get_def(selected)
 	var b = Board.new(selected)

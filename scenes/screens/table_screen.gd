@@ -70,6 +70,8 @@ var rack_lbl: Label
 var rules_lbl: Label
 var menu_btn
 var info_btn   ## opens the run at a glance: rules, felt, bag
+var odds_btn   ## % : the odds view (each bet's chance and payout on the felt)
+var layout_btns: Array = []   ## the BET bay's 1 2 3: saved bet layouts (click: lay it; right-click or hold: save)
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
 var spin_btn: Button
@@ -257,6 +259,8 @@ func setup() -> void:
 	status_lbl.clip_text = true
 	P.place(status_lbl, Vector2(MID_X, 150), Vector2(330, 10))
 	history_view = _canvas(Vector2(MID_X, 162), Vector2(330, 18), _draw_history)
+	history_view.mouse_filter = Control.MOUSE_FILTER_PASS
+	history_view.tooltip_text = "LAST: where the balls landed, newest first. HOT: landed most lately. COLD: gone longest unseen.\nFor show only, like a casino's board: every spin is independent. (Options > Hot & cold)"
 	score_view = _canvas(Vector2(MID_X, 184), Vector2(330, 170), _draw_score)
 	score_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	score_view.clip_contents = true
@@ -272,11 +276,24 @@ func setup() -> void:
 	add_child(log_box)
 
 	bet_lbl = P.label(self, "BET", P.FONT_SMALL, P.DIM)
+	for i in range(3):
+		var lb = P.button(self, str(i + 1), _layout_slot.bind(i, false), Vector2(14, 10), P.FONT_SMALL)
+		lb.gui_input.connect(_layout_input.bind(i))
+		for st in ["normal", "hover", "pressed", "disabled"]:   # tight: they share the BET heading row
+			var sb = lb.get_theme_stylebox(st)
+			if sb != null:
+				sb = sb.duplicate()
+				sb.set_content_margin_all(0)
+				lb.add_theme_stylebox_override(st, sb)
+		lb.mouse_entered.connect(_layout_hint.bind(i))
+		layout_btns.append(lb)
 	P.place(bet_lbl, Vector2(RIGHT_X, 26))
 	menu_btn = P.button(self, "MENU", func(): main.open_pause(), Vector2(40, 12), P.FONT_SMALL)
 	P.place(menu_btn, Vector2(RIGHT_X + 72, 6))
 	info_btn = P.button(self, "i", func(): main.open_info(), Vector2(18, 12), P.FONT_SMALL)
 	info_btn.mouse_entered.connect(func(): _status("Your run: House Rules, every chip on the felt and your bag of balls (Tab)."))
+	odds_btn = P.button(self, "%", _toggle_odds, Vector2(20, 12), P.FONT_SMALL)
+	odds_btn.mouse_entered.connect(func(): _status("Odds view (O): every bet on the felt shows its chance of hitting this spin and what it pays."))
 	# Fast-forward: Normal > Fast >> Fastest >>> (F on the keyboard).
 	speed_btn = P.button(self, ">", func():
 		main.cycle_speed()
@@ -435,6 +452,7 @@ func relayout(tall: bool) -> void:
 		P.place(denom_box, Vector2(192, tr.position.y + ty0))
 		P.place(stack_view, Vector2(192, tr.position.y + sy), Vector2(112, 14 + dy))
 		_place_tray_btns(Vector2(192, tr.position.y + bty), 112.0, 18.0)
+		_place_layout_btns(Vector2(304, tr.position.y + 3))
 		P.place(rack_lbl, Vector2(316, tr.position.y + 4))
 		P.place(rack_grid, Vector2(314, tr.position.y + ty0))
 		rack_grid.columns = maxi(2, int((158.0 + floor(ex / 2.0)) / (_rack_ts() + 4.0)))   # half the extra room to the rack, half to the rules
@@ -489,6 +507,7 @@ func relayout(tall: bool) -> void:
 		P.place(denom_box, Vector2(6, tr.position.y + ty0))
 		P.place(stack_view, Vector2(6, tr.position.y + sy), Vector2(112, 14 + dy))
 		_place_tray_btns(Vector2(6, tr.position.y + bty), 112.0, 20.0)
+		_place_layout_btns(Vector2(118, tr.position.y + 3))
 		P.place(rack_lbl, Vector2(128, tr.position.y + 4))
 		P.place(rack_grid, Vector2(126, tr.position.y + ty0))
 		rack_grid.columns = maxi(2, int(116.0 / (_rack_ts() + 4.0)))
@@ -512,7 +531,7 @@ func relayout(tall: bool) -> void:
 func _place_hud_btns() -> void:
 	var bh: float = _bar_h()
 	var x: float = P.W - P.MARGIN
-	for pair in [[menu_btn, 40.0, "MENU"], [speed_btn, 26.0, ">>>"], [info_btn, 20.0, "i"]]:
+	for pair in [[menu_btn, 40.0, "MENU"], [speed_btn, 26.0, ">>>"], [info_btn, 20.0, "i"], [odds_btn, 20.0, "%"]]:
 		var b: Button = pair[0]
 		var w: float = maxf(pair[1], P.font().get_string_size(pair[2], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0)
 		b.custom_minimum_size = Vector2(w, bh)
@@ -528,7 +547,18 @@ func _meter_rect() -> Rect2:
 	if portrait:
 		return Rect2(P.MARGIN, 5 + bh, P.W - 2.0 * P.MARGIN, bh)
 	var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-	return Rect2(MID_X, 3, maxf(120.0, info_btn.position.x - 8.0 - cash_room - 8.0 - MID_X), bh)
+	return Rect2(MID_X, 3, maxf(120.0, _hud_left() - 8.0 - cash_room - 8.0 - MID_X), bh)
+
+
+## The left edge of the top bar's buttons (the cash sits just before them).
+func _hud_left() -> float:
+	return odds_btn.position.x
+
+
+## Portrait: the night plaque runs from the margin to the cash (room kept for a four-digit sum).
+func _plaque_w_portrait() -> float:
+	var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	return maxf(120.0, _hud_left() - 8.0 - cash_room - 8.0 - P.MARGIN)
 
 
 ## How much taller a row of small text is than at 8px (0, 4 or 8: Options > Text size, phones).
@@ -593,6 +623,82 @@ func _place_tray_btns(at: Vector2, w: float, h0: float) -> void:
 	_rebet_w = w   # REBET ON/OFF is the longest word: it gets the whole second row
 	_style_rebet()
 	P.place(rebet_btn, at + Vector2(0, h + 2), Vector2(w, h))
+
+
+## The 1 2 3 layout slots, right-aligned to `top_right` on the BET heading's row.
+func _place_layout_btns(top_right: Vector2) -> void:
+	var h: float = 10.0 + _dy()
+	var w: float = 14.0 + _dy()
+	for i in range(layout_btns.size()):
+		var b = layout_btns[layout_btns.size() - 1 - i]
+		b.add_theme_font_size_override("font_size", P.label_size())
+		P.place(b, Vector2(top_right.x - (i + 1) * w - i * 2.0, top_right.y), Vector2(w, h))
+	_style_layouts()
+
+
+## Filled slots read gold, empty ones dim.
+func _style_layouts() -> void:
+	if main == null or main.run == null:
+		return
+	for i in range(layout_btns.size()):
+		var full: bool = not main.profile.layout(main.run.wheel_id, i).is_empty()
+		layout_btns[i].add_theme_color_override("font_color", P.GOLD if full else P.DIM)
+
+
+func _layout_hint(i: int) -> void:
+	var l: Dictionary = main.profile.layout(main.run.wheel_id, i)
+	if l.is_empty():
+		_status("Layout %d is empty: lay some bets, then click it (or press Ctrl+%d) to save them here." % [i + 1, i + 1])
+	else:
+		var n := 0
+		for k in l:
+			n += int(l[k])
+		_status("Layout %d: %d chip%s on %d spot%s. Click (or %d) to lay it; right-click (Ctrl+%d) saves over it." % [i + 1, n, "" if n == 1 else "s", l.size(), "" if l.size() == 1 else "s", i + 1, i + 1])
+
+
+## Right-click, or a long press on a touch screen, saves.
+var _layout_press := -1.0
+func _layout_input(e: InputEvent, i: int) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		_layout_slot(i, true)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventScreenTouch:
+		if e.pressed:
+			_layout_press = Time.get_ticks_msec() / 1000.0
+		elif _layout_press > 0.0 and Time.get_ticks_msec() / 1000.0 - _layout_press > 0.5:
+			_layout_press = -1.0
+			_layout_slot(i, true)
+			get_viewport().set_input_as_handled()
+
+
+## A layout slot: `save` stores the bets on the felt; otherwise an empty slot saves (when there
+## are bets to save) and a full one is laid down.
+func _layout_slot(i: int, save: bool) -> void:
+	var run = main.run
+	if run == null or spinning or run.phase != RunState.Phase.TABLE or main.dialogue.is_open():
+		return
+	var mine: Dictionary = run.current_layout()
+	var have: Dictionary = main.profile.layout(run.wheel_id, i)
+	if save or have.is_empty():
+		if mine.is_empty():
+			_status("Lay some bets first, then save them to layout %d." % (i + 1), true)
+			Sfx.play("click")
+			return
+		main.profile.save_layout(run.wheel_id, i, mine)
+		main.save_profile()
+		_style_layouts()
+		layout_btns[i].call("punch")
+		Sfx.play("chip_place", 1.3)
+		_status("Saved to layout %d. Click it on any spin of this wheel to lay it again." % (i + 1), true)
+		return
+	if run.is_called_spin():
+		return
+	var got: Dictionary = run.apply_layout(have)
+	bet_history.clear()
+	Sfx.play("chip_place")
+	_status("Layout %d down: %d chip%s.%s" % [i + 1, got.placed, "" if got.placed == 1 else "s",
+		(" %d didn't fit your hand or this table." % got.short) if got.short > 0 else ""], true)
+	refresh()
 
 
 func _auto_rebet() -> bool:
@@ -854,7 +960,7 @@ func coach_target(name: String):
 			return rebet_btn
 		"cash":   # the $ figure in the HUD (drawn there, so a rect round it)
 			var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-			var at := Vector2(212, 0) if portrait else Vector2(info_btn.position.x - 8.0 - cash_room, 0)
+			var at := Vector2(_hud_left() - 8.0 - cash_room, 0)
 			return hud.get_global_transform() * Rect2(at + Vector2(-3, 2), Vector2(cash_room + 6.0, _bar_h()))
 	return null
 
@@ -1087,6 +1193,13 @@ func refresh() -> void:
 	if run.phase != RunState.Phase.TABLE and not spinning:
 		return
 	felt_view.marks = main.profile.settings.cb_marks
+	var odds_on: bool = bool(main.profile.settings.get("odds_view", false))
+	if felt_view.odds_on != odds_on:
+		felt_view.set_odds(odds_on)
+	odds_btn.add_theme_color_override("font_color", P.GOLD if odds_on else P.CREAM)
+	for lb in layout_btns:   # saved layouts wait until the guided night is over
+		lb.visible = not main.tutorial_on() and not main.in_demo() and run.puzzle == ""
+	_style_layouts()
 	var bid: String = run.wheel_id
 	if board_id != bid or felt_view.run != run:
 		felt_view.run = run
@@ -1366,7 +1479,7 @@ func _draw_hud(c: Control) -> void:
 	var font := P.title_font()
 	# Portrait: the night plaque and cash on one row, the payment bar full width under them.
 	var bh: float = _bar_h()
-	var plaque := Rect2(P.MARGIN, 3, 196, bh) if portrait else Rect2(P.MARGIN, 3, MID_X - 8.0 - P.MARGIN, bh)
+	var plaque := Rect2(P.MARGIN, 3, _plaque_w_portrait(), bh) if portrait else Rect2(P.MARGIN, 3, MID_X - 8.0 - P.MARGIN, bh)
 	Art.plaque(c, plaque)
 	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), ("PUZZLE  " + str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()) if run.puzzle != "" else "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
 	# Take meter.
@@ -1442,7 +1555,7 @@ func _draw_hud(c: Control) -> void:
 		Art.text(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt, 8, mcol, true)
 	# Cash.
 	var cash_s: String = "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash))
-	var cash_x: float = 212.0 if portrait else info_btn.position.x - 8.0 - font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	var cash_x: float = _hud_left() - 8.0 - font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 	Art.text(c, font, Vector2(cash_x, _base(3, bh)), cash_s, 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
 
 
@@ -1684,7 +1797,25 @@ func _draw_history(c: Control) -> void:
 	var run = main.run
 	var font := P.font()
 	var dy: float = _dy()
-	Art.text(c, font, Vector2(4, 9 + dy), "LAST NUMBERS" if not history.is_empty() else "", 8, P.DIM)
+	var hc: Dictionary = run.hot_cold() if bool(main.profile.settings.get("hot_cold", true)) else {}
+	var has_hc: bool = not hc.is_empty() and not (hc.hot.is_empty() and hc.cold.is_empty())
+	if not history.is_empty() or has_hc:
+		Art.text(c, font, Vector2(4, 9 + dy), "LAST" if has_hc else "LAST NUMBERS", 8, P.DIM)
+	if has_hc:   # HOT 17 23  COLD 4 9, right-aligned on the label row (for show: the tooltip says so)
+		var bits: Array = []   # [text, colour]
+		if not hc.hot.is_empty():
+			bits.append(["HOT ", P.DIM])
+			bits.append([" ".join(hc.hot.map(func(h): return run.felt.board.label(h[0]))), P.DANGER.lightened(0.2)])
+		if not hc.cold.is_empty():
+			bits.append(["  COLD " if not hc.hot.is_empty() else "COLD ", P.DIM])
+			bits.append([" ".join(hc.cold.map(func(h): return run.felt.board.label(h[0]))), P.CYAN])
+		var tw := 0.0
+		for b in bits:
+			tw += font.get_string_size(b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+		var hx: float = c.size.x - 4.0 - tw
+		for b in bits:
+			Art.text(c, font, Vector2(hx, 9 + dy), b[0], 8, b[1])
+			hx += font.get_string_size(b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 	var x := 4.0
 	var y := 13.0 + dy
 	var pw: float = 20.0 + dy * 1.5
@@ -2107,6 +2238,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_undo()
 		elif event.keycode == KEY_L:
 			log_box.visible = not log_box.visible
+		elif event.keycode == KEY_O:
+			_toggle_odds()
+		elif event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_layout_slot(event.keycode - KEY_1, event.ctrl_pressed or event.meta_pressed)
 
 
 # --- The spin and the count ------------------------------------------------------------
@@ -2348,10 +2483,21 @@ func _spare_saved() -> void:
 	main.fx.toast("+%s SPARE TAKE SAVED" % P.num_short(spare), "Banked: %s. The Dealer takes it for favours." % P.num_short(main.run.overflow), P.VIOLET)
 
 
-## AUTO spin: from night 8 a toggle shares SPIN's spot. On, it throws again after every count
-## with the bets that went back down, and stops when you tap it, the bets are gone or the table ends.
+## The odds view: on or off (the % button, O). It stays as you left it, between tables and runs.
+func _toggle_odds() -> void:
+	var on: bool = not felt_view.odds_on
+	felt_view.set_odds(on)
+	main.profile.settings["odds_view"] = on
+	odds_btn.add_theme_color_override("font_color", P.GOLD if on else P.CREAM)
+	Sfx.play("click")
+	_status("Odds view on: each bet shows its chance of hitting this spin, then what it pays." if on else "Odds view off.", true)
+
+
+## AUTO spin: a toggle beside SPIN (once the guided night is over). On, it throws again after
+## every count with the same bets, and stops when you tap it, the bets are gone or the table ends.
 func _auto_available(run) -> bool:
-	return run.phase == RunState.Phase.TABLE and run.night >= Content.AUTOSPIN_NIGHT
+	return run.phase == RunState.Phase.TABLE and run.night >= Content.AUTOSPIN_NIGHT and not main.tutorial_on() \
+		and not main.in_demo() and run.puzzle == ""
 
 
 func _layout_auto(run) -> void:

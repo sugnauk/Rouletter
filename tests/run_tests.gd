@@ -33,7 +33,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -5253,3 +5253,46 @@ func test_chance_rounding() -> void:
 	var est: float = Odds.hit_chance(f, need, spins)
 	check(need > Odds.BINS * 1.5, "the target is big enough to count in steps (%d)" % need)
 	check(absf(est - exact) <= 0.03, "many small hits: the chance %.3f is the exact %.3f" % [est, exact])
+
+
+## rc12 table tools: hot/cold record, saved layouts, wheel mastery, the shortcuts card.
+func test_table_tools() -> void:
+	var run = new_run()
+	check(run.hot_cold().hot.is_empty() and run.hot_cold().cold.is_empty(), "no landings: nothing hot or cold")
+	for p in [17, 17, 3, 17, 3, 5, 8, 9, 10, 11, 12, 13]:
+		run._note_landing(p)
+	var hc: Dictionary = run.hot_cold()
+	check(hc.hot.size() == 2 and int(hc.hot[0][0]) == 17 and int(hc.hot[0][1]) == 3 and int(hc.hot[1][0]) == 3, "hottest first")
+	check(hc.cold.size() == 2 and int(hc.cold[0][0]) == 0 and int(hc.cold[0][1]) == 13, "cold: never seen, lowest number first")
+	var d: Dictionary = run.to_dict()
+	var back = RunState.new()
+	check(back.from_dict(d) and back.landings.size() == 12, "landings saved")
+	for i in RunState.LANDINGS_MAX + 5:
+		run._note_landing(1)
+	check(run.landings.size() == RunState.LANDINGS_MAX, "landings capped")
+	# Layouts: save what's on the felt, clear, lay it back.
+	run.clear_bets()
+	check(run.place_bet("S17", 2) and run.place_bet("RED", 1), "bets down")
+	var lay: Dictionary = run.current_layout()
+	check(int(lay.get("S17", 0)) == 2 and int(lay.get("RED", 0)) == 1, "layout records bets")
+	run.clear_bets()
+	var r: Dictionary = run.apply_layout(lay)
+	check(int(r.short) == 0 and run.current_layout() == lay, "layout lays back")
+	r = run.apply_layout({"S17": 999})
+	check(int(r.short) > 0 and int(run.current_layout().get("S17", 0)) == RunState.hand_count({"inside": Content.HAND_START.inside, "outside": 0}), "short layout: what fits, with a note")
+	# Mastery.
+	var prof = Profile.new()
+	check(prof.wheel_mastery("european") == -1, "never won: no stars")
+	prof.note_wheel_win("european", 2)
+	prof.note_wheel_win("european", 1)
+	check(prof.wheel_mastery("european") == 2, "best grade kept")
+	var prof2 = Profile.new()
+	prof2.from_dict(prof.to_dict())
+	check(prof2.wheel_mastery("european") == 2, "mastery saved")
+	prof.save_layout("european", 0, lay)
+	check(prof.layout("european", 0) == lay, "profile layout slot")
+	# Shortcuts card text.
+	var Short := preload("res://scenes/ui/shortcuts.gd")
+	var t: String = Short.text_for("table", false)
+	check("SPACE" in t and "ANYWHERE" in t and "F11" in t, "table keys listed")
+	check("L3" in Short.text_for("", true) and not "SPACE" in Short.text_for("", true), "pad card lists pad buttons only")

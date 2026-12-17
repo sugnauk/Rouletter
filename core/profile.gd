@@ -20,6 +20,9 @@ var best_take: float = 0.0       ## best single-run Take (a stat)
 var best_spin: float = 0.0       ## best single spin ever (personal-best celebrations)
 var feats: Array = []        ## Feats earned (core/feats.gd)
 var puzzles_solved: Array = []   ## puzzle nights solved (core/puzzles.gd ids)
+var wheel_grades: Dictionary = {}   ## wheel id -> the highest marker grade won on it (mastery stars)
+var layouts: Dictionary = {}        ## wheel id -> [LAYOUT_SLOTS saved bet layouts: {key: chips}] (the table's L1-L3)
+const LAYOUT_SLOTS := 3
 var builds_found: Dictionary = {}   ## Casebook BUILDS (core/builds.gd): id -> {take, date, wheel}
 var titles: Dictionary = {}  ## win titles reached (scenes/ui/moments.gd TITLES): id -> {take, date}
 var seen_items: Array = []   ## Almanac: content ids that have appeared in the Cage
@@ -38,7 +41,7 @@ var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"lang": "en", "instant_count": false, "cash_warn": true, "seasonal": true, "voice": true, "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
 	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0,
-	"theme": "noir", "theme_note": false, "fullscreen": true}
+	"theme": "noir", "theme_note": false, "fullscreen": true, "hot_cold": true, "odds_view": false}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -271,6 +274,34 @@ func note_title(id: String, take: float, date: String = "") -> bool:
 	return fresh
 
 
+## A win on `wheel` at `grade`: the wheel's mastery is the best grade won on it.
+func note_wheel_win(wheel: String, grade: int) -> void:
+	wheel_grades[wheel] = maxi(int(wheel_grades.get(wheel, -1)), grade)
+
+
+## Mastery on a wheel: the highest grade won (-1: never won).
+func wheel_mastery(wheel: String) -> int:
+	return int(wheel_grades.get(wheel, -1))
+
+
+static func wheels_won_in(d: Dictionary) -> Array:
+	return d.get("wheels_won", [])
+
+
+## A saved bet layout for `wheel` in `slot` ({} if empty).
+func layout(wheel: String, slot: int) -> Dictionary:
+	var l: Array = layouts.get(wheel, [])
+	return l[slot] if slot >= 0 and slot < l.size() and l[slot] is Dictionary else {}
+
+
+func save_layout(wheel: String, slot: int, bets: Dictionary) -> void:
+	var l: Array = layouts.get(wheel, [])
+	while l.size() < LAYOUT_SLOTS:
+		l.append({})
+	l[clampi(slot, 0, LAYOUT_SLOTS - 1)] = bets.duplicate()
+	layouts[wheel] = l
+
+
 func record_run(nights_cleared: int, total_take: float, won: bool, acts: int = 1, paid: int = 0, grade: int = 0) -> Dictionary:
 	runs += 1
 	if won:
@@ -331,7 +362,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "puzzles_solved": puzzles_solved, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "puzzles_solved": puzzles_solved, "wheel_grades": wheel_grades, "layouts": layouts, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -369,6 +400,11 @@ func from_dict(d_in: Dictionary) -> void:
 	titles = d.get("titles", {})
 	builds_found = d.get("builds_found", {})
 	puzzles_solved = d.get("puzzles_solved", [])
+	wheel_grades = d.get("wheel_grades", {})
+	layouts = d.get("layouts", {})
+	for w in wheels_won_in(d):   # wins from before mastery was kept count as House Stakes
+		if not wheel_grades.has(w):
+			wheel_grades[w] = 0
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])
 	history = d.get("history", [])

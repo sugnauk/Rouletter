@@ -22,6 +22,7 @@ const CoachPointer := preload("res://scenes/ui/coach_pointer.gd")
 const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
+const Shortcuts := preload("res://scenes/ui/shortcuts.gd")
 const RunInfo := preload("res://scenes/ui/run_info.gd")
 const NightCard := preload("res://scenes/ui/night_card.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
@@ -68,6 +69,7 @@ var pad                  ## the controller cursor (scenes/ui/pad_cursor.gd)
 var pointer              ## the guided run's pulsing frame on the thing to touch (scenes/ui/coach_pointer.gd)
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
+var shortcuts              ## the ? / F1 card: every key for this screen
 var night_card   ## tonight's three tables (scenes/ui/night_card.gd)
 var info_panel   ## the run at a glance: rules, felt chips, bag (scenes/ui/run_info.gd)
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
@@ -166,6 +168,10 @@ func _ready() -> void:
 	pause.main = self
 	pause.z_index = 70
 	frame.add_child(pause)
+	shortcuts = Shortcuts.new()
+	shortcuts.main = self
+	shortcuts.z_index = 75
+	frame.add_child(shortcuts)
 	crt = CanvasLayer.new()
 	crt.layer = 10
 	var rect := ColorRect.new()
@@ -365,7 +371,7 @@ func _set_portrait(on: bool, long_side: float = 640.0) -> void:
 	for k in screens:
 		if screens[k].has_method("relayout"):
 			screens[k].relayout(on)
-	for o in [dialogue, pause, info_panel]:
+	for o in [dialogue, pause, info_panel, shortcuts]:
 		if o != null:
 			o.relayout()
 	if info_panel != null and info_panel.visible:
@@ -759,6 +765,8 @@ func _on_table_cleared(info: Dictionary) -> void:
 	if info.get("goal_reached", false):   # bank the win now: the run plays on, but the wheel is beaten
 		if not run.wheel_id in profile.wheels_won:
 			profile.wheels_won.append(run.wheel_id)
+		if not run.is_practice():
+			profile.note_wheel_win(run.wheel_id, run.grade)
 		save_profile()
 	check_feats("clear", {"info": info})
 	if info.boss:
@@ -856,6 +864,8 @@ func _on_run_ended(won_in: bool) -> void:
 			Platform.submit_score(run.weekly, run.nights_cleared, run.total_take, won)
 	if won and not practice and not run.wheel_id in profile.wheels_won:
 		profile.wheels_won.append(run.wheel_id)
+	if won and not practice:
+		profile.note_wheel_win(run.wheel_id, run.grade)
 	var paid: int = int(minf(run.goal_progress(), 9.0e18))
 	profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
 		"take": run.total_take, "best_spin": run.best_spin, "won": won, "grade": run.grade,
@@ -1377,7 +1387,11 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE and in_run() and not pause.visible and not dialogue.is_open():
+		if event.keycode == KEY_F1 or event.keycode == KEY_QUESTION or (event.keycode == KEY_SLASH and event.shift_pressed):
+			if not dialogue.is_open():
+				open_shortcuts()
+				get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_ESCAPE and in_run() and not pause.visible and not dialogue.is_open():
 			open_pause()
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_TAB and in_run() and not dialogue.is_open() and not pause.visible:
@@ -1395,6 +1409,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			save_picture()
 		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
 			toggle_fullscreen()
+
+
+## ? / F1 (L3 on a pad): the shortcuts card for the screen you're on.
+func open_shortcuts() -> void:
+	var where := "shop" if current == "shop" else ("table" if current == "table" else "")
+	shortcuts.open(where, pad != null and pad.active)
 
 
 ## F9: save what's on screen as a PNG in the game's Pictures folder (a best spin, a build to show off).

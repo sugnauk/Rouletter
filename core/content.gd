@@ -434,7 +434,7 @@ const LEVELLING_RULES := [
 	"encore", "second_wind", "standing_ovation", "house_odds", "high_stakes", "rainy_day"
 ]
 const RULE_LEVEL_PRICE_STEP := 3      ## each level a rule already has adds this to its price
-const AUTOSPIN_NIGHT := 7               ## AUTO spin unlocks from night 8 (0-based 7): the late nights have a lot of spins
+const AUTOSPIN_NIGHT := 0               ## AUTO spin is there from the first night (once the guided night is over)
 const GOAL_GRADE_STEP := 0.25            ## each grade adds 25% to the run's Take goal
 const MARKER_GRADE_STEP := GOAL_GRADE_STEP
 

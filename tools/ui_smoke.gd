@@ -74,6 +74,9 @@ func _process(delta: float) -> void:
 	if "nights" in OS.get_cmdline_user_args():   # `-- nights`: the night map, a skip and its reward
 		_run_plan(_nights_plan())
 		return
+	if "tools" in OS.get_cmdline_user_args():   # `-- tools`: hot/cold, odds, layouts, shortcuts, mastery
+		_run_plan(_tools_plan())
+		return
 	if portrait or "tour" in OS.get_cmdline_user_args():   # `-- tour`: the same short tour, any window
 		_run_plan(_portrait_plan())
 		return
@@ -3048,6 +3051,55 @@ func _gallery() -> void:
 	for kind in ["magnet", "keystone", "echo", "compounding"]:
 		r.felt.add_chip(kind, "S5", 2)
 	main.screens.table.refresh()
+
+
+## rc12 table tools: hot/cold strip, odds pills, a saved layout, the shortcuts card, mastery stars.
+func _tools_plan() -> Array:
+	return [
+		[0.6, func():
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			main.profile.note_wheel_win("european", 3)
+			main.profile.settings.odds_view = false
+			main.profile.layouts = {}
+			main.profile.note_wheel_win("french", 0)
+			main.start_run("european", 1, 0, {"seed": 777})],
+		[1.2, func():
+			_close_dialogue()
+			var run = main.run
+			run.skip_table_offer()
+			for p in [17, 17, 32, 17, 5, 32, 8, 11, 0, 26, 3, 15, 4, 21]:
+				run._note_landing(p)
+			run.place_bet("S17", 2)
+			run.place_bet("RED", 1)
+			run.place_bet("DOZ2", 1)
+			main.screens.table.refresh()],
+		[1.4, func(): shot("t01_hot_cold")],
+		[1.5, func(): main.screens.table._toggle_odds()],
+		[1.7, func(): shot("t02_odds")],
+		[1.8, func():
+			main.screens.table._layout_slot(0, true)
+			main.run.clear_bets()
+			main.screens.table.refresh()],
+		[1.9, func(): shot("t03_odds_no_bets")],
+		[2.0, func():
+			main.screens.table._toggle_odds()
+			main.screens.table._layout_slot(0, false)],
+		[2.2, func(): shot("t04_layout_laid")],
+		[2.3, func(): main.open_shortcuts()],
+		[2.5, func(): shot("t05_shortcuts")],
+		[2.6, func():
+			main.shortcuts.close()
+			main.shortcuts.open("", true)],
+		[2.8, func(): shot("t06_shortcuts_pad")],
+		[2.9, func():
+			main.shortcuts.close()
+			main.quit_to_title()],
+		[3.4, func(): main.begin_flow()],
+		[4.2, func(): _close_dialogue()],
+		[4.6, func(): shot("t07_mastery")],
+		[4.8, func(): get_tree().quit()],
+	]
 
 
 func shot(n: String) -> void:

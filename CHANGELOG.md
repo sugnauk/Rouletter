@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc12
+- **Hot and cold numbers.** The LAST NUMBERS strip names the two hottest numbers (seen most in the last 37 spins) and, after 12 spins, the two coldest. Its tooltip says what's true: every spin is independent and it's only for show. Options > Hot & cold turns it off.
+- **Odds view.** The new % button by the cash (or O) shows each bet's chance of hitting this spin and what it pays, in a tag on the felt. With no bets down, every outside box shows its odds.
+- **Auto-spin from night 1.** AUTO is there from the first night once the guided night is done (it was night 8). It still stops for anything that needs you.
+- **Saved layouts.** The 1 2 3 buttons on the BET heading save the bets on the felt (right-click, hold, or Ctrl+1-3) and lay them again on any spin of that wheel (click, or 1-3). Bets your hand can't cover are laid as far as they go, with a note.
+- **Shortcuts card.** ? or F1 (L3 on a controller) lists every key for the screen you're on, and the controller's buttons when you're playing with one.
+- **Wheel mastery.** The wheel screen shows a star for each grade you've won on that wheel, and the wheel dots ring the wheels you've beaten.
+
 ## 1.0.0-rc11
 - **The Cage, lined up.** The top bar's plaque, cash, Spare Take, night track and NEXT line share one centre line; UNDO, speed and MENU are one height, evenly spaced and inside the margin. The NEXT line is one line (your hand and the table's extras are in its tooltip). Counter chips and prices sit inside the counter, the reroll/IN/OUT buttons, bag and rack share the counter's edges, and the rack's chips and label are centred in it. SWAP BOSS sits under NEXT TABLE instead of over the House Rules.
 - **The table's top bar, lined up.** The i, speed and MENU buttons match the plaque's height and sit on the right margin, the cash sits just before them, and the Take meter fills the rest. Rack chips no longer cover the RACK heading.

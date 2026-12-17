@@ -118,7 +118,7 @@ func _button(b: int, pressed: bool) -> void:
 		JOY_BUTTON_B:
 			if not pressed:
 				return
-			if main != null and (main.pause.visible or (main.info_panel != null and main.info_panel.visible)):
+			if main != null and (main.pause.visible or (main.shortcuts != null and main.shortcuts.visible) or (main.info_panel != null and main.info_panel.visible)):
 				_key(KEY_ESCAPE)   # back out of the menu / run info
 			else:
 				_mouse_button(MOUSE_BUTTON_RIGHT, true)
@@ -141,6 +141,9 @@ func _button(b: int, pressed: bool) -> void:
 		JOY_BUTTON_BACK:
 			if pressed:
 				_key(KEY_TAB)
+		JOY_BUTTON_LEFT_STICK:
+			if pressed:
+				_key(KEY_F1)
 
 
 ## A let go. Mid-drag, a stick held still never told the drop target the pointer is over it, so
