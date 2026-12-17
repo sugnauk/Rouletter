@@ -199,12 +199,12 @@ func refresh() -> void:
 
 
 ## A section header with a label, a count and a thin progress bar.
-func _header(title: String, count: String, k: float, col: Color = P.GOOD) -> void:
+func _header(title: String, count: String, k: float, col: Color = P.GOOD, parent: Node = null) -> void:
 	var head := Control.new()
 	var ls: int = P.label_size()
 	var two_rows: bool = ls > P.FONT   # bigger text: the counts go under the family name
 	head.custom_minimum_size = Vector2(list_w - 12, 16 + (ls + 2 if two_rows else 0))
-	list.add_child(head)
+	(parent if parent != null else list).add_child(head)
 	P.place(P.label(head, title, P.FONT, P.GOLD if k >= 1.0 else P.MONO_TEXT), Vector2(0, 4))
 	var cnt := P.label(head, count, P.FONT_SMALL, P.GOOD if k >= 1.0 else P.MONO_DIM)
 	cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -223,37 +223,148 @@ func _header(title: String, count: String, k: float, col: Color = P.GOOD) -> voi
 
 # --- COLLECTION ---------------------------------------------------------------------------
 
+## Filters on the COLLECTION page: text (names of things you've seen), rarity, family, and "works
+## with my build" (shares a tag with the chips of your run in progress, or your last run).
+var coll_search := ""
+var coll_rarity := "all"
+var coll_family := "all"
+var coll_build := false
+var coll_box: VBoxContainer     ## the families, rebuilt as the filters change (the bar above stays put)
+var search_edit: LineEdit
+var coll_buttons: Array = []   ## RARITY, FAMILY, MY BUILD
+const RARITIES := ["all", "common", "rare", "legendary", "mythic"]
+
+
 func _collection() -> void:
+	# The filter bar: a search box, then RARITY, FAMILY and MY BUILD buttons that cycle.
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 4)
+	bar.custom_minimum_size = Vector2(list_w - 12, 18)
+	list.add_child(bar)
+	search_edit = LineEdit.new()
+	search_edit.placeholder_text = "Search..."
+	search_edit.text = coll_search
+	search_edit.custom_minimum_size = Vector2(maxf(80.0, list_w - 12 - 3 * 76.0), 16)
+	search_edit.add_theme_font_size_override("font_size", P.label_size())
+	search_edit.clear_button_enabled = true
+	search_edit.text_changed.connect(func(t):
+		coll_search = t
+		_fill_collection())
+	bar.add_child(search_edit)
+	var rb = P.button(bar, "", func():
+		coll_rarity = RARITIES[(RARITIES.find(coll_rarity) + 1) % RARITIES.size()]
+		Sfx.play("click")
+		_fill_collection(), Vector2(72, 16), P.FONT_SMALL)
+	rb.clip_text = true
+	var fb = P.button(bar, "", func():
+		var fams: Array = ["all"] + Content.ALMANAC.map(func(g): return g[0])
+		coll_family = fams[(fams.find(coll_family) + 1) % fams.size()]
+		Sfx.play("click")
+		_fill_collection(), Vector2(72, 16), P.FONT_SMALL)
+	fb.clip_text = true
+	var bb = P.button(bar, "", func():
+		coll_build = not coll_build
+		Sfx.play("click")
+		_fill_collection(), Vector2(72, 16), P.FONT_SMALL)
+	bb.clip_text = true
+	bb.tooltip_text = "Only things that work with your build: the chips of your run in progress, or your last run."
+	coll_buttons = [rb, fb, bb]
+	coll_box = VBoxContainer.new()
+	coll_box.add_theme_constant_override("separation", 3)
+	list.add_child(coll_box)
+	_fill_collection()
+	_show("YOUR COLLECTION", "Everything the Cage can sell, by family. Bright tiles you've seen; gold frames you've bought. Everything here can turn up in the Cage from your first run. Hover or tap a tile.\n\nSee every item in a family and it earns a set of betting chips you can't buy (wear them from Pawn Shop > STYLES). Complete every family and a new Mythic chip joins the Cage.\n\nSearch finds things you've seen. RARITY, FAMILY and MY BUILD narrow the list.")
+
+
+## The tags of your build: the chips on the felt of the run in progress, else of your last run.
+func build_tags() -> Array:
+	var kinds := []
+	if main.run != null and main.run.phase in [RunState.Phase.TABLE, RunState.Phase.SHOP] and main.has_saved_run():
+		kinds = main.run.kind_list()
+	elif not main.profile.history.is_empty():
+		kinds = main.profile.history[0].get("build", []).map(func(c): return str(c[1]))
+	var tags := []
+	for k in kinds:
+		for t in Content.tags_of(k):
+			if t not in tags:
+				tags.append(t)
+	return tags
+
+
+## Does an item pass the filters?
+func coll_match(id: String, table: Dictionary, known: bool, tags: Array) -> bool:
+	if coll_rarity != "all" and Content.rarity_of(id) != coll_rarity:
+		return false
+	var q := coll_search.strip_edges().to_lower()
+	if q != "":
+		if not known:
+			return false   # search never names something you haven't seen
+		var e: Dictionary = table[id]
+		if not (q in str(e.name).to_lower() or q in str(e.get("desc", "")).to_lower()):
+			return false
+	if coll_build:
+		if not known or tags.is_empty() or not Content.tags_of(id).any(func(t): return t in tags):
+			return false
+	return true
+
+
+func _fill_collection() -> void:
+	if coll_box == null or not is_instance_valid(coll_box):
+		return
+	for c in coll_box.get_children():
+		c.queue_free()
+	if coll_buttons.size() == 3 and coll_buttons.all(func(b): return is_instance_valid(b)):
+		var bs: Array = coll_buttons
+		bs[0].text = "RARITY: %s" % coll_rarity.to_upper()
+		bs[1].text = "FAMILY: %s" % ("ALL" if coll_family == "all" else coll_family.replace(" CHIPS", "").replace(" RULES", ""))
+		bs[2].text = "MY BUILD: %s" % ("ON" if coll_build else "OFF")
+		bs[2].accent = P.CYAN if coll_build else P.MONO_LINE.darkened(0.4)
 	var prof = main.profile
 	var seen_all := 0
 	var bought_all := 0
 	var total := 0
+	var done := 0
+	var shown := 0
+	var tags: Array = build_tags() if coll_build else []
 	for group in Content.ALMANAC:
 		var table: Dictionary = Content.almanac_table(group[1])
 		var ids: Array = group[2]
-		var seen: int = ids.filter(func(i): return i in prof.seen_items).size()
+		var need: Array = prof.family_ids(group)
+		var seen: int = need.filter(func(i): return i in prof.seen_items).size()
 		var bought: int = ids.filter(func(i): return i in prof.used_items).size()
 		var locked: int = ids.filter(func(i): return table[i].get("unlock", 0) > 0 and not prof.is_unlocked(i)).size()
+		var complete: bool = prof.family_done(group)
 		seen_all += seen
 		bought_all += bought
-		total += ids.size()
-		_header(group[0], "%d seen  %d bought%s" % [seen, bought, ("  %d locked" % locked) if locked > 0 else ""], float(seen) / ids.size())
+		total += need.size()
+		if complete:
+			done += 1
+		if coll_family != "all" and group[0] != coll_family:
+			continue
+		var visible_ids: Array = ids.filter(func(i): return coll_match(i, table, i in prof.seen_items or i in prof.used_items, tags))
+		if visible_ids.is_empty():
+			continue
+		shown += visible_ids.size()
+		var skin: String = prof.family_skin(group[0])
+		var reward: String = ("  SKIN EARNED" if complete else "") if skin != "" else ""
+		_header(group[0], "%d/%d seen  %d bought%s%s" % [seen, need.size(), bought, ("  %d locked" % locked) if locked > 0 else "", reward], float(seen) / maxf(1.0, need.size()), P.GOOD, coll_box)
 		var flow := HFlowContainer.new()
 		flow.custom_minimum_size = Vector2(list_w - 12, 0)
 		flow.add_theme_constant_override("h_separation", 4)
 		flow.add_theme_constant_override("v_separation", 4)
-		list.add_child(flow)
-		for id in ids:
+		coll_box.add_child(flow)
+		for id in visible_ids:
 			var known: bool = id in prof.seen_items
 			var used: bool = id in prof.used_items
-			var is_locked: bool = table[id].get("unlock", 0) > 0 and not prof.is_unlocked(id)
+			var reward_chip: bool = table[id].has("reward")
+			var is_locked: bool = (table[id].get("unlock", 0) > 0 or reward_chip) and not prof.is_unlocked(id)
 			var tok = Token.new(table[id].get("icon", id) if known or used else "", Vector2(26, 26))
 			tok.mono = true
 			tok.rarity = Content.rarity_of(id)
 			tok.no_ribbon = true   # the frame shows rarity; tags would overlap their neighbours here
 			tok.selected = used
 			tok.dim = not known and not used
-			tok.badge = ("%dM" % table[id].unlock) if is_locked else ("" if known or used else "?")
+			tok.badge = ("%dM" % table[id].unlock) if is_locked and not reward_chip else ("" if known or used else "?")
 			tok.hover_target = func(_s):
 				_item_detail(id, table, known, used, is_locked)
 				if known or used:
@@ -263,13 +374,17 @@ func _collection() -> void:
 			tok.hover_exit = main.hide_card
 			tok.pressed.connect(func(): _item_detail(id, table, known, used, is_locked))
 			flow.add_child(tok)
-	summary_lbl.text = "COLLECTION  %d / %d seen  -  %d bought  -  Feats and unlocks are in the Pawn Shop." % [seen_all, total, bought_all]
-	_show("YOUR COLLECTION", "Everything the Cage can sell, by family. Bright tiles you've seen; gold frames you've bought. Everything here can turn up in the Cage from your first run. Hover or tap a tile.")
+	if shown == 0:
+		P.label(coll_box, "Nothing matches. Search only finds things you've seen in the Cage.", P.FONT_SMALL, P.MONO_DIM)
+	summary_lbl.text = "COLLECTION  %d / %d seen  -  %d bought  -  %d / %d families complete" % [seen_all, total, bought_all, done, Content.ALMANAC.size()]
 
 
 func _item_detail(id: String, table: Dictionary, known: bool, used: bool, is_locked: bool) -> void:
 	var e: Dictionary = table[id]
 	if not known and not used:
+		if e.has("reward"):
+			_show("? ? ?", "Earned, not found: complete every family in the collection and this Mythic chip joins the Cage for good.")
+			return
 		if is_locked:
 			_show("? ? ?", "Locked. Unlock it at the Pawn Shop for %d Markers, then look for it in the Cage." % e.unlock,
 				"Go to the Pawn Shop", func(): main.show_screen("pawn"))
@@ -528,6 +643,7 @@ func _runs() -> void:
 	var prof = main.profile
 	if not run_filter in run_filters():
 		run_filter = "all"
+	_hall()
 	var h: Array = RunState.filter_history(prof.history, run_filter)
 	var wins := h.filter(func(e): return e.won).size()
 	_header("RECENT RUNS", "%d won of %d" % [wins, h.size()], float(wins) / maxf(1.0, h.size()))
@@ -542,31 +658,10 @@ func _runs() -> void:
 	if h.is_empty():
 		P.label(list, "No runs yet. Your last %d runs will be listed here." % prof.HISTORY_MAX if prof.history.is_empty() else "No runs match this filter.", P.FONT_SMALL, P.MONO_DIM)
 	for e in h:
-		var wname: String = Wheels.get_def(e.wheel).name if Wheels.WHEELS.has(e.wheel) else e.wheel
-		var mode: String = ["", "", " (Act II)", " (endless)"][clampi(int(e.get("acts", 1)), 0, 3)]
-		if e.get("challenge", "") != "":
-			mode = " - " + Content.CHALLENGES[e.challenge].name
-		elif e.get("weekly", "") != "":
-			mode = " - daily" if str(e.weekly).begins_with("D") else " - weekly"
-		var txt := "%s  %s%s  -  %d night%s, Take %s" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", P.num(e.take)]
-		var show_run := func():
-			var lines := ["%s on the %s%s." % ["Won" if e.won else "Lost", wname, mode],
-				"Nights cleared: %d.  Total Take: %s.  Best spin: +%s." % [e.nights, P.num(e.take), P.num(e.get("best_spin", 0))]]
-			if e.get("kit", []).size() > 0:
-				lines.append("Key chips: " + ", ".join(e.kit) + ".")
-			var code: String = RunState.replay_code_for(e)
-			if code != "":
-				lines.append("Run code %s: PLAY AGAIN deals the same run (same wheel, grade and luck)." % code)
-				_show("RUN", "\n".join(lines), "PLAY AGAIN", func(): main.replay_code(code))
-			else:
-				if e.get("seed", 0) != 0:
-					lines.append("Seed %d." % e.seed)
-				_show("RUN", "\n".join(lines))
-			_show_build(e)
-		var b = P.button(list, txt, show_run, Vector2(list_w - 12, 18), P.FONT_SMALL)
+		var b = P.button(list, _run_line(e), func(): _run_detail(e), Vector2(list_w - 12, 18), P.FONT_SMALL)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.accent = P.GOOD if e.won else P.MONO_LINE.darkened(0.4)
-		b.mouse_entered.connect(show_run)
+		b.mouse_entered.connect(func(): _run_detail(e))
 	for sec in [["TODAY'S DAILY", prof.daily_runs, "Daily"], ["THIS WEEK'S CHALLENGE", prof.weekly_runs, "Weekly"]]:
 		var shared: Array = sec[1]
 		if shared.is_empty():
@@ -579,7 +674,61 @@ func _runs() -> void:
 				_show("SHARE CODE COPIED", "%s\n\nPaste it to a friend; they can compare it in %s mode on the wheel screen." % [r.code, mode_name]), Vector2(list_w - 12, 18), P.FONT_SMALL)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %s" % [prof.runs, prof.wins, prof.best_night, P.num(prof.best_take)]
-	_show("YOUR RUNS", "Your last %d runs, newest first. Hover or click one for its details; PLAY AGAIN deals the same run. SHOW filters the list. Weekly results can be clicked to copy their share code." % prof.HISTORY_MAX)
+	_show("YOUR RUNS", "The HALL OF FAME keeps your %d best runs by Take for good. Under it, your last %d runs, newest first. Hover or click one for its details; PLAY AGAIN deals the same run. SHOW filters the list. Weekly results can be clicked to copy their share code." % [prof.HALL_MAX, prof.HISTORY_MAX])
+
+
+## The hall of fame: your HALL_MAX best runs by Take, kept for good, each with its final felt.
+func _hall() -> void:
+	var hall: Array = main.profile.hall
+	if hall.is_empty():
+		return
+	_header("HALL OF FAME", "your %d best runs by Take" % main.profile.HALL_MAX, 1.0, P.GOLD)
+	for i in hall.size():
+		var e: Dictionary = hall[i]
+		var b = P.button(list, "#%d  %s" % [i + 1, _run_line(e)], func(): _run_detail(e, i), Vector2(list_w - 12, 18), P.FONT_SMALL)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.accent = P.GOLD
+		b.mouse_entered.connect(func(): _run_detail(e, i))
+
+
+func _wheel_name(e: Dictionary) -> String:
+	return Wheels.get_def(e.wheel).name if Wheels.WHEELS.has(e.wheel) else str(e.wheel)
+
+
+func _mode_name(e: Dictionary) -> String:
+	if e.get("challenge", "") != "" and Content.CHALLENGES.has(e.challenge):
+		return " - " + Content.CHALLENGES[e.challenge].name
+	if e.get("weekly", "") != "":
+		return " - daily" if str(e.weekly).begins_with("D") else " - weekly"
+	return ["", "", " (Act II)", " (endless)"][clampi(int(e.get("acts", 1)), 0, 3)]
+
+
+## A run's row: WON/LOST, the wheel and mode, nights and Take.
+func _run_line(e: Dictionary) -> String:
+	return "%s  %s%s  -  %d night%s, Take %s" % ["WON " if e.won else "LOST", _wheel_name(e), _mode_name(e), e.nights, "" if e.nights == 1 else "s", P.num(e.take)]
+
+
+## A run's details in the side panel (with its felt, and PLAY AGAIN when it has a run code).
+## `rank` is its place in the hall of fame, or -1.
+func _run_detail(e: Dictionary, rank: int = -1) -> void:
+	var lines := ["%s on the %s%s, Grade %d." % ["Won" if e.won else "Lost", _wheel_name(e), _mode_name(e), int(e.get("grade", 0)) + 1],
+		"Nights cleared: %d.  Total Take: %s.  Best spin: +%s." % [e.nights, P.num(e.take), P.num(e.get("best_spin", 0))]]
+	if str(e.get("build_name", "")) != "":
+		lines.append("Build: %s." % e.build_name)
+	if e.get("kit", []).size() > 0:
+		lines.append("Key chips: " + ", ".join(e.kit) + ".")
+	if str(e.get("date", "")) != "":
+		lines.append("Played %s." % e.date)
+	var title := "HALL OF FAME #%d" % (rank + 1) if rank >= 0 else "RUN"
+	var code: String = RunState.replay_code_for(e)
+	if code != "":
+		lines.append("Run code %s: PLAY AGAIN deals the same run (same wheel, grade and luck)." % code)
+		_show(title, "\n".join(lines), "PLAY AGAIN", func(): main.replay_code(code))
+	else:
+		if e.get("seed", 0) != 0:
+			lines.append("Seed %d." % e.seed)
+		_show(title, "\n".join(lines))
+	_show_build(e)
 
 
 ## The run's final felt as a little picture under its details: every number square, with a gold

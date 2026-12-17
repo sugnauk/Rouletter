@@ -21,7 +21,10 @@ var build_lbl: Label
 var build_canvas: Control
 var share_lbl: Label
 var show_money := false
+var show_graph := false   ## the run graph: each table's Take against its payment
 var tab_btn: Button
+var photo: Control        ## the final felt as a tilted photo, captioned with the run (click: save it)
+var build_title: Label
 
 
 var btns := []   ## Continue, Save image, Copy summary
@@ -68,27 +71,38 @@ func setup() -> void:
 	build_panel.add_theme_stylebox_override("panel", P.box(P.PANEL, P.LINE, 1))
 	P.place(build_panel, Vector2(392, 128), Vector2(240, 214))
 	add_child(build_panel)
-	var bt := P.label(build_panel, "YOUR BUILD", P.FONT_SMALL, P.GOLD)
-	P.place(bt, Vector2(6, 4))
+	build_title = P.label(build_panel, "YOUR BUILD", P.FONT_SMALL, P.GOLD)
+	P.place(build_title, Vector2(6, 4))
 	tab_btn = P.button(build_panel, "MONEY >", func():
-		show_money = not show_money
-		bt.text = "WHERE THE MONEY CAME FROM" if show_money else "YOUR BUILD"
-		tab_btn.text = "< BUILD" if show_money else "MONEY >"
-		felt_view.visible = not show_money
-		build_canvas.position.y = 16 if show_money else 96
-		build_canvas.queue_redraw()
+		# BUILD -> MONEY -> GRAPH -> BUILD
+		if show_graph:
+			_set_view("build")
+		elif show_money:
+			_set_view("graph")
+		else:
+			_set_view("money")
 		Sfx.play("click"), Vector2(56, 12), P.FONT_SMALL)
 	P.place(tab_btn, Vector2(180, 2))
 	replay_btn = P.button(build_panel, "REPLAY", func(): replay_best(), Vector2(50, 12), P.FONT_SMALL)
 	P.place(replay_btn, Vector2(126, 2))
+	# The final felt, as a photo: a cream card, a little tilted, with the run written under it.
+	photo = Control.new()
+	photo.mouse_filter = Control.MOUSE_FILTER_STOP
+	photo.tooltip_text = "Click to save this photo"
+	photo.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	photo.draw.connect(_draw_photo)
+	photo.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			save_photo())
+	build_panel.add_child(photo)
 	felt_view = FeltView.new()
 	felt_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	felt_view.scale = Vector2(0.68, 0.68)
-	P.place(felt_view, Vector2(6, 16))
-	build_panel.add_child(felt_view)
+	felt_view.scale = Vector2(PHOTO_K, PHOTO_K)
+	P.place(felt_view, Vector2(PHOTO_PAD, PHOTO_PAD))
+	photo.add_child(felt_view)
 	build_canvas = Control.new()
 	build_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	P.place(build_canvas, Vector2(6, 96), Vector2(228, 112))
+	P.place(build_canvas, Vector2(6, BUILD_Y), Vector2(228, 112))
 	build_canvas.draw.connect(_draw_build)
 	build_panel.add_child(build_canvas)
 
@@ -165,10 +179,8 @@ func refresh() -> void:
 	felt_view.layout()
 	felt_view.queue_redraw()
 	build_canvas.queue_redraw()
-	show_money = false
-	tab_btn.text = "MONEY >"
-	felt_view.visible = true
-	build_canvas.position.y = 96
+	_set_view("build")
+	_fit_photo()
 	replay_btn.visible = not main.run.best_spin_info.is_empty()
 	if not main.run.best_spin_info.is_empty() and not main.fast_ui:
 		get_tree().create_timer(0.8).timeout.connect(replay_best)   # the recap opens on your best spin
@@ -303,10 +315,163 @@ func _draw_backdrop() -> void:
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+const PHOTO_K := 0.56      ## the felt's scale inside the photo
+const PHOTO_PAD := 4.0     ## the photo's white border (the caption strip is under it)
+const PHOTO_CAP := 13.0
+const PHOTO_TILT := -0.035 ## radians
+const BUILD_Y := 96.0      ## TOP CHIPS starts no higher than this (under the photo)
+
+
+## Which view the build panel shows: "build" (the photo, top chips, best spin), "money" or "graph".
+func _set_view(v: String) -> void:
+	show_money = v == "money"
+	show_graph = v == "graph"
+	build_title.text = {"build": "YOUR BUILD", "money": "WHERE THE MONEY CAME FROM", "graph": "TAKE PER TABLE"}[v]
+	tab_btn.text = {"build": "MONEY >", "money": "GRAPH >", "graph": "< BUILD"}[v]
+	photo.visible = v == "build"
+	build_canvas.position.y = photo_bottom() if v == "build" else 16.0
+	build_canvas.size.y = 112.0 if v == "build" else build_panel.size.y - 20.0
+	build_canvas.queue_redraw()
+
+
+## Where TOP CHIPS starts: under the photo (allowing for its tilt).
+func photo_bottom() -> float:
+	return maxf(BUILD_Y, floorf(photo.position.y + photo.size.y + absf(sin(PHOTO_TILT)) * photo.size.x * 0.5 + 2.0))
+
+
+## Size the photo to the felt: a border round it, the caption strip under it, tilted about its middle.
+func _fit_photo() -> void:
+	var rail := 7.0 * PHOTO_K   # the felt's wooden rail is drawn round its squares, outside its size
+	felt_view.position = Vector2(PHOTO_PAD + rail, PHOTO_PAD + rail)
+	var fs: Vector2 = felt_view.custom_minimum_size * PHOTO_K + Vector2(rail * 2.0, rail * 2.0 + 1.0)
+	var ps := Vector2(fs.x + PHOTO_PAD * 2.0, fs.y + PHOTO_PAD + PHOTO_CAP)
+	P.place(photo, Vector2(floorf((build_panel.size.x - ps.x) / 2.0), 22), ps)
+	photo.pivot_offset = ps / 2.0
+	photo.rotation = PHOTO_TILT
+	photo.queue_redraw()
+	if photo.visible:
+		build_canvas.position.y = photo_bottom()
+
+
+## The run, as written under the photo: the verdict, the wheel and the Take.
+func photo_caption() -> String:
+	var s: Dictionary = main.last_summary
+	var verdict: String = "WON" if s.get("won", false) else "LOST"
+	return "%s  -  %s  -  %s TAKE" % [main.run.felt.board.def.name.to_upper(), verdict, P.num(float(s.get("take", 0.0)))]
+
+
+func _draw_photo() -> void:
+	var r := Rect2(Vector2.ZERO, photo.size)
+	photo.draw_rect(Rect2(r.position + Vector2(2, 3), r.size), Color(0, 0, 0, 0.45))   # its shadow
+	photo.draw_rect(r, Color("#f1ead8"))
+	photo.draw_rect(Rect2(PHOTO_PAD - 1, PHOTO_PAD - 1, photo.size.x - PHOTO_PAD * 2.0 + 2, photo.size.y - PHOTO_PAD - PHOTO_CAP + 2), Color("#cfc6b0"))
+	var font := P.font()
+	var cap := photo_caption()
+	var fs := 8
+	var w: float = font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	while w > photo.size.x - 8.0 and fs > 6:
+		fs -= 1
+		w = font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	photo.draw_string(font, Vector2((photo.size.x - w) / 2.0, photo.size.y - 4.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#2a2420"))
+	# A strip of tape at the top.
+	photo.draw_rect(Rect2(photo.size.x / 2.0 - 14, -3, 28, 7), Color(1, 0.96, 0.8, 0.55))
+
+
+## Save just the photo as a PNG (the Pictures folder; a download on the web).
+func save_photo() -> void:
+	if not photo.visible:
+		return
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img == null:
+		return
+	var xf: Transform2D = photo.get_global_transform_with_canvas()
+	var pts := [Vector2.ZERO, Vector2(photo.size.x, 0), photo.size, Vector2(0, photo.size.y)].map(func(p): return xf * p)
+	var box := Rect2(pts[0], Vector2.ZERO)
+	for p in pts:
+		box = box.expand(p)
+	box = box.grow(4.0).intersection(Rect2(Vector2.ZERO, Vector2(img.get_size())))
+	if box.size.x < 4 or box.size.y < 4:
+		return
+	var cut := img.get_region(Rect2i(box.position.floor(), box.size.ceil()))
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+	var fname := "rouletter_photo_%s.png" % stamp
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(cut.save_png_to_buffer(), fname, "image/png")
+		share_lbl.text = "Saved %s (check your downloads)." % fname
+	else:
+		DirAccess.make_dir_recursive_absolute("user://pictures")
+		var path := "user://pictures/" + fname
+		share_lbl.text = ("Photo saved: pictures/%s, in the save folder." % fname) if cut.save_png(path) == OK else "Couldn't save the photo."
+		last_photo = path
+	Sfx.play("click")
+
+
+var last_photo := ""   ## where the last photo was saved (the smoke checks it)
+
+
+## The run graph: a bar per table played (gold: paid, red: lost), the payment marked on each,
+## on a log scale so a run's first tables and its last both show. Nights are split by a line.
+func _draw_graph(c: Control) -> void:
+	var font := P.font()
+	var log_rows: Array = main.run.table_log
+	if log_rows.is_empty():
+		Art.text(c, font, Vector2(0, 10), "No tables played.", 8, P.DIM)
+		return
+	var gx := 30.0
+	var gy := 14.0
+	var gw: float = c.size.x - gx - 2.0
+	var gh: float = c.size.y - gy - 24.0
+	var hi := 1.0
+	for r in log_rows:
+		hi = maxf(hi, maxf(float(r[2]), float(r[3])))
+	var top_e: float = ceilf(log(hi) / log(10.0))
+	top_e = maxf(top_e, 1.0)
+	var ylog := func(v: float) -> float:
+		return gy + gh - gh * clampf((log(maxf(v, 1.0)) / log(10.0)) / top_e, 0.0, 1.0)
+	# Gridlines: every power of ten (every few, on long runs), labelled on the left.
+	var step: int = maxi(1, int(ceil(top_e / 5.0)))
+	for e in range(0, int(top_e) + 1, step):
+		var y: float = ylog.call(pow(10.0, e))
+		c.draw_rect(Rect2(gx, y, gw, 1), Color(P.DIM, 0.25))
+		Art.text(c, font, Vector2(0, y + 3), P.num_short(pow(10.0, e)), 7, P.DIM)
+	var n: int = log_rows.size()
+	var bw: float = gw / n
+	var last_night := -1
+	for i in n:
+		var r: Array = log_rows[i]
+		var x: float = gx + i * bw
+		if int(r[0]) != last_night:
+			if last_night != -1:
+				c.draw_rect(Rect2(x, gy, 1, gh), Color(P.CREAM, 0.25))
+			if bw * 3.0 >= 14.0 or int(r[0]) % 2 == 0:
+				Art.text(c, font, Vector2(x + 1, gy + gh + 10), "N%d" % (int(r[0]) + 1), 7, P.DIM)
+			last_night = int(r[0])
+		var lost: bool = str(r[4]) == "LOST"
+		var yt: float = ylog.call(float(r[2]))
+		var col: Color = P.DANGER if lost else P.GOLD
+		yt = minf(yt, gy + gh - 3.0)   # a table that scored nothing still shows a stub
+		c.draw_rect(Rect2(x + maxf(1.0, bw * 0.15), yt, maxf(1.0, bw * 0.7), gy + gh - yt), Color(col, 0.85))
+		var yp: float = ylog.call(float(r[3]))   # the payment: a cream tick across the bar
+		c.draw_rect(Rect2(x, yp, maxf(2.0, bw), 2), P.CREAM)
+	c.draw_rect(Rect2(gx, gy + gh, gw, 1), P.DIM)
+	# Key.
+	var ky: float = c.size.y - 2.0
+	c.draw_rect(Rect2(0, ky - 6, 6, 6), P.GOLD)
+	Art.text(c, font, Vector2(9, ky), "TAKE", 7, P.CREAM)
+	c.draw_rect(Rect2(44, ky - 4, 8, 2), P.CREAM)
+	Art.text(c, font, Vector2(55, ky), "PAYMENT", 7, P.CREAM)
+	c.draw_rect(Rect2(110, ky - 6, 6, 6), P.DANGER)
+	Art.text(c, font, Vector2(119, ky), "LOST", 7, P.CREAM)
+
+
 func _draw_build() -> void:
 	var c := build_canvas
 	var run = main.run
 	var font := P.font()
+	if show_graph:
+		_draw_graph(c)
+		return
 	if show_money:
 		var src: Array = run.cash_sources()
 		var total := 0
@@ -362,8 +527,8 @@ func replay_best() -> void:
 	var b: Dictionary = main.run.best_spin_info
 	if b.is_empty() or not is_visible_in_tree():
 		return
-	if show_money:
-		tab_btn.pressed.emit()
+	if show_money or show_graph:
+		_set_view("build")
 	var parts: Array = b.parts
 	shown_parts = 0
 	build_canvas.queue_redraw()

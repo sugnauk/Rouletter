@@ -36,12 +36,14 @@ var daily_runs: Array = []       ## today's Daily results (kept apart from the W
 var daily_best: Dictionary = {}  ## today's best Daily run
 var best_grade: int = -1     ## highest marker grade won (-1: none yet)
 var history: Array = []      ## the last runs, newest first: {wheel, acts, nights, take, best_spin, won}
+var hall: Array = []   ## the hall of fame: the HALL_MAX best runs by Take (history entries), best first
 const HISTORY_MAX := 30
+const HALL_MAX := 5   ## the hall of fame: your best runs by Take, kept for good (history only keeps the last 30)
 var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"lang": "en", "instant_count": false, "cash_warn": true, "seasonal": true, "voice": true, "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
-	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0,
+	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "lounge": [], "tutorial": true, "particles": -1, "orientation": 0,
 	"theme": "noir", "theme_note": false, "fullscreen": true, "hot_cold": true, "odds_view": false, "comics": true}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
@@ -88,7 +90,9 @@ func unlock_by_runs() -> Array:
 static func content_ids() -> Array:
 	var out := []
 	for table in [Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES, Content.BALLS]:
-		out.append_array(table.keys())
+		for k in table:
+			if not table[k].has("reward"):   # rewards (Grand Collection) are earned, not free
+				out.append(k)
 	return out
 
 
@@ -96,7 +100,7 @@ static func content_ids() -> Array:
 static func catalogue() -> Array:
 	var out := []
 	var cats := {"wheel": Wheels.WHEELS, "feature": Content.FEATURES, "vendor": Content.VENDORS, "starter": Content.STARTERS,
-		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS, "decor": Content.DECOR, "ball_skin": Content.BALL_SKINS}
+		"cloth": Content.CLOTHS, "finish": Content.FINISHES, "chip_skin": Content.CHIP_SKINS, "trail": Content.TRAILS, "lamp": Content.LAMPS, "decor": Content.DECOR, "lounge": Content.LOUNGE, "ball_skin": Content.BALL_SKINS}
 	for cat in cats:
 		var table: Dictionary = cats[cat]
 		for id in table:
@@ -112,7 +116,7 @@ static func catalogue() -> Array:
 static func tree() -> Array:
 	var by := {}
 	for e in catalogue():
-		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp", "decor", "ball_skin"]:
+		if e.category in ["cloth", "finish", "chip_skin", "trail", "lamp", "decor", "lounge", "ball_skin"]:
 			continue   # styles aren't a chain: any can be bought (STYLES tab)
 		var cat: String = e.category if e.category in ["wheel", "starter"] else "extra"
 		by[cat] = by.get(cat, []) + [e.id]
@@ -139,7 +143,7 @@ func can_unlock(id: String) -> bool:
 
 
 func is_unlocked(id: String) -> bool:
-	return id in unlocked or Content.CHIPS.has(id) or Content.UPGRADES.has(id) or Content.HOUSE_RULES.has(id) or Content.BALLS.has(id)
+	return id in unlocked or (Content.CHIPS.has(id) and not Content.CHIPS[id].has("reward")) or Content.UPGRADES.has(id) or Content.HOUSE_RULES.has(id) or Content.BALLS.has(id)
 
 
 func buy_unlock(id: String) -> bool:
@@ -167,17 +171,17 @@ func next_unlock() -> Dictionary:
 func equip_style(kind: String, id: String) -> bool:
 	if id != "" and (not is_unlocked(id) or not Content.style_table(kind).has(id)):
 		return false
-	if kind == "decor":   # decor toggles; several can be out at once ("" clears them all)
-		var on: Array = decor()
+	if Content.MULTI_STYLES.has(kind):   # decor and the lounge toggle; several can be out at once ("" clears them all)
+		var on: Array = worn(kind)
 		if id == "":
 			on = []
 		elif id in on:
 			on.erase(id)
 		else:
 			on.append(id)
-			while on.size() > Content.DECOR_MAX:
+			while on.size() > int(Content.MULTI_STYLES[kind]):
 				on.pop_front()   # the oldest goes back in the box
-		settings.decor = on
+		settings[kind] = on
 		return true
 	settings[kind] = id
 	return true
@@ -185,10 +189,21 @@ func equip_style(kind: String, id: String) -> bool:
 
 ## The decorations out on the home table, oldest first.
 func decor() -> Array:
-	var d = settings.get("decor", [])
+	return worn("decor")
+
+
+## The lounge pieces out in the home room.
+func lounge() -> Array:
+	return worn("lounge")
+
+
+## What's out of a style you can have several of (decor, lounge), oldest first.
+func worn(kind: String) -> Array:
+	var d = settings.get(kind, [])
 	if not (d is Array):
 		return []
-	return d.filter(func(x): return Content.DECOR.has(str(x)))
+	var table: Dictionary = Content.style_table(kind)
+	return d.filter(func(x): return table.has(str(x)))
 
 
 ## Daily results ("D..." ids) and Weekly results ("W...") each keep their own list and best.
@@ -226,10 +241,30 @@ func max_grade() -> int:
 	return mini(best_grade + 1, Content.GRADES.size() - 1)
 
 
-func add_history(entry: Dictionary) -> void:
+func add_history(entry: Dictionary) -> int:
 	history.push_front(entry)
+	var rank := note_hall(entry)
 	while history.size() > HISTORY_MAX:
 		history.pop_back()
+	return rank
+
+
+## Put a run in the hall of fame if its Take is one of the best HALL_MAX: its place (0 = best), or -1.
+## Practice, puzzles and runs that scored nothing stay out.
+func note_hall(entry: Dictionary) -> int:
+	if float(entry.get("take", 0.0)) <= 0.0 or entry.get("practice", false) or str(entry.get("puzzle", "")) != "":
+		return -1
+	var at := hall.size()
+	for i in hall.size():
+		if float(entry.take) > float(hall[i].get("take", 0.0)):
+			at = i
+			break
+	if at >= HALL_MAX:
+		return -1
+	hall.insert(at, entry.duplicate(true))
+	while hall.size() > HALL_MAX:
+		hall.pop_back()
+	return at
 
 
 ## Start over: everything except the options goes back to a fresh profile.
@@ -242,6 +277,49 @@ func reset() -> void:
 func note_seen(id: String) -> void:
 	if id not in seen_items:
 		seen_items.append(id)
+		rewards_pending.append_array(check_collection())
+
+
+# --- Collection rewards ----------------------------------------------------------------------------
+## Seeing every item in a Casebook family earns its chip skin (Content.COLLECTION_SKINS); every family
+## complete earns the Grand Collection chip, which then joins the Cage's pool.
+
+var rewards_pending: Array = []   ## rewards earned since main last announced them (ids), not saved
+
+
+## The items a family needs seen (rewards themselves don't count).
+static func family_ids(group: Array) -> Array:
+	return group[2].filter(func(i): return not Content.CHIPS.get(i, {}).has("reward"))
+
+
+func family_done(group: Array) -> bool:
+	return family_ids(group).all(func(i): return i in seen_items)
+
+
+## The skin a family earns.
+static func family_skin(family: String) -> String:
+	for id in Content.COLLECTION_SKINS:
+		if Content.COLLECTION_SKINS[id].family == family:
+			return id
+	return ""
+
+
+## Hand out any collection rewards now earned; the new ones' ids.
+func check_collection() -> Array:
+	var got := []
+	var all := true
+	for group in Content.ALMANAC:
+		if family_done(group):
+			var sk := family_skin(group[0])
+			if sk != "" and sk not in unlocked:
+				unlocked.append(sk)
+				got.append(sk)
+		else:
+			all = false
+	if all and "grand_collection" not in unlocked:
+		unlocked.append("grand_collection")
+		got.append("grand_collection")
+	return got
 
 
 func note_used(id: String) -> void:
@@ -377,7 +455,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "puzzles_solved": puzzles_solved, "wheel_grades": wheel_grades, "met": met, "layouts": layouts, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "puzzles_solved": puzzles_solved, "wheel_grades": wheel_grades, "met": met, "layouts": layouts, "seen_items": seen_items, "used_items": used_items, "history": history, "hall": hall, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -430,6 +508,11 @@ func from_dict(d_in: Dictionary) -> void:
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])
 	history = d.get("history", [])
+	hall = d.get("hall", [])
+	if hall.is_empty() and not history.is_empty():   # saves from before the hall: seed it from the runs still listed
+		for e in history:
+			note_hall(e)
+	rewards_pending = check_collection()   # families finished before collection rewards existed
 	best_grade = int(d.get("best_grade", -1))
 	act2_runs = int(d.get("act2_runs", 0))
 	act2_wins = int(d.get("act2_wins", 0))
@@ -447,7 +530,7 @@ func from_dict(d_in: Dictionary) -> void:
 				settings[k] = clampi(int(saved[k]), 0, 2)
 			elif k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH
 				settings[k] = clampi(int(saved[k]), -1, 2)
-			elif k == "decor":   # several decorations out at once (an older string is dropped)
+			elif k == "decor" or k == "lounge":   # several out at once (an older string is dropped)
 				settings[k] = (saved[k] as Array).map(func(x): return str(x)) if saved[k] is Array else []
 			elif DEFAULT_SETTINGS[k] is int:
 				settings[k] = clampi(int(saved[k]), 0, SPEEDS.size() - 1)

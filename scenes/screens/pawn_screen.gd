@@ -15,6 +15,7 @@ const Profile := preload("res://core/profile.gd")
 const Content := preload("res://core/content.gd")
 const Feats := preload("res://core/feats.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
+const Lounge := preload("res://scenes/ui/lounge.gd")
 
 const TABS := [["unlocks", "UNLOCKS"], ["styles", "STYLES"], ["goals", "GOALS"]]
 const LANE_W := 86.0
@@ -51,7 +52,7 @@ var preview_finish: Dictionary = {}
 var preview_kind := ""   ## a chip skin / trail / lamp being previewed (cloth and finish show as felt + wheel)
 var preview_id := ""
 var style_kind := "cloth"   ## the STYLES tab's open shelf
-const SHELF_SHORT := {"cloth": "CLOTH", "finish": "WHEEL", "chip_skin": "CHIPS", "ball_skin": "BALL", "trail": "TRAIL", "lamp": "LAMP", "decor": "DECOR"}
+const SHELF_SHORT := {"cloth": "CLOTH", "finish": "WHEEL", "chip_skin": "CHIPS", "ball_skin": "BALL", "trail": "TRAIL", "lamp": "LAMP", "decor": "DECOR", "lounge": "LOUNGE"}
 
 
 func setup() -> void:
@@ -398,7 +399,7 @@ func _refresh_styles() -> void:
 	preview_cloth = P.cloth
 	preview_finish = P.finish
 	preview_kind = "" if style_kind in ["cloth", "finish"] else style_kind
-	preview_id = str(main.profile.settings.get(style_kind, "")) if style_kind != "decor" else ""
+	preview_id = str(main.profile.settings.get(style_kind, "")) if not Content.MULTI_STYLES.has(style_kind) else ""
 	var prof = main.profile
 	# The shelves: one button per kind, with how many you own; a pulse where Markers would buy one.
 	var kinds: Array = Content.STYLE_KINDS
@@ -407,22 +408,23 @@ func _refresh_styles() -> void:
 		var kind: String = kinds[ki][0]
 		var table: Dictionary = Content.style_table(kind)
 		var have: int = table.keys().filter(func(id): return prof.is_unlocked(id)).size()
-		var can_buy: bool = table.keys().any(func(id): return not prof.is_unlocked(id) and prof.markers >= int(table[id].unlock))
+		var can_buy: bool = table.keys().any(func(id): return not prof.is_unlocked(id) and table[id].has("unlock") and prof.markers >= int(table[id].unlock))
 		var title: String = SHELF_SHORT.get(kind, kinds[ki][1]) if portrait else kinds[ki][1]
 		var b := P.button(styles_view, "%s %d/%d" % [title, have, table.size()], _shelf.bind(kind), Vector2(0, 16), P.FONT_SMALL)
 		b.clip_text = true
 		b.accent = P.GOLD if kind == style_kind else P.LINE.darkened(0.4)
 		b.pulse = kind == style_kind or can_buy
 		if portrait:   # two rows of shelf buttons over the grid
-			var per: int = 4 if ki < 4 else 3
-			var col: int = ki if ki < 4 else ki - 4
+			var per: int = 4
+			var col: int = ki % 4
 			var bw: float = (P.base().x - 32.0 - (per - 1) * 4.0) / per
-			P.place(b, Vector2(16 + col * (bw + 4.0), top - 14 + (0 if ki < 4 else 20)), Vector2(bw, 16))
+			P.place(b, Vector2(16 + col * (bw + 4.0), top - 14 + (ki / 4) * 20), Vector2(bw, 16))
 		else:
 			P.place(b, Vector2(16, top - 26 + ki * 20), Vector2(shelf_w + 30, 16))
 	# The open shelf: every item as a tile, wrapping onto more lines.
 	var table: Dictionary = Content.style_table(style_kind)
-	var ids: Array = [""] + table.keys()
+	# Collection skins are earned in the Casebook, not sold: they only join the shelf once they're yours.
+	var ids: Array = [""] + table.keys().filter(func(id): return not table[id].has("family") or prof.is_unlocked(id))
 	var x0: float = 16.0 if portrait else 16.0 + shelf_w + 30 + 12
 	var y0: float = top + 32 if portrait else top - 26
 	var avail: float = (P.base().x - 16.0) - x0
@@ -439,7 +441,7 @@ func _refresh_styles() -> void:
 		P.place(b, at, Vector2(t_, t_))
 		styles_view.add_child(b)
 		b.draw.connect(_draw_tile.bind(b, style_kind, id))
-		var nm := P.label(styles_view, ("NONE" if style_kind == "decor" else "HOUSE") if id == "" else _short_name(style_kind, str(table[id].name)), P.FONT_SMALL, P.DIM)
+		var nm := P.label(styles_view, ("NONE" if Content.MULTI_STYLES.has(style_kind) else "HOUSE") if id == "" else str(table[id].get("short", _short_name(style_kind, str(table[id].name)))), P.FONT_SMALL, P.DIM)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		P.place(nm, at + Vector2(-gap / 2.0, t_ + 2), Vector2(t_ + gap, 9))
@@ -455,7 +457,7 @@ static func _short_name(kind: String, name: String) -> String:
 	var keep: Array = Array(words).filter(func(w): return w not in drop)
 	if keep.is_empty():
 		keep = Array(words)
-	return str(keep[-1] if kind == "decor" else keep[0]).to_upper()
+	return str(keep[-1] if kind in ["decor", "lounge"] else keep[0]).to_upper()
 
 
 func _shelf(kind: String) -> void:
@@ -481,17 +483,26 @@ func _style_hover(kind: String, id: String) -> void:
 		if kind == "decor":
 			_say("Clear the table: every decoration goes back in the box.")
 			return
+		if kind == "lounge":
+			_say("Clear the room: the lounge goes back to bare walls.")
+			return
 		_say("House look: the game's own %s." % Content.STYLE_KINDS.filter(func(k): return k[0] == kind)[0][1].to_lower())
 		return
 	var e: Dictionary = table[id]
-	var state: String = "WEARING" if str(prof.settings.get(kind, "")) == id else ("OWNED - click to wear" if prof.is_unlocked(id) else "%d Markers" % e.unlock)
+	var state: String = "WEARING" if str(prof.settings.get(kind, "")) == id else ("OWNED - click to wear" if prof.is_unlocked(id) else ("EARNED IN THE CASEBOOK" if e.has("family") else "%d Markers" % e.unlock))
 	if kind == "decor":
 		state = ("ON THE TABLE - click to take it off" if id in prof.decor() else ("OWNED - click to set it on the table (up to %d)" % Content.DECOR_MAX if prof.is_unlocked(id) else "%d Markers" % e.unlock))
+	elif kind == "lounge":
+		state = ("IN THE ROOM - click to take it out" if id in prof.lounge() else ("OWNED - click to put it in the title room" if prof.is_unlocked(id) else "%d Markers" % e.unlock))
 	_say("%s  [%s]\n%s" % [e.name, state, e.desc])
 
 
 func _style_click(kind: String, id: String) -> void:
 	var prof = main.profile
+	if id != "" and not prof.is_unlocked(id) and Content.style_table(kind)[id].has("family"):
+		_say("Not for sale: complete %s in the Casebook's collection to earn it." % Content.style_table(kind)[id].family)
+		Sfx.play("click")
+		return
 	if id != "" and not prof.is_unlocked(id):
 		var cost: int = Content.style_table(kind)[id].unlock
 		if not prof.buy_unlock(id):
@@ -513,7 +524,7 @@ func _style_click(kind: String, id: String) -> void:
 func _draw_tile(b: Button, kind: String, id: String) -> void:
 	var prof = main.profile
 	var r := Rect2(Vector2.ZERO, b.size)
-	var worn: bool = (id in prof.decor() or (id == "" and prof.decor().is_empty())) if kind == "decor" else str(prof.settings.get(kind, "")) == id
+	var worn: bool = (id in prof.worn(kind) or (id == "" and prof.worn(kind).is_empty())) if Content.MULTI_STYLES.has(kind) else str(prof.settings.get(kind, "")) == id
 	var owned: bool = id == "" or prof.is_unlocked(id)
 	_style_art(b, r, kind, id)
 	if not owned:
@@ -528,7 +539,7 @@ func _draw_tile(b: Button, kind: String, id: String) -> void:
 			b.draw_circle(Vector2(4, 4), 2.0 + g, Color(P.GOLD, 0.5 + 0.5 * g), true, -1.0, false)
 	Art.rbox(b, r, Color(0, 0, 0, 0), P.GOLD if worn else (P.LINE.darkened(0.3) if owned else P.LINE.darkened(0.6)), 3, 2 if worn else 1)
 	if worn and id != "":   # the one you're wearing
-		var tag := "ON" if kind == "decor" else "WORN"
+		var tag := "ON" if Content.MULTI_STYLES.has(kind) else "WORN"
 		var tw := P.font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		Art.rbox(b, Rect2((r.size.x - tw) / 2.0 - 2, r.size.y - 9, tw + 4, 9), P.GOLD, Color(0, 0, 0, 0), 2)
 		b.draw_string(P.font(), Vector2((r.size.x - tw) / 2.0, r.size.y - 2), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, P.BLACK)
@@ -559,6 +570,14 @@ func _style_art(ci: CanvasItem, r: Rect2, kind: String, id: String) -> void:
 			Art.ball(ci, bp, r.size.x * 0.12, "ivory")
 		"decor":
 			_decor_tile(ci, r, id)
+		"lounge":   # the piece in a dim corner of the room, scaled to fit
+			ci.draw_rect(r.grow(-2), Color("#140c0a"))
+			ci.draw_rect(Rect2(r.position + Vector2(2, r.size.y * 0.8), Vector2(r.size.x - 4, r.size.y * 0.2 - 2)), Color("#2a1a12"))
+			if id != "":
+				var ext: Vector2 = Lounge.SIZE.get(id, Vector2(40, 40))   # the piece's extent, in its units
+				var u: float = minf((r.size.x - 6.0) / ext.x, (r.size.y - 8.0) / ext.y)
+				var foot := Vector2(r.get_center().x, r.position.y + 3) if id == "chandelier" else Vector2(r.get_center().x, r.end.y - 4)
+				Lounge.draw(ci, id, foot.round(), u, Time.get_ticks_msec() / 1000.0)
 		"ball_skin":   # the ball sitting in a pocket of a dark wheel
 			ci.draw_rect(r.grow(-2), Color("#120c08"))
 			var bc: Vector2 = r.get_center()

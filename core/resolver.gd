@@ -707,6 +707,14 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				take *= gm
 				res.log.chips.append("Gallery (%d chips) x%s" % [w.perm_chips().size(), _fmt(gm)])
 				_mult(res, gm, "Gallery")
+			elif sc.kind == "grand_collection":   # any win: +10% per different chip on the felt, per level
+				var kinds := {}
+				for pc in w.perm_chips():
+					kinds[pc.kind] = true
+				var gcm: float = 1.0 + Content.GRAND_COLLECTION_STEP * kinds.size() * sc.value
+				take *= gcm
+				res.log.chips.append("Grand Collection (%d kinds) x%s" % [kinds.size(), _fmt(gcm)])
+				_mult(res, gcm, "Grand Collection")
 			elif sc.kind == "war_chest" and w.purse > 0:   # any win: x(1 + cash/30) per level
 				var wm: float = 1.0 + float(w.purse) / Content.WAR_CHEST_PER * sc.value
 				take *= wm

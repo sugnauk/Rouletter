@@ -542,6 +542,8 @@ func _process(delta: float) -> void:
 		[33.6, func(): shot("09_game_over")],
 		[33.7, func(): main.screens.end.tab_btn.emit_signal("pressed")],
 		[33.85, func(): shot("09b_money")],
+		[33.9, func(): main.screens.end.tab_btn.emit_signal("pressed")],
+		[33.97, func(): shot("09c_graph")],
 		[34, func(): main.show_screen("pawn")],
 		[34.3, func(): shot("10_pawn")],
 		[34.5, func():
@@ -2930,8 +2932,23 @@ func _portrait_plan() -> Array:
 		[20.3, func(): _touch(Vector2.ZERO, false)],
 		[20.45, func():
 			var after: int = main.run.felt.chips_on("S11").size()
-			print("PLACE AFTER RULE: ", "OK" if after == _dbg_before + 1 else "FAIL %d -> %d" % [_dbg_before, after])],
-		[20.6, func(): get_tree().quit()],
+			print("PLACE AFTER RULE: ", "OK" if after == _dbg_before + 1 else "FAIL %d -> %d" % [_dbg_before, after])
+			# rc15: the lounge, upright.
+			var pr = main.profile
+			for id in Content.LOUNGE:
+				if id not in pr.unlocked:
+					pr.unlocked.append(id)
+				if id not in pr.lounge():
+					pr.equip_style("lounge", id)
+			main.apply_styles()
+			main.screens.pawn.tab = "styles"
+			main.screens.pawn.style_kind = "lounge"
+			main.show_screen("pawn")],
+		[21.0, func():
+			shot("p30_pawn_lounge")
+			main.quit_to_title()],
+		[22.0, func(): shot("p31_title_lounge")],
+		[22.2, func(): get_tree().quit()],
 	]
 
 
@@ -3133,8 +3150,42 @@ func _tools_plan() -> Array:
 			main.profile.met = {"wei": 30, "mei": 16, "cashier": 5, "vic": 1, "sal": 15, "twins": 2}
 			main.screens.casebook.tab = "faces"
 			main.show_screen("casebook")],
-		[6.5, func(): shot("t13_faces_lore")],
-		[6.7, func(): get_tree().quit()],
+		[6.5, func():
+			shot("t13_faces_lore")
+			# rc15: the hall of fame, the collection filters, the lounge in the shop and the title room.
+			var pr = main.profile
+			for v in [[48210.0, "european", true], [9120.0, "french", false], [2240.0, "american", false]]:
+				pr.add_history({"take": v[0], "wheel": v[1], "won": v[2], "nights": 4 if v[2] else 2, "date": "2026-12-17", "build_name": "THE GALLERY"})
+			main.screens.casebook.tab = "runs"
+			main.show_screen("casebook")],
+		[7.0, func():
+			shot("t14_hall_of_fame")
+			var cb = main.screens.casebook
+			cb.tab = "collection"
+			cb.coll_rarity = "rare"
+			cb.coll_search = "s"
+			main.show_screen("casebook")],
+		[7.5, func():
+			shot("t15_collection_filters")
+			var pr = main.profile
+			for id in Content.LOUNGE:
+				if id not in pr.unlocked:
+					pr.unlocked.append(id)
+				if id not in pr.lounge():
+					pr.equip_style("lounge", id)
+			main.apply_styles()
+			main.screens.pawn.tab = "styles"
+			main.screens.pawn.style_kind = "lounge"
+			main.show_screen("pawn")],
+		[8.0, func():
+			main.screens.pawn._style_hover("lounge", "piano")
+			main.screens.pawn.queue_redraw()],
+		[8.4, func():
+			shot("t16_pawn_lounge")
+			print("LOUNGE: ", "OK" if main.profile.lounge().size() == Content.LOUNGE.size() else "FAIL")
+			main.quit_to_title()],
+		[9.4, func(): shot("t17_title_lounge")],
+		[9.6, func(): get_tree().quit()],
 	]
 
 

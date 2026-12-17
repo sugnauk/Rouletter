@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc15
+- **Run graph.** The run recap gains a third page (BUILD > MONEY > GRAPH): a bar for every table you played, showing its Take against a tick for its payment, on a log scale, split by night. A table you lost shows in red.
+- **Polaroid.** Your final felt now sits in the recap as a tilted photo, captioned with the wheel, WON or LOST and the Take. Click it to save it as a picture (a download on the web).
+- **Hall of fame.** The Casebook's RUNS page opens with your five best runs by Take, kept for good, even after they drop out of the last 30. Each shows its build, date and grade, with PLAY AGAIN. Practice and puzzle runs stay out. A run that makes it says so: HALL OF FAME #n. Older saves fill the hall from their history.
+- **Collection rewards.** See every item in a Casebook family and you earn that family's own set of betting chips (26 sets, not for sale; wear them from Pawn Shop > STYLES > BETTING CHIPS). Complete every family and a new Mythic chip, the **Grand Collection**, joins your Cage: on a scoring spin, Take +10% for each different kind of chip on the felt, per level.
+- **The lounge.** A new Pawn Shop shelf furnishes the title screen's room for Markers: a crystal chandelier, a back bar, a lounge pianist (who plays), potted palms and a LUCKY neon sign (one letter flickers). Put out as many as you own; click again to take one away.
+- **Casebook search and filters.** The collection has a search box (it only finds things you've seen), plus RARITY, FAMILY and MY BUILD buttons. MY BUILD shows what works with the chips of your run in progress, or your last run.
+
 ## 1.0.0-rc14
 - **Lore by meetings.** Everyone at the Gilded Ace keeps count of how often you've met: Uncle Wei and Auntie Mei every run, the Cage's vendors every visit, each Enforcer at their table. Each of them has four pieces of lore, unlocked on the 1st, 5th, 15th and 30th meeting. A toast says when a new piece is in; the Casebook's FACES page shows four pips on each face and, on hover, everything you've learned and when the next piece comes. Saves from before this count everyone you'd already met as met once.
 - **Vendors remember you.** From your 5th visit, a vendor sometimes greets you with your history instead of their usual line: how many times you've been in, your best Take, the wheel you play most, your best night. No discounts, just recognition.

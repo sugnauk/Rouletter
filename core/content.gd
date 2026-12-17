@@ -759,7 +759,12 @@ const CHIPS := {
 	"open_house": {"name": "Open House", "desc": "Ball lands on it: chips on numbers next to it pay too.", "more": "Bets and chips directly above, below, left and right of it pay their odds.",
 		"price": 19, "tier": 2,
 		"note": "The house throws its doors open, just this once."},
+	# Earned, not found: it joins the Cage's pool once every family in the Casebook's COLLECTION is complete.
+	"grand_collection": {"name": "Grand Collection", "desc": "Scoring spin: Take +10% per chip kind on felt, per level.", "per": "level",
+		"more": "Multiplies the spin. Counts kinds, not copies: 10 different chips on the felt at level 1 is x2.", "price": 18, "tier": 2, "reward": "collection",
+		"note": "Earned, not found: finish every family in the Casebook's collection and it joins the Cage."},
 }
+const GRAND_COLLECTION_STEP := 0.1   ## Grand Collection: +10% per different chip on the felt, per level
 const MYTHIC_FROM_NIGHT := 2          ## (0-based) Mythic chips can turn up in the Cage from night 3
 const LIGHTNING_STRIKES := 3
 const SPECIAL_ON_STRAIGHT := ["magnet", "compounding", "croupier", "wildcard_zero", "mint", "respin", "ledger", "collector", "kingmaker", "mirror", "porch_light"]
@@ -768,7 +773,7 @@ const SPECIAL_ON_STRAIGHT := ["magnet", "compounding", "croupier", "wildcard_zer
 const RARITY := {
 	"whale": "rare", "shopaholic": "rare", "gallery": "legendary",
 	"lightning_rod": "mythic", "gravity_well": "mythic", "philosophers_stone": "mythic", "hall_of_mirrors": "mythic", "doppelganger": "mythic",
-	"open_house": "mythic",
+	"open_house": "mythic", "grand_collection": "mythic",
 	"accountants_book": "legendary", "ace": "legendary", "block_party": "legendary", "conductor": "legendary", "corner_post": "legendary",
 	"crescendo": "legendary", "crowd_pleaser": "legendary", "crown": "legendary", "diamond": "legendary", "thirteen": "rare", "cornerstone": "rare", "polish": "rare", "gold_trim": "rare", "double_felt": "legendary",
 	"echo": "legendary", "fractal": "legendary", "hinge": "legendary", "hot_hand": "legendary", "house_odds": "legendary", "ivory_tower": "legendary",
@@ -864,6 +869,7 @@ const TAGS := {
 	"shopaholic": ["grow"],
 	"lightning_rod": ["numbers", "multiplier"], "gravity_well": ["numbers", "wheel"], "philosophers_stone": ["grow"],
 	"hall_of_mirrors": ["multiplier"], "doppelganger": ["grow"], "open_house": ["numbers", "inside"],
+	"grand_collection": ["multiplier"],
 	"tower": ["numbers", "multiplier", "stack"], "block_captain": ["numbers", "neighbours"], "landlord": ["numbers", "neighbours", "grow"],
 	"packed_house": ["numbers", "neighbours", "multiplier"],
 	"perm": ["numbers"], "magnet": ["numbers"], "mirror": ["numbers"], "kingmaker": ["numbers", "multiplier"],
@@ -1086,7 +1092,7 @@ const ALMANAC := [
 	["GROWTH CHIPS", "CHIPS", ["compounding", "snowball", "jar", "seedling", "echo", "keystone", "tall_stack", "wind_up", "ivory_tower"]],
 	["MODIFIER CHIPS", "CHIPS", ["kingmaker", "ace", "crown", "bridge"]],
 	["HOARD CHIPS", "CHIPS", ["deep_pockets", "chip_leader", "whale", "full_felt", "gallery", "shopaholic"]],
-	["MYTHIC CHIPS", "CHIPS", ["lightning_rod", "gravity_well", "philosophers_stone", "hall_of_mirrors", "doppelganger", "open_house"]],
+	["MYTHIC CHIPS", "CHIPS", ["lightning_rod", "gravity_well", "philosophers_stone", "hall_of_mirrors", "doppelganger", "open_house", "grand_collection"]],
 	["CROWD CHIPS", "CHIPS", ["tower", "block_captain", "landlord", "packed_house"]],
 	["CLUSTER CHIPS", "CHIPS", ["hinge", "street_sign", "corner_post", "six_shooter"]],
 	["SCALING CHIPS", "CHIPS", ["compound", "landslide", "jackpot_bell", "war_chest", "fractal"]],
@@ -1150,6 +1156,7 @@ const PAIRS := {
 	"full_felt": ["gallery", "block_party"], "gallery": ["full_felt", "crescendo"], "shopaholic": ["mint", "tip_jar"],
 	"lightning_rod": ["kingmaker", "tower"], "gravity_well": ["packed_house", "porch_light"], "philosophers_stone": ["landslide", "ivory_tower"],
 	"hall_of_mirrors": ["kingmaker", "conductor"], "doppelganger": ["compounding", "snowball"], "open_house": ["block_captain", "street_light"],
+	"grand_collection": ["gallery", "full_felt"],
 	"perm": ["kingmaker", "keystone"], "magnet": ["keystone", "spotlight"], "compounding": ["tall_stack", "ivory_tower"],
 	"croupier": ["tip_jar", "hedge"], "wildcard_zero": ["sentinel", "green_thumb"], "mint": ["golden_goose", "piggy_bank"],
 	"respin": ["wind_up", "night_owl"], "ledger": ["fuse", "block_party"], "collector": ["box_office", "pillar"],
@@ -1249,6 +1256,62 @@ const CHIP_SKINS := {
 	"mono": {"name": "Monochrome Chips", "cols": ["#f4f4f4", "#a8a8a8", "#585858", "#202020"], "unlock": 2,
 		"desc": "Four greys. Very serious money."},
 }
+## Collection skins: one set of betting chips for every family in the Casebook's COLLECTION, earned
+## (never sold) by seeing every item in that family. They wear like any chip skin (Pawn Shop > STYLES).
+const COLLECTION_SKINS := {
+	"box_set": {"name": "Box Office Chips", "cols": ["#fff4d6", "#e76f51", "#2a9d8f", "#264653"], "family": "BOX CHIPS",
+		"desc": "Ticket-booth red and teal. Earned by completing Box Chips in the Casebook."},
+	"scoring_set": {"name": "Scorecard Chips", "cols": ["#f8f9fa", "#ffb703", "#219ebc", "#023047"], "family": "SCORING CHIPS",
+		"desc": "Pencil yellow on scoreboard blue. Earned by completing Scoring Chips in the Casebook."},
+	"growth_set": {"name": "Greenhouse Chips", "cols": ["#f1faee", "#a7c957", "#6a994e", "#386641"], "family": "GROWTH CHIPS",
+		"desc": "Four greens, from shoot to oak. Earned by completing Growth Chips in the Casebook."},
+	"modifier_set": {"name": "Crown Jewel Chips", "cols": ["#fdf0d5", "#c1121f", "#669bbc", "#780000"], "family": "MODIFIER CHIPS",
+		"desc": "Ruby, sapphire and a velvet cushion. Earned by completing Modifier Chips in the Casebook."},
+	"hoard_set": {"name": "Dragon's Hoard Chips", "cols": ["#fff3b0", "#e09f3e", "#9e2a2b", "#540b0e"], "family": "HOARD CHIPS",
+		"desc": "Gold coins and dragon red. Earned by completing Hoard Chips in the Casebook."},
+	"mythic_set": {"name": "Mythic Chips", "cols": ["#f0e6ff", "#c77dff", "#7b2cbf", "#240046"], "family": "MYTHIC CHIPS",
+		"desc": "Starlight violet, deep as legend. Earned by completing Mythic Chips in the Casebook."},
+	"crowd_set": {"name": "Full House Chips", "cols": ["#ffe5ec", "#ff8fab", "#fb6f92", "#6d2e46"], "family": "CROWD CHIPS",
+		"desc": "Every seat taken, all in pink. Earned by completing Crowd Chips in the Casebook."},
+	"cluster_set": {"name": "Constellation Chips", "cols": ["#e0fbfc", "#98c1d9", "#3d5a80", "#1b263b"], "family": "CLUSTER CHIPS",
+		"desc": "Night sky blues, points of light. Earned by completing Cluster Chips in the Casebook."},
+	"scaling_set": {"name": "Skyscraper Chips", "cols": ["#edf2f4", "#8d99ae", "#ef233c", "#2b2d42"], "family": "SCALING CHIPS",
+		"desc": "Steel, glass and a red beacon. Earned by completing Scaling Chips in the Casebook."},
+	"chain_set": {"name": "Chain Reaction Chips", "cols": ["#fff1e6", "#f4a261", "#e76f51", "#3a0ca3"], "family": "CHAIN CHIPS",
+		"desc": "Fuse orange, sparking into indigo. Earned by completing Chain Chips in the Casebook."},
+	"zero_set": {"name": "House Green Chips", "cols": ["#e9f5db", "#52b788", "#1b4332", "#081c15"], "family": "ZERO CHIPS",
+		"desc": "The zero's green, in every shade. Earned by completing Zero Chips in the Casebook."},
+	"pattern_set": {"name": "Kaleidoscope Chips", "cols": ["#fefae0", "#ffafcc", "#a2d2ff", "#cdb4db"], "family": "PATTERN CHIPS",
+		"desc": "Patterns that never repeat. Earned by completing Pattern Chips in the Casebook."},
+	"watch_set": {"name": "Night Watch Chips", "cols": ["#e5e5e5", "#fca311", "#14213d", "#000000"], "family": "WATCH CHIPS",
+		"desc": "Lamplight on the midnight shift. Earned by completing Watch Chips in the Casebook."},
+	"cash_set": {"name": "Bank Vault Chips", "cols": ["#f5f3f4", "#b1a7a6", "#d4af37", "#161a1d"], "family": "CASH & TIME CHIPS",
+		"desc": "Brushed steel and a gold dial. Earned by completing Cash & Time Chips in the Casebook."},
+	"balls_set": {"name": "Ivory Ball Chips", "cols": ["#fffcf2", "#eae0d5", "#c6ac8f", "#5e503f"], "family": "BALLS",
+		"desc": "Polished like a fresh ivory ball. Earned by completing Balls in the Casebook."},
+	"number_set": {"name": "Gilded Number Chips", "cols": ["#fff8e1", "#ffd166", "#cc9a06", "#4a3b00"], "family": "NUMBER UPGRADES",
+		"desc": "Gold leaf, worth 40 to 1. Earned by completing Number Upgrades in the Casebook."},
+	"outside_set": {"name": "Silk Box Chips", "cols": ["#fdf6fd", "#e0aaff", "#9d4edd", "#3c096c"], "family": "OUTSIDE UPGRADES",
+		"desc": "Embroidered silk, box by box. Earned by completing Outside Upgrades in the Casebook."},
+	"payout_set": {"name": "High Society Chips", "cols": ["#ffffff", "#d9d9d9", "#000000", "#b08d57"], "family": "PAYOUT RULES",
+		"desc": "Black tie, white gloves, brass. Earned by completing Payout Rules in the Casebook."},
+	"multiplier_set": {"name": "Hot Hand Chips", "cols": ["#fff0f3", "#ff4d6d", "#ff8800", "#590d22"], "family": "MULTIPLIER RULES",
+		"desc": "Too hot to hold. Earned by completing Multiplier Rules in the Casebook."},
+	"safety_set": {"name": "Safety Net Chips", "cols": ["#f8f9fa", "#adb5bd", "#0077b6", "#03045e"], "family": "SAFETY RULES",
+		"desc": "Lifeguard blue. Nothing falls through. Earned by completing Safety Rules in the Casebook."},
+	"money_set": {"name": "Comped Chips", "cols": ["#fefae0", "#dda15e", "#606c38", "#283618"], "family": "MONEY RULES",
+		"desc": "Old money: olive and tan. Earned by completing Money Rules in the Casebook."},
+	"bridge_set": {"name": "Bridge Chips", "cols": ["#f0efeb", "#ffc8dd", "#b5e48c", "#34a0a4"], "family": "BRIDGE RULES",
+		"desc": "Painted ironwork at dawn. Earned by completing Bridge Rules in the Casebook."},
+	"scaling_rules_set": {"name": "Standing Ovation Chips", "cols": ["#fff5f5", "#ffbe0b", "#fb5607", "#8338ec"], "family": "SCALING RULES",
+		"desc": "Spotlights and roses on stage. Earned by completing Scaling Rules in the Casebook."},
+	"trophy_set": {"name": "Trophy Cabinet Chips", "cols": ["#fdfcdc", "#fed9b7", "#f07167", "#0081a7"], "family": "TROPHIES",
+		"desc": "A shelf of things you took off them. Earned by completing Trophies in the Casebook."},
+	"favour_set": {"name": "Dealer's Favour Chips", "cols": ["#e9ecef", "#2d6a4f", "#d00000", "#212529"], "family": "DEALER FAVOURS",
+		"desc": "The dealer's tie, vest and cuff. Earned by completing Dealer Favours in the Casebook."},
+	"perk_set": {"name": "VIP Card Chips", "cols": ["#faf3dd", "#c8d5b9", "#8fc0a9", "#4a7c59"], "family": "DEALER PERKS",
+		"desc": "A members-only card, mint green. Earned by completing Dealer Perks in the Casebook."},
+}
 ## Ball trails: the plain ball's trail as it rolls (special balls keep their own).
 const TRAILS := {
 	"comet_blue": {"name": "Comet Trail", "col": "#7fb8ff", "unlock": 1, "desc": "A cold blue streak behind the ball."},
@@ -1290,6 +1353,17 @@ const DECOR := {
 	"slot_machine": {"name": "Tiny Slot Machine", "unlock": 6, "desc": "Three sevens, forever. Wrong game, right spirit."},
 }
 const DECOR_MAX := 3   ## decorations out on the table at once
+## The lounge: the room around the home screen's table, furnished piece by piece. Like decor, any
+## number can be out at once (they each have their own place in the room).
+const LOUNGE := {
+	"chandelier": {"name": "Crystal Chandelier", "short": "LIGHTS", "unlock": 3, "desc": "Hung over the room, its drops catching the light."},
+	"bar": {"name": "Back Bar", "unlock": 3, "desc": "A long bar with a mirror and a shelf of bottles, lit from below."},
+	"piano": {"name": "Lounge Pianist", "unlock": 5, "desc": "A grand piano in the corner and someone playing it, softly, all night."},
+	"palms": {"name": "Potted Palms", "unlock": 2, "desc": "A pair of tall palms, for a touch of the tropics indoors."},
+	"neon_sign": {"name": "Neon Sign", "unlock": 4, "desc": "LUCKY, in pink neon. One letter flickers. It's meant to."},
+}
+## Styles where several can be out at once: kind -> how many.
+const MULTI_STYLES := {"decor": DECOR_MAX, "lounge": 5}
 ## Ball skins: how the plain (Ivory) ball looks. Special balls keep their own look.
 ## mark: "" plain, "stripe" a band, "eight" a pool-ball spot, "veins" marbling, "glow" a halo.
 const BALL_SKINS := {
@@ -1306,7 +1380,7 @@ const BALL_SKINS := {
 }
 
 ## Every kind of style the Pawn Shop sells: [settings key, row title, table].
-const STYLE_KINDS := [["cloth", "TABLE CLOTH"], ["finish", "WHEEL FINISH"], ["chip_skin", "BETTING CHIPS"], ["ball_skin", "BALL"], ["trail", "BALL TRAIL"], ["lamp", "TABLE LAMP"], ["decor", "TABLE DECOR"]]
+const STYLE_KINDS := [["cloth", "TABLE CLOTH"], ["finish", "WHEEL FINISH"], ["chip_skin", "BETTING CHIPS"], ["ball_skin", "BALL"], ["trail", "BALL TRAIL"], ["lamp", "TABLE LAMP"], ["decor", "TABLE DECOR"], ["lounge", "LOUNGE"]]
 
 
 static func style_table(kind: String) -> Dictionary:
@@ -1316,7 +1390,7 @@ static func style_table(kind: String) -> Dictionary:
 		"finish":
 			return FINISHES
 		"chip_skin":
-			return CHIP_SKINS
+			return CHIP_SKINS.merged(COLLECTION_SKINS)
 		"ball_skin":
 			return BALL_SKINS
 		"trail":
@@ -1325,6 +1399,8 @@ static func style_table(kind: String) -> Dictionary:
 			return LAMPS
 		"decor":
 			return DECOR
+		"lounge":
+			return LOUNGE
 	return {}
 
 

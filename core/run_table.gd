@@ -94,6 +94,7 @@ var grade: int = 0               ## marker grade (difficulty), see Content.GRADE
 var total_take: float = 0.0
 var take_marks: Array = []   ## total Take after each table cleared (the Daily ghost races these)
 var landings: Array = []
+var table_log: Array = []   ## the run graph: one [night, table, take, target, result] per table played ("cleared", "LOST", "solved")
 var tricks: Array = []   ## Tricks held (ids, Content.TRICKS), at most Content.TRICK_SLOTS     ## where the balls landed this run, oldest first (the hot/cold strip; LANDINGS_MAX kept)
 const LANDINGS_MAX := 60
 var nights_cleared: int = 0
@@ -178,6 +179,7 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	table_idx = 0
 	total_take = 0.0
 	take_marks = []
+	table_log = []
 	nights_cleared = 0
 	# Act I Enforcers in a random order, then Act II's, then the Owner last.
 	var act1 := []
@@ -353,7 +355,7 @@ const SAVE_VERSION := 5   ## run save format (see migrate())
 const OPTIONAL_FIELDS := {"puzzle": "", "puzzle_pockets": [], "run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
-	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": [], "landings": [], "tricks": []}
+	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": [], "landings": [], "tricks": [], "table_log": []}
 const SAVE_FIELDS := ["wheel_id", "phase", "unlocked", "cash", "inventory", "hand_size", "hand_buys",
 	"hand_owed", "loan_pct", "last_bets", "night", "table_idx", "table", "shop", "enforcer_order", "acts",
 	"total_take", "nights_cleared", "message", "overflow", "favours", "vouchers", "best_spin", "beaten", "new_player", "grade", "used_outside"]
@@ -1763,6 +1765,7 @@ func _clear_table() -> void:
 
 ## One report line for the table just finished ("cleared" or "lost").
 func note_table(result: String, take_now: float) -> void:
+	table_log.append([night, table_idx, take_now, float(table.get("target", 0.0)), result])
 	var mix: Dictionary = table.get("mix", {})
 	var bits := ["N%d %s%s: pay %s, %s with %s in %d spin%s" % [night + 1, table_name(),
 		(" vs " + Content.ENFORCERS[table.enforcer].name) if table.get("boss", false) and table.get("enforcer", "") != "" else "",

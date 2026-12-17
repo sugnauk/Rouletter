@@ -289,7 +289,7 @@ func answer_event(opt: int) -> String:
 				return ""
 			var old = mine[rng.range_i(0, mine.size() - 1)]
 			var rares: Array = Content.CHIPS.keys().filter(func(k): return k != old.kind and Content.rarity_of(k) in ["rare", "legendary"] \
-				and not Content.CHIPS[k].get("trophy", false) and can_place_chip(k, old.bet))
+				and not Content.CHIPS[k].get("trophy", false) and k in unlocked and can_place_chip(k, old.bet))
 			if rares.is_empty():
 				return ""
 			var nk: String = rng.pick(rares)

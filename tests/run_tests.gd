@@ -33,7 +33,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore", "test_meta_rewards",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -3970,6 +3970,7 @@ func test_chip_descriptions() -> void:
 		d[mk] = true   # (test_hoard_chips)
 	for mk in ["lightning_rod", "gravity_well", "philosophers_stone", "hall_of_mirrors", "doppelganger", "open_house"]:
 		d[mk] = true   # (the Mythics have their own checks in test_mythics)
+	d["grand_collection"] = true   # (test_collection_rewards)
 	var missing := Content.CHIPS.keys().filter(func(k): return not d.has(k))
 	check(missing.is_empty(), "every chip has a behaviour check %s" % [missing])
 	for k in d:
@@ -4142,7 +4143,7 @@ func test_free_pool() -> void:
 	var p = Profile.new()
 	for id in ["far_side", "fibonacci", "momentum", "triplets", "sweet_spot", "bomb"]:
 		check(p.is_unlocked(id), "%s is open from the first run" % id)
-	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp", "decor", "ball_skin"]), "the Pawn Shop sells wheels, extras and styles")
+	check(Profile.catalogue().all(func(e): return e.category in ["wheel", "feature", "vendor", "starter", "cloth", "finish", "chip_skin", "trail", "lamp", "decor", "lounge", "ball_skin"]), "the Pawn Shop sells wheels, extras and styles")
 	# Every style and mode id is its own: never the id of a chip, upgrade, rule or ball (those are
 	# always "unlocked", so a clash would hand the style out free), and never another's.
 	var ids_seen := {}
@@ -4153,6 +4154,9 @@ func test_free_pool() -> void:
 		var tbl: Dictionary = Content.style_table(kind_row[0])
 		check(not tbl.is_empty(), "%s has styles" % kind_row[0])
 		for sid in tbl:
+			if tbl[sid].has("family"):   # collection skins are earned, not sold
+				check(not tbl[sid].has("unlock") and str(tbl[sid].get("desc", "")) != "", "%s: earned, with a line" % sid)
+				continue
 			check(int(tbl[sid].get("unlock", 0)) >= 1 and int(tbl[sid].unlock) <= 6 and str(tbl[sid].get("desc", "")) != "", "%s: a price and a line" % sid)
 	for did in Content.DECOR:
 		check(preload("res://scenes/ui/art.gd").DECOR_ART.has(did), "%s has a sprite" % did)
@@ -5114,7 +5118,7 @@ func test_text_matches_code() -> void:
 		if key == "":
 			continue
 		for p in B.pockets:
-			if B.bet(key).numbers.has(p) and k in ["crescendo", "block_party", "whale", "gallery", "war_chest", "odds_maker"]:
+			if B.bet(key).numbers.has(p) and k in ["crescendo", "block_party", "whale", "gallery", "war_chest", "odds_maker", "grand_collection"]:
 				continue   # a chip that also boosts its own pay when it hits (a multiplier, Odds Maker)
 			var r0 := Resolver.resolve_spin(_txt_felt(k, key, 0, 1), p)
 			var r1 := Resolver.resolve_spin(_txt_felt(k, key, 1, 1), p)
@@ -5452,3 +5456,78 @@ func test_lore() -> void:
 	check(Lore.ending([], "mars")[0].text == Lore.ENDING_BUILD[""][1], "no build: the mixed line")
 	for l in en:
 		check(preload("res://scenes/ui/portraits.gd").has(l.speaker), "ending speaker has a face")
+
+
+## rc15: the hall of fame, the run graph's table log, collection rewards and the lounge.
+func test_meta_rewards() -> void:
+	# The hall of fame: the five best Takes, practice and puzzles kept out.
+	var pr = Profile.new()
+	check(pr.add_history({"take": 100.0}) == 0, "the first run is #1")
+	check(pr.add_history({"take": 50.0}) == 1, "a smaller Take goes below it")
+	check(pr.add_history({"take": 900.0}) == 0, "a bigger Take goes to the top")
+	check(pr.add_history({"take": 0.0}) == -1, "a run that scored nothing stays out")
+	check(pr.add_history({"take": 5000.0, "practice": true}) == -1, "practice stays out")
+	check(pr.add_history({"take": 5000.0, "puzzle": "p1"}) == -1, "puzzles stay out")
+	for v in [200.0, 300.0, 400.0]:
+		pr.add_history({"take": v})
+	check(pr.hall.size() == Profile.HALL_MAX, "the hall holds %d" % Profile.HALL_MAX)
+	check(pr.hall.map(func(e): return int(e.take)) == [900, 400, 300, 200, 100], "best first, the worst dropped")
+	check(pr.add_history({"take": 10.0}) == -1, "too small for a full hall")
+	var pr2 = Profile.new()
+	pr2.from_dict(pr.to_dict())
+	check(pr2.hall.map(func(e): return int(e.take)) == [900, 400, 300, 200, 100], "the hall survives a save")
+	var old = Profile.new()
+	var d: Dictionary = old.to_dict()
+	d.erase("hall")
+	d["history"] = [{"take": 30.0}, {"take": 70.0}, {"take": 0.0}]
+	old.from_dict(d)
+	check(old.hall.map(func(e): return int(e.take)) == [70, 30], "an old save's hall is seeded from its history")
+	# The run graph: every table played is logged with its Take and payment.
+	var run = new_run()
+	check(run.table_log.is_empty(), "a new run has no table log")
+	run.table.take = run.table.target
+	run._clear_table()
+	check(run.table_log.size() == 1 and int(run.table_log[0][0]) == 0 and str(run.table_log[0][4]) == "cleared", "a cleared table is logged")
+	check(float(run.table_log[0][2]) >= float(run.table_log[0][3]) and float(run.table_log[0][3]) > 0.0, "with its Take over its payment")
+	var rs = new_run()
+	rs.from_dict(run.to_dict())
+	check(rs.table_log.size() == 1, "the table log survives a run save")
+	# Collection rewards: a family seen in full earns its skin; every family, the Grand Collection.
+	check("grand_collection" not in Profile.content_ids() and "grand_collection" not in Profile.default_unlocks(), "the Grand Collection isn't free")
+	check("grand_collection" not in new_run().unlocked, "...so a fresh profile's runs never offer it")
+	for id in Content.COLLECTION_SKINS:
+		check(Content.ALMANAC.any(func(g): return g[0] == Content.COLLECTION_SKINS[id].family), "%s names a real family" % id)
+	for g in Content.ALMANAC:
+		check(Profile.family_skin(g[0]) != "", "family %s has a skin" % g[0])
+	var cp = Profile.new()
+	var g0: Array = Content.ALMANAC[0]
+	var sk: String = Profile.family_skin(g0[0])
+	check(not cp.family_done(g0) and not cp.is_unlocked(sk), "nothing earned yet")
+	for i in Profile.family_ids(g0):
+		cp.note_seen(i)
+	check(cp.family_done(g0) and cp.is_unlocked(sk) and sk in cp.rewards_pending, "seeing all of %s earns %s" % [g0[0], sk])
+	check(cp.equip_style("chip_skin", sk), "and it can be worn")
+	check(not cp.is_unlocked("grand_collection"), "one family isn't all of them")
+	for g in Content.ALMANAC:
+		for i in Profile.family_ids(g):
+			cp.note_seen(i)
+	check(cp.is_unlocked("grand_collection") and "grand_collection" in cp.rewards_pending, "every family earns the Grand Collection")
+	var gr = RunState.new()
+	gr.start_run(77, "european", cp.unlocked)
+	check("grand_collection" in gr.unlocked, "...and it joins the earner's runs")
+	var gc = felt("european", [["perm", "S17", 1], ["perm", "S5", 1], ["grand_collection", "S30", 1]])
+	near(Resolver.resolve_spin(gc, 17).take, 35.0 * (1.0 + Content.GRAND_COLLECTION_STEP * 2.0), "Grand Collection: +10% per different chip kind (2 kinds, not 3 chips)")
+	# The lounge: bought pieces toggle in and out of the room, all five at once.
+	var lp = Profile.new()
+	check(not lp.equip_style("lounge", "piano"), "a piece you don't own can't go out")
+	for id in Content.LOUNGE:
+		lp.unlocked.append(id)
+		check(lp.equip_style("lounge", id), "%s goes out" % id)
+	check(lp.lounge().size() == Content.LOUNGE.size(), "the whole lounge fits")
+	lp.equip_style("lounge", "bar")
+	check("bar" not in lp.lounge() and lp.lounge().size() == Content.LOUNGE.size() - 1, "clicking again takes it out")
+	lp.equip_style("lounge", "")
+	check(lp.lounge().is_empty(), "NONE clears the room")
+	var Lounge := preload("res://scenes/ui/lounge.gd")
+	for id in Content.LOUNGE:
+		check(Lounge.SPOTS.has(id) and Lounge.SIZE.has(id), "%s has a place in the room and a size" % id)

@@ -270,7 +270,7 @@ const CHIP_COLORS := {
 	"deep_pockets": Color("#8d6e63"), "chip_leader": Color("#e07a5f"), "whale": Color("#3d5a80"), "full_felt": Color("#40916c"),
 	"gallery": Color("#bc6c25"), "shopaholic": Color("#f28482"),
 	"lightning_rod": Color("#ffe14d"), "gravity_well": Color("#3d2b8c"), "philosophers_stone": Color("#d81159"),
-	"hall_of_mirrors": Color("#bde0fe"), "doppelganger": Color("#6c757d"), "open_house": Color("#ffb4a2"),
+	"hall_of_mirrors": Color("#bde0fe"), "doppelganger": Color("#6c757d"), "open_house": Color("#ffb4a2"), "grand_collection": Color("#e9c46a"),
 }
 
 ## Felt upgrades: the strip along a square's top edge, one colour each (the badge shows its picture).
@@ -315,6 +315,7 @@ static var chip_skin: Dictionary = {}   ## Content.CHIP_SKINS entry: betting chi
 static var trail: Dictionary = {}       ## Content.TRAILS entry: the plain ball's trail
 static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's lamp
 static var ball_skin: Dictionary = {}   ## Content.BALL_SKINS entry: the plain ball's look
+static var lounge: Array = []           ## Content.LOUNGE ids furnishing the home room
 static var decor: Array = []            ## Content.DECOR ids out on the home table (up to DECOR_MAX)
 
 

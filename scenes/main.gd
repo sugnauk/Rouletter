@@ -927,10 +927,15 @@ func _on_run_ended(won_in: bool) -> void:
 	if won and not practice:
 		profile.note_wheel_win(run.wheel_id, run.grade)
 	var paid: int = int(minf(run.goal_progress(), 9.0e18))
-	profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
+	var found: Array = Builds.found_in(run.kind_list())
+	var rank: int = profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
 		"take": run.total_take, "best_spin": run.best_spin, "won": won, "grade": run.grade,
 		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(), "mode": run.starter,
+		"practice": practice, "puzzle": run.puzzle, "date": Time.get_date_string_from_system(),
+		"build_name": Builds.name_of(found[0]) if not found.is_empty() else "",
 		"build": run.felt.perm_chips().map(func(c): return [c.bet, c.kind, c.value])})   # the final felt, for the Casebook
+	if rank >= 0 and profile.history.size() > 1:
+		fx.toast("HALL OF FAME: #%d" % (rank + 1), "Your %s best run by Take. It's in the Casebook under RUNS." % ["", "2nd", "3rd", "4th", "5th"][rank] if rank > 0 else "Your best run ever. It's in the Casebook under RUNS.", P.GOLD)
 	var res: Dictionary = {"paid": paid, "markers": 0, "wheels": []}
 	if not practice:
 		res = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
@@ -1430,6 +1435,20 @@ func shake(amount: float, t: float = 0.3) -> void:
 
 func save_profile() -> void:
 	profile.save()
+	announce_rewards()
+
+
+## Collection rewards earned since the last save: a toast for each (skins, then Grand Collection).
+func announce_rewards() -> void:
+	if profile.rewards_pending.is_empty() or fx == null or in_demo():
+		return
+	for id in profile.rewards_pending:
+		if Content.COLLECTION_SKINS.has(id):
+			var sk: Dictionary = Content.COLLECTION_SKINS[id]
+			fx.toast("FAMILY COMPLETE: %s" % str(sk.family), "%s are yours: wear them from Pawn Shop > STYLES." % sk.name, P.GOLD)
+		elif id == "grand_collection":
+			fx.toast("THE GRAND COLLECTION", "Every family complete. A new Mythic chip, Grand Collection, now turns up in the Cage.", P.VIOLET)
+	profile.rewards_pending = []
 
 
 func _process(delta: float) -> void:
@@ -1645,11 +1664,12 @@ func _apply_motion() -> void:
 func apply_styles() -> void:
 	P.cloth = Content.CLOTHS.get(str(profile.settings.get("cloth", "")), {})
 	P.finish = Content.FINISHES.get(str(profile.settings.get("finish", "")), {})
-	P.chip_skin = Content.CHIP_SKINS.get(str(profile.settings.get("chip_skin", "")), {})
+	P.chip_skin = Content.style_table("chip_skin").get(str(profile.settings.get("chip_skin", "")), {})
 	P.trail = Content.TRAILS.get(str(profile.settings.get("trail", "")), {})
 	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})
 	P.ball_skin = Content.BALL_SKINS.get(str(profile.settings.get("ball_skin", "")), {})
 	P.decor = profile.decor()
+	P.lounge = profile.lounge()
 
 
 ## The particle budget (Options > Particles): AUTO is MEDIUM on phones and the web.
