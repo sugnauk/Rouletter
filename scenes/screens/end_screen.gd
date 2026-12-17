@@ -172,6 +172,12 @@ func refresh() -> void:
 	replay_btn.visible = not main.run.best_spin_info.is_empty()
 	if not main.run.best_spin_info.is_empty() and not main.fast_ui:
 		get_tree().create_timer(0.8).timeout.connect(replay_best)   # the recap opens on your best spin
+	# A won run: Wei and Mei close it with a line about how you won and one about where.
+	var ending: Array = s.get("ending", [])
+	if won and not ending.is_empty() and not main.fast_ui:
+		get_tree().create_timer(2.4).timeout.connect(func():
+			if is_visible_in_tree() and not main.dialogue.is_open():
+				main.say(ending))
 	var seed_txt: String = ("Run code %s" % main.run.my_run_code()) if main.run.challenge == "" and main.run.weekly == "" else ("Seed %d" % main.run.run_seed)
 	if main.run.puzzle != "":
 		seed_txt = "Puzzle: " + str(preload("res://core/puzzles.gd").get_def(main.run.puzzle).get("name", ""))

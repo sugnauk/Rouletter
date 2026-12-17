@@ -18,6 +18,7 @@ const Board := preload("res://core/board.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 const Moments := preload("res://scenes/ui/moments.gd")
+const Lore := preload("res://core/lore.gd")
 const RunState := preload("res://core/run_state.gd")
 const Builds := preload("res://core/builds.gd")
 
@@ -295,17 +296,17 @@ func _item_detail(id: String, table: Dictionary, known: bool, used: bool, is_loc
 ## their portrait and a line; the rest stay in shadow until you meet them.
 func _faces() -> void:
 	var seen: Array = main.profile.seen_beats
-	var groups := [["AT YOUR TABLE", [["Uncle Wei", "A high roller who's played every wheel in the house. Always bets black.", "Black. Trust me.", true],
-		["Auntie Mei", "His wife, also a high roller, and the brains. Always bets red, and keeps the score.", "Red. Obviously.", true]]]]
+	var groups := [["AT YOUR TABLE", [["Uncle Wei", "A high roller who's played every wheel in the house. Always bets black.", "Black. Trust me.", true, "wei"],
+		["Auntie Mei", "His wife, also a high roller, and the brains. Always bets red, and keeps the score.", "Red. Obviously.", true, "mei"]]]]
 	var cage := []
 	for v in Content.VENDORS:
 		var q: Array = Content.VENDOR_QUIPS.get(v, [""])
-		cage.append([Content.VENDORS[v].name, Content.VENDORS[v].blurb, q[0], "met_" + v in seen])
+		cage.append([Content.VENDORS[v].name, Content.VENDORS[v].blurb, q[0], "met_" + v in seen, v])
 	groups.append(["IN THE CAGE", cage])
 	var enf := []
 	for k in Content.ENFORCERS:
 		var e: Dictionary = Content.ENFORCERS[k]
-		enf.append([e.name, e.desc, e.intro, "met_" + k in seen])
+		enf.append([e.name, e.desc, e.intro, "met_" + k in seen, k])
 	groups.append(["AT THE TABLES", enf])
 	var met_all := 0
 	var total := 0
@@ -339,10 +340,16 @@ func _faces() -> void:
 				if w > 52.0:
 					nm = nm.split(" ")[nm.split(" ").size() - 1]
 					w = fnt.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-				Art.text(cell, fnt, Vector2(26 - w / 2.0, 56), nm, 8, P.MONO_TEXT if face[3] else P.MONO_DIM))
+				Art.text(cell, fnt, Vector2(26 - w / 2.0, 56), nm, 8, P.MONO_TEXT if face[3] else P.MONO_DIM)
+				if face[3]:   # lore pieces known: four pips along the portrait's foot
+					var got: int = Lore.unlocked(main.profile.meetings(face[4]))
+					for q in range(Lore.MEETINGS.size()):
+						var pc := Vector2(26 - 9 + q * 6, 41)
+						cell.draw_circle(pc, 2.0, Color(0, 0, 0, 0.7))
+						cell.draw_circle(pc, 1.4, P.VIOLET.lightened(0.3) if q < got else Color(P.MONO_DIM, 0.5)))
 			cell.mouse_entered.connect(func():
 				if face[3]:
-					_show(face[0].to_upper(), "%s\n\n\"%s\"" % [face[1], face[2]])
+					_show(face[0].to_upper(), "%s\n\n\"%s\"%s" % [face[1], face[2], lore_text(main.profile.meetings(face[4]), face[4])])
 				else:
 					_show("? ? ?", "You haven't met them yet."))
 			cell.gui_input.connect(func(ev):
@@ -351,6 +358,20 @@ func _faces() -> void:
 			flow.add_child(cell)
 	summary_lbl.text = "FACES  %d / %d met. Everyone you meet at the Gilded Ace ends up here." % [met_all, total]
 	_show("FACES", "The people of the Gilded Ace. Hover or tap a face to hear from them.")
+
+
+## What `who` has told you after `n` meetings, and when the next piece comes.
+static func lore_text(n: int, who: String) -> String:
+	if not Lore.PEOPLE.has(who):
+		return ""
+	var got: int = Lore.unlocked(n)
+	var out := "\n\nLORE %d/%d  (met %d time%s)" % [got, Lore.MEETINGS.size(), n, "" if n == 1 else "s"]
+	for i in range(got):
+		out += "\n- " + str(Lore.PEOPLE[who].lines[i])
+	var nx: int = Lore.next_at(n)
+	if nx > 0:
+		out += "\nMore when you've met them %d times." % nx
+	return out
 
 
 # --- HOW TO PLAY --------------------------------------------------------------------------------

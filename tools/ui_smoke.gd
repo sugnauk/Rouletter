@@ -3122,7 +3122,19 @@ func _tools_plan() -> Array:
 		[3.8, func(): main.begin_flow()],
 		[4.6, func(): _close_dialogue()],
 		[5.0, func(): shot("t07_mastery")],
-		[5.2, func(): get_tree().quit()],
+		[5.1, func(): main.comic.open("vic")],     # rc14: the Enforcer comic, first page then all three
+		[5.4, func(): shot("t11_comic_1")],
+		[5.5, func():
+			main.comic.advance()
+			main.comic.advance()],
+		[5.9, func(): shot("t12_comic_3")],
+		[6.0, func():
+			main.comic.close()
+			main.profile.met = {"wei": 30, "mei": 16, "cashier": 5, "vic": 1, "sal": 15, "twins": 2}
+			main.screens.casebook.tab = "faces"
+			main.show_screen("casebook")],
+		[6.5, func(): shot("t13_faces_lore")],
+		[6.7, func(): get_tree().quit()],
 	]
 
 

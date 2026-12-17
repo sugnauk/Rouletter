@@ -3,6 +3,12 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc14
+- **Lore by meetings.** Everyone at the Gilded Ace keeps count of how often you've met: Uncle Wei and Auntie Mei every run, the Cage's vendors every visit, each Enforcer at their table. Each of them has four pieces of lore, unlocked on the 1st, 5th, 15th and 30th meeting. A toast says when a new piece is in; the Casebook's FACES page shows four pips on each face and, on hover, everything you've learned and when the next piece comes. Saves from before this count everyone you'd already met as met once.
+- **Vendors remember you.** From your 5th visit, a vendor sometimes greets you with your history instead of their usual line: how many times you've been in, your best Take, the wheel you play most, your best night. No discounts, just recognition.
+- **Enforcer intros.** The first time you sit at each Enforcer's table, a three-panel comic introduces them: their opening line, THE TWIST (what their table does), and a word of advice from Wei or Mei. Click or press a key to turn each panel, or SKIP. Options > Enforcer intros turns it off.
+- **Endings.** A won run closes with two lines from Wei and Mei: one about how you won (your build: Column Tower, All Reds, Green Zero and the rest, or "a bit of everything") and one about where (each wheel has its own).
+
 ## 1.0.0-rc13
 - **Tricks.** A new kind of item: single-use cards, not chips. From Night 3 the Cashier deals one Trick a visit; you hold two at most, in the TRICKS holder at the bottom of the table's House Rules bay, and play one by clicking it (tap twice on a phone) before a spin.
   - **The Tell** ($4): the nine numbers around where the next ball will land light up on the felt.

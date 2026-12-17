@@ -23,11 +23,13 @@ const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const Shortcuts := preload("res://scenes/ui/shortcuts.gd")
+const Comic := preload("res://scenes/ui/comic.gd")
 const RunInfo := preload("res://scenes/ui/run_info.gd")
 const NightCard := preload("res://scenes/ui/night_card.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
+const Lore := preload("res://core/lore.gd")
 const Preview := preload("res://core/preview.gd")
 const RunState := preload("res://core/run_state.gd")
 const Showcase := preload("res://core/showcase.gd")
@@ -70,6 +72,7 @@ var pointer              ## the guided run's pulsing frame on the thing to touch
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
 var shortcuts              ## the ? / F1 card: every key for this screen
+var comic                  ## the Enforcer comic, the first time you meet each one (scenes/ui/comic.gd)
 var night_card   ## tonight's three tables (scenes/ui/night_card.gd)
 var info_panel   ## the run at a glance: rules, felt chips, bag (scenes/ui/run_info.gd)
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
@@ -172,6 +175,10 @@ func _ready() -> void:
 	shortcuts.main = self
 	shortcuts.z_index = 75
 	frame.add_child(shortcuts)
+	comic = Comic.new()
+	comic.main = self
+	comic.z_index = 72
+	frame.add_child(comic)
 	crt = CanvasLayer.new()
 	crt.layer = 10
 	var rect := ColorRect.new()
@@ -371,7 +378,7 @@ func _set_portrait(on: bool, long_side: float = 640.0) -> void:
 	for k in screens:
 		if screens[k].has_method("relayout"):
 			screens[k].relayout(on)
-	for o in [dialogue, pause, info_panel, shortcuts]:
+	for o in [dialogue, pause, info_panel, shortcuts, comic]:
 		if o != null:
 			o.relayout()
 	if info_panel != null and info_panel.visible:
@@ -724,6 +731,9 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	# A brand-new player's first run on the European wheel is guided, one step at a time.
 	tutorial = null
 	_tut_said = -1
+	if opts.get("puzzle", "") == "":   # Wei and Mei sit down with you
+		meet("wei")
+		meet("mei")
 	if opts.get("puzzle", "") != "":
 		pass   # a puzzle explains itself
 	elif opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "french" and opts.get("challenge", "") == "" \
@@ -788,6 +798,8 @@ func quip(who: String, text: String, delay: float = 0.0) -> void:
 
 ## Entering the Cage: a vendor you haven't met says hello; after that, now and then, one chats.
 func _vendor_quip(vendors: Array) -> void:
+	for v in vendors:
+		meet(v)
 	var pick := ""
 	for v in vendors:
 		if Content.VENDOR_QUIPS.has(v) and "met_" + v not in profile.seen_beats:
@@ -801,7 +813,53 @@ func _vendor_quip(vendors: Array) -> void:
 			pick = known[randi() % known.size()]
 	if pick != "":
 		var lines: Array = Content.VENDOR_QUIPS[pick]
-		quip(Content.VENDORS[pick].name, lines[randi() % lines.size()], 1.0)
+		var line: String = lines[randi() % lines.size()]
+		var mem := memory_line(pick)
+		if mem != "" and randf() < 0.5:
+			line = mem
+		quip(Content.VENDORS[pick].name, line, 1.0)
+
+
+## Someone who knows you: a vendor's line about your history with them (no discounts, just
+## memory), once you've met them five times. "" before that.
+func memory_line(v: String) -> String:
+	var n: int = profile.meetings(v)
+	if n < 5 or not Content.VENDOR_MEMORY.has(v):
+		return ""
+	var fav := ""
+	var counts := {}
+	for h in profile.history:
+		var w: String = str(h.get("wheel", ""))
+		counts[w] = int(counts.get(w, 0)) + 1
+	for w in counts:
+		if fav == "" or counts[w] > counts[fav]:
+			fav = w
+	var wname: String = str(preload("res://core/wheels.gd").get_def(fav).get("name", "that wheel")) if fav != "" else "that wheel"
+	var opts: Array = Content.VENDOR_MEMORY[v]
+	var line: String = opts[randi() % opts.size()]
+	return line.format({"visits": n, "runs": profile.runs, "wins": profile.wins, "best": P.num(profile.best_take), "wheel": wname,
+		"night": profile.best_night})
+
+
+## Show the Enforcer comic for `who`? Their first meeting, the Options switch on, a real run (not a
+## demo or a puzzle), and not in headless/fast smokes unless a smoke asks for it.
+var force_comic := false
+func wants_comic(who: String) -> bool:
+	if in_demo() or run == null or run.puzzle != "":
+		return false
+	if fast_ui and not force_comic:
+		return false
+	return Comic.wanted(profile, who)
+
+
+## One more meeting with `who` (core/lore.gd). Lore past the first piece gets a toast.
+func meet(who: String) -> void:
+	if in_demo():
+		return
+	var piece: int = profile.note_meeting(who)
+	if piece >= 2 and Lore.PEOPLE.has(who):
+		fx.toast("NEW LORE: %s" % str(Lore.PEOPLE[who].name).to_upper(), "Piece %d of %d, in the Casebook's FACES." % [piece, Lore.MEETINGS.size()], P.VIOLET)
+	save_profile()
 
 
 ## Queue a one-time tip (Story.TIPS) if it hasn't been shown before and the tutorial option is on.
@@ -878,7 +936,8 @@ func _on_run_ended(won_in: bool) -> void:
 		res = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
 	last_summary = {"won": won, "take": run.total_take, "nights": run.nights_cleared,
 		"paid": run.goal_progress(), "marker": run.goal_total(), "markers": res.markers, "feats": run_feats.duplicate(),
-		"best_spin": run.best_spin, "beaten": run.beaten.duplicate(), "mode": run.starter}
+		"best_spin": run.best_spin, "beaten": run.beaten.duplicate(), "mode": run.starter,
+		"ending": Lore.ending(Builds.found_in(run.kind_list()), run.wheel_id) if won and run.puzzle == "" else []}
 	if not practice:
 		for b in profile.note_builds(Builds.found_in(run.kind_list()), run.total_take, run.wheel_id):
 			fx.toast("BUILD FOUND: %s" % Builds.name_of(b).to_upper(), "It's in the Casebook under BUILDS.")

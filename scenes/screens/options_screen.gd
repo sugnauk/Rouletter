@@ -26,6 +26,7 @@ const SECTIONS := [
 		["tutorial", "Tutorial", "Uncle Wei and Auntie Mei point out each part of the game the first time you meet it. Turning it back ON replays every lesson from the start.", ["ON", "OFF"]],
 		["instant_count", "Count", "ANIMATED counts a spin line by line. INSTANT shows the whole count at once and moves straight on (the tutorial still takes its time).", ["INSTANT", "ANIMATED"]],
 		["cash_warn", "Cash warning", "Warns once a visit if you leave the Cage holding cash above the comps cap ($25) while something on the counter is affordable.", ["ON", "OFF"]],
+		["comics", "Enforcer intros", "The first time you meet each Enforcer, a three-panel comic introduces them. Click or press any key to turn the page, or SKIP.", ["ON", "OFF"]],
 		["hot_cold", "Hot & cold", "Marks the numbers that have landed most (HOT) and gone longest unseen (COLD) next to LAST NUMBERS. For show, like the boards in a real casino: every spin is independent, so it predicts nothing.", ["ON", "OFF"]],
 		["zoom_felt", "Tap-to-zoom", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens.", ["ON", "OFF"]],
 	]],

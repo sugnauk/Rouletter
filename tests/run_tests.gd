@@ -33,7 +33,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -5379,3 +5379,76 @@ func test_tricks() -> void:
 	# Every Trick has a card and a text.
 	for k in Content.TRICKS:
 		check(Content.TRICKS[k].name != "" and Content.TRICKS[k].desc != "" and int(Content.TRICKS[k].price) > 0, "%s is complete" % k)
+
+
+func test_lore() -> void:
+	var Lore := preload("res://core/lore.gd")
+	var Builds := preload("res://core/builds.gd")
+	var Wheels := preload("res://core/wheels.gd")
+	# Everyone you can meet has four pieces of lore; every Enforcer and vendor is someone you can meet.
+	for who in Lore.PEOPLE:
+		var p: Dictionary = Lore.PEOPLE[who]
+		check(p.lines.size() == Lore.MEETINGS.size(), "%s has %d lore pieces" % [who, Lore.MEETINGS.size()])
+		check(str(p.name) != "" and str(p.role) != "", "%s has a name and role" % who)
+	for e in Content.ENFORCERS:
+		check(Lore.PEOPLE.has(e), "Enforcer %s has lore" % e)
+		check(Lore.COMIC_ADVICE.has(e), "Enforcer %s has comic advice" % e)
+	for v in Content.VENDORS:
+		check(Lore.PEOPLE.has(v), "vendor %s has lore" % v)
+	for g in ["wei", "mei"]:
+		check(Lore.PEOPLE.has(g), "%s has lore" % g)
+	# Pieces unlock on the 1st, 5th, 15th and 30th meeting.
+	check(Lore.unlocked(0) == 0 and Lore.unlocked(1) == 1 and Lore.unlocked(4) == 1 and Lore.unlocked(5) == 2, "lore 1 at 1, 2 at 5")
+	check(Lore.unlocked(14) == 2 and Lore.unlocked(15) == 3 and Lore.unlocked(29) == 3 and Lore.unlocked(30) == 4 and Lore.unlocked(99) == 4, "lore 3 at 15, 4 at 30")
+	check(Lore.next_at(0) == 1 and Lore.next_at(1) == 5 and Lore.next_at(20) == 30 and Lore.next_at(30) == -1, "next lore at")
+	var pr = Profile.new()
+	var got := []
+	for i in 30:
+		got.append(pr.note_meeting("vic"))
+	check(pr.meetings("vic") == 30, "thirty meetings counted")
+	check(got[0] == 1 and got[4] == 2 and got[14] == 3 and got[29] == 4, "note_meeting returns the new piece on 1/5/15/30")
+	check(got.filter(func(x): return x != 0).size() == 4, "and nothing on the other meetings")
+	check(pr.note_meeting("nobody") == 0, "no lore for strangers")
+	# The comic: first meeting only, and the Options switch turns it off.
+	var cp = Profile.new()
+	check(Lore.comic_wanted(cp, "vic"), "comic before the first meeting")
+	cp.note_meeting("vic")
+	check(not Lore.comic_wanted(cp, "vic"), "no comic once met")
+	check(not Lore.comic_wanted(cp, "cashier"), "no comic for vendors")
+	cp.settings.comics = false
+	check(not Lore.comic_wanted(cp, "sal"), "comics switched off")
+	check(Profile.DEFAULT_SETTINGS.get("comics", false) == true, "comics on by default")
+	# Meetings survive a save; old saves count anyone met before as met once.
+	var d: Dictionary = pr.to_dict()
+	var back = Profile.new()
+	back.from_dict(d)
+	check(back.meetings("vic") == 30, "meetings saved")
+	var old: Dictionary = pr.to_dict()
+	old.erase("met")
+	old.seen_beats = ["met_sal"]
+	old.runs = 7
+	var mig = Profile.new()
+	mig.from_dict(old)
+	check(mig.meetings("sal") == 1, "met before lore counts once")
+	check(mig.meetings("wei") == 4 and mig.meetings("mei") == 4, "the guides count up to 4 from past runs")
+	# Vendors remember you: every line only uses the fields main.memory_line fills.
+	var keys := ["visits", "runs", "wins", "best", "wheel", "night"]
+	for v in Content.VENDOR_MEMORY:
+		check(Content.VENDORS.has(v), "memory for a real vendor: %s" % v)
+		for line in Content.VENDOR_MEMORY[v]:
+			var rx := RegEx.create_from_string("\\{([a-z_]+)\\}")
+			for m in rx.search_all(line):
+				check(m.get_string(1) in keys, "%s memory uses {%s}" % [v, m.get_string(1)])
+			check(not ("discount" in line.to_lower() or "% off" in line), "no discounts in memory lines")
+	for v in Content.VENDORS:
+		check(Content.VENDOR_MEMORY.has(v), "vendor %s remembers you" % v)
+	# Endings: one build line and one wheel line, for every build and wheel.
+	for b in Builds.BUILDS:
+		check(Lore.ENDING_BUILD.has(b), "ending line for build %s" % b)
+	for w in Wheels.WHEELS:
+		check(Lore.ENDING_WHEEL.has(w), "ending line for wheel %s" % w)
+	var en: Array = Lore.ending(["zero", "all_red"], "american")
+	check(en.size() == 2 and en[0].text == Lore.ENDING_BUILD.zero[1] and en[1].text == Lore.ENDING_WHEEL.american[1], "ending picks the first build and the wheel")
+	check(Lore.ending([], "mars")[0].text == Lore.ENDING_BUILD[""][1], "no build: the mixed line")
+	for l in en:
+		check(preload("res://scenes/ui/portraits.gd").has(l.speaker), "ending speaker has a face")

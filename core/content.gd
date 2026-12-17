@@ -224,6 +224,29 @@ const VENDOR_QUIPS := {
 		"Some are cracked, some are hot. All of them are cheap.",
 		"If the house finds a hot one, it was never mine."],
 }
+## What the vendors say once they know you (from the 5th meeting; scenes/main.gd memory_line).
+## {visits} times you've met them, {runs} runs, {wins} wins, {best} best Take, {wheel} the wheel
+## you play most, {night} your furthest night.
+const VENDOR_MEMORY := {
+	"cashier": ["Visit {visits}. I've started keeping your change in a separate drawer.",
+		"Best Take {best}. I wrote it on the wall back here. Don't let it go to your head.",
+		"{runs} runs and you still count your cash like it might bite."],
+	"pit_boss": ["You again. {visits} visits. The jar on my desk knows your name by now.",
+		"Furthest you've got is Night {night}. The rules don't get kinder up there.",
+		"{wins} wins. The house noticed. The house always notices."],
+	"dealer": ["Back for favour number {visits}? I've stopped counting. I haven't, actually.",
+		"I dealt your best night, you know. {best} Take. I remember every chip.",
+		"You play {wheel} more than anyone. It's starting to like you."],
+	"ballmaker": ["{visits} visits. I've a ball on the lathe with your initials. Not ready yet.",
+		"You keep coming back to {wheel}. I keep a spare set polished for it, just in case you ask.",
+		"{runs} runs, and you've never once asked how I make them. I respect that."],
+	"tailor": ["I've sewn {visits} felts for you. I could do your stitching in my sleep.",
+		"I keep a square from your best felt. {best} Take. It's on the board with the famous ones.",
+		"Every time you sit at {wheel} the cloth sighs. Happy sigh, I think."],
+	"fence": ["You're a regular. {visits} times. Regulars pay the same as everyone. I'm a Fence, not a friend.",
+		"{wins} wins and still shopping off the back of a truck. A person after my own heart.",
+		"I never forget a face. Yours I see {visits} times, so I've had practice."],
+}
 const VENDORS_PER_VISIT := 3              ## windows open at each Cage visit: the Cashier, one merchant in rotation, and the Tailor
 const RULE_TAKE_PRICE := 6                ## a House Rule costs this much spare Take (scaled by the night, like the Dealer's)...
 const RULE_TAKE_STEP := 3                 ## ...plus this much per rule you already own

@@ -21,6 +21,7 @@ var best_spin: float = 0.0       ## best single spin ever (personal-best celebra
 var feats: Array = []        ## Feats earned (core/feats.gd)
 var puzzles_solved: Array = []   ## puzzle nights solved (core/puzzles.gd ids)
 var wheel_grades: Dictionary = {}   ## wheel id -> the highest marker grade won on it (mastery stars)
+var met: Dictionary = {}            ## who -> times met (core/lore.gd: lore unlocks at 1, 5, 15, 30)
 var layouts: Dictionary = {}        ## wheel id -> [LAYOUT_SLOTS saved bet layouts: {key: chips}] (the table's L1-L3)
 const LAYOUT_SLOTS := 3
 var builds_found: Dictionary = {}   ## Casebook BUILDS (core/builds.gd): id -> {take, date, wheel}
@@ -41,7 +42,7 @@ var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"lang": "en", "instant_count": false, "cash_warn": true, "seasonal": true, "voice": true, "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
 	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0,
-	"theme": "noir", "theme_note": false, "fullscreen": true, "hot_cold": true, "odds_view": false}
+	"theme": "noir", "theme_note": false, "fullscreen": true, "hot_cold": true, "odds_view": false, "comics": true}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -275,6 +276,20 @@ func note_title(id: String, take: float, date: String = "") -> bool:
 
 
 ## A win on `wheel` at `grade`: the wheel's mastery is the best grade won on it.
+## One more meeting with `who`; returns the lore piece it unlocks (1-4), or 0 for none.
+func note_meeting(who: String) -> int:
+	var before: int = int(met.get(who, 0))
+	met[who] = before + 1
+	var Lore := preload("res://core/lore.gd")
+	var a: int = Lore.unlocked(before)
+	var b: int = Lore.unlocked(before + 1)
+	return b if b > a and Lore.PEOPLE.has(who) else 0
+
+
+func meetings(who: String) -> int:
+	return int(met.get(who, 0))
+
+
 func note_wheel_win(wheel: String, grade: int) -> void:
 	wheel_grades[wheel] = maxi(int(wheel_grades.get(wheel, -1)), grade)
 
@@ -362,7 +377,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "puzzles_solved": puzzles_solved, "wheel_grades": wheel_grades, "layouts": layouts, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "puzzles_solved": puzzles_solved, "wheel_grades": wheel_grades, "met": met, "layouts": layouts, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -402,6 +417,13 @@ func from_dict(d_in: Dictionary) -> void:
 	puzzles_solved = d.get("puzzles_solved", [])
 	wheel_grades = d.get("wheel_grades", {})
 	layouts = d.get("layouts", {})
+	met = d.get("met", {})
+	for b in seen_beats:   # saves from before lore: everyone you'd met counts as met once
+		if str(b).begins_with("met_") and int(met.get(str(b).substr(4), 0)) < 1:
+			met[str(b).substr(4)] = 1
+	if runs > 0:
+		for g in ["wei", "mei"]:
+			met[g] = maxi(int(met.get(g, 0)), mini(runs, 4))   # the guides: one less than the 5th meeting at most
 	for w in wheels_won_in(d):   # wins from before mastery was kept count as House Stakes
 		if not wheel_grades.has(w):
 			wheel_grades[w] = 0

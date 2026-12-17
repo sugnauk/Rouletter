@@ -1420,9 +1420,13 @@ func refresh() -> void:
 		var key := "%d-%d" % [run.night, run.table_idx]
 		if announced != key and t.spins_used == 0:
 			announced = key
-			main.quip(e.name, e.intro, 0.6)
+			if main.wants_comic(t.enforcer):
+				main.comic.open(t.enforcer)
+			else:
+				main.quip(e.name, e.intro, 0.6)
 			if "met_" + t.enforcer not in main.profile.seen_beats:   # for the Casebook's Faces
 				main.profile.seen_beats.append("met_" + t.enforcer)
+			main.meet(t.enforcer)
 	else:
 		boss_panel.visible = false
 		var lines := []
