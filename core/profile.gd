@@ -19,6 +19,7 @@ var total_paid: int = 0      ## lifetime dollars paid on markers (a stat)
 var best_take: float = 0.0       ## best single-run Take (a stat)
 var best_spin: float = 0.0       ## best single spin ever (personal-best celebrations)
 var feats: Array = []        ## Feats earned (core/feats.gd)
+var builds_found: Dictionary = {}   ## Casebook BUILDS (core/builds.gd): id -> {take, date, wheel}
 var titles: Dictionary = {}  ## win titles reached (scenes/ui/moments.gd TITLES): id -> {take, date}
 var seen_items: Array = []   ## Almanac: content ids that have appeared in the Cage
 var used_items: Array = []   ## Almanac: content ids you have bought
@@ -34,7 +35,7 @@ const HISTORY_MAX := 30
 var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
-const DEFAULT_SETTINGS := {"lang": "en", "instant_count": false, "cash_warn": true, "seasonal": true, "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
+const DEFAULT_SETTINGS := {"lang": "en", "instant_count": false, "cash_warn": true, "seasonal": true, "voice": true, "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
 	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0,
 	"theme": "noir", "theme_note": false, "fullscreen": true}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
@@ -249,6 +250,17 @@ func act2_unlocked() -> bool:
 	return wins > 0 or "free" in seen_beats
 
 
+## A run ended holding these builds: keep each one's best Take. Returns the ones found for the first time.
+func note_builds(ids: Array, take: float, wheel: String) -> Array:
+	var fresh := []
+	for id in ids:
+		if not builds_found.has(id):
+			fresh.append(id)
+		if not builds_found.has(id) or take > float(builds_found[id].get("take", 0.0)):
+			builds_found[id] = {"take": take, "date": Time.get_date_string_from_system(), "wheel": wheel}
+	return fresh
+
+
 ## Called once when a run ends. `paid` is how much of that run's goal was reached (a stat).
 ## A spin reached title `id` with this Take: keep the best. True the first time it's reached.
 func note_title(id: String, take: float, date: String = "") -> bool:
@@ -318,7 +330,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -354,6 +366,7 @@ func from_dict(d_in: Dictionary) -> void:
 	best_spin = float(d.get("best_spin", 0))
 	feats = d.get("feats", [])
 	titles = d.get("titles", {})
+	builds_found = d.get("builds_found", {})
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])
 	history = d.get("history", [])

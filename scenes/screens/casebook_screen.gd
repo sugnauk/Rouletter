@@ -19,6 +19,7 @@ const Token := preload("res://scenes/ui/token_button.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 const Moments := preload("res://scenes/ui/moments.gd")
 const RunState := preload("res://core/run_state.gd")
+const Builds := preload("res://core/builds.gd")
 
 const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["titles", "TITLES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
 const LIST_W := 372.0
@@ -442,7 +443,41 @@ func _titles() -> void:
 				else:
 					body = "Locked. Score %s or more Take in a single spin to earn it." % P.num(T[2])
 				_show(T[1] if reached else "? ? ?", body))
+	_builds()
 	_show("WIN TITLES", "Every spin earns a title, measured against the table's payment and stacked over the felt as the count climbs: GOOD at 5%, HUGE at half, JACKPOT when one spin pays the whole table, and on up to LEGENDARY at five times it. Reach one and it's yours for good.")
+
+
+## BUILDS (under the titles): the archetypes you've ended a run holding, and silhouettes of the rest.
+func _builds() -> void:
+	var got: Dictionary = main.profile.builds_found
+	var ids: Array = Builds.BUILDS.keys()
+	var have: int = ids.filter(func(i): return got.has(i)).size()
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(list_w - 12, 6)
+	list.add_child(gap)
+	_header("BUILDS FOUND", "%d / %d" % [have, ids.size()], float(have) / ids.size(), P.GOOD)
+	for id in ids:
+		var B: Dictionary = Builds.BUILDS[id]
+		var found: bool = got.has(id)
+		var row := Control.new()
+		row.custom_minimum_size = Vector2(list_w - 12, 26)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		list.add_child(row)
+		row.draw.connect(func():
+			Art.rbox(row, Rect2(Vector2.ZERO, row.size), Color(0, 0, 0, 0.25), P.GOOD.darkened(0.5) if found else P.MONO_LINE.darkened(0.6), 3)
+			Art.text(row, P.title_font(), Vector2(8, 20), str(B.name).to_upper() if found else "? ? ?", 16, P.GOOD if found else P.MONO_DIM.darkened(0.3))
+			var right: String = ("best +" + P.num(float(got[id].get("take", 0.0)))) if found else "%d signature chips" % Builds.need(id)
+			Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, 16), right, 8, P.GOLD if found else P.MONO_DIM))
+		row.gui_input.connect(func(e):
+			if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+				var sig: Array = Builds.signature(id).map(func(k): return str(Content.CHIPS.get(k, {}).get("name", k)) if main.profile.seen_items.has(k) or found else "?")
+				var body: String = str(B.pitch) + "\n\n"
+				if found:
+					body += "Found %s on the %s wheel. Best run with it: +%s.\n\n" % [str(got[id].get("date", "")), Wheels.get_def(str(got[id].get("wheel", ""))).get("name", "?"), P.num(float(got[id].get("take", 0.0)))]
+				else:
+					body += "Not found yet. End a run holding %d of its signature chips.\n\n" % Builds.need(id)
+				body += "Signature chips: " + ", ".join(sig) + "."
+				_show(str(B.name) if found else "? ? ?", body))
 
 
 var run_filter := "all"   ## RUNS: "all", "won", "lost", or a wheel id

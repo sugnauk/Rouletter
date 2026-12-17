@@ -2174,6 +2174,8 @@ func _on_spin() -> void:
 			_hop_takes[q] = float(sp[q].take)
 	_land_ratio = run.spin_ratio(pocket)
 	wheel_view.spin_to(pocket, dur, pocket2, finish)
+	if dur >= 1.5:
+		Sfx.voice("no_more_bets")
 	# On a phone the wheel is small in its corner: while the ball runs it comes out big over the felt.
 	if portrait:
 		_phone_zoom_in()
@@ -2196,6 +2198,7 @@ func _on_spin() -> void:
 	_lean_out()
 	_spin_zoom_out()
 	Sfx.play("ball_drop")
+	_call_pocket(pocket)
 	if held:   # the band lets go of its held chord: a hit on a winner, a fall on a miss
 		Sfx.duck(1.0, 0.0)
 		Sfx.play("land_hit" if _land_ratio > 0.0 else "land_miss")
@@ -2412,6 +2415,14 @@ func _roll_hold(after: float) -> void:
 	_held = true
 	Sfx.duck(0.55, 2.0)
 	Sfx.play("roll_hold")
+
+
+## The dealer calls the number ("Seventeen, black"), if the voice lines are installed.
+func _call_pocket(pocket: int) -> void:
+	var line: String = str(main.run.felt.board.label(pocket)).to_lower().replace(" ", "_")
+	if Sfx.voice("n_" + line):
+		return
+	Sfx.voice(str(main.run.felt.board.colour_name(pocket)).to_lower())
 
 
 func _land_punch(pocket: int) -> void:

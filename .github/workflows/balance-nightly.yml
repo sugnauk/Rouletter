@@ -1,0 +1,57 @@
+# Nightly balance check: the headless sim plays every wheel with the smart bot and fails if
+# any wheel's win rate drifts outside the band in tools/balance_band.txt. One job per wheel, so
+# a slow wheel can't time the others out. Results are uploaded as the "balance" artifact.
+# Runs on a schedule and by hand only, never on push: it takes a while.
+name: Balance nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Runs per wheel"
+        default: "40"
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        wheel: [european, french, american, mini, twin, crooked, carousel, no_zero]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import project
+        run: ./godot --headless --path . --import
+
+      - name: Sim
+        run: |
+          mkdir -p balance
+          ./godot --headless --path . --script res://tools/sim.gd -- runs=${{ github.event.inputs.runs || '40' }} all bot=smart wheel=${{ matrix.wheel }} \
+            | tee "balance/${{ matrix.wheel }}.txt"
+
+      - name: Check the band
+        run: python3 tools/balance_check.py "balance/${{ matrix.wheel }}.txt" tools/balance_band.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: balance-${{ matrix.wheel }}
+          path: balance/

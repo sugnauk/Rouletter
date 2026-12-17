@@ -187,6 +187,41 @@ func play(cue: String, pitch: float = 1.0) -> void:
 	p.play()
 
 
+## The dealer's voice: recorded lines only, from res://audio/voice/<line>.ogg (or .wav). There is
+## no synthesised stand-in, so a missing line is simply silent (docs/voice_lines.md lists them).
+## Options > Dealer voice turns them off.
+var voice_on := true
+var _voice_player: AudioStreamPlayer
+var _voice_cache := {}
+
+
+static func voice_path(line: String) -> String:
+	for ext in ["ogg", "wav"]:
+		var path := "res://audio/voice/%s.%s" % [line, ext]
+		if ResourceLoader.exists(path):
+			return path
+	return ""
+
+
+## Say one of the dealer's lines (one at a time: a new line cuts the last off). True if it played.
+func voice(line: String) -> bool:
+	if muted or sfx_volume <= 0.0 or not voice_on:
+		return false
+	if not _voice_cache.has(line):
+		var path := voice_path(line)
+		_voice_cache[line] = load(path) if path != "" else null
+	var stream = _voice_cache[line]
+	if stream == null:
+		return false
+	if _voice_player == null:
+		_voice_player = AudioStreamPlayer.new()
+		add_child(_voice_player)
+	_voice_player.stream = stream
+	_voice_player.volume_db = SFX_DB + linear_to_db(maxf(0.0001, sfx_volume))
+	_voice_player.play()
+	return true
+
+
 func _load_or_synth(cue: String) -> AudioStream:
 	for ext in ["wav", "ogg"]:
 		var path := "res://audio/%s.%s" % [cue, ext]

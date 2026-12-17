@@ -1,0 +1,4 @@
+# Smart-bot win-rate band per wheel (percent), checked by the nightly balance sim.
+# wheel  min  max
+default  12   45
+american 12   45

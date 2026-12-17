@@ -9,6 +9,7 @@ const SafeFile := preload("res://core/safe_file.gd")
 const Platform := preload("res://core/platform.gd")
 const Lang := preload("res://core/lang.gd")
 const Coach := preload("res://core/coach.gd")
+const Builds := preload("res://core/builds.gd")
 const BuildReel := preload("res://scenes/ui/build_reel.gd")
 const DialogueBox := preload("res://scenes/ui/dialogue_box.gd")
 const Backdrop := preload("res://scenes/ui/backdrop.gd")
@@ -97,6 +98,7 @@ func _ready() -> void:
 	P.touch = DisplayServer.is_touchscreen_available() or "touch" in OS.get_cmdline_user_args()
 	apply_styles()
 	Ambience.seasonal_on = bool(profile.settings.get("seasonal", true))
+	Sfx.voice_on = bool(profile.settings.get("voice", true))
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
 	if not bool(profile.settings.get("fullscreen", true)):   # they chose a window last time
 		_apply_window(false)
@@ -835,6 +837,9 @@ func _on_run_ended(won_in: bool) -> void:
 	last_summary = {"won": won, "take": run.total_take, "nights": run.nights_cleared,
 		"paid": run.goal_progress(), "marker": run.goal_total(), "markers": res.markers, "feats": run_feats.duplicate(),
 		"best_spin": run.best_spin, "beaten": run.beaten.duplicate(), "mode": run.starter}
+	if not practice:
+		for b in profile.note_builds(Builds.found_in(run.kind_list()), run.total_take, run.wheel_id):
+			fx.toast("BUILD FOUND: %s" % Builds.name_of(b).to_upper(), "It's in the Casebook under BUILDS.")
 	for w in res.get("wheels", []):
 		fx.toast("%s UNLOCKED" % Wheels.get_def(w).name.to_upper(), "Two games played: a new wheel is yours.")
 	save_profile()
@@ -1533,6 +1538,8 @@ func set_option(key: String, value) -> void:
 		Lang.apply(str(value))
 	if key == "seasonal":
 		Ambience.seasonal_on = bool(value)
+	if key == "voice":
+		Sfx.voice_on = bool(value)
 	if key == "tutorial" and bool(value):   # back on: every lesson plays again
 		profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 	if key == "tutorial" and not bool(value) and tutorial != null:   # off mid-run: the guided night ends here

@@ -1799,10 +1799,14 @@ func _features_plan() -> Array:
 		[28.8, func():
 			for i in [1, 3, 6, 9]:
 				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), (load("res://scenes/ui/moments.gd").TITLES[i][2] + 0.1) * 5000.0)
+			main.profile.note_builds(["zero", "columns"], 4200.0, "european")
 			main.screens.casebook.tab = "titles"
 			main.show_screen("casebook")],
-		[29.6, func():
+		[29.3, func():
 			shot("f13_casebook_titles")
+			main.screens.casebook.scroll.scroll_vertical = 100000],
+		[29.6, func():
+			shot("f13b_casebook_builds")
 			var r = main.run
 			r.night = 7
 			r.table_idx = 0

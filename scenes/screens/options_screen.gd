@@ -39,6 +39,7 @@ const SECTIONS := [
 	["SOUND", [
 		["music", "Music", "The lounge band (and its darker cousin at Enforcer tables).", "vol"],
 		["sfx", "Sound", "Chips, the wheel, coins and fanfares.", "vol"],
+		["voice", "Dealer voice", "The dealer calls the bets and the numbers, where the recorded lines are installed.", ["ON", "OFF"]],
 	]],
 ]
 const KEYS_TEXT := "F11 full screen. At the table: Z undo, R rebet on/off, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."

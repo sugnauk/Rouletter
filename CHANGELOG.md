@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc7
+- **Builds found.** The Casebook's TITLES page now lists the game's builds below the win titles. End a run holding three of a build's signature chips (two for the colour builds) and it's found for good, with your best Take alongside; the rest show as silhouettes, and their card names the signature chips you've already seen.
+- **Dealer voice, ready for recordings.** The dealer calls "No more bets" and the winning number when the recorded lines are installed (`audio/voice/`, listed in `docs/voice_lines.md`). Without them the game stays silent, as before. Options > Dealer voice turns them off.
+- **Nightly balance check.** A scheduled GitHub workflow sims every wheel with the smart bot and fails if a wheel's win rate leaves the band in `tools/balance_band.txt`.
+
 ## 1.0.0-rc6
 - **Faces that move.** Portraits blink, and their mouths move while they talk, in the dialogue box and on the Enforcer cards.
 - **Chip shadows.** Chips on the felt cast a soft shadow, so they sit on the cloth instead of floating over it.
