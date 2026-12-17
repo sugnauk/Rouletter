@@ -73,6 +73,20 @@ func busy() -> bool:
 
 
 ## Show a card; `swap` runs while the screen is fully covered.
+## A tip as one line if it fits `w` at 8px, else two halves split at the space nearest the middle.
+static func tip_lines(s: String, w: float) -> Array:
+	if P.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= w:
+		return [s]
+	var mid := s.length() / 2
+	var best := -1
+	for i in range(s.length()):
+		if s[i] == " " and (best < 0 or absi(i - mid) < absi(best - mid)):
+			best = i
+	if best < 0:
+		return [s]
+	return [s.substr(0, best), s.substr(best + 1)]
+
+
 func play(title_in: String, subtitle_in: String, swap: Callable, accent_in: Color = P.K_GOLD, who_in: String = "") -> void:
 	who = who_in
 	if stage != 0:
@@ -171,7 +185,12 @@ func _draw() -> void:
 	if subtitle != "":
 		Art.text(self, P.font(), Vector2(c.x, c.y + 4), subtitle.to_upper(), 8, Color(P.K_CREAM, a), true)
 	draw_rect(Rect2(c.x - 60, c.y + 12, 120, 1), Color(accent, 0.35 * a))
-	Art.text(self, P.font(), Vector2(c.x, c.y + 28), tip.to_upper(), 8, Color(P.K_DIM.lightened(0.15), a), true)
+	# The tip: one line if it fits the card, else two (split at the space nearest the middle).
+	var tl: Array = tip_lines(tip.to_upper(), w - 16.0)
+	var ty: float = c.y + (28.0 if tl.size() == 1 else 24.0)
+	for ln in tl:
+		Art.text(self, P.font(), Vector2(c.x, ty), ln, 8, Color(P.K_DIM.lightened(0.15), a), true)
+		ty += 10.0
 	# A little wheel spinning while the screen swaps: red and black pockets, a ball running round.
 	var wc := Vector2(c.x, card.end.y + 26)
 	var wr := 9.0
@@ -198,6 +217,6 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(pr.get_center().x - 10, 0), Vector2(pr.get_center().x + 10, 0),
 			Vector2(pr.end.x + 10, pr.end.y + 6), Vector2(pr.position.x - 10, pr.end.y + 6)]), Color(1.0, 0.85, 0.6, 0.07 * spot))
 		Art.rbox(self, pr.grow(2), Color(0, 0, 0, 0), Color(accent, 0.9 * a), 3)
-		Portraits.draw(self, who, pr)
+		Portraits.draw(self, who, pr, elapsed, elapsed > 0.4 and elapsed < 1.6, "smile")
 		var sweep: float = clampf((elapsed - 0.35) / 0.3, 0.0, 1.0)
 		draw_rect(Rect2(card.position.x + 10, c.y + 12, (w - 20) * sweep, 2), Color(P.K_DANGER, 0.9 * a))

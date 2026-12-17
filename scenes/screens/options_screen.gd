@@ -11,16 +11,21 @@ const Profile := preload("res://core/profile.gd")
 ## toggle (bool), "vol" for a volume, "fit" for Screen fit. "touch" rows only show on touch screens.
 const SECTIONS := [
 	["DISPLAY", [
+		["lang", "Language", "The language of the menus and buttons. Chip, rule and story text is still in English for now.", ["EN", "FR", "DE", "ES", "IT"], "lang"],
 		["theme", "Theme", "The colours of the menus, panels and buttons. NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
 		["text_size", "Text size", "How big the text and buttons are everywhere: labels, prices, your rack and the Cage. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read. On phones nothing goes below a readable size.", ["SMALL", "MEDIUM", "LARGE"]],
 		["orientation", "Orientation", "AUTO turns with your phone. LANDSCAPE or PORTRAIT keeps that layout however you hold it: the game turns to stay upright in your hand.", ["AUTO", "LANDSCAPE", "PORTRAIT"], "touch"],
-		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit"],
+		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit", "web"],
+		["fullscreen", "Full screen", "ON fills the screen; OFF plays in a window you can resize. F11 or Alt+Enter switches it anywhere.", ["ON", "OFF"], "desktop"],
 		["crt", "CRT filter", "Scanlines and a soft vignette over the whole screen (F2 toggles it anywhere).", ["ON", "OFF"]],
 		["cb_marks", "Colour-blind aid", "A small cross on every red square of the felt, so red and black don't rely on colour alone.", ["ON", "OFF"]],
 	]],
 	["GAMEPLAY", [
 		["speed", "Game speed", "NORMAL takes its time. FAST is brisk. FASTEST also cuts the wheel spin and the count short. The >> button at the table (or F) switches it.", ["NORMAL", "FAST", "FASTEST"]],
+		["slot", "Save slot", "Three separate saves, each with its own Markers, unlocks, Feats, Casebook and run in progress (handy for sharing a computer). Switch at the home screen; your options travel with each slot.", ["1", "2", "3"], "home"],
 		["tutorial", "Tutorial", "Uncle Wei and Auntie Mei point out each part of the game the first time you meet it. Turning it back ON replays every lesson from the start.", ["ON", "OFF"]],
+		["instant_count", "Count", "ANIMATED counts a spin line by line. INSTANT shows the whole count at once and moves straight on (the tutorial still takes its time).", ["INSTANT", "ANIMATED"]],
+		["cash_warn", "Cash warning", "Warns once a visit if you leave the Cage holding cash above the comps cap ($25) while something on the counter is affordable.", ["ON", "OFF"]],
 		["zoom_felt", "Tap-to-zoom", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens.", ["ON", "OFF"]],
 	]],
 	["EFFECTS", [
@@ -28,15 +33,17 @@ const SECTIONS := [
 		["shake", "Screen shake", "Shake on big wins and busts.", ["ON", "OFF"]],
 		["particles", "Particles", "How many coins, sparks and chips fly on a win. AUTO is MEDIUM on phones and the web, HIGH elsewhere. Drop it to LOW if a big spin stutters.", ["AUTO", "LOW", "MED", "HIGH"]],
 		["motion", "Room motion", "The casino around you: drifting lights, people passing. ON keeps it lively on the home screen and calm behind play; CALM keeps it calm everywhere; OFF holds it still.", ["ON", "CALM", "OFF"]],
+		["seasonal", "Seasonal", "Dresses the casino for the time of year: festive lights and snow in December, autumn leaves around Halloween, pink lights for Valentine's week.", ["ON", "OFF"]],
 		["cards", "Loading cards", "The themed cards between screens. OFF switches screens instantly.", ["ON", "OFF"]],
 		["vibrate", "Vibration", "A little buzz on hits, big wins and placing chips: Android vibrates; iPhones (iOS 18+) give a light haptic tick instead.", ["ON", "OFF"], "touch"],
 	]],
 	["SOUND", [
 		["music", "Music", "The lounge band (and its darker cousin at Enforcer tables).", "vol"],
 		["sfx", "Sound", "Chips, the wheel, coins and fanfares.", "vol"],
+		["voice", "Dealer voice", "The dealer calls the bets and the numbers, where the recorded lines are installed.", ["ON", "OFF"]],
 	]],
 ]
-const KEYS_TEXT := "F11 full screen. At the table: Z undo, R rebet on/off, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
+const KEYS_TEXT := "F11 full screen. F9 saves a picture. At the table: Z undo, R rebet on/off, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
 
 var main
 var show_touch := false   ## the touch-only rows (orientation, vibration); the smoke run can force them
@@ -53,6 +60,9 @@ var reset_btn: Button
 var reset_confirm := false
 var back_btn
 var credits_btn
+var feedback_btn
+## Where "Feedback" goes: a support page, a form or a mailto: link. Hidden while it's blank.
+const FEEDBACK_URL := ""   # TODO(launch): your support URL (also on the Steam page)
 var _tall := false
 
 
@@ -90,6 +100,8 @@ func setup() -> void:
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	back_btn = P.button(self, "Back", func(): main.close_options(), Vector2(80, 22))
 	credits_btn = P.button(self, "Credits", func(): main.show_screen("credits"), Vector2(80, 22))
+	feedback_btn = P.button(self, "Feedback", func(): OS.shell_open(FEEDBACK_URL), Vector2(88, 22))
+	feedback_btn.visible = FEEDBACK_URL != ""
 	reset_btn = P.button(self, "Reset progress", _reset, Vector2(140, 22))
 	relayout(P.portrait)
 
@@ -195,6 +207,7 @@ func relayout(tall: bool) -> void:
 		P.place(panel, Vector2(16, 512), Vector2(328, 86))
 		P.place(back_btn, Vector2(16, 606))
 		P.place(credits_btn, Vector2(104, 606))
+		P.place(feedback_btn, Vector2(192, 606))
 		P.place(reset_btn, Vector2(204, 606))
 	else:
 		list_a.add_child(cards[0])
@@ -211,6 +224,7 @@ func relayout(tall: bool) -> void:
 		P.place(panel, Vector2(16, dy), Vector2(608, 322.0 - dy))
 		P.place(back_btn, Vector2(16, 328))
 		P.place(credits_btn, Vector2(104, 328))
+		P.place(feedback_btn, Vector2(192, 328))
 		P.place(reset_btn, Vector2(484, 328))
 	var ds: ScrollContainer = panel.get_node("dscroll")
 	P.place(ds, Vector2(6, 4), panel.custom_minimum_size - Vector2(12, 8))
@@ -226,7 +240,7 @@ func refresh() -> void:
 	var s: Dictionary = main.profile.settings
 	for k in rows:
 		var r: Dictionary = rows[k]
-		r.box.visible = r.def.size() < 5 or show_touch
+		r.box.visible = r.def.size() < 5 or _row_shown(str(r.def[4]), k, s)
 		var kind = r.def[3]
 		if kind is Array:
 			var on := _current(k, s)
@@ -239,14 +253,39 @@ func refresh() -> void:
 			r.val.text = "FULL" if fit >= 0.999 else "%d%%  TOP" % int(round(fit * 100.0))
 
 
+## Rows for one kind of device: "touch" (phones), "desktop" (a window to manage), "web" (a
+## phone browser's cut-off page; also shown wherever it's already been changed).
+func _row_shown(tag: String, k: String, s: Dictionary) -> bool:
+	var browser_or_phone := OS.has_feature("web") or OS.has_feature("mobile")
+	match tag:
+		"touch":
+			return show_touch
+		"desktop":
+			return not browser_or_phone
+		"web":
+			return browser_or_phone or show_touch or float(s.get(k, 1.0)) < 0.999
+		"lang":
+			return preload("res://core/lang.gd").row_visible()
+		"home":   # only away from a run
+			return main == null or main.options_return in ["", "title"]
+	return true
+
+
 ## Which choice is lit for a setting: the index into its labels (ON is 0, OFF is 1 for toggles).
 func _current(k: String, s: Dictionary) -> int:
+	if k == "slot":
+		return main.save_slot() - 1
 	if k == "speed":
 		return main.speed()
 	if k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH: shown from AUTO
 		return clampi(int(s.get(k, -1)) + 1, 0, 3)
 	if k == "theme":
 		return maxi(0, P.THEME_ORDER.find(str(s.get(k, P.DEFAULT_THEME))))
+	if k == "lang":
+		return maxi(0, preload("res://core/lang.gd").CODES.find(preload("res://core/lang.gd").current()))
+	if k == "fullscreen":   # what the window is now (F11, or a --windowed launch), not just the setting
+		var m := get_window().mode
+		return 0 if m == Window.MODE_FULLSCREEN or m == Window.MODE_EXCLUSIVE_FULLSCREEN else 1
 	var v = s.get(k, Profile.DEFAULT_SETTINGS.get(k, 0))
 	if v is bool:
 		return 0 if v else 1
@@ -275,6 +314,10 @@ func _choose(key: String, i: int) -> void:
 				_explain(d[2])
 	Sfx.play("click")
 	var cur = main.profile.settings.get(key, Profile.DEFAULT_SETTINGS.get(key, 0))
+	if key == "slot":
+		if i + 1 != main.save_slot():
+			main.switch_slot(i + 1)
+		return
 	if key == "speed":
 		while main.speed() != i:
 			main.cycle_speed()
@@ -286,6 +329,10 @@ func _choose(key: String, i: int) -> void:
 			if main.options_return in ["table", "shop"]:
 				detail.text = "%s it is. It takes over when you're back at the home screen." % ["Noir", "Green Baize", "Velvet", "Classic", "Ivory"][i]
 				refresh()
+		return
+	if key == "lang":
+		main.set_option(key, preload("res://core/lang.gd").CODES[i])
+		refresh()
 		return
 	if key == "particles":
 		main.set_option(key, i - 1)

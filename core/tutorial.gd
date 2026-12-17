@@ -10,7 +10,7 @@ extends RefCounted
 ##             more bets, a fair spin; losers go, winners stay, REBET. Then cash, and play it out.
 ##   Cage 1    the shop in three lines, then a buy (never a dead end: nothing affordable moves on).
 ##   Table 2   a few numbers of your colour, so one ball pays them all.
-##   Cage 2    twins level up.
+##   Cage 2    copies go on their own spots; Chip Polish levels.
 ##   Table 3   the Enforcer.
 ##   The end   one rigged late-game felt (core/showcase.gd) to show where it's heading, then four
 ##             rules. Steps with a "board" keep that demo felt on the table.
@@ -90,8 +90,8 @@ const STEPS := [
 	{"screen": "table", "want": "spin_free", "point": "", "say": []},
 	# --- Cage 2: making chips stronger --------------------------------------------------------------
 	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Buy a chip you already own and drop it on its twin: it levels up.", "target": "rack", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Level 2 pays double. Same spot, more money.", "target": "rack", "mood": "talk"},
+		{"who": "Auntie Mei", "text": "A second copy goes on a spot of its own and makes a SET: both play a level up.", "target": "rack", "mood": "point", "key": true},
+		{"who": "Uncle Wei", "text": "Chip Polish adds a level, and level 2 pays double. Same spot, more money.", "target": "rack", "mood": "talk"},
 		{"who": "Auntie Mei", "text": "+1 IN or +1 OUT puts one more chip in every hand, all run.", "target": "hand", "mood": "point", "key": true},
 		{"who": "Uncle Wei", "text": "SPARE is Take past the target. The Dealer trades favours for it.", "target": "cash", "mood": "talk", "key": true}]},
 	{"screen": "shop", "want": "buy", "point": "pick", "status": "Buy something for your build.", "say": []},

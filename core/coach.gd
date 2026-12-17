@@ -136,13 +136,18 @@ static func rank_stock(run) -> Array:
 		var score := 0.0
 		var why := ""
 		if it.type == "chip" and run.owns_kind(id, it.get("flaw", "")):
-			score = 100.0
-			why = "Drop it on your %s and it levels up: more pay from the same spot." % name_of(id)
+			var have: int = run.felt.set_size(id)
+			if have <= run.felt.SET_MAX:
+				score = 90.0
+				why = "Another %s makes a SET of %d: it goes on a second spot and every copy plays a level higher." % [name_of(id), have + 1]
+			else:
+				score = 65.0
+				why = "Another %s pays from a second spot, but your set is already full (+%d levels)." % [name_of(id), run.felt.SET_MAX]
 		elif it.type == "upgrade" and Content.UPGRADES.get(id, {}).get("target", "") == "chip":
 			if run.felt.perm_chips().is_empty():
 				continue
 			score = 85.0
-			why = "Chip Polish puts a level on your best chip: no twin needed."
+			why = "Chip Polish puts a level on your best chip: more pay from the same spot."
 		elif it.type == "upgrade" and wanted:
 			score = 80.0
 			why = "%s turns up your %s's boxes. Upgrades never leave the felt." % [name_of(id), bname]
@@ -239,7 +244,7 @@ static func fix_line(run, info: Dictionary) -> String:
 	if float(info.get("mult_peak", 1.0)) <= 1.0 and run.night >= 1:
 		return "No multipliers yet. Wins add, multipliers multiply the lot: that's how runs reach millions."
 	if not run.felt.perm_chips().any(func(c): return c.value >= 3):
-		return "Stack a twin onto your best chip. A level 3 chip pays three times a level 1."
+		return "Polish your best chip, or grow one. A level 3 chip pays three times a level 1."
 	return "Good table. Keep feeding the build: more chips on the same area, then multipliers."
 
 
@@ -271,7 +276,7 @@ static func checklist(run) -> Array:
 	var top_lv := 0
 	for c in run.felt.perm_chips():
 		top_lv = maxi(top_lv, c.value)
-	rows.append({"done": top_lv >= 3, "label": "A chip at level 3+  (best: L%d)" % top_lv, "note": "Buy a twin of a chip you own and drop it on top."})
+	rows.append({"done": top_lv >= 3, "label": "A chip at level 3+  (best: L%d)" % top_lv, "note": "Chip Polish, or chips that grow, raise levels."})
 	var mult: bool = owned.keys().any(func(id): return is_multiplier(id)) or not run.felt.square_upgrades.is_empty() or not run.felt.bet_upgrades.is_empty()
 	rows.append({"done": mult, "label": "A multiplier or felt upgrade", "note": "Wins add; multipliers multiply the lot."})
 	var rule: bool = run.felt.house_rules.any(func(id): return id in want)

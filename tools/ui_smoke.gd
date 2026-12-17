@@ -21,6 +21,7 @@ var portrait := false   ## `-- portrait`: a short tour of the portrait layouts (
 var gallery := false    ## `-- gallery`: every wheel's table, one screenshot each
 var bigtext := false    ## `-- bigtext`: the reading screens at Large text
 var styles := false     ## `-- styles`: the Pawn Shop tabs, a styled table, rare/legendary stock
+var _climb_log := []   ## the title rungs a staged climb passed (features)
 var moments := false    ## `-- moments`: each staged decisive-throw moment, mid-spin
 var phoneux := false    ## `-- phoneux`: the portrait Cage bar and scroll, the line picker
 var _auto_from := 0
@@ -60,6 +61,9 @@ func _process(delta: float) -> void:
 		_lessons_done = true
 		if not coach:
 			_lessons_seen()   # The guides' lessons would stop the scripted tours (the coach plan shows them)
+		if "nomusic" in OS.get_cmdline_user_args():   # trailer clips: sound effects only, music is laid under later
+			main.profile.settings.music = 0.0
+			Sfx.set_volumes(0.0, main.profile.settings.sfx)
 	var run = main.run
 	if "themeswitch" in OS.get_cmdline_user_args():
 		_run_plan(_themeswitch_plan())
@@ -142,7 +146,7 @@ func _process(delta: float) -> void:
 		[1.6, func(): shot("02_intro_dialogue")],
 		[1.7, func(): _close_dialogue()],
 		[2, func(): shot("03_select")],
-		[2.1, func(): main.start_run("european")],
+		[2.1, func(): main.start_run("european", 1, 0, {"seed": 20261}) ],   # a fixed seed: the same Enforcer every time
 		[2.3, func():
 			run.place_chip(0, "DOZ1")   # the European kit: Box Office, then a Magnet
 			var g := 0
@@ -495,6 +499,7 @@ func _process(delta: float) -> void:
 			main.profile.settings.speed = 0
 			main.profile.settings.big_fx = true
 			main.profile.settings.shake = true
+			run.felt.boss_rule = ""   # the seed is random: an Enforcer's twist (a called spin) would get in the way
 			run.table.target = 30
 			run.table.spins_left = 3
 			run.balls = []
@@ -505,12 +510,17 @@ func _process(delta: float) -> void:
 			t.refresh()
 			t.force_pocket = 17
 			_dbg_before = int(run.table.take)
+			_close_dialogue()   # the seed is random: an Enforcer's intro would block the throw
 			t._on_spin()],
 		[22.9, func():
 			shot("08g_lean")
 			print("LEAN: ", "OK" if main.screens.table.lean_active else "FAIL")],
-		[28.5, func():
+		[28.4, func():
 			var t = main.screens.table
+			for i in range(12):   # a big spin (the seed is random) can still be counting: give it a moment
+				if is_equal_approx(t.shown_score, t.spin_score):
+					break
+				await get_tree().create_timer(0.12).timeout
 			print("COUNT MATCH: ", "OK" if is_equal_approx(t.shown_score, t.spin_score) and t.spin_score > 0.0 else "FAIL %s %s" % [t.shown_score, t.spin_score])
 			if run.phase == 1:   # it paid the table: walk back to a table for the rest of the tour
 				run.shop.pending_upgrade = ""
@@ -571,7 +581,14 @@ func _process(delta: float) -> void:
 		[42.3, func():
 			main.dialogue.visible = false
 			main.show_screen("credits")],
-		[42.6, func(): shot("18_credits")],
+		[42.6, func():
+			shot("18_credits")
+			main.screens.credits._toggle_licences()],
+		[42.65, func():
+			shot("18b_licences")
+			var lt: String = main.screens.credits.lic_box.get_parsed_text()
+			print("LICENCES: %s (%d chars)" % ["PASS" if "Permission is hereby granted" in lt and "SIL OPEN FONT LICENSE" in lt else "FAIL", lt.length()])
+			main.screens.credits._back()],
 		[42.7, func():
 			main.profile.add_history({"wheel": "european", "acts": 1, "nights": 2, "take": 140, "best_spin": 60, "won": false})
 			main.profile.add_history({"wheel": "french", "acts": 1, "nights": 4, "take": 520, "best_spin": 210, "won": true})
@@ -865,6 +882,7 @@ func _process(delta: float) -> void:
 		[63.7, func():
 			var on: Array = main.run.felt.chips_on("S20").filter(func(c): return c.kind == "black_cat")
 			print("DRAG-TO-BUY: ", ("OK placed on 20, cash %d" % main.run.cash) if not on.is_empty() else "FAILED")
+			print("SMOKE CHECK CAGE SPREE: ", "PASS" if main.screens.shop.spree >= 1 else "FAIL (spree %d)" % main.screens.shop.spree)
 			shot("45_after_drag")],
 		[64, func():
 			main.run.start_run(11, "european", main.profile.unlocked)
@@ -1436,6 +1454,12 @@ func _pad_plan() -> Array:
 		[8.1, func(): shot("g4_drag")],
 		[8.2, func(): _joy_button(JOY_BUTTON_A, false)],
 		[8.5, func():
+			_busy = true   # (A's release is queued input: on a slow renderer it lands a few frames later)
+			for i in range(20):
+				if not get_viewport().gui_is_dragging() and main.screens.shop.free_box == null:
+					break
+				await get_tree().create_timer(0.1).timeout
+			_busy = false
 			var now: int = main.run.inventory.size() + main.run.felt.perm_chips().size()
 			print("SMOKE CHECK PAD DRAG TAKES THE FREE CHIP: ", "PASS" if _pad_cash == 0 and now > _pad_inv and main.screens.shop.free_box == null else "FAIL box=%s items %d->%d open=%s dragging=%s" % [_pad_cash, _pad_inv, now, main.screens.shop.free_box != null, get_viewport().gui_is_dragging()])
 			shot("g5_bought")
@@ -1730,13 +1754,30 @@ func _features_plan() -> Array:
 			shot("f08_info_spin")
 			main.info_panel.close()
 			main.screens.table._dismiss_score()
-			main.screens.table.count._title_banner(9, true)],   # OBSCENE!!
-		[19.9, func(): shot("f09_title_obscene")],
-		[21.5, func(): main.screens.table.count._title_banner(13, true)],   # LEGENDARY!!!
-		[21.65, func(): shot("f10_legendary_slam")],
-		[22.2, func(): shot("f11_legendary_mid")],
-		[23.4, func(): shot("f12_legendary_late")],
-		[24.2, func():
+			# A real climb: 44,078 Take against a 12,000 payment tops out at OBSCENE!!! (3.67x),
+			# stacking every rung on the way (GOOD, GREAT, HOT ... JACKPOT, MONSTER, INSANE).
+			var t = main.screens.table
+			var M = load("res://scenes/ui/moments.gd")
+			t.count._climb_top = M.win_tier(44078.0, 12000.0)
+			t.count._title_shown = -1
+			t.score_totalled = true
+			t.spin_score_vis = true
+			_climb_log = []
+			t.rung_passed = func(tier: int):
+				_climb_log.append(tier)
+				t.count._on_rung(tier)
+			t.start_climb(44078.0, 12000.0)
+			print("CLIMB: %.2fs to %s" % [t.climb_dur, M.TITLES[t.count._climb_top][1]])],
+		[20.5, func(): shot("f09a_climb_mid")],
+		[22.4, func():
+			shot("f09_title_obscene")
+			var t = main.screens.table
+			print("CLIMB RUNGS: %s %s" % [str(_climb_log), "OK" if not t.climbing() and _climb_log.size() == t.count._climb_top and _climb_log == range(1, t.count._climb_top + 1) else "FAIL"])],
+		[23.1, func(): main.screens.table.count._title_banner(12, true)],   # LEGENDARY!!!!
+		[23.25, func(): shot("f10_legendary_slam")],
+		[23.8, func(): shot("f11_legendary_mid")],
+		[25, func(): shot("f12_legendary_late")],
+		[25.8, func():
 			var r = main.run
 			r._open_shop()
 			r.shop.vendors = ["cashier", "ballmaker"]
@@ -1745,35 +1786,40 @@ func _features_plan() -> Array:
 				r.shop.stock.append({"type": "ball", "id": e[0], "eng": e[1], "icon": "ball:%s:%s" % e, "price": Content.BALLS[e[0]].price + int(Content.ENCHANTS[e[1]].price),
 					"vendor": "ballmaker", "currency": "cash", "sold": false})
 			main.show_screen("shop")],
-		[24.9, func():
+		[26.5, func():
 			_close_dialogue()
 			var sh = main.screens.shop
 			var bi: int = main.run.shop.stock.size() - 3
 			main.card_near(sh.counter, preload("res://scenes/ui/info_card.gd").for_stock(main.run, bi))],
-		[25.4, func():
+		[27, func():
 			shot("f14_ballmaker_enchanted")
 			main.hide_card(true)
 			main.run.night = 4   # upstairs, mid-run: the Floor paid, the High Roller next
 			main.run.table_idx = 1
 			main.screens.shop.refresh()],
-		[25.7, func():
+		[27.3, func():
 			shot("f15_cage_night_track")
 			main.show_night()],
-		[26.3, func():
+		[27.9, func():
 			shot("f16_night_card")
 			print("NIGHT CARD: ", "OK" if main.night_card.is_open() and main.night_card.plan.size() == 3 and main.night_card.plan[2].boss else "FAIL")
 			main.night_card.close()
 			main.open_info("night")],
-		[26.9, func():
+		[28.5, func():
 			shot("f17_info_night")
 			main.info_panel.close()],
-		[27.2, func():
+		[28.8, func():
 			for i in [1, 3, 6, 9]:
-				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), load("res://scenes/ui/moments.gd").TITLES[i][2] * 1.7)
+				main.profile.note_title(load("res://scenes/ui/moments.gd").title_id(i), (load("res://scenes/ui/moments.gd").TITLES[i][2] + 0.1) * 5000.0)
+			main.profile.note_builds(["zero", "columns"], 4200.0, "european")
 			main.screens.casebook.tab = "titles"
 			main.show_screen("casebook")],
-		[28.0, func():
+		[29.3, func():
+			print("PICTURE: ", "OK" if main.save_picture() != "" else "FAIL")
 			shot("f13_casebook_titles")
+			main.screens.casebook.scroll.scroll_vertical = 100000],
+		[29.6, func():
+			shot("f13b_casebook_builds")
 			var r = main.run
 			r.night = 7
 			r.table_idx = 0
@@ -1784,7 +1830,7 @@ func _features_plan() -> Array:
 			r.table.target = 1e12
 			r.table.spins_left = 12
 			main.show_screen("table")],
-		[28.8, func():
+		[30.4, func():
 			_close_dialogue()
 			var t = main.screens.table
 			main.run.place_bet("RED", 1)
@@ -1792,8 +1838,8 @@ func _features_plan() -> Array:
 			_auto_from = int(main.run.table.spins_used)
 			print("AUTO SHOWN: ", "OK" if t.auto_btn.visible else "FAIL")
 			t._toggle_auto()],
-		[29.6, func(): shot("f18_autospin")],
-		[38.0, func():
+		[31.2, func(): shot("f18_autospin")],
+		[39.6, func():
 			var t = main.screens.table
 			var thrown: int = int(main.run.table.spins_used) - _auto_from
 			print("AUTO SPIN: ", "OK (%d spins)" % thrown if thrown >= 2 else "FAIL (%d)" % thrown)
@@ -1806,16 +1852,40 @@ func _features_plan() -> Array:
 				pr.equip_style("decor", id)
 			main.apply_styles()
 			main.quit_to_title()],
-		[39.5, func():
+		[41.1, func():
 			print("DECOR: ", "OK" if main.profile.decor() == ["fern", "lucky_cat", "panda"] else "FAIL %s" % [main.profile.decor()])
 			shot("f19_home_decor")
 			main.screens.pawn.tab = "styles"
 			main.show_screen("pawn")],
-		[40.4, func():
+		[42, func():
 			main.screens.pawn._style_hover("decor", "fishbowl")
 			main.screens.pawn.queue_redraw()],
-		[40.9, func():
+		[42.5, func():
 			shot("f20_pawn_decor")
+			main.show_screen("select")
+			var sel = main.screens.select
+			sel.mode = "puzzle"
+			sel.puzzle_i = 1
+			sel.refresh()],
+		[43.2, func():
+			shot("f21_puzzle_select")
+			main.screens.select._deal()],
+		[44.4, func():
+			_close_dialogue()
+			var pz: Dictionary = load("res://core/puzzles.gd").PUZZLES[1]
+			var order: Array = pz.solution.duplicate()
+			order.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+			for pair in order:
+				main.run.place_chip(int(pair[0]), str(pair[1]))
+			main.screens.table.refresh()],
+		[45.0, func():
+			shot("f22_puzzle_table")
+			while main.run.phase == 0:
+				main.run.spin()
+			print("PUZZLE: ", "OK" if main.run.phase == 3 and main.run.puzzle in main.profile.puzzles_solved else "FAIL phase %d" % main.run.phase)
+			main.route()],
+		[46.5, func():
+			shot("f23_puzzle_end")
 			get_tree().quit()],
 	]
 
@@ -2354,8 +2424,10 @@ func _moments_plan() -> Array:
 	var plan := [[0.6, func():
 		main.profile.seen_beats.append("tutorial_done")
 		main.profile.best_grade = 2
+		main.profile.settings.speed = 0   # NORMAL: the moments only play out at full length
+		main.apply_speed()
 		main.start_run("european")]]
-	var kinds := ["lean", "spotlight", "cutin", "freeze", "wobble", "spotlight_red", "slow"]
+	var kinds := ["lean", "spotlight", "cutin", "freeze", "wobble", "closeup", "spotlight_red", "slow"]
 	for i in range(kinds.size()):
 		var k: String = kinds[i]
 		var t0: float = 1.6 + i * 4.0

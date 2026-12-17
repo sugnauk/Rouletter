@@ -69,6 +69,8 @@ func show_at(at: Vector2, d: Dictionary) -> void:
 			_wrap(str(o.foot), font, o.get("foot_col", P.GOLD))
 	if str(d.get("foot", "")) != "" and not d.get("others", []).is_empty():
 		_wrap(str(d.foot), font, d.get("foot_col", P.GOLD))
+	if d.get("pinned", false):
+		_wrap("PINNED: press P (or middle-click) to unpin.", font, P.DIM)
 	_h = _measure()
 	# Too tall for the screen (a crowded square): drop the fine print, keeping every chip's
 	# name, facts, description and odds; at Large text, drop the odds next if it's still too tall.
@@ -152,6 +154,11 @@ func _draw() -> void:
 		var dd: float = fmod(tt * 120.0, per)
 		var sp := Vector2(dd, -1) if dd < size.x else (Vector2(size.x, dd - size.x) if dd < size.x + size.y else (Vector2(size.x - (dd - size.x - size.y), size.y) if dd < 2 * size.x + size.y else Vector2(-1, per - dd)))
 		draw_rect(Rect2(sp - Vector2(1.5, 1.5), Vector2(3, 3)), Color.WHITE)
+	if data.get("pinned", false):   # a red map pin in the top corner
+		var pc := Vector2(size.x - 8, 6)
+		draw_line(pc, pc + Vector2(-3, 6), P.CREAM, 1.0)
+		draw_circle(pc, 3.0, P.DANGER)
+		draw_circle(pc + Vector2(-0.8, -0.8), 1.0, Color(1, 1, 1, 0.7))
 	# The header: a soft band in the card's colour behind the icon, name and facts.
 	var hb: float = _d.head + 2
 	Art.rbox(self, Rect2(3, 3, size.x - 6, hb), Color(col, 0.16 if rar in ["rare", "legendary", "mythic"] else 0.08), Color(0, 0, 0, 0), 3)
@@ -264,11 +271,16 @@ static func for_chip(c, run = null, live: bool = false) -> Dictionary:
 	var facts := ["LEVEL %d" % c.value]
 	if c.copies > 1:
 		facts.append("%d STACKED" % c.copies)
+	var set_n: int = run.felt.set_size(c.kind) if run != null else 0
+	if set_n > 1:
+		facts.append("SET x%d" % set_n)
 	if c.mod != "":
 		facts.append(Content.REFINES[c.mod].name.to_upper())
 	if c.flaw != "":
 		facts.append(Content.FLAWS[c.flaw].name.to_upper())
 	var body: String = spec.desc
+	if set_n > 1:
+		body += "\nSet of %d: each copy plays %d level%s higher." % [set_n, run.felt.set_bonus(c.kind), "" if run.felt.set_bonus(c.kind) == 1 else "s"]
 	if c.mod != "":
 		body += "\n%s: %s" % [Content.REFINES[c.mod].name, Content.REFINES[c.mod].desc]
 	if c.flaw != "":
@@ -350,7 +362,7 @@ static func for_item(item: Dictionary) -> Dictionary:
 	if item.get("flaw", "") != "":
 		body += "\n%s: %s" % [Content.FLAWS[item.flaw].name, Content.FLAWS[item.flaw].desc]
 	return {"icon": item.kind, "title": spec.name, "sub": "  ".join(facts), "body": body, "col": _rar_col(item.kind),
-		"detail": chip_detail(item.kind), "foot": "Click, then a lit spot (or drag it). Same chip = level up.", "foot_col": P.CYAN}
+		"detail": chip_detail(item.kind), "foot": "Click, then a lit spot (or drag it). Copies on other spots make a SET.", "foot_col": P.CYAN}
 
 
 ## A chip on offer somewhere that isn't the counter: a free chip, the stash, an opening pick.

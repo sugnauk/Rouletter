@@ -125,6 +125,11 @@ var spin_mult := 1.0        ## the multipliers stacked: the MULT box
 var base_pop := 0.0
 var mult_pop := 0.0
 var score_totalled := false ## the count is done: "= TOTAL" shows after TAKE x MULT
+var climb_t := -1.0         ## the total's climb (Moments.climb_value): seconds in, or -1 when not climbing
+var climb_dur := 1.0
+var climb_tier := 0         ## the highest title the climb has passed
+var title_payment := 1.0    ## the payment this spin's titles measure against (Moments.win_tier)
+var rung_passed: Callable   ## called with each title tier the climb passes, in order (table_count.gd)
 var score_jitter := 0.0     ## the words shake instead of the screen (decays)
 var score_slam := 0.0      ## the counter just rolled over to another digit on a big win (1 -> 0)
 var _score_digits := 0     ## digits the counter shows (a new one slams in)
@@ -144,8 +149,30 @@ var take_per_spin := 0.0
 
 
 ## Fastest speed (the >> button): a short wheel spin and a brisk count.
+## Count the spin's total up its title ladder (Moments.climb_value): every rung passed calls
+## `rung_passed`, the beat quickening towards the top.
+func start_climb(total: float, payment: float) -> void:
+	title_payment = maxf(1.0, payment)
+	spin_score = total
+	shown_score = 0.0
+	climb_tier = 0
+	climb_dur = Moments.climb_duration(total, title_payment, fast(), main.fx.call_beat)
+	climb_t = 0.0 if total > 0.0 else -1.0
+	if total <= 0.0:
+		shown_score = total
+
+
+func climbing() -> bool:
+	return climb_t >= 0.0
+
+
 func fast() -> bool:
-	return main.short_spins()
+	return main.short_spins() or instant()
+
+
+## Options > Count: INSTANT skips the count's pauses (the lines still show, all at once).
+func instant() -> bool:
+	return bool(main.profile.settings.get("instant_count", false)) and not main.tutorial_on()
 
 
 func setup() -> void:
@@ -924,7 +951,23 @@ func _process(delta: float) -> void:
 		mult_pop = maxf(0.0, mult_pop - delta * 3.0)
 		score_jitter = maxf(0.0, score_jitter - delta * 8.0)
 		score_view.queue_redraw()
-	if not is_equal_approx(shown_score, spin_score):
+	if climb_t >= 0.0:   # the total, climbing its ladder rung by rung
+		var was_c: float = floor(shown_score)
+		climb_t += delta
+		shown_score = Moments.climb_value(spin_score, title_payment, climb_t / climb_dur)
+		if floor(shown_score) != was_c:
+			score_pop = maxf(score_pop, 0.32)
+		var tier_now: int = Moments.win_tier(shown_score, title_payment)
+		while climb_tier < tier_now:
+			climb_tier += 1
+			if rung_passed.is_valid():
+				rung_passed.call(climb_tier)
+		if climb_t >= climb_dur:
+			climb_t = -1.0
+			shown_score = spin_score
+		_score_escalate(delta)
+		score_view.queue_redraw()
+	elif not is_equal_approx(shown_score, spin_score):
 		var gap: float = absf(spin_score - shown_score)
 		var was: float = floor(shown_score)
 		# Fast while it's far off, slowing for the last few digits: the big numbers land with weight.
@@ -933,7 +976,7 @@ func _process(delta: float) -> void:
 			score_pop = maxf(score_pop, 0.32)
 		_score_escalate(delta)
 		score_view.queue_redraw()
-	elif spin_score_vis and Moments.win_tier(shown_score) >= 1:
+	elif spin_score_vis and Moments.win_tier(shown_score, title_payment) >= 1:
 		score_view.queue_redraw()   # a big number keeps dancing while it's up
 	score_slam = maxf(0.0, score_slam - delta * 3.0)
 	var cash: int = main.run.cash
@@ -1043,6 +1086,7 @@ func refresh() -> void:
 		spin_base = 0.0
 		spin_mult = 1.0
 		score_totalled = false
+		climb_t = -1.0
 		score_hold = 0.0
 		last_pocket = -99
 		last_pocket2 = -99
@@ -1232,7 +1276,7 @@ func _select_item(i: int) -> void:
 	selected_item = -1 if selected_item == i else i
 	Sfx.play("click")
 	if selected_item >= 0:
-		_status("Placing %s: click a lit spot (green levels up your twin). Right-click to cancel." % Content.CHIPS[main.run.inventory[i].kind].name)
+		_status("Placing %s: click a lit spot. Right-click to cancel." % Content.CHIPS[main.run.inventory[i].kind].name)
 	_refresh_tokens()
 
 
@@ -1258,7 +1302,6 @@ func _place_selected(key: String) -> void:
 	if selected_item < 0 or selected_item >= run.inventory.size():
 		return
 	var kind: String = run.inventory[selected_item].kind
-	var twin: bool = run.felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind)
 	if main.tutorial_on() and not main.tutorial.allows("place", key, kind, run.felt.board):
 		_refuse(key, main.tutorial.status(run.felt.board))
 		main.tutorial_says(main.tutorial.refusal("place", key, run.felt.board))
@@ -1267,12 +1310,10 @@ func _place_selected(key: String) -> void:
 		main.tutorial_did("place", key)
 		selected_item = 0 if not run.inventory.is_empty() else -1
 		felt_view.pop(key)
-		main.fx.burst(main.fx.local(felt_view.key_global(key)), 8 if not twin else 20, [P.GOLD, P.CREAM] if not twin else [P.GOOD, P.GOLD, P.CREAM], 60.0)
-		main.fx.clatter(main.fx.local(felt_view.key_global(key)), P.GOLD if not twin else P.GOOD, 10 if not twin else 18)
-		main.fx.glint(main.fx.local(felt_view.key_global(key)), 6 if not twin else 12)
-		if twin:
-			main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), "LEVEL UP!", P.GOOD)
-		Sfx.play("stack" if twin else "chip_place")
+		main.fx.burst(main.fx.local(felt_view.key_global(key)), 8, [P.GOLD, P.CREAM], 60.0)
+		main.fx.clatter(main.fx.local(felt_view.key_global(key)), P.GOLD, 10)
+		main.fx.glint(main.fx.local(felt_view.key_global(key)), 6)
+		Sfx.play("chip_place")
 		main.buzz("place")
 		_status("Placed. Next: %s." % Content.CHIPS[run.inventory[0].kind].name if selected_item >= 0 else "Placed.", true)
 		_refresh_tokens()
@@ -1305,7 +1346,7 @@ func _draw_hud(c: Control) -> void:
 	var bh: float = _bar_h()
 	var plaque := Rect2(4, 3, 200, bh) if portrait else Rect2(4, 3, 176, bh)
 	Art.plaque(c, plaque)
-	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
+	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), ("PUZZLE  " + str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()) if run.puzzle != "" else "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
 	# Take meter.
 	var mr := Rect2(4, 5 + bh, 352, bh) if portrait else Rect2(MID_X, 3, 330 + _ex(), bh)
 	meter_rect = mr
@@ -1586,10 +1627,20 @@ func _draw_gauges(c: Control) -> void:
 		Art.text(c, font, Vector2(tx, b2), ("%.1f" % take_per_spin) if take_per_spin < 100.0 else P.num_fit(take_per_spin, bw + 4.0 - tx), 8, P.CREAM)
 	# The run's goal: Take scored across every table, against what wins the run. The bar fills on a
 	# log scale, so the early nights still move it.
+	var b3: float = b2 + 6.0 + lh
+	if run.puzzle != "":   # a puzzle: the dealer's calls, the next one lit
+		Art.text(c, font, Vector2(4, b3), "BALLS", 8, P.DIM)
+		var x: float = 4.0 + bw
+		var used: int = int(run.table.get("spins_used", 0))
+		for i in range(run.puzzle_pockets.size() - 1, -1, -1):
+			var lab: String = str(run.felt.board.label(int(run.puzzle_pockets[i])))
+			x -= font.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+			Art.text(c, font, Vector2(x, b3), lab, 8, P.GOLD if i == used else (P.DIM if i < used else P.CREAM))
+			x -= 8.0
+		return
 	var mt: float = run.goal_total()
 	var mp: float = run.goal_progress()
 	var gk: float = clampf(log(1.0 + mp) / log(1.0 + mt), 0.0, 1.0)
-	var b3: float = b2 + 6.0 + lh
 	var owed := "%s TO GO" % P.num(mt - mp) if mp < mt else ("MADE IT +%d" % run.nights_past_goal() if run.goal_reached() else "MADE IT")
 	var glabel: String = "GOAL " + P.num(mt)
 	if not fits.call(glabel, owed):
@@ -1652,7 +1703,7 @@ func _draw_tray(c: Control) -> void:
 ## As the counter climbs into big numbers: every new digit slams in (a flash, a clack, a shake),
 ## and from MONSTER up it sheds sparks as it counts.
 func _score_escalate(delta: float) -> void:
-	var tier: int = Moments.win_tier(shown_score)
+	var tier: int = Moments.win_tier(shown_score, title_payment)
 	var digits: int = str(int(round(shown_score))).length()
 	if digits > _score_digits:
 		if tier >= 3 and _score_digits > 0:
@@ -1676,11 +1727,11 @@ func score_num_at() -> Vector2:
 
 
 ## The counter, wild: drawn letter by letter. By title tier (Moments.TITLES):
-##   1+ (NICE ONE)    a warm glow and a jitter
+##   1+ (GOOD)        a warm glow and a jitter
 ##   2+ (ON FIRE)     each digit waves and burns gold to orange
-##   3+ (JACKPOT)     bigger, and each new digit slams in with a flash
-##   5+ (HIGH ROLLER) rainbow digits and an afterimage trail
-##   6+ (MONSTER)     sparks pour off it, the shake grows
+##   3+ (HOT)         bigger, and each new digit slams in with a flash
+##   5+ (HUGE)        rainbow digits and an afterimage trail
+##   6+ (MASSIVE)     sparks pour off it, the shake grows
 ## Returns its width.
 ## The header's sum: [TAKE] x [MULT], then = TOTAL. Boxes pop as they change; the words shake.
 func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: float) -> void:
@@ -1690,7 +1741,7 @@ func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: flo
 	var labels := true
 	var nsz := 16
 	var tsz := 24 if score_pop > 0.3 else 16
-	var tier: int = Moments.win_tier(shown_score) if score_totalled and spin_score > 0 else 0
+	var tier: int = Moments.win_tier(shown_score, title_payment) if score_totalled and spin_score > 0 else 0
 	if tier >= 3:
 		tsz = 24
 	var widths := func(ns: int, ts: int, ta: String, ma: String, to: String) -> float:
@@ -2107,6 +2158,7 @@ func _on_spin() -> void:
 	spin_base = 0.0
 	spin_mult = 1.0
 	score_totalled = false
+	climb_t = -1.0
 	spin_score = 0.0
 	shown_score = 0.0
 	_score_digits = 0
@@ -2132,6 +2184,8 @@ func _on_spin() -> void:
 			_hop_takes[q] = float(sp[q].take)
 	_land_ratio = run.spin_ratio(pocket)
 	wheel_view.spin_to(pocket, dur, pocket2, finish)
+	if dur >= 1.5:
+		Sfx.voice("no_more_bets")
 	# On a phone the wheel is small in its corner: while the ball runs it comes out big over the felt.
 	if portrait:
 		_phone_zoom_in()
@@ -2145,11 +2199,19 @@ func _on_spin() -> void:
 	if staging != "" and main.big_fx() and main.profile.settings.shake:
 		var kind: String = force_moment if force_moment != "" else ("slow" if staging == "slow" else Moments.pick(run.table.boss, last_moment))
 		_moment_at(kind, maxf(0.1, dur - 0.8))
+	elif dur >= 2.0:
+		_roll_hold(dur - 1.5)
 	force_moment = ""
 	await wheel_view.spin_done
+	var held := _held
+	_held = false
 	_lean_out()
 	_spin_zoom_out()
 	Sfx.play("ball_drop")
+	_call_pocket(pocket)
+	if held:   # the band lets go of its held chord: a hit on a winner, a fall on a miss
+		Sfx.duck(1.0, 0.0)
+		Sfx.play("land_hit" if _land_ratio > 0.0 else "land_miss")
 	main.buzz("place")
 	main.shake(1.2, 0.1)
 	_land_punch(pocket)
@@ -2351,6 +2413,28 @@ func _on_hop(pocket: int, n: int) -> void:
 
 ## The landing, sized to what it pays before the count even starts: a win bursts gold out of the
 ## pocket and kicks the wheel; a big one more so. A blank lands with just the thud.
+var _held := false   ## the band is holding its chord for this throw (see _roll_hold)
+
+
+## Every throw that isn't a big moment: as the ball slows the band drops back and holds a chord,
+## and the landing answers it (land_hit / land_miss). Big moments have their own staging.
+func _roll_hold(after: float) -> void:
+	await get_tree().create_timer(after).timeout
+	if not spinning or not wheel_view.animating or lean_active:
+		return
+	_held = true
+	Sfx.duck(0.55, 2.0)
+	Sfx.play("roll_hold")
+
+
+## The dealer calls the number ("Seventeen, black"), if the voice lines are installed.
+func _call_pocket(pocket: int) -> void:
+	var line: String = str(main.run.felt.board.label(pocket)).to_lower().replace(" ", "_")
+	if Sfx.voice("n_" + line):
+		return
+	Sfx.voice(str(main.run.felt.board.colour_name(pocket)).to_lower())
+
+
 func _land_punch(pocket: int) -> void:
 	if _land_ratio <= 0.0 or not main.big_fx():
 		return
@@ -2456,6 +2540,14 @@ func _moment_at(kind: String, after: float) -> void:
 				get_tree().create_timer(0.32, true, false, true).timeout.connect(func():
 					if lean_active:
 						Engine.time_scale = 0.55 * main.base_time_scale()))
+		"closeup":
+			# The camera follows the ball down: the wheel grows and slides so the ball stays centred
+			# while it skitters over the frets; every hop clacks.
+			tw.tween_property(lean_dim, "color:a", 0.6, 0.35)
+			tw.tween_property(wheel_view, "zoom", 1.75, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw.tween_property(wheel_view, "focus_k", 0.85, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			Sfx.play("heartbeat")
+			main.fx.edge_pulse(P.CREAM, 0.6)
 		"wobble":
 			tw.tween_property(lean_dim, "color:a", 0.4, 0.4)
 			tw.tween_property(wheel_view, "zoom", 1.08, 0.4)
@@ -2561,6 +2653,7 @@ func _lean_out() -> void:
 	tw.tween_property(spot_cone, "modulate:a", 0.0, 0.3)
 	tw.tween_property(wheel_view, "spot", 0.0, 0.4)
 	tw.tween_property(wheel_view, "tilt", 0.0, 0.2)
+	tw.tween_property(wheel_view, "focus_k", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(func():
 		if not _phone_zoomed:
 			wheel_view.z_index = 0

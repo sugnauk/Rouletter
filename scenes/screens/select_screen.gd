@@ -3,6 +3,7 @@ extends Control
 ## The wheels are the starting "gamblers"; locked ones can be browsed but not dealt.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Puzzles := preload("res://core/puzzles.gd")
 const Board := preload("res://core/board.gd")
 const Wheels := preload("res://core/wheels.gd")
 const Content := preload("res://core/content.gd")
@@ -38,6 +39,7 @@ var kit_btn: Button
 var seed_edit: LineEdit
 var seed_lbl: Label
 var browse: Array = []
+var puzzle_i := 0           ## PUZZLE NIGHTS: which puzzle
 var ch_level := 0          ## challenge level (0 = I); each adds two marker grades
 var level_btn: Button     ## the < > buttons (hidden when a mode fixes the wheel)
 var panel: Panel
@@ -78,8 +80,8 @@ func setup() -> void:
 		seed_edit.add_theme_stylebox_override(st, sb)
 	seed_edit.add_theme_color_override("font_color", P.CREAM)
 	seed_edit.add_theme_color_override("font_placeholder_color", P.DIM)
-	seed_edit.text_changed.connect(func(_t):
-		if mode in ["weekly", "daily"]:
+	seed_edit.text_changed.connect(func(t):
+		if _apply_run_code(t) or mode in ["weekly", "daily"]:
 			refresh())
 	P.place(seed_edit, Vector2(374, 23), Vector2(110, 14))
 	add_child(seed_edit)
@@ -112,6 +114,11 @@ func setup() -> void:
 	act_btn = P.button(self, "", _toggle_act, Vector2(166, 24))
 	P.place(act_btn, Vector2(334, 322))
 	level_btn = P.button(self, "", func():
+		if mode == "puzzle":
+			puzzle_i = (puzzle_i + 1) % Puzzles.PUZZLES.size()
+			Sfx.play("click")
+			refresh()
+			return
 		var top: int = mini(int(main.profile.challenge_level.get(mode, 0)), Content.CHALLENGE_LEVELS - 1)
 		ch_level = (ch_level + 1) % (top + 1)
 		Sfx.play("click")
@@ -221,12 +228,41 @@ func _flow() -> void:
 		P.fit_label(diff_info)
 
 
+## A run code pasted into the SEED box (EU-G2-48213) sets the wheel, grade, length and kit to
+## match, as far as this profile has them; what's missing is said in the lock line.
+var code_note := ""
+
+
+func _apply_run_code(text: String) -> bool:
+	var rc: Dictionary = RunState.read_run_code(text)
+	code_note = ""
+	if rc.is_empty():
+		return false
+	mode = ""
+	selected = rc.wheel
+	acts = rc.acts
+	var top: int = main.profile.max_grade()
+	grade = mini(rc.grade, top)
+	if rc.grade > top:
+		code_note = "That code is grade %d: you can play up to grade %d so far." % [rc.grade + 1, top + 1]
+	kit = rc.kit if rc.kit == "" or main.profile.is_unlocked(rc.kit) else ""
+	if rc.kit != "" and kit == "":
+		code_note = "That code uses %s, which you haven't unlocked yet." % Content.STARTERS[rc.kit].name
+	return true
+
+
 func _deal() -> void:
-	var opts := {"seed": RunState.parse_seed(seed_edit.text), "starter": kit if mode == "" else ""}
+	var rc: Dictionary = RunState.read_run_code(seed_edit.text)
+	var opts := {"seed": rc.seed if not rc.is_empty() else RunState.parse_seed(seed_edit.text), "starter": kit if mode == "" else ""}
 	if mode in ["weekly", "daily"]:
 		var w: Dictionary = _preset()
 		opts = {"seed": w.seed, "weekly": w.id}
+		if w.has("mod"):   # the Daily's twist
+			opts.starter = w.mod
 		main.start_run(w.wheel, 1, w.grade, opts)
+	elif mode == "puzzle":
+		var pz: Dictionary = Puzzles.PUZZLES[puzzle_i]
+		main.start_run(pz.wheel, 1, 0, {"puzzle": pz.id})
 	elif mode != "":
 		opts.challenge = mode
 		main.start_run(selected, 1, ch_level * 2, opts)
@@ -235,7 +271,7 @@ func _deal() -> void:
 
 
 func _modes() -> Array:
-	return [""] + ["daily", "weekly"] + Content.CHALLENGES.keys()
+	return [""] + ["daily", "weekly"] + Content.CHALLENGES.keys() + ["puzzle"]
 
 
 ## The Weekly's or the Daily's fixed run (same wheel, seed and grade for everyone).
@@ -249,6 +285,8 @@ func _cycle_mode(d: int) -> void:
 	mode = ms[(ms.find(mode) + d + ms.size()) % ms.size()]
 	if mode in ["weekly", "daily"]:
 		selected = _preset().wheel
+	elif mode == "puzzle":
+		selected = str(Puzzles.PUZZLES[puzzle_i].wheel)
 	elif mode != "":
 		selected = Content.CHALLENGES[mode].wheel
 	Sfx.play("click")
@@ -370,7 +408,7 @@ func _refresh_diff() -> void:
 	diff_name.add_theme_color_override("font_color", col)
 	diff_name.add_theme_font_size_override("font_size", 8 if P.portrait else 8)
 	diff_name.add_theme_font_override("font", P.title_font())
-	var face: float = Content.GOAL_ACT1 * (1.0 + Content.GOAL_GRADE_STEP * g)
+	var face: float = Content.big_round(Content.GOAL_ACT1 * (1.0 + Content.GOAL_GRADE_STEP * g) * float(Wheels.get_def(selected).get("goal", 1.0)))
 	var tw := []
 	for k in range(1, g + 1):
 		tw.append(Content.GRADES[k].name)
@@ -413,19 +451,24 @@ func refresh() -> void:
 	var fixed: bool = mode != ""
 	if not main.profile.is_unlocked(kit):
 		kit = ""
-	mode_btn.text = "MODE: " + ("STANDARD" if mode == "" else (mode.to_upper() if mode in ["weekly", "daily"] else Content.CHALLENGES[mode].name.to_upper()))
+	mode_btn.text = "MODE: " + ("STANDARD" if mode == "" else (mode.to_upper() if mode in ["weekly", "daily"] else ("PUZZLES" if mode == "puzzle" else Content.CHALLENGES[mode].name.to_upper())))
+	if mode == "puzzle":
+		puzzle_i = clampi(puzzle_i, 0, Puzzles.PUZZLES.size() - 1)
+		selected = str(Puzzles.PUZZLES[puzzle_i].wheel)
 	kit_btn.text = "RUN MODE: " + ("STANDARD" if kit == "" else Content.STARTERS[kit].name.to_upper())
 	kit_btn.visible = mode == "" and Content.STARTERS.keys().any(func(k): return prof.is_unlocked(k))
 	var shared: bool = mode in ["weekly", "daily"]
 	seed_lbl.text = "CODE" if shared else "SEED"
 	seed_edit.placeholder_text = "a friend's code" if shared else "random"
-	var is_ch: bool = mode != "" and not shared
+	var is_ch: bool = mode != "" and not shared and mode != "puzzle"
 	if is_ch:
 		ch_level = clampi(ch_level, 0, mini(int(prof.challenge_level.get(mode, 0)), Content.CHALLENGE_LEVELS - 1))
 	else:
 		ch_level = 0
-	level_btn.visible = is_ch
+	level_btn.visible = is_ch or mode == "puzzle"
 	level_btn.text = "LEVEL %s%s" % [["I", "II", "III"][ch_level], ("  (grade %d)" % (ch_level * 2 + 1)) if ch_level > 0 else ""]
+	if mode == "puzzle":
+		level_btn.text = "PUZZLE %d OF %d  >" % [puzzle_i + 1, Puzzles.PUZZLES.size()]
 	for b in browse:
 		b.visible = not fixed
 	grade_box.visible = false
@@ -437,7 +480,7 @@ func refresh() -> void:
 	wheel_view.queue_redraw()
 	var need_runs: int = Wheels.get_def(selected).get("unlock_runs", 0)
 	if unlocked:
-		lock_lbl.text = ""
+		lock_lbl.text = code_note if RunState.read_run_code(seed_edit.text) != {} else ""
 	elif need_runs > 0:
 		lock_lbl.text = "LOCKED  -  unlocks after your %s game" % ["", "1st", "2nd", "3rd"][mini(need_runs, 3)]
 	else:
@@ -461,7 +504,10 @@ func refresh() -> void:
 		var w: Dictionary = _preset()
 		var wb: Dictionary = prof.shared_best(w.id)
 		if mode == "daily":
-			desc_lbl.text = "DAILY, %s. A new wheel and seed every day, the same for everyone, on the House Marker." % w.monday
+			desc_lbl.text = "DAILY, %s. A new wheel, seed and twist every day, the same for everyone, on the House Marker." % w.monday
+			if Content.DAILY_MODS.has(w.get("mod", "")):
+				var dm: Dictionary = Content.DAILY_MODS[w.mod]
+				desc_lbl.text += "  TODAY'S TWIST, %s: %s" % [dm.name.to_upper(), dm.desc]
 		else:
 			desc_lbl.text = "WEEKLY CHALLENGE, week of %s. Same wheel, same seed, same Grade 2 marker for everyone this week." % w.monday
 		var mine: Array = prof.shared_runs(w.id).filter(func(r): return r.id == w.id)
@@ -477,6 +523,15 @@ func refresh() -> void:
 			desc_lbl.text += "  Friend's code: %s, %d nights, %s Take%s." % ["won" if friend.won else "lost", friend.nights, P.num(friend.take), "" if friend.week == w.id else (" (a different day)" if mode == "daily" else " (a different week)")]
 		elif seed_edit.text.strip_edges() != "":
 			desc_lbl.text += "  That code doesn't check out."
+	elif mode == "puzzle":
+		var pz: Dictionary = Puzzles.PUZZLES[puzzle_i]
+		var rack := {}
+		for it in pz.rack:
+			var nm: String = "%s x%d" % [Content.CHIPS[it.kind].name, it.value]
+			rack[nm] = int(rack.get(nm, 0)) + 1
+		desc_lbl.text = "%s%s  %s  The balls land on %s. Pay %s. Your rack: %s. No hand chips." % [pz.name.to_upper(),
+			"  (SOLVED)" if pz.id in prof.puzzles_solved else "", pz.text, ", ".join(pz.pockets.map(func(x): return str(b.label(int(x))))),
+			P.num(float(pz.target)), ", ".join(rack.keys().map(func(k): return k if rack[k] == 1 else "%s (%d of them)" % [k, rack[k]]))]
 	elif mode != "":
 		var beaten: int = int(prof.challenge_level.get(mode, 0))
 		desc_lbl.text = "CHALLENGE: %s  Levels beaten: %d/%d. Each level adds two marker grades." % [Content.CHALLENGES[mode].desc, beaten, Content.CHALLENGE_LEVELS]
@@ -494,6 +549,11 @@ func refresh() -> void:
 		"STARTING KIT  " + (", ".join(kit_names) if not kit_names.is_empty() else "none"),
 		"BUILT-IN RULES  " + (", ".join(rules) if not rules.is_empty() else "none"),
 	])
+	if mode == "puzzle":   # the wheel's run stats don't apply: one table, the rack above
+		var pz: Dictionary = Puzzles.PUZZLES[puzzle_i]
+		stat_lbl.text = "\n".join(["ONE TABLE, %d BALLS" % pz.pockets.size(), "PAYMENT  %s" % P.num(float(pz.target)),
+			"SOLVED  %d OF %d" % [prof.puzzles_solved.size(), Puzzles.PUZZLES.size()], "No Markers, Feats or records: just the satisfaction."])
+	diff_panel.visible = mode != "puzzle"
 	if kit != "" and mode == "":   # the run mode, under the wheel's own story
 		desc_lbl.text += "\n%s: %s." % [Content.STARTERS[kit].name.to_upper(), Content.mode_line(kit)]
 	go_btn.disabled = not unlocked

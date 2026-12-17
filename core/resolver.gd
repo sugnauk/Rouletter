@@ -32,6 +32,17 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	}
 	var zero_hit: bool = B.is_zero(pocket)
 	var pkey := Board.straight_key(pocket)
+	# Sets: copies of a chip on separate spots each play levels higher this spin (taken off
+	# again at the end, so growth earned during the spin is kept).
+	var set_boost := {}
+	_set_boost = set_boost
+	for c in w.perm_chips():
+		var sb: int = w.set_bonus(c.kind)
+		if sb > 0:
+			set_boost[c.id] = sb
+			c.value += sb
+	if not set_boost.is_empty():
+		res.log.chips.append("Sets: %d chips play higher" % set_boost.size())
 	# Doppelganger (mythic): for this spin it is your highest-level other chip.
 	var dops := []
 	for c in w.perm_chips():
@@ -49,7 +60,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	for c in w.chips:
 		if c.kind == "magnet" and Board.is_straight(c.bet):
 			var n := Board.straight_number(c.bet)
-			if n != pocket and pocket in B.neighbours(n):
+			if n != pocket and pocket in B.neighbours(n) and not w.chips_on(pkey).any(func(o): return o.kind == "magnet"):   # twins never share a spot
 				res.effects.append({"type": "move", "id": c.id, "from": c.bet, "to": pkey})
 				res.log.chips.append("Magnet slides from %s onto %s" % [B.label(n), B.label(pocket)])
 				c.bet = pkey
@@ -223,8 +234,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			"fractal":
 				fractal += c.copies
 			"landslide":   # doubles on every hit, up to its cap
-				if c.value < Content.LANDSLIDE_CAP:
-					_value(res, c, mini(c.value * c.copies, Content.LANDSLIDE_CAP - c.value))
+				if _own_lv(c) < Content.LANDSLIDE_CAP:
+					_value(res, c, mini(_own_lv(c) * c.copies, Content.LANDSLIDE_CAP - _own_lv(c)))
 					res.log.chips.append("Landslide on %s doubles to %d" % [c.bet, c.value])
 			"jackpot_bell":
 				bells.append([c.value, c.copies])
@@ -235,7 +246,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				res.log.chips.append("Lucky Penny: +$%d" % (Content.PENNY_CASH * c.value))
 				_event(res, "cash", c.bet, Content.PENNY_CASH * c.value, "penny", c.kind)
 			"snowball":
-				var sg: int = mini(c.copies, Content.SNOWBALL_CAP * c.copies - c.value)
+				var sg: int = mini(c.copies, Content.SNOWBALL_CAP * c.copies - _own_lv(c))
 				if sg > 0:
 					_value(res, c, sg)
 				res.log.chips.append("Snowball on %s grows to %d" % [c.bet, c.value])
@@ -442,8 +453,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				res.cash += tc
 				_event(res, "cash", c.bet, tc, Content.CHIPS[c.kind].name.to_lower(), c.kind)
 			var cap: int = int(trig.get("cap", 99)) * c.copies
-			if trig.has("grow") and c.value < cap:
-				_value(res, c, mini(int(trig.grow) * c.copies, cap - c.value))
+			if trig.has("grow") and _own_lv(c) < cap:
+				_value(res, c, mini(int(trig.grow) * c.copies, cap - _own_lv(c)))
 		if c.kind == "shopaholic" and w.bought > 0:   # every spin: +1 per item bought this run, per level
 			var sh: float = float(w.bought) * c.value * crack
 			take += sh
@@ -490,8 +501,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.cash += c.value
 			res.log.chips.append("Mint: +$%d" % c.value)
 			_event(res, "cash", c.bet, c.value, "mint", c.kind)
-		elif c.kind == "compounding" and c.value < Content.COMPOUNDING_CAP * c.copies:
-			_value(res, c, mini(c.copies, Content.COMPOUNDING_CAP * c.copies - c.value))
+		elif c.kind == "compounding" and _own_lv(c) < Content.COMPOUNDING_CAP * c.copies:
+			_value(res, c, mini(c.copies, Content.COMPOUNDING_CAP * c.copies - _own_lv(c)))
 			res.log.chips.append("Compounding on %s grows to %d" % [c.bet, c.value])
 
 	# Bridge rules: one way of betting feeds another.
@@ -520,8 +531,8 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				_event(res, "bonus", k, lv, rule)
 	if w.has_rule("inside_track") and won_keys.any(func(k): return B.is_line_bet(k)):
 		for c in w.chips_on(pkey):
-			if not c.is_bet() and c.value < Content.INSIDE_TRACK_CAP:
-				_value(res, c, mini(w.rule_level("inside_track"), Content.INSIDE_TRACK_CAP - c.value))
+			if not c.is_bet() and _own_lv(c) < Content.INSIDE_TRACK_CAP:
+				_value(res, c, mini(w.rule_level("inside_track"), Content.INSIDE_TRACK_CAP - _own_lv(c)))
 				res.log.rules.append("Inside Track: %s chip grows to %d" % [c.kind, c.value])
 				break
 
@@ -791,6 +802,9 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.base.append("Net of %d lost: %s" % [lost, _fmt(res.take)])
 	for dc in dops:   # the Doppelganger goes back to being itself
 		dc.kind = "doppelganger"
+	for sc in w.chips:   # set levels were for this spin only
+		if set_boost.has(sc.id):
+			sc.value = maxi(1, sc.value - set_boost[sc.id])
 	return res
 
 
@@ -1612,6 +1626,15 @@ static func _collector_bonus(w, chip) -> int:
 static func _remove(res: Dictionary, w, c, why: String) -> void:
 	res.effects.append({"type": "remove", "id": c.id, "reason": why})
 	w.remove(c.id)
+
+
+## A chip's own level, without this spin's set bonus: growth caps count from it, so a chip
+## in a set grows exactly as far as it would alone.
+static var _set_boost: Dictionary = {}
+
+
+static func _own_lv(c) -> int:
+	return c.value - int(_set_boost.get(c.id, 0))
 
 
 static func _value(res: Dictionary, c, delta: int) -> void:

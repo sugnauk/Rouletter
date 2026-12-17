@@ -2,9 +2,15 @@
 ## Screen router. Owns the screens, the dialogue overlay, screen shake and the CRT filter.
 ## Game rules live in res://core; screens only draw state and forward input.
 
+const Ambience := preload("res://scenes/ui/ambience.gd")
 const P := preload("res://scenes/ui/palette.gd")
 const Tutorial := preload("res://core/tutorial.gd")
+const SafeFile := preload("res://core/safe_file.gd")
+const Platform := preload("res://core/platform.gd")
+const Lang := preload("res://core/lang.gd")
 const Coach := preload("res://core/coach.gd")
+const Builds := preload("res://core/builds.gd")
+const Puzzles := preload("res://core/puzzles.gd")
 const BuildReel := preload("res://scenes/ui/build_reel.gd")
 const DialogueBox := preload("res://scenes/ui/dialogue_box.gd")
 const Backdrop := preload("res://scenes/ui/backdrop.gd")
@@ -65,6 +71,7 @@ var pause
 var night_card   ## tonight's three tables (scenes/ui/night_card.gd)
 var info_panel   ## the run at a glance: rules, felt chips, bag (scenes/ui/run_info.gd)
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
+var pin_card   ## a card pinned in place (P or middle-click while a card shows), till P again
 var options_return := ""   ## screen the Options screen goes back to (when opened mid-run)
 var fast_ui := false
 var shake_t := 0.0
@@ -91,7 +98,14 @@ func _ready() -> void:
 	P.text_level = int(profile.settings.get("text_size", 1))
 	P.touch = DisplayServer.is_touchscreen_available() or "touch" in OS.get_cmdline_user_args()
 	apply_styles()
+	Ambience.seasonal_on = bool(profile.settings.get("seasonal", true))
+	Sfx.voice_on = bool(profile.settings.get("voice", true))
 	InfoCard.profile_ref = profile   # "works well with" hints name only items this profile has seen
+	if not bool(profile.settings.get("fullscreen", true)):   # they chose a window last time
+		_apply_window(false)
+	Lang.apply(Lang.wanted(str(profile.settings.get("lang", "en"))))
+	Platform.start()   # Steam, in the Steam build: Feats already earned become achievements
+	Platform.sync(profile.feats)
 	rotor = Control.new()
 	rotor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rotor)
@@ -133,6 +147,9 @@ func _ready() -> void:
 	card = InfoCard.new()
 	card.z_index = 60
 	frame.add_child(card)
+	pin_card = InfoCard.new()
+	pin_card.z_index = 59
+	frame.add_child(pin_card)
 	dialogue = DialogueBox.new()
 	dialogue.z_index = 60
 	frame.add_child(dialogue)
@@ -162,8 +179,11 @@ func _ready() -> void:
 	crt.visible = profile.settings.crt
 	Sfx.set_volumes(profile.settings.music, profile.settings.sfx)
 	apply_speed()
-	Sfx.play_music.call_deferred("lounge")
-	get_tree().create_timer(4.0).timeout.connect(func(): Sfx.preload_track("enforcer"))
+	Sfx.play_music.call_deferred("title")
+	# The band's other tunes are synthesised a little later, one at a time, so nothing hitches.
+	for i in range(3):
+		var tk: String = ["lounge", "enforcer", "act2"][i]
+		get_tree().create_timer(3.0 + 2.0 * i).timeout.connect(func(): Sfx.preload_track(tk))
 	var tl := CanvasLayer.new()
 	tl.layer = 9
 	top_rotor = Control.new()
@@ -414,6 +434,8 @@ func show_screen(n: String) -> void:
 		return
 	for s in screens.values():
 		s.visible = false
+	if pin_card != null:
+		pin_card.hide_card()   # a pin belongs to the screen it was pinned on
 	if backdrop != null:   # tonight's room lights the casino behind play
 		backdrop.room = run.room() if n in ["table", "shop"] and run != null else {}
 	var changed: bool = current != n
@@ -437,10 +459,9 @@ func show_screen(n: String) -> void:
 	if n == "table" or n == "shop":
 		save_run()
 		set_session_open(true)
-	if n == "end" and last_summary.get("won", false):
-		Sfx.play_music("victory")
-	else:
-		Sfx.play_music("enforcer" if n == "table" and not run.table.is_empty() and run.table.boss else "lounge")
+	if n != "card":
+		Sfx.play_music(music_for(n))
+		Platform.set_presence(Platform.presence_text(n, run if n in ["table", "shop"] else null))
 	if n != "table":
 		Sfx.set_tension(0.0)
 
@@ -504,14 +525,28 @@ func _watch_page() -> void:
 		win.addEventListener("pagehide", _page_cb)
 
 
+## Closing the window, alt-tabbing away, the Steam overlay quitting the game, a Deck suspending:
+## save first, so nothing since the last spin is lost.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		save_now()
+
+
+func save_now() -> void:
+	if profile == null:
+		return
+	if run != null and current in ["table", "shop"]:
+		save_run()
+	save_profile()
+
+
 func has_saved_run() -> bool:
-	return FileAccess.file_exists(run_save_path())
+	return SafeFile.exists(run_save_path())
 
 
 func delete_saved_run() -> void:
 	set_session_open(false)
-	if has_saved_run():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(run_save_path()))
+	SafeFile.remove(run_save_path())   # with its backup, so a deleted run can't come back
 
 
 func continue_run() -> void:
@@ -527,6 +562,18 @@ func continue_run() -> void:
 
 ## Switch screens behind a themed loading card (title + subtitle), or instantly when the
 ## card is empty or the UI runs in fast mode. Queued story lines play once the card lifts.
+## The band's tune for a screen: the title tune in the menus, the lounge at the tables (a minor
+## key upstairs, from night 5), the Enforcer's theme at his table, victory after a won run.
+func music_for(n: String) -> String:
+	if n == "end":
+		return "victory" if last_summary.get("won", false) else "title"
+	if n in ["table", "shop"] and run != null:
+		if n == "table" and not run.table.is_empty() and run.table.boss:
+			return "enforcer"
+		return "act2" if run.upstairs() else "lounge"
+	return "title"
+
+
 func go(n: String, title: String = "", subtitle: String = "", accent: Color = P.GOLD, who: String = "") -> void:
 	if title == "" or fast_ui or not profile.settings.cards:
 		show_screen(n)
@@ -558,6 +605,9 @@ func skip_table() -> Dictionary:
 
 ## The card shown before a table: night and table name, or the Enforcer's name and rule.
 func table_card() -> Array:
+	if run.puzzle != "":
+		var pz: Dictionary = Puzzles.get_def(run.puzzle)
+		return ["PUZZLE", "%s  -  pay %s  -  the balls: %s" % [pz.get("name", ""), P.num(run.table.target), ", ".join(run.puzzle_pockets.map(func(x): return str(run.felt.board.label(int(x)))))], P.CYAN]
 	if run.table.boss:
 		var e: Dictionary = Content.ENFORCERS[run.table.enforcer]
 		return ["NIGHT %d" % (run.night + 1), "%s  -  %s" % [e.name, e.desc], P.DANGER if not e.get("final", false) else P.GOLD, e.name]
@@ -579,7 +629,7 @@ func route() -> void:
 			# A new night opens on its night map, the boss last; so does any table you could
 			# skip (a choice to make, so it shows even with cards off).
 			var fresh_table: bool = int(run.table.get("spins_used", 0)) == 0 and not run.table.get("intro_seen", false)
-			if fresh_table and not fast_ui and not tutorial_on() \
+			if fresh_table and not fast_ui and not tutorial_on() and run.puzzle == "" \
 					and ((run.table_idx == 0 and profile.settings.cards) or run.can_skip()):
 				run.table.intro_seen = true
 				night_card.open(to_table)
@@ -634,6 +684,15 @@ func begin_flow() -> void:
 	show_screen("select")
 
 
+## The wheel screen with a run code typed in (the Casebook's PLAY AGAIN).
+func replay_code(code: String) -> void:
+	begin_flow()
+	var sel = screens.get("select")
+	if sel != null and sel.get("seed_edit") != null:
+		sel.seed_edit.text = code
+		sel.seed_edit.text_changed.emit(code)
+
+
 ## opts: {seed (0 = random), challenge, starter, weekly}
 var last_share_code := ""   ## the weekly run just finished, as a code to share
 
@@ -647,14 +706,19 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	opts = opts.duplicate()
 	opts.new_player = opts.get("new_player", false) or (profile.best_night == 0 and profile.wins == 0)
 	Preview.clear()
-	run.start_run(seed_v, wheel, profile.unlocked, acts, g, opts)
+	if opts.get("puzzle", "") != "":
+		run.start_puzzle(Puzzles.get_def(str(opts.puzzle)))
+	else:
+		run.start_run(seed_v, wheel, profile.unlocked, acts, g, opts)
 	run_feats = []
 	last_layout = {}
 	Sfx.play("click")
 	# A brand-new player's first run on the European wheel is guided, one step at a time.
 	tutorial = null
 	_tut_said = -1
-	if opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "french" and opts.get("challenge", "") == "" \
+	if opts.get("puzzle", "") != "":
+		pass   # a puzzle explains itself
+	elif opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "french" and opts.get("challenge", "") == "" \
 			and opts.get("weekly", "") == "" and opts.get("starter", "") == ""):
 		tutorial = Tutorial.new()
 		tutorial.run_seed = run.run_seed
@@ -682,6 +746,7 @@ func check_feats(event: String, ctx: Dictionary) -> void:
 		var f: Dictionary = Feats.FEATS[id]
 		profile.feats.append(id)
 		profile.markers += f.reward
+		Platform.unlock(id)
 		run_feats.append(id)
 		fx.toast("FEAT: " + f.name.to_upper(), "+%d Marker%s" % [f.reward, "" if f.reward == 1 else "s"])
 		if id == "millionaire":
@@ -752,20 +817,43 @@ func _queue_scene(scene: Dictionary) -> void:
 		save_profile()
 
 
+## The Daily (or Weekly) ghost: your best run today, as total Take after each table it cleared.
+func ghost_marks() -> Array:
+	if run == null or run.weekly == "" or run.is_practice():
+		return []
+	var best: Dictionary = profile.shared_best(run.weekly)
+	return best.get("marks", []) if best.get("id", "") == run.weekly else []
+
+
+## How far ahead of the ghost this run is at its last cleared table (null: no ghost to race).
+func ghost_gap():
+	return RunState.ghost_gap(run.take_marks, ghost_marks()) if run != null else null
+
+
 func _on_run_ended(won_in: bool) -> void:
 	var won: bool = won_in or run.goal_reached()   # once the goal's reached, the run is a win however it ends
 	_drop_tutorial()
 	delete_saved_run()
 	var practice: bool = run.is_practice()   # Sandbox: no Markers, Feats, titles or records
+	if run.puzzle != "":   # a puzzle night: only whether you solved it is kept
+		if won and run.puzzle not in profile.puzzles_solved:
+			profile.puzzles_solved.append(run.puzzle)
+			fx.toast("PUZZLE SOLVED", "%d of %d solved." % [profile.puzzles_solved.size(), Puzzles.PUZZLES.size()])
+		last_summary = {"won": won, "take": run.total_take, "nights": 0, "paid": run.total_take, "marker": run.table.get("target", 0.0),
+			"markers": 0, "feats": [], "best_spin": run.best_spin, "beaten": [], "mode": ""}
+		save_profile()
+		return
 	check_feats("end", {"won": won, "wheels_won": profile.wheels_won})
 	if won and run.challenge != "":
 		var lvl: int = run.grade / 2 + 1
 		profile.challenge_level[run.challenge] = maxi(int(profile.challenge_level.get(run.challenge, 0)), lvl)
 	if run.weekly != "":
 		var code: String = RunState.share_code(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won)
-		profile.record_shared(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won, code)
+		profile.record_shared(run.weekly, run.nights_cleared, int(minf(run.total_take, 9.0e18)), won, code, run.take_marks)
 		last_share_code = code
 		DisplayServer.clipboard_set(code)
+		if not practice:
+			Platform.submit_score(run.weekly, run.nights_cleared, run.total_take, won)
 	if won and not practice and not run.wheel_id in profile.wheels_won:
 		profile.wheels_won.append(run.wheel_id)
 	var paid: int = int(minf(run.goal_progress(), 9.0e18))
@@ -779,6 +867,9 @@ func _on_run_ended(won_in: bool) -> void:
 	last_summary = {"won": won, "take": run.total_take, "nights": run.nights_cleared,
 		"paid": run.goal_progress(), "marker": run.goal_total(), "markers": res.markers, "feats": run_feats.duplicate(),
 		"best_spin": run.best_spin, "beaten": run.beaten.duplicate(), "mode": run.starter}
+	if not practice:
+		for b in profile.note_builds(Builds.found_in(run.kind_list()), run.total_take, run.wheel_id):
+			fx.toast("BUILD FOUND: %s" % Builds.name_of(b).to_upper(), "It's in the Casebook under BUILDS.")
 	for w in res.get("wheels", []):
 		fx.toast("%s UNLOCKED" % Wheels.get_def(w).name.to_upper(), "Two games played: a new wheel is yours.")
 	save_profile()
@@ -1295,10 +1386,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_F and in_run() and not dialogue.is_open():
 			cycle_speed()
 			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_P and not dialogue.is_open():
+			toggle_pin()
+			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_F2:
 			set_option("crt", not profile.settings.crt)
+		elif event.keycode == KEY_F9:
+			save_picture()
 		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
 			toggle_fullscreen()
+
+
+## F9: save what's on screen as a PNG in the game's Pictures folder (a best spin, a build to show off).
+func save_picture() -> String:
+	if OS.has_feature("web"):
+		fx.toast("NOT ON THE WEB", "Use your browser's or phone's screenshot instead.")
+		return ""
+	var img := get_viewport().get_texture().get_image()
+	if img == null:
+		return ""
+	DirAccess.make_dir_recursive_absolute("user://pictures")
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+	var path := "user://pictures/rouletter_%s.png" % stamp
+	if img.save_png(path) != OK:
+		return ""
+	Sfx.play("click")
+	fx.toast("PICTURE SAVED", "pictures/%s, in the save folder" % path.get_file())
+	return path
 
 
 # --- Pause menu ------------------------------------------------------------------------
@@ -1400,7 +1514,28 @@ func confirm_pick(id: String, show: Callable) -> bool:
 const CARD_TAP_GRACE := 150   ## ms: a card opened by this same tap isn't closed by it
 
 
+## Pin the card that's showing where it is (it stays while you look elsewhere), or, with none
+## showing, unpin. A new pin replaces the old one.
+func toggle_pin() -> bool:
+	if card.visible and not card.data.is_empty():
+		var d: Dictionary = card.data.duplicate()
+		d["pinned"] = true
+		pin_card.show_at(card.position - Vector2(14, 10), d)
+		pin_card.position = card.position
+		card.hide_card()
+		Sfx.play("chip_place")
+		return true
+	if pin_card.visible:
+		pin_card.hide_card()
+		Sfx.play("chip_remove")
+	return false
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_MIDDLE and (card.visible or pin_card.visible):
+		toggle_pin()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		touch_mode = true
 		# The next press anywhere closes a card a tap opened earlier (not the one this tap opens).
@@ -1449,6 +1584,12 @@ func apply_particles() -> void:
 func set_option(key: String, value) -> void:
 	profile.settings[key] = value
 	apply_particles()
+	if key == "lang":
+		Lang.apply(str(value))
+	if key == "seasonal":
+		Ambience.seasonal_on = bool(value)
+	if key == "voice":
+		Sfx.voice_on = bool(value)
 	if key == "tutorial" and bool(value):   # back on: every lesson plays again
 		profile.seen_beats = profile.seen_beats.filter(func(b): return not str(b).begins_with("lesson_"))
 	if key == "tutorial" and not bool(value) and tutorial != null:   # off mid-run: the guided night ends here
@@ -1462,6 +1603,8 @@ func set_option(key: String, value) -> void:
 		dialogue.relayout()
 	if key == "orientation":
 		lock_screen()
+	if key == "fullscreen":
+		_apply_window(bool(value))
 	if key == "theme":
 		save_profile()
 		if not (options_return in ["table", "shop"]):   # mid-run it waits until you're back home
@@ -1475,6 +1618,22 @@ func set_option(key: String, value) -> void:
 	save_profile()
 	if screens.has(current) and screens[current].visible:
 		screens[current].call("refresh")
+
+
+func save_slot() -> int:
+	var game := get_node_or_null("/root/Game")
+	return int(game.slot) if game != null else 1
+
+
+## Load another save slot and rebuild the interface around it (from the home screen only).
+func switch_slot(n: int) -> void:
+	var game := get_node_or_null("/root/Game")
+	if game == null or game.slot_fixed:
+		return
+	game.set_slot(n)
+	profile = game.profile
+	run = game.run
+	rebuild_ui("options")
 
 
 ## Rebuild the whole interface in the chosen theme (the screens bake their styles in when
@@ -1524,10 +1683,25 @@ func cycle_speed() -> void:
 
 func toggle_fullscreen() -> void:
 	var w := get_window()
-	if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+	var full := w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	set_option("fullscreen", not full)   # remembered, and the Options row follows
+	if screens.options.visible:
+		screens.options.refresh()
+
+
+## Full screen or a 1280x720 window (Options > Full screen, F11, Alt+Enter). The project starts
+## full screen; a player who chose a window gets one again next launch.
+func _apply_window(full: bool) -> void:
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		if OS.has_feature("web"):   # the browser decides; F11 still asks it
+			get_window().mode = Window.MODE_FULLSCREEN if full else Window.MODE_WINDOWED
+		return
+	var w := get_window()
+	var is_full := w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	if full and not is_full:
+		w.mode = Window.MODE_FULLSCREEN
+	elif not full and is_full:
 		w.mode = Window.MODE_WINDOWED
 		w.size = Vector2i(1280, 720)
 		w.move_to_center()
-	else:
-		w.mode = Window.MODE_FULLSCREEN
 

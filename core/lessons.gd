@@ -20,8 +20,8 @@ const LESSONS := {
 		["A House Rule! The Pit Boss sells them. They change how every spin scores, all run.", "rules", "M"],
 		["Only a few slots, so take the ones your build feeds. A rule that multiplies your area is gold.", "rules", "W"]]},
 	"levels": {"covers": ["level"], "lines": [
-		["You've got its twin! Drop it on the same chip and they stack into one, a level higher.", "rack", "W"],
-		["A level 3 chip pays three times a level 1. Same spot on the felt, triple the money.", "", "M"]]},
+		["Another one of those! Twins can't share a spot: put this one on a different square and both pay.", "rack", "W"],
+		["Levels come from Chip Polish, chips that grow and SETS (copies on other spots). Level 3 pays three times level 1.", "", "M"]]},
 	"clusters": {"covers": [], "lines": [
 		["These chips pay for your other chips nearby. That's why we keep saying: one area, piled high.", "", "W"],
 		["Cluster chips sit on the lines between numbers and multiply the chips under them. Overlap them.", "", "M"]]},

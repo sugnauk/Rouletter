@@ -251,9 +251,15 @@ static func split_pages(text: String, font: Font, fs: int, width: float, per: in
 	return out if not out.is_empty() else [""]
 
 
+var _face_t := 0.0   ## the framed portrait's clock (blinks, a moving mouth)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_face_t += delta
+	if portrait != null and portrait.visible and not guide_mode:
+		portrait.queue_redraw()
 	if spot.size != Vector2.ZERO:
 		spot_t += delta
 		shade.queue_redraw()
@@ -385,7 +391,8 @@ func _draw_shade() -> void:
 func _draw_portrait() -> void:
 	if lines.is_empty():
 		return
-	Portraits.draw(portrait, lines[idx].speaker, Rect2(0, 0, 64, 64))
+	var talking: bool = int(shown) < text_lbl.text.length()
+	Portraits.draw(portrait, lines[idx].speaker, Rect2(0, 0, 64, 64), _face_t, talking, str(lines[idx].get("mood", "smile")))
 
 ## The guides and their speech bubble: they slide in from their side (the speaker in front, the
 ## other half-behind, reacting), the bubble floats and pops in with each line, the words type out while the speaker's mouth moves, and a little

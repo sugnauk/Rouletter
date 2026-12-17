@@ -60,6 +60,12 @@ var speed_btn: Button   ## fast-forward: > / >> / >>>
 var portrait := false
 var dp: Panel           ## the description panel
 var nb                  ## NEXT TABLE
+var undo_btn            ## UNDO: takes back the last buy, sale, move or placement this visit
+var _undo: Array = []         ## run snapshots (RunState.to_dict) to step back to, newest last
+var _undo_last: Dictionary = {}   ## the run as the last refresh saw it
+var _undo_visit := ""         ## the visit the snapshots belong to
+var _cash_warned := ""        ## the visit we already warned about leaving with idle cash
+const UNDO_MAX := 12
 var swap_btn: Button    ## before the boss: pay to face a different Enforcer tonight
 const NB_W := 150.0      ## NEXT TABLE's width in landscape
 var _leaving := false    ## NEXT TABLE was pressed: its pop is playing before the table loads
@@ -164,6 +170,10 @@ func setup() -> void:
 		main.cycle_speed()
 		speed_btn.text = preload("res://core/profile.gd").SPEEDS[main.speed()].label, Vector2(26, 14), P.FONT_SMALL)
 	P.place(speed_btn, Vector2(564, 6))
+	undo_btn = P.button(self, "UNDO", undo, Vector2(32, 14), P.FONT_SMALL)
+	undo_btn.disabled = true
+	undo_btn.mouse_entered.connect(func(): _describe("UNDO", "Take back your last buy, sale, move or placement in this visit (Ctrl+Z). A reroll, or anything left to chance, can't be taken back."))
+	P.place(undo_btn, Vector2(530, 6))
 	nb.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
 	nb.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
 	nb.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
@@ -299,12 +309,13 @@ func relayout(tall: bool) -> void:
 		P.place(desc_body, Vector2(6, 15), Vector2(500, 10))
 		P.place(buy_btn, Vector2(214, 0), Vector2(110, 16))   # set beside the modes below
 		P.place(night_track, Vector2(276 + ex, 4), Vector2(44, 20))
-		P.place(next_lbl, Vector2(322 + ex, 4), Vector2(238, 20))
+		P.place(next_lbl, Vector2(322 + ex, 4), Vector2(204, 20))
 		# NEXT TABLE: a big hero button in the bottom-right corner, where your eye ends up.
 		var nbh: float = 34.0 + 4.0 * dy
 		P.place(nb, Vector2(P.W - 8 - NB_W, 354 - nbh), Vector2(NB_W, nbh))
 		P.place(mb, Vector2(594 + ex, 6))
 		P.place(speed_btn, Vector2(564 + ex, 6))
+		P.place(undo_btn, Vector2(530 + ex, 6), Vector2(32, 14))
 		P.place(felt_view, Vector2(floor(8 + (624 + ex - fs.x) / 2.0), felt_y))
 		var by: float = felt_y + fs.y + 4
 		P.place(mode_box, Vector2(8, by), Vector2(200, 0))
@@ -342,6 +353,7 @@ func relayout(tall: bool) -> void:
 		P.place(buy_btn, Vector2(214, 580 + ey), Vector2(142, 22))   # the bottom bar, over NEXT TABLE
 		P.place(mb, Vector2(314, 6))
 		P.place(speed_btn, Vector2(284, 6))
+		P.place(undo_btn, Vector2(250, 6), Vector2(32, 14))
 		P.place(felt_view, Vector2(floor(4 + (352 - fs.x) / 2.0), felt_y))
 		var by: float = felt_y + fs.y + 4
 		# One-hand bottom bar: the modes and NEXT TABLE sit together under your thumb.
@@ -976,7 +988,6 @@ func _on_stock_dropped(i: int, key: String) -> void:
 	var block: String = run.buy_block(i)
 	var tp := _token_pos(i)
 	var owned_twin: bool = item.type == "chip" and run.felt.perm_chips().any(func(c): return c.kind == item.id and c.flaw == item.get("flaw", ""))
-	var twin_here: bool = item.type == "chip" and key != "" and run.felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == item.id)
 	var got: String = run.buy_onto(i, key)
 	_end_stock_drag()
 	if got == "":
@@ -995,8 +1006,8 @@ func _on_stock_dropped(i: int, key: String) -> void:
 		var at: Vector2 = main.fx.local(felt_view.key_global(key))
 		felt_view.pop(key)
 		main.fx.burst(at, 24, [P.GOLD, P.CREAM, P.chip_color(item.id)], 120.0)
-		main.fx.pop_text(at - Vector2(0, 12), "LEVEL UP!" if twin_here else "SOLD!", P.GOOD if twin_here else P.GOLD)
-		Sfx.play("stack" if twin_here else "chip_place")
+		main.fx.pop_text(at - Vector2(0, 12), "SOLD!", P.GOLD)
+		Sfx.play("chip_place")
 		main.buzz("place")
 		selected_item = 0 if not run.inventory.is_empty() else -1
 	else:
@@ -1013,6 +1024,51 @@ func _on_stock_dropped(i: int, key: String) -> void:
 	refresh()
 	if got == "rack" and key != "":
 		status_lbl.text = "%s can't go there, so it's in your rack. %s" % [Content.CHIPS[item.id].name, Content.place_hint(item.id)]
+
+
+## Cage juice: each thing bought on this visit rings up a little higher (x2, x3 SPREE), lands a
+## SOLD stamp on its window, and now and then the vendor has a word. Only for feel.
+var _spree_visit := ""
+var _spree_sold := {}      ## stock index -> true, for what was already sold when last looked
+var spree := 0             ## things bought on this visit
+var _bark_at := -99.0      ## when a vendor last spoke (seconds of Cage time)
+
+
+func _check_spree(run) -> void:
+	var visit := "%d-%d-%d" % [run.night, run.table_idx, int(run.shop.get("reroll", 0))]
+	var fresh := visit != _spree_visit
+	if fresh:   # a new visit or a reroll: start counting from what's sold now
+		if visit.get_slice("-", 0) + visit.get_slice("-", 1) != _spree_visit.get_slice("-", 0) + _spree_visit.get_slice("-", 1):
+			spree = 0
+		_spree_visit = visit
+		_spree_sold = {}
+	var stock: Array = run.shop.get("stock", [])
+	for i in range(stock.size()):
+		if stock[i].get("sold", false) and not _spree_sold.has(i):
+			_spree_sold[i] = true
+			if not fresh:
+				_rang_up(stock[i])
+
+
+func _rang_up(item: Dictionary) -> void:
+	spree += 1
+	var v: String = item.get("vendor", "")
+	var at := Vector2(P.W / 2.0, 80.0)
+	for win in windows:
+		if win.vendor == v and is_instance_valid(counter):
+			at = main.fx.local(counter.get_global_transform() * win.rect.get_center())
+	if main.fast_ui:
+		return
+	Sfx.play("cash", 1.0 + 0.09 * mini(spree - 1, 8))   # the till rings higher with every buy
+	main.fx.pop_text(at + Vector2(0, -6), "SOLD!", P.GOLD, 0.7)
+	if spree >= 2:
+		main.fx.pop_text(at + Vector2(0, 8), "x%d SPREE" % spree, P.GOOD if spree < 4 else P.VIOLET, 1.0)
+		if spree >= 3 and main.profile.settings.get("big_fx", true):
+			main.fx.burst(at, 6 + 3 * mini(spree, 6), [P.K_GOLD, P.K_CREAM])
+	if Content.VENDOR_BARKS.has(v) and t - _bark_at > 6.0 and (spree == 1 or randf() < 0.45):
+		_bark_at = t
+		var lines: Array = Content.VENDOR_BARKS[v]
+		main.quip(Content.VENDORS[v].name, lines[randi() % lines.size()], 0.15)
 
 
 func _process(delta: float) -> void:
@@ -1229,6 +1285,8 @@ func _next_try() -> void:
 	elif not main.run.shop.get("routes", []).is_empty():
 		status_lbl.text = "Pick your table first."
 		Sfx.play("click")
+	elif _warn_idle_cash():
+		Sfx.play("click")
 	elif main.run.leave_shop():
 		main.tutorial_did("leave")
 		_leave_pop()
@@ -1244,10 +1302,88 @@ func _next_try() -> void:
 		Sfx.play("click")
 
 
+## Leaving with cash above the comps cap and something on the counter you could buy: say so once
+## a visit (true = warned, so this press doesn't leave). Off in the tutorial.
+func _warn_idle_cash() -> bool:
+	var run = main.run
+	var visit := "%d-%d" % [run.night, run.table_idx]
+	if _cash_warned == visit or main.tutorial_on() or not main.profile.settings.get("cash_warn", true):
+		return false
+	var idle: int = run.idle_cash()
+	if idle <= 0 or run.shop.get("pending_upgrade", "") != "" or not run.pending_ball().is_empty():
+		return false
+	var buyable := false
+	for it in run.shop.stock:
+		if not it.get("sold", false) and it.get("currency", "cash") == "cash" and run.can_afford(it):
+			buyable = true
+			break
+	if not buyable:
+		return false
+	_cash_warned = visit
+	status_lbl.text = "You'd leave with $%d that earns nothing (comps stop at $%d). Spend it, or press NEXT TABLE again to go." % [run.cash, run.cash - idle]
+	return true
+
+
+## Cage undo: every refresh compares the run with the last one seen. A change is a step you can
+## take back, unless the dice moved (a reroll, an event, anything random): then the history
+## is wiped, so undo can't peek at luck. A new visit starts a new history.
+func _track_undo(run) -> void:
+	var visit := "%d-%d-%d" % [run.run_seed, run.night, run.table_idx]
+	var now: Dictionary = run.to_dict()
+	now.message = ""
+	if visit != _undo_visit or _undo_last.is_empty():
+		_undo_visit = visit
+		_undo.clear()
+	elif now.rng != _undo_last.rng:
+		_undo.clear()
+	elif now != _undo_last:
+		_undo.append(_undo_last)
+		if _undo.size() > UNDO_MAX:
+			_undo.pop_front()
+	_undo_last = now
+	if undo_btn != null:
+		undo_btn.disabled = _undo.is_empty() or main.tutorial_on()
+
+
+func can_undo() -> bool:
+	return not _undo.is_empty() and not main.tutorial_on() and main.run.phase == RunState.Phase.SHOP
+
+
+## Step the run back to before the last change in this visit.
+func undo() -> void:
+	if not can_undo() or _leaving:
+		Sfx.play("click")
+		return
+	var back: Dictionary = _undo.pop_back()
+	var keep_msg = main.run.message
+	if not main.run.from_dict(back):
+		_undo.clear()
+		return
+	main.run.message = keep_msg
+	_undo_last = back
+	picked = -1
+	selected_item = -1
+	drag_stock = -1
+	Sfx.play("undo")
+	refresh()
+	status_lbl.text = "Taken back."
+	main.save_run()
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not is_visible_in_tree() or main.run == null or main.run.phase != RunState.Phase.SHOP:
+		return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_Z and (e.ctrl_pressed or e.meta_pressed):
+		undo()
+		get_viewport().set_input_as_handled()
+
+
 func refresh() -> void:
 	var run = main.run
 	if run.phase != RunState.Phase.SHOP:
 		return
+	_check_spree(run)
+	_track_undo(run)
 	# Forget the picked item if the counter changed under it (bought, rerolled, a new visit).
 	if picked >= 0 and (picked >= run.shop.stock.size() or run.shop.stock[picked].sold or not is_same(run.shop.stock[picked], picked_ref)):
 		picked = -1
@@ -2241,14 +2377,11 @@ func _place_selected(key: String) -> void:
 	if selected_item < 0 or selected_item >= run.inventory.size():
 		return
 	var kind: String = run.inventory[selected_item].kind
-	var twin: bool = run.felt.chips_on(key).any(func(c): return not c.is_bet() and c.kind == kind)
 	if run.place_chip(selected_item, key):
 		selected_item = 0 if not run.inventory.is_empty() else -1
 		felt_view.pop(key)
-		main.fx.burst(main.fx.local(felt_view.key_global(key)), 10 if not twin else 20, [P.GOLD, P.CREAM] if not twin else [P.GOOD, P.GOLD, P.CREAM], 60.0)
-		if twin:
-			main.fx.pop_text(main.fx.local(felt_view.key_global(key)) - Vector2(0, 10), "LEVEL UP!", P.GOOD)
-		Sfx.play("stack" if twin else "chip_place")
+		main.fx.burst(main.fx.local(felt_view.key_global(key)), 10, [P.GOLD, P.CREAM], 60.0)
+		Sfx.play("chip_place")
 		main.buzz("place")
 		refresh()
 	else:

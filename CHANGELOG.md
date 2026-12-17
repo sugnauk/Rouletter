@@ -3,6 +3,82 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc10
+- **American wheel, fixed.** The Zero Wheel's payments are lower (target 0.65 → 0.40), and its bot win rate goes from 7% to 22%, in line with the other wheels (20-33%). rc9 was wrong about the cause: a smaller run goal changed nothing, because American runs were losing tables on nights 1 to 3. The goal factor stays in `core/wheels.gd` but no wheel uses it.
+- **Balance report rewritten** (`docs/balance_report.md`): current win rates for all eight wheels, the American retune, and what to watch in playtests.
+- **Controller check fixed.** The gamepad smoke's free-chip drag check now waits for the A release to be processed (it had failed on slow renderers since rc4; the game itself was fine).
+
+## 1.0.0-rc9
+- **Puzzle nights.** A new mode on the wheel screen (MODE: PUZZLES), five handcrafted one-table problems. You get a fixed rack, no hand chips, and the dealer tells you where every ball will land; the payment is set so only a clever layout clears it (Two Calls, Overlap, Nine Lives, Corner Office, In the Spotlight). Every puzzle ships with a known solution, checked by the tests; `tools/make_puzzles.gd` searches layouts to set fair payments. Puzzles earn no Markers or records; the wheel screen counts how many you've solved.
+- **American wheel, take two.** rc8's cheaper American payments are undone: they didn't move its win rate, because American runs survive their tables but fall short of the run's Take goal. Wheels can now ask a smaller goal instead ("goal" in `core/wheels.gd`), shown on the wheel screen.
+- **Steadier checks.** The screenshot smoke's main run uses a fixed seed, so a random Enforcer can no longer block its scripted throw, and the count check waits for a big spin to finish counting.
+
+## 1.0.0-rc8
+- **Race your ghost.** In the Daily and the Weekly, your best run of the day (or week) becomes a ghost: the night map says how far ahead of it, or behind, you are after each table you clear.
+- **Save slots.** Options > Save slot (at the home screen): three separate saves, each with its own Markers, unlocks, Feats, Casebook and run in progress. Slot 1 is your existing save.
+- **Pictures.** F9 saves what's on screen as a PNG in the save folder's `pictures/` (not in the web build: use your browser's screenshot).
+- **American wheel eased.** Its payments drop from 65% to 55% of the European wheel's; the smart bot won 7% of American runs against about 21% elsewhere.
+
+## 1.0.0-rc7
+- **Builds found.** The Casebook's TITLES page now lists the game's builds below the win titles. End a run holding three of a build's signature chips (two for the colour builds) and it's found for good, with your best Take alongside; the rest show as silhouettes, and their card names the signature chips you've already seen.
+- **Dealer voice, ready for recordings.** The dealer calls "No more bets" and the winning number when the recorded lines are installed (`audio/voice/`, listed in `docs/voice_lines.md`). Without them the game stays silent, as before. Options > Dealer voice turns them off.
+- **Nightly balance check.** A scheduled GitHub workflow sims every wheel with the smart bot and fails if a wheel's win rate leaves the band in `tools/balance_band.txt`.
+
+## 1.0.0-rc6
+- **Faces that move.** Portraits blink, and their mouths move while they talk, in the dialogue box and on the Enforcer cards.
+- **Chip shadows.** Chips on the felt cast a soft shadow, so they sit on the cloth instead of floating over it.
+- **Ball close-up.** A new big moment: the camera leans in and follows the ball round the wheel as it slows.
+- **Seasons.** The casino dresses for the time of year: festive lights and snow in December, autumn colours and falling leaves around Halloween, pink lights in Valentine's week. Options > Seasonal turns it off.
+
+## 1.0.0-rc5
+- **Cage undo.** An UNDO button beside the speed and MENU buttons (or Ctrl+Z) takes back your last buy, sale, move or placement in this Cage visit, a step at a time. A reroll, or anything left to chance, can't be taken back: it clears the undo history, so undo never lets you peek at luck.
+- **Best spot.** While you place a chip, the spot where it would add the most Take a spin (with your last layout) gets a cream rim and a star. It's worked out a slice at a time, so the game never stalls.
+- **The next Enforcer, a night ahead.** On the night map the Enforcer's booth says who runs tomorrow night's Enforcer table.
+- **Leaving with idle cash.** Leaving the Cage holding cash above the comps cap while something on the counter is affordable now gets one gentle warning a visit (press NEXT TABLE again to go). Options > Cash warning turns it off; it never shows with Compound Interest or in the tutorial.
+- **Instant count.** Options > Count: INSTANT shows a spin's whole count at once and moves straight on.
+- **Pin a card.** Press P (or middle-click) while an info card is showing to pin it in place while you look elsewhere; P again unpins it.
+- **The band follows the ball.** On ordinary throws the music drops back and holds a chord as the ball slows, then hits a bright chord when it lands on a winner (or falls away on a miss). Big moments keep their own staging.
+- **Daily twists.** Every Daily now has a twist, the same for everyone: Payday, Fat Hand, Bargain Bin, Lucky Strike, Lights Out, High Interest, Marathon or Short Fuse. Like run modes, each help raises the payments. The wheel screen names today's twist.
+- **Casebook runs.** The last 30 runs are kept (up from 10). SHOW filters them (all, won, lost, or one wheel), and a standard run's details have PLAY AGAIN, which opens the wheel screen with that run's code typed in.
+- **Fix:** long tips on the loading cards wrap onto two lines instead of running past the card.
+
+## 1.0.0-rc4
+- **Sets.** Copies of a chip on separate spots now help each other: two copies each play a level higher, three or more play two levels higher. The bonus lasts for each spin and comes off afterwards, so it never piles up; chips that grow still grow exactly as far as they would alone. Flawed copies count; betting chips don't.
+- **You can see a set.** Chips in a set get a row of little green pips under their rim, one per copy, and their card says "SET x2" and how many levels it adds. A chip in your rack says copies make a set.
+- **The coach likes copies again.** A copy that starts or grows a set is a top pick in the Cage; once a set is full it drops back. The night-1 tutorial and the Levels guide mention sets.
+- **Balance.** The sim bot values copies for their sets; fresh win rates for every wheel are in `docs/balance_report.md`.
+- **More music.** The lounge tune gets a second chorus and a bridge (about 80 seconds before it repeats, up from 21). Upstairs (nights 5 to 8) has its own tune: the band in A minor, slower, with a muted trumpet. The menus have a quiet title tune. Music is now synthesised a few milliseconds a frame in the background, so a long tune never stalls the game; the band comes in as soon as its tune is ready.
+- **Steam leaderboards for the Daily and Weekly** (Steam build only). Each Daily and Weekly has its own board; your best result goes up when a run ends, and the end screen shows your rank and who's on top. Off Steam nothing changes. See `tools/steam/README.md`.
+- **Steam Rich Presence.** Friends see "Night 3 - European - needs 1.20K Take", "shopping in the Cage" or "In the lobby". Needs `tools/steam/rich_presence.vdf` uploaded in Steamworks.
+- **Run codes.** Every standard run has a code like `EU-G2-48213` (wheel, grade, seed, plus length and kit when they aren't the default). It's on the pause menu (click to copy), the end screen and in the copied summary; paste it into the SEED box and the wheel, grade, length and kit switch to match, so a friend can play the very same run.
+- **Cage juice.** Each thing you buy on a visit rings the till a little higher, with a SOLD! pop and an x2, x3 SPREE count; from the third buy, a burst of coins (not with Big moments set to REDUCED). Vendors have a word now and then when you buy from them.
+- **Language groundwork.** The menus, buttons and Options are translated into French, German, Spanish and Italian (drafts), with an Options > Language row that stays hidden until the chips, rules and story are translated too. See `docs/localisation.md`.
+
+## 1.0.0-rc3
+- **Twins no longer stack.** A second copy of a chip can't go on the square its twin is on; it goes on a square of its own, so both copies pay on their own numbers. Dropping a copy on its twin used to merge them into one chip a level higher. Levels now come from Chip Polish and the chips that grow (Snowball, Ledger, Echo, Seedling and others). Felt upgrades and House Rules still level up when you buy them again.
+- **Magnets** don't slide onto a square another Magnet is already on.
+- **Text follows the rule.** Chip cards no longer mention stacking, and stack-only chips (Keystone, Respin and others) say levels don't raise them. The guides, the night-1 tutorial, the coach's Cage advice and the BUILD checklist teach Polish and spreading copies out, and a copy of a chip you own is no longer the coach's top pick.
+- **Old saves keep working.** A stack already on the felt from an earlier version still counts every chip in it, and still moves and sells as one.
+
+## 1.0.0-rc2
+- **Win titles build to a crescendo.** When a spin's total lands, the count climbs at a quickening beat, and every title it passes stacks into a tower: NICE!, GOOD!, GREAT!, HOT!, ON FIRE!, HUGE!, MASSIVE!, JACKPOT!!, MONSTER!!, INSANE!!, OBSCENE!!!, GODLIKE!!!, LEGENDARY!!!!. Each rung is bigger, hotter in colour (cream to red to magenta to blue to white-hot, then gold) and pitched higher than the last. The big-win, paid-the-table and personal-best moments land after the top rung.
+- **Titles are measured against the table's payment, not a fixed number.** GOOD! at 5% of what the table wants, HUGE! at half, JACKPOT!! when one spin pays the whole table, LEGENDARY!!!! at five times it. The same share earns the same title on any night.
+- **Casebook titles match the new ladder.** Each row says what share it needs. Titles from the old ladder that no longer exist (WHALE, MYTHIC and others) are no longer listed.
+- **Launch plan:** premium on Steam at £2.99, no demo (`docs/launch.md`). Store screenshots retaken with the new titles.
+
+## 1.0.0-rc1
+Launch preparation for Steam (see `docs/launch.md`). The first release candidate.
+- **Saves can't be torn.** The profile and the run save are written to a temporary file, then swapped in, keeping the last good save as a backup; if a save is ever unreadable, the game loads the backup. The game also saves when you close the window, switch away, or press Quit.
+- **Full screen is an option.** Options > Display > Full screen (ON / OFF) on desktop, remembered between launches; F11 and Alt+Enter flip the same setting. Screen fit now shows only in browsers and on phones, where it helps.
+- **Your copyright, stated.** Credits shows "Rouletter (c) 2026 ... All rights reserved.", and the repo has a LICENSE saying the same: the open-source licences in the game cover Godot and the fonts only, never Rouletter itself.
+- **Licences.** Credits > Third-party licences opens with that copyright line, then lists Godot's licence and every component inside it, both fonts' SIL Open Font Licence, and GodotSteam's in the Steam build. Release builds pack the font licence texts.
+- **Steam ready, switched off until there's an App ID.** The 47 Feats become Steam achievements (`FEAT_<ID>`), already-earned ones sync at launch, and the Steam build workflow uploads Windows and Linux builds to a `staging` branch. Steam Cloud and Deck notes are in `tools/steam/README.md`; the game checks fine at the Deck's 1280x800, mouse and pad.
+- **Store kit.** `docs/store/`: capsules and library art baked from the home-screen table (`-- capsules`), 1080p screenshots (`tools/store_shots.sh`), raw trailer clips (`tools/trailer.sh`), store copy, tags, requirements and content-survey answers. `docs/privacy.md` goes up with the web build as `privacy.html`.
+- **Text audit.** Every chip's text checked against what it actually does (`tools/chip_audit.gd`); the tutorial and guides' lines checked for real-casino advice (there was none).
+- **Release builds skip developer tools.** Command-line smoke and screenshot modes need `tools/`, which isn't exported, so a stray argument can't crash a release build.
+- **Feedback link.** Options gets a Feedback button once a support URL is set.
+- **Version numbering.** Pre-releases are `-rcN`; GitHub Releases for them are marked as pre-releases.
+
 ## 0.3.65
 - **The spin score reads TAKE x MULT = TOTAL.** While a spin is counted, a blue TAKE box adds up what your bets and chips paid (losses come off it), and a red MULT box climbs with every multiplier. When the count is done, "= TOTAL" lands, rolling up from 0. This replaces the old "x10 HITS" badge, which counted payouts but looked like a multiplier.
 - **Less screen shake while counting.** The big multiplier and total moments shake the screen about 40% less; the numbers and words in the score shake instead.

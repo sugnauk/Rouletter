@@ -47,5 +47,5 @@ const TIPS := {
 		{"speaker": "Auntie Mei", "text": "A word on the odds: red, black or a column comes in about half the time, or a third. One number, once in thirty-seven."},
 		{"speaker": "Wei & Mei", "text": "Start steady on the boxes and build them up. Numbers pay big, but they want spins and backing."}]},
 	"level": {"id": "tip_level", "lines": [
-		{"speaker": "Auntie Mei", "text": "You've already got one of those on the felt. Stack this right on top and it levels up: two level 1 chips make one level 2. The card says what each level adds."}]},
+		{"speaker": "Auntie Mei", "text": "You've already got one of those on the felt. Twins can't share a spot, so this one goes on a different square: two chips, two chances to hit."}]},
 }

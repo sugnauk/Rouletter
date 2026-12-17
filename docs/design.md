@@ -47,7 +47,7 @@ Payout formula: `numbers / numbers covered − 1`, so every plain bet loses exac
 Every entry has an originality `note` in `core/content.gd`.
 - **Chips:** Permanent, Magnet, Compounding, Croupier, Wildcard Zero, Mint, Respin, Bridge (line bets only), Kingmaker, Mirror, Porch Light, Ledger*, Collector*.
 - **Rarity:** common / rare / legendary (`RARITY` in `core/content.gd`) sets how often things appear in the Cage (6:3:1) and their token frame (cyan, shimmering gold).
-- **Levels:** place a chip on its twin (same kind, same flaw) and it levels up (+1 value). Value scales payouts, Mint cash, Croupier rake, Bridge bonus and Kingmaker (x1.5, +0.5 per level).
+- **Levels:** come from Chip Polish and chips that grow (Snowball, Ledger, Echo and others). Copies of a chip never share a spot: a second copy goes on a square of its own (since 1.0.0-rc3; stacks in older saves keep working). **Sets** (1.0.0-rc4): copies of one chip on separate spots each play +1 level with two copies, +2 with three or more (`FeltState.set_bonus`, `SET_MAX`). The resolver adds the levels at the start of the spin and takes them off at the end; growth caps count from the chip's own level, so a chip in a set grows exactly as far as it would alone. Value scales payouts, Mint cash, Croupier rake, Bridge bonus and Kingmaker (x1.5, +0.5 per level).
 - **Felt upgrades:** Gilded, Hot, Neighbour Link, Double Felt, Cornerstone, Pinned Pocket*.
 - **House Rules:** La Partage, Red Streak, Rent Control, Thirteen, Split Decision, Lucky Sevens, Satin Gloves, En Prison*, Hot Hand*, Dealer's Signature*, Momentum*.
 - **Vendors:** Cashier, Pit Boss, Loan Shark, Fence*.
@@ -80,6 +80,8 @@ Every entry has an originality `note` in `core/content.gd`.
   - `preview.gd`: cached "what if" previews for the felt and the Cage
   - `profile.gd`, `story.gd` and `content.gd`
   - `game.gd`: the autoload
+  - `safe_file.gd`: crash-safe saves (write `.tmp`, keep the last good file as `.bak`, rename into place; loads fall back to `.bak`). The profile and run saves go through it, and `main.gd` saves on window close, focus loss and Quit.
+  - `platform.gd`: the storefront layer. Without the `Steam` singleton (web, GitHub builds, tests) every call is a no-op; in the Steam build (GodotSteam) Feats unlock achievements named `FEAT_<ID>`. Steam setup lives in `tools/steam/` and `.github/workflows/steam.yml`.
 - **`scenes/main.gd`:** the screen router.
 - **`scenes/screens/*`:** title, select, table, shop, end and pawn screens. The table screen's helpers:
   - `table_count.gd`: the three-beat count;
@@ -160,6 +162,15 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
   - Challenge levels (`profile.challenge_level`).
   - Weekly share codes (`RunState.share_code`). An online leaderboard needs a server.
 - **Presentation:** Enforcer stings (`Sfx` cue `enforcer:<name>`), animated Enforcer cards, the victory theme, and felt/rail colours per wheel (`felt` / `rail` in `wheels.gd`).
+
+## Launch-candidate extras (1.0.0-rc5 to rc9)
+- **Puzzle nights** (`core/puzzles.gd`): one table, a fixed rack, no hand chips, known pockets. `RunState.start_puzzle()`; spins take their pockets from `puzzle_pockets`; clearing the table wins. Payments come from `tools/make_puzzles.gd` (hill-climbing over layouts with the real resolver); each puzzle stores a solution the tests replay, and the tests check a lazy layout falls short.
+- **Builds found** (`Builds.found_in`, `profile.builds_found`): a build is found when a run ends holding its signature chips (wanted chips shared by fewer than three builds). Shown under TITLES in the Casebook.
+- **Daily/Weekly ghost**: `run.take_marks` (total Take after each cleared table) is kept on the day's best result; the night card shows the gap.
+- **Save slots**: `Game.slot` (1-3) picks `profile.json` / `profile_N.json`; each slot has its own run save.
+- **Per-wheel goal**: `"goal"` in `wheels.gd` scales the run's Take goal for wheels whose Take runs thin.
+- **Dealer voice**: recorded lines only (`audio/voice/`, `docs/voice_lines.md`).
+- **Seasons**: `Ambience.season_for(date)` dresses the room (December, Halloween week, Valentine's week).
 
 ## Known gaps and next steps
 - Late-game scaling is mostly additive. It needs more multiplicative synergies (Balatro-style) so builds can explode.

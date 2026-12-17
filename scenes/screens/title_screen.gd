@@ -66,7 +66,9 @@ func setup() -> void:
 	add_child(board_view)
 	for b in [["Pawn Shop", func(): main.show_screen("pawn")], ["Casebook", func(): _casebook("collection")],
 			["How to Play", func(): _casebook("guide")], ["Options", func(): main.open_options()],
-			["Credits", func(): main.show_screen("credits")], ["Quit", func(): get_tree().quit()]]:
+			["Credits", func(): main.show_screen("credits")], ["Quit", func():
+				main.save_now()
+				get_tree().quit()]]:
 		links.append(P.link(self, b[0].to_upper(), b[1], Vector2(150, 18)))
 	info_lbl = P.label(self, "", P.FONT_SMALL, P.DIM)
 	# The run you left, as a ticket stub.

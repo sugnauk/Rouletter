@@ -33,7 +33,7 @@ var _call_end := -1.0      ## once set: seconds the stack holds after the last w
 var _call_fade := 0.0      ## 0..1 as the whole stack fades out
 var _call_life := 0.0      ## since the last word was added (a safety: it never hangs about)
 const CALL_Y := 100.0      ## where the top word sits (in 360-high screen units)
-const CALL_KEEP := 4       ## words visible in the stack
+const CALL_KEEP := 6       ## words visible in the stack (a title climb stacks a tower)
 var stamps: Array = []    ## {text, col, t, dur}
 var flyers: Array = []    ## {from, to, mid, col, t, dur, size} chips arcing into a target
 var texts: Array = []     ## {text, pos, col, t, dur} small floating labels anywhere
@@ -239,13 +239,13 @@ func _draw_callouts(font: Font) -> void:
 		var d: float = c.vd
 		if d > CALL_KEEP - 0.5:
 			continue
-		var a: float = clampf(1.0 - 0.22 * d, 0.0, 1.0) * (1.0 - _call_fade)
-		var sc: float = pow(0.88, d)
+		var a: float = clampf(1.0 - 0.16 * d, 0.0, 1.0) * (1.0 - _call_fade)
+		var sc: float = pow(0.84, d)
 		if i == n - 1 and c.t < 0.14:   # the slam: in big, settling with a little overshoot
 			var k: float = c.t / 0.14
 			sc *= lerpf(1.7, 1.0, 1.0 - pow(1.0 - k, 3.0)) - 0.06 * sin(k * PI)
 		var size: int = _fit({"text": c.text, "size": c.size})
-		var y: float = base_y + d * (size * 0.6 + 6.0)
+		var y: float = base_y + d * (size * 0.52 + 5.0)
 		var w: float = font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var cx: float = P.W / 2.0
 		draw_set_transform(Vector2(cx, y - size * 0.4), 0.0, Vector2(sc, sc))

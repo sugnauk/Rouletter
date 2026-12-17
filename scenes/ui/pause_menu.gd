@@ -44,6 +44,14 @@ func _ready() -> void:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_constant_override("line_spacing", -1)
 	P.place(info, Vector2(10, 210), Vector2(220, 44))
+	# Click the info to copy the run code (to deal the same run again, or send to a friend).
+	info.mouse_filter = Control.MOUSE_FILTER_STOP
+	info.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	info.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and main.run.challenge == "" and main.run.weekly == "":
+			DisplayServer.clipboard_set(main.run.my_run_code())
+			info.text = "RUN CODE COPIED: %s" % main.run.my_run_code()
+			Sfx.play("click"))
 	panel.add_child(box)
 	P.button(box, "Resume", close, Vector2(140, 22))
 	P.button(box, "Options", func():
@@ -71,6 +79,8 @@ func open() -> void:
 	skip_btn.visible = main.tutorial_on()
 	var r = main.run
 	var lines := ["SEED %d   -   v%s" % [r.run_seed, preload("res://core/version.gd").VERSION]]
+	if r.challenge == "" and r.weekly == "":
+		lines = ["RUN CODE %s (click to copy)   -   v%s" % [r.my_run_code(), preload("res://core/version.gd").VERSION]]
 	if r.challenge != "":
 		lines[0] += "  -  " + Content.CHALLENGES[r.challenge].name.to_upper()
 	elif r.weekly != "":

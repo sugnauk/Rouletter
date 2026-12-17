@@ -8,6 +8,7 @@ const Feats := preload("res://core/feats.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
+const Platform := preload("res://core/platform.gd")
 
 var main
 var title_lbl: Label
@@ -171,9 +172,17 @@ func refresh() -> void:
 	replay_btn.visible = not main.run.best_spin_info.is_empty()
 	if not main.run.best_spin_info.is_empty() and not main.fast_ui:
 		get_tree().create_timer(0.8).timeout.connect(replay_best)   # the recap opens on your best spin
-	share_lbl.text = "v%s  -  Seed %d%s" % [preload("res://core/version.gd").VERSION, main.run.run_seed, ("  -  " + Content.CHALLENGES[main.run.challenge].name) if main.run.challenge != "" else ("  -  weekly " + main.run.weekly if main.run.weekly != "" else "")]
+	var seed_txt: String = ("Run code %s" % main.run.my_run_code()) if main.run.challenge == "" and main.run.weekly == "" else ("Seed %d" % main.run.run_seed)
+	if main.run.puzzle != "":
+		seed_txt = "Puzzle: " + str(preload("res://core/puzzles.gd").get_def(main.run.puzzle).get("name", ""))
+	share_lbl.text = "v%s  -  %s%s" % [preload("res://core/version.gd").VERSION, seed_txt, ("  -  " + Content.CHALLENGES[main.run.challenge].name) if main.run.challenge != "" else ("  -  weekly " + main.run.weekly if main.run.weekly != "" else "")]
 	if main.run.weekly != "" and main.last_share_code != "":
 		share_lbl.text = "Weekly code (copied): %s" % main.last_share_code
+		# On Steam: where you stand on today's (or this week's) board, once Steam answers.
+		var wk: String = main.run.weekly
+		Platform.fetch_board(wk, func(_r):
+			if is_instance_valid(self) and visible and Platform.board_line(wk) != "":
+				share_lbl.text = Platform.board_line(wk) + "   Code: " + main.last_share_code)
 	stats_lbl.text = "\n".join(["Wheel", "Nights cleared", "Total Take", "Best spin", "Star chip", "Goal", "Still to go", "Enforcers beaten" if P.label_size() <= P.FONT else "Beaten", "Markers earned", "Feats", "Next unlock"])
 	vals = [
 		main.run.felt.board.def.name,
@@ -386,7 +395,7 @@ func summary_text() -> String:
 		var mults: Array = b.parts.filter(func(p): return str(p[1]).begins_with("x")).map(func(p): return "%s %s" % [p[0], p[1]])
 		lines.append("Best spin: +%s on %s%s." % [P.num(b.take), b.pocket, (" (" + ", ".join(mults) + ")") if not mults.is_empty() else ""])
 	lines.append("Star chip: %s." % _star_text())
-	lines.append("Seed %d" % run.run_seed)
+	lines.append(("Run code %s (type it into SEED to play this run)" % run.my_run_code()) if run.challenge == "" and run.weekly == "" else "Seed %d" % run.run_seed)
 	return "\n".join(lines)
 
 

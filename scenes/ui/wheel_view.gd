@@ -30,6 +30,8 @@ var ball_kind := "ivory"          ## the Ball Bag: the thrown ball's look (core/
 var ball_eng := ""
 var lit: Array = []               ## a multi ball's extra pockets: {pocket, k (0..1 split-off)}
 var zoom := 1.0                   ## the decisive-throw lean: the wheel grows towards you
+var focus_k := 0.0                ## the close-up: 0 zooms about the wheel's centre, 1 follows the ball
+var _ball_lp := Vector2.ZERO      ## where the ball was last drawn (wheel-local, before the lean)
 var trail: Array = []             ## the ball's last few positions while it rolls (its trail)
 var flick := 0.0                  ## the throw: a flash of light running round the rim (1 -> 0)
 var land := 0.0                   ## the landing: rays from the pocket (1 -> 0)
@@ -384,9 +386,11 @@ func _draw() -> void:
 
 ## The lean (the decisive-throw zoom and sway) as a transform about the wheel's centre.
 func _lean_xf(c: Vector2, _r: float) -> Transform2D:
-	if zoom == 1.0 and tilt == 0.0:
+	if zoom == 1.0 and tilt == 0.0 and focus_k == 0.0:
 		return Transform2D.IDENTITY
-	return Transform2D(tilt, Vector2(zoom, zoom), 0.0, c - (c * zoom).rotated(tilt))
+	# Zoom about a focus point (the centre, or towards the ball for a close-up) and keep it at the centre.
+	var fp: Vector2 = c.lerp(_ball_lp, clampf(focus_k, 0.0, 1.0)) if _ball_lp != Vector2.ZERO else c
+	return Transform2D(tilt, Vector2(zoom, zoom), 0.0, c - (fp * zoom).rotated(tilt))
 
 
 func _lean(ci: CanvasItem, c: Vector2, r: float) -> void:
@@ -581,6 +585,7 @@ func _draw_fg() -> void:
 func _draw_ball_layer(ci: CanvasItem, c: Vector2, r: float) -> void:
 	var shake_a: float = sin(Time.get_ticks_msec() / 22.0) * 0.012 * wobble
 	var bp := (c + Vector2(cos(ball_angle + shake_a), sin(ball_angle + shake_a)) * r * ball_radius_k).floor()
+	_ball_lp = c + Vector2(cos(ball_angle), sin(ball_angle)) * r * ball_radius_k
 	_draw_trail(ci)
 	if flick > 0.0:   # the throw: light running round the rim
 		var fa: float = ball_angle + (1.0 - flick) * TAU * 1.2

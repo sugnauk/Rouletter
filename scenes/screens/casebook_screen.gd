@@ -4,7 +4,7 @@ extends Control
 ##               bars for seen / bought / unlocked. Locked items point at the Pawn Shop.
 ##   STORY       every story scene you've seen, by chapter, ready to replay.
 ##   HOW TO PLAY short guide pages; Uncle Wei and Auntie Mei can talk you through each one again.
-##   TITLES      every win title a spin can earn, NOT BAD! to LEGENDARY!!!, and the ones you've reached.
+##   TITLES      every win title a spin can earn, NICE! to LEGENDARY!!!!, and the ones you've reached.
 ##   RUNS        your recent runs and this week's weekly-challenge results.
 ## (Feats live in the Pawn Shop, next to the unlocks they pay for.)
 
@@ -18,6 +18,8 @@ const Board := preload("res://core/board.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 const Moments := preload("res://scenes/ui/moments.gd")
+const RunState := preload("res://core/run_state.gd")
+const Builds := preload("res://core/builds.gd")
 
 const TABS := [["collection", "COLLECTION"], ["faces", "FACES"], ["titles", "TITLES"], ["guide", "HOW TO PLAY"], ["runs", "RUNS"]]
 const LIST_W := 372.0
@@ -33,7 +35,7 @@ const GUIDE := [
 	["Boxes first", "Red or black, odd or even and high or low win about half the time; dozens and columns a third. A single number pays 35 to 1 but lands once in 37. Uncle Wei and Auntie Mei always bet against each other, so one of them wins every spin, but that only breaks even. The money is in what you put on top.", ["odds"]],
 	["Felt chips and levels", "Chips you buy stay on the felt all run and score every time their spot hits. Drop one on its twin and it levels up: a level 3 chip pays three times a level 1, and past level 3 its odds pay x1.1 more per level. Levels last the rest of the run. Rare chips arrive at level 2, legendary at 3, mythic at 4. No twin? The Cashier's Chip Polish puts one level on any chip of yours.", ["level"]],
 	["Builds that win", "Runs that win commit to a build. All Reds and All Blacks stack one colour; a Column Tower or Dozen Block stacks one box; a Number Stack piles chips on a few numbers for rare, huge hits. Pick a style after Wei's reel and Auntie Mei tags the pieces that fit it in the Cage (PICK, and BEST for the one to buy).", ["reel"]],
-	["Building for the late game", "Four rules. One: betting chips are for today, felt chips are forever. Build the felt. Two: one area. Pile chips and bets on your build so it all hits at once. Three: level chips up (stack twins), then find multipliers: wins add, multipliers multiply. Four: keep a cushion: +$1 interest per $5 held at a clear, up to $5. The BUILD tab (i) tracks your build, and after each table Wei and Mei say what to fix.", []],
+	["Building for the late game", "Four rules. One: betting chips are for today, felt chips are forever. Build the felt. Two: one area. Pile chips and bets on your build so it all hits at once. Three: level chips up (Polish, growth chips), then find multipliers: wins add, multipliers multiply. Four: keep a cushion: +$1 interest per $5 held at a clear, up to $5. The BUILD tab (i) tracks your build, and after each table Wei and Mei say what to fix.", []],
 	["The Cage", "Between tables you visit the Cage. Each window takes its own money: the Cashier cash, the Pit Boss betting chips off your next table's hands, the Dealer spare Take, the Fence cheap flawed goods. Frames show rarity: blue rare, gold legendary, prismatic mythic (from night 3). SELL hands back half.", ["tut_shop", "rarity", "flaw"]],
 	["Felt upgrades and House Rules", "Felt upgrades sit on a number or a box and change how it pays. Lay the same one again and it levels; lay a different one over it to swap (you get money back). House Rules change how every spin scores; buy one again to level it, and with your slots full you can swap one out.", []],
 	["The Ball Bag", "Your bag holds six balls, plain Ivory to start, thrown left to right (slot 1 first) at every table. In the Cage, drag a ball along the bag to set its turn: Kissed for Luck first, Avalanche last. Short tables never reach the last slots. The Ballmaker sells special balls and enchantments: drag one onto the ball it should replace. Each enchantment has an element its ball wears, animated.", []],
@@ -42,7 +44,7 @@ const GUIDE := [
 	["Enforcers and stashes", "The third table each night belongs to an Enforcer, who bends one rule against you. Beat their payment anyway and raid their stash: a trophy House Rule sold nowhere else, or a rare chip.", []],
 	["Perks", "Perks are one-off services from the Cage that last the run: an extra reroll, a cheaper High Roller table, a bigger Cashier, cash for unused balls and more. They don't take a felt slot.", ["event"]],
 	["The goal and playing on", "Every run chases 1,000,000 Take (5,000,000 in Act II), usually around night 10. Reach it and you've won. The run goes on until a table beats you, each asking more than the last, and still counts as a win.", ["spare"]],
-	["Reading a hit", "When the ball lands, the words stack up on a steady beat: the pocket, streaks, each multiplier slamming in on top, then the titles as the score climbs (NOT BAD, JACKPOT, MONSTER and beyond). The list beside the wheel shows every line of the count.", []],
+	["Reading a hit", "When the ball lands, the words stack up on a steady beat: the pocket, streaks, each multiplier slamming in on top, then the titles, stacking up as the score climbs (GOOD, HOT, HUGE, MONSTER and on up to LEGENDARY). The list beside the wheel shows every line of the count.", []],
 	["Speed, controls and saving", "The > button by MENU (or F) cycles the speed. Right-click takes a bet back, Shift takes one chip, Ctrl clears an area, R flips REBET; on a phone, hold a bet. With a controller, the stick moves a cursor: A clicks (hold to drag), B takes a bet back, X spins, Y flips REBET, LB undoes, RB clears your bets, START opens the menu. The run saves every spin: close the app and it picks straight back up.", []],
 ]
 
@@ -401,7 +403,7 @@ func _titles() -> void:
 		if T[0] == "haha" or got.has(T[0]):
 			have += 1
 	_header("WIN TITLES", "%d / %d" % [have, n], float(have) / n, P.GOLD)
-	summary_lbl.text = "TITLES  every spin earns one: the bigger the Take, the bigger the title"
+	summary_lbl.text = "TITLES  every spin earns one, by its Take against the table's payment"
 	for i in range(n):
 		var T: Array = Moments.TITLES[i]
 		var id: String = T[0]
@@ -410,7 +412,7 @@ func _titles() -> void:
 		row.custom_minimum_size = Vector2(list_w - 12, 26)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		list.add_child(row)
-		var from: String = "any win" if T[2] <= 0.0 else "from %s Take" % P.num(T[2])
+		var from: String = "any win" if T[2] <= 0.0 else ("one spin pays the table" if is_equal_approx(T[2], 1.0) else "%d%% of the payment" % int(round(T[2] * 100.0)))
 		row.draw.connect(func():
 			var r := Rect2(Vector2.ZERO, row.size)
 			Art.rbox(row, r, Color(0, 0, 0, 0.25), T[3].darkened(0.5) if reached else P.MONO_LINE.darkened(0.6), 3)
@@ -441,16 +443,78 @@ func _titles() -> void:
 				else:
 					body = "Locked. Score %s or more Take in a single spin to earn it." % P.num(T[2])
 				_show(T[1] if reached else "? ? ?", body))
-	_show("WIN TITLES", "Every spin's Take earns a title, shouted over the felt as the count climbs. Reach one and it's yours for good. The ladder runs from a few chips to decillions: LEGENDARY takes a near-perfect build.")
+	_builds()
+	_show("WIN TITLES", "Every spin earns a title, measured against the table's payment and stacked over the felt as the count climbs: GOOD at 5%, HUGE at half, JACKPOT when one spin pays the whole table, and on up to LEGENDARY at five times it. Reach one and it's yours for good.")
+
+
+## BUILDS (under the titles): the archetypes you've ended a run holding, and silhouettes of the rest.
+func _builds() -> void:
+	var got: Dictionary = main.profile.builds_found
+	var ids: Array = Builds.BUILDS.keys()
+	var have: int = ids.filter(func(i): return got.has(i)).size()
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(list_w - 12, 6)
+	list.add_child(gap)
+	_header("BUILDS FOUND", "%d / %d" % [have, ids.size()], float(have) / ids.size(), P.GOOD)
+	for id in ids:
+		var B: Dictionary = Builds.BUILDS[id]
+		var found: bool = got.has(id)
+		var row := Control.new()
+		row.custom_minimum_size = Vector2(list_w - 12, 26)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		list.add_child(row)
+		row.draw.connect(func():
+			Art.rbox(row, Rect2(Vector2.ZERO, row.size), Color(0, 0, 0, 0.25), P.GOOD.darkened(0.5) if found else P.MONO_LINE.darkened(0.6), 3)
+			Art.text(row, P.title_font(), Vector2(8, 20), str(B.name).to_upper() if found else "? ? ?", 16, P.GOOD if found else P.MONO_DIM.darkened(0.3))
+			var right: String = ("best +" + P.num(float(got[id].get("take", 0.0)))) if found else "%d signature chips" % Builds.need(id)
+			Art.text(row, P.font(), Vector2(row.size.x - 8 - P.font().get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, 16), right, 8, P.GOLD if found else P.MONO_DIM))
+		row.gui_input.connect(func(e):
+			if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+				var sig: Array = Builds.signature(id).map(func(k): return str(Content.CHIPS.get(k, {}).get("name", k)) if main.profile.seen_items.has(k) or found else "?")
+				var body: String = str(B.pitch) + "\n\n"
+				if found:
+					body += "Found %s on the %s wheel. Best run with it: +%s.\n\n" % [str(got[id].get("date", "")), Wheels.get_def(str(got[id].get("wheel", ""))).get("name", "?"), P.num(float(got[id].get("take", 0.0)))]
+				else:
+					body += "Not found yet. End a run holding %d of its signature chips.\n\n" % Builds.need(id)
+				body += "Signature chips: " + ", ".join(sig) + "."
+				_show(str(B.name) if found else "? ? ?", body))
+
+
+var run_filter := "all"   ## RUNS: "all", "won", "lost", or a wheel id
+
+
+## The filters the RUNS page cycles through: all, won, lost, then each wheel you've played.
+func run_filters() -> Array:
+	var out := ["all", "won", "lost"]
+	for e in main.profile.history:
+		if not e.wheel in out:
+			out.append(e.wheel)
+	return out
+
+
+func _filter_name(f: String) -> String:
+	if f in ["all", "won", "lost"]:
+		return f.to_upper()
+	return (Wheels.get_def(f).name if Wheels.WHEELS.has(f) else f).to_upper()
 
 
 func _runs() -> void:
 	var prof = main.profile
-	var h: Array = prof.history
+	if not run_filter in run_filters():
+		run_filter = "all"
+	var h: Array = RunState.filter_history(prof.history, run_filter)
 	var wins := h.filter(func(e): return e.won).size()
 	_header("RECENT RUNS", "%d won of %d" % [wins, h.size()], float(wins) / maxf(1.0, h.size()))
+	if not prof.history.is_empty():
+		var fb = P.button(list, "SHOW: %s  (click to change)" % _filter_name(run_filter), func():
+			var fs: Array = run_filters()
+			run_filter = fs[(fs.find(run_filter) + 1) % fs.size()]
+			Sfx.play("click")
+			refresh(), Vector2(list_w - 12, 16), P.FONT_SMALL)
+		fb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		fb.accent = P.CYAN
 	if h.is_empty():
-		P.label(list, "No runs yet. Your last 10 runs will be listed here.", P.FONT_SMALL, P.MONO_DIM)
+		P.label(list, "No runs yet. Your last %d runs will be listed here." % prof.HISTORY_MAX if prof.history.is_empty() else "No runs match this filter.", P.FONT_SMALL, P.MONO_DIM)
 	for e in h:
 		var wname: String = Wheels.get_def(e.wheel).name if Wheels.WHEELS.has(e.wheel) else e.wheel
 		var mode: String = ["", "", " (Act II)", " (endless)"][clampi(int(e.get("acts", 1)), 0, 3)]
@@ -459,18 +523,24 @@ func _runs() -> void:
 		elif e.get("weekly", "") != "":
 			mode = " - daily" if str(e.weekly).begins_with("D") else " - weekly"
 		var txt := "%s  %s%s  -  %d night%s, Take %s" % ["WON " if e.won else "LOST", wname, mode, e.nights, "" if e.nights == 1 else "s", P.num(e.take)]
-		var b = P.button(list, txt, func(): pass, Vector2(list_w - 12, 18), P.FONT_SMALL)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.accent = P.GOOD if e.won else P.MONO_LINE.darkened(0.4)
-		b.mouse_entered.connect(func():
+		var show_run := func():
 			var lines := ["%s on the %s%s." % ["Won" if e.won else "Lost", wname, mode],
 				"Nights cleared: %d.  Total Take: %s.  Best spin: +%s." % [e.nights, P.num(e.take), P.num(e.get("best_spin", 0))]]
 			if e.get("kit", []).size() > 0:
 				lines.append("Key chips: " + ", ".join(e.kit) + ".")
-			if e.get("seed", 0) != 0:
-				lines.append("Seed %d: type it on the wheel screen to play this run again." % e.seed)
-			_show("RUN", "\n".join(lines))
-			_show_build(e))
+			var code: String = RunState.replay_code_for(e)
+			if code != "":
+				lines.append("Run code %s: PLAY AGAIN deals the same run (same wheel, grade and luck)." % code)
+				_show("RUN", "\n".join(lines), "PLAY AGAIN", func(): main.replay_code(code))
+			else:
+				if e.get("seed", 0) != 0:
+					lines.append("Seed %d." % e.seed)
+				_show("RUN", "\n".join(lines))
+			_show_build(e)
+		var b = P.button(list, txt, show_run, Vector2(list_w - 12, 18), P.FONT_SMALL)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.accent = P.GOOD if e.won else P.MONO_LINE.darkened(0.4)
+		b.mouse_entered.connect(show_run)
 	for sec in [["TODAY'S DAILY", prof.daily_runs, "Daily"], ["THIS WEEK'S CHALLENGE", prof.weekly_runs, "Weekly"]]:
 		var shared: Array = sec[1]
 		if shared.is_empty():
@@ -483,7 +553,7 @@ func _runs() -> void:
 				_show("SHARE CODE COPIED", "%s\n\nPaste it to a friend; they can compare it in %s mode on the wheel screen." % [r.code, mode_name]), Vector2(list_w - 12, 18), P.FONT_SMALL)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %s" % [prof.runs, prof.wins, prof.best_night, P.num(prof.best_take)]
-	_show("YOUR RUNS", "Your last 10 runs, newest first. Hover one for its details and seed. Weekly results can be clicked to copy their share code.")
+	_show("YOUR RUNS", "Your last %d runs, newest first. Hover or click one for its details; PLAY AGAIN deals the same run. SHOW filters the list. Weekly results can be clicked to copy their share code." % prof.HISTORY_MAX)
 
 
 ## The run's final felt as a little picture under its details: every number square, with a gold

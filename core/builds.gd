@@ -3,6 +3,8 @@ extends RefCounted
 ## betting chips go, which numbers their chips go on, what they buy) and the player-facing hints
 ## (Uncle Wei's highlight reel, Auntie Mei's PICK tags in the Cage). Number lists are filtered per wheel.
 
+const Content := preload("res://core/content.gd")
+
 const BUILDS := {
 	"columns": {"name": "Column Tower", "pitch": "Stack one column and chips that pay when it wins.", "bets": ["COL2"], "nums": "col2", "want": ["pillar", "crown", "tall_stack", "hot", "high_society", "outside_connection",
 		"perm", "odds_maker", "gold_trim", "box_office", "collector", "kingmaker"]},
@@ -36,3 +38,39 @@ static func name_of(id: String) -> String:
 ## Does this item fit the aim's build?
 static func wants(aim: String, item_id: String) -> bool:
 	return item_id in BUILDS.get(aim, {}).get("want", [])
+
+
+## The Casebook's BUILDS page: a build is found once a run ends with FOUND_AT of its signature
+## chips (its wanted chips that few other builds share) on the felt or in the rack.
+const FOUND_AT := 3
+
+
+## A build's signature chips: its wanted chips (not rules or upgrades) that appear in fewer than three builds.
+static func signature(id: String) -> Array:
+	var out := []
+	for k in BUILDS.get(id, {}).get("want", []):
+		var n := 0
+		for b in BUILDS:
+			if k in BUILDS[b].want:
+				n += 1
+		if n < 3 and Content.CHIPS.has(k):
+			out.append(k)
+	return out
+
+
+## How many signature chips find this build: FOUND_AT, or all of them if it has fewer.
+static func need(id: String) -> int:
+	return mini(FOUND_AT, signature(id).size())
+
+
+## The builds these chip kinds make (each found with need() or more signature chips).
+static func found_in(kinds: Array) -> Array:
+	var out := []
+	for id in BUILDS:
+		var have := 0
+		for k in signature(id):
+			if k in kinds:
+				have += 1
+		if have >= need(id):
+			out.append(id)
+	return out

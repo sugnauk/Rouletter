@@ -630,6 +630,16 @@ func owned_kinds() -> int:
 	return kinds.size()
 
 
+## The kinds of permanent chip you own (felt and rack), each once.
+func kind_list() -> Array:
+	var kinds := {}
+	for c in felt.perm_chips():
+		kinds[c.kind] = true
+	for it in inventory:
+		kinds[it.kind] = true
+	return kinds.keys()
+
+
 ## Permanent chips you own: on the felt and waiting in the rack (stacked copies count).
 func owned_chips() -> int:
 	var n := 0

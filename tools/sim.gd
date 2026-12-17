@@ -3,7 +3,7 @@ extends SceneTree
 ##   all    -> also every Pawn Shop extra (the Fence, kits); chips, rules and balls are always in the pool
 ##   act=2  -> Act II runs (8 nights, ending at the Owner)
 ##   grade=N -> marker grade N (1-9, difficulty ladder)
-##   bot=smart -> a bot that builds a team: levels chips it owns, prefers chips that play off
+##   bot=smart -> a bot that builds a team: backs a second spot with copies it owns, prefers chips that play off
 ##               the ones it has (same family, or chips that feed other chips), skips the rest
 ##   report  -> also print item, Enforcer, condition and "where runs end" tables (docs/balance_report.md)
 ##   study bots=smart,columns,... wheels=european,... runs=12 seed0=10000 dump=user://x.json
@@ -407,14 +407,7 @@ func place_inventory(run) -> void:
 			var bk: Array = best_key(run, item.kind, item.get("flaw", ""))
 			if bk[0] != "" and run.place_chip(0, bk[0]):
 				continue
-		# Spreading chips over more numbers beat stacking twins in the sim (steadier Take), so
-		# the bot only levels up when it has run out of fresh numbers.
-		if run.felt.perm_chips().size() >= run.felt.board.numbers:
-			for c in run.felt.perm_chips():
-				if c.kind == item.kind and c.flaw == item.get("flaw", ""):
-					key = c.bet
-					break
-		if key == "":
+		if key == "":   # (twins can't share a spot, so every copy looks for a square of its own)
 			var B = run.felt.board
 			if Content.CHIPS[item.kind].get("zero_only", false):
 				key = "S0" if not B.zeros.is_empty() else ""
@@ -452,7 +445,7 @@ func place_inventory(run) -> void:
 			run.inventory.remove_at(0)
 
 
-## How well an item fits the build: levels a chip you own (3); shares a family (tag) with chips
+## How well an item fits the build: a copy of a chip you own (3); shares a family (tag) with chips
 ## you own (1 per chip); a chip that feeds other chips (Echo, Spotlight, Crescendo...) once you
 ## have a few (2).
 const FEEDERS := ["echo", "ledger", "relay", "fuse", "conductor", "ivory_tower", "spotlight", "crescendo", "block_party", "true_colours", "amplifier", "collector", "kingmaker", "ace", "crown"]
@@ -516,13 +509,13 @@ func best_key(run, kind: String, flaw: String = "") -> Array:
 
 ## The smart bot's worth of a chip: what it adds to a spin's expected Take on its best square, raised
 ## for what a spin can't see. A chip that pairs with ones it owns (Content.PAIRS, either way) is
-## worth more as the build grows around it; a twin levels a chip it already backs; growth chips
+## worth more as the build grows around it; a copy of a chip it owns backs a second spot; growth chips
 ## are worth more the more tables are left to grow over.
 func build_value(run, kind: String, flaw: String = "") -> float:
 	var g: float = maxf(0.0, best_key(run, kind, flaw)[1])
 	var mult := 1.0
 	if run.owns_kind(kind):
-		mult += 0.6
+		mult += 0.8 if run.felt.set_size(kind) <= run.felt.SET_MAX else 0.3   # a copy levels the whole set
 	for c in run.felt.perm_chips():
 		if c.kind != kind and (c.kind in Content.PAIRS.get(kind, []) or kind in Content.PAIRS.get(c.kind, [])):
 			mult += 0.5
@@ -885,7 +878,7 @@ func _theme_chips(run) -> int:
 	return run.felt.perm_chips().filter(func(c): return c.kind in want).size()
 
 
-## A build places its chips in its theme: its bet boxes, then its numbers (spread first, twins after).
+## A build places its chips in its theme: its bet boxes, then its numbers (empty spots first).
 func _build_place(run) -> void:
 	var guard := 0
 	while not run.inventory.is_empty() and guard < 20:
@@ -907,7 +900,7 @@ func _build_place(run) -> void:
 				placed = true
 				break
 		if not placed:
-			for k in keys:   # then stack on a twin
+			for k in keys:   # then share a spot with a different chip (never its twin)
 				if run.can_place_chip(item.kind, k) and run.place_chip(0, k):
 					placed = true
 					break

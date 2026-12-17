@@ -5,6 +5,7 @@ extends RefCounted
 
 const Content := preload("res://core/content.gd")
 const Wheels := preload("res://core/wheels.gd")
+const SafeFile := preload("res://core/safe_file.gd")
 
 const DEFAULT_PATH := "user://profile.json"
 
@@ -18,6 +19,8 @@ var total_paid: int = 0      ## lifetime dollars paid on markers (a stat)
 var best_take: float = 0.0       ## best single-run Take (a stat)
 var best_spin: float = 0.0       ## best single spin ever (personal-best celebrations)
 var feats: Array = []        ## Feats earned (core/feats.gd)
+var puzzles_solved: Array = []   ## puzzle nights solved (core/puzzles.gd ids)
+var builds_found: Dictionary = {}   ## Casebook BUILDS (core/builds.gd): id -> {take, date, wheel}
 var titles: Dictionary = {}  ## win titles reached (scenes/ui/moments.gd TITLES): id -> {take, date}
 var seen_items: Array = []   ## Almanac: content ids that have appeared in the Cage
 var used_items: Array = []   ## Almanac: content ids you have bought
@@ -29,13 +32,13 @@ var daily_runs: Array = []       ## today's Daily results (kept apart from the W
 var daily_best: Dictionary = {}  ## today's best Daily run
 var best_grade: int = -1     ## highest marker grade won (-1: none yet)
 var history: Array = []      ## the last runs, newest first: {wheel, acts, nights, take, best_spin, won}
-const HISTORY_MAX := 10
+const HISTORY_MAX := 30
 var act2_runs: int = 0
 var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
-const DEFAULT_SETTINGS := {"crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
+const DEFAULT_SETTINGS := {"lang": "en", "instant_count": false, "cash_warn": true, "seasonal": true, "voice": true, "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
 	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "tutorial": true, "particles": -1, "orientation": 0,
-	"theme": "noir", "theme_note": false}
+	"theme": "noir", "theme_note": false, "fullscreen": true}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -198,14 +201,14 @@ func shared_best(id: String) -> Dictionary:
 
 
 ## Record a Daily or Weekly result: the five best for that day or week, and the best of all.
-func record_shared(id: String, nights: int, take: int, won: bool, code: String) -> void:
+func record_shared(id: String, nights: int, take: int, won: bool, code: String, marks: Array = []) -> void:
 	var list: Array = shared_runs(id).filter(func(r): return r.id == id)   # an older day or week drops off
 	list.append({"id": id, "nights": nights, "take": take, "won": won, "code": code})
 	list.sort_custom(func(a, b): return [a.won, a.nights, a.take] > [b.won, b.nights, b.take])
 	list = list.slice(0, 5)
 	var best: Dictionary = shared_best(id)
 	if best.get("id", "") != id or nights > int(best.get("nights", -1)) or (won and not best.get("won", false)):
-		best = {"id": id, "nights": nights, "won": won, "take": take}
+		best = {"id": id, "nights": nights, "won": won, "take": take, "marks": marks.slice(0, 64)}
 	if is_daily(id):
 		daily_runs = list
 		daily_best = best
@@ -246,6 +249,17 @@ func note_used(id: String) -> void:
 ## Act II opens once you have won an Act I run (reached its Take goal).
 func act2_unlocked() -> bool:
 	return wins > 0 or "free" in seen_beats
+
+
+## A run ended holding these builds: keep each one's best Take. Returns the ones found for the first time.
+func note_builds(ids: Array, take: float, wheel: String) -> Array:
+	var fresh := []
+	for id in ids:
+		if not builds_found.has(id):
+			fresh.append(id)
+		if not builds_found.has(id) or take > float(builds_found[id].get("take", 0.0)):
+			builds_found[id] = {"take": take, "date": Time.get_date_string_from_system(), "wheel": wheel}
+	return fresh
 
 
 ## Called once when a run ends. `paid` is how much of that run's goal was reached (a stat).
@@ -317,7 +331,7 @@ static func migrate(d_in: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": PROFILE_VERSION, "markers": markers, "unlocked": unlocked, "seen_beats": seen_beats,
 		"runs": runs, "wins": wins, "best_night": best_night,
-		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
+		"total_paid": total_paid, "best_take": best_take, "best_spin": best_spin, "feats": feats, "titles": titles, "builds_found": builds_found, "puzzles_solved": puzzles_solved, "seen_items": seen_items, "used_items": used_items, "history": history, "best_grade": best_grade, "act2_runs": act2_runs, "act2_wins": act2_wins, "weekly_best": weekly_best, "wheels_won": wheels_won, "challenge_level": challenge_level, "weekly_runs": weekly_runs, "daily_runs": daily_runs, "daily_best": daily_best, "settings": settings}
 
 
 func from_dict(d_in: Dictionary) -> void:
@@ -353,6 +367,8 @@ func from_dict(d_in: Dictionary) -> void:
 	best_spin = float(d.get("best_spin", 0))
 	feats = d.get("feats", [])
 	titles = d.get("titles", {})
+	builds_found = d.get("builds_found", {})
+	puzzles_solved = d.get("puzzles_solved", [])
 	seen_items = d.get("seen_items", [])
 	used_items = d.get("used_items", [])
 	history = d.get("history", [])
@@ -403,20 +419,14 @@ func from_dict(d_in: Dictionary) -> void:
 func save(path: String = "") -> bool:
 	if path == "":
 		path = save_path
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(to_dict(), "  "))
-	return true
+	return SafeFile.write(path, JSON.stringify(to_dict(), "  "))
 
 
 func load_from(path: String = "") -> bool:
 	if path == "":
 		path = save_path
-	if not FileAccess.file_exists(path):
-		return false
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var parsed = SafeFile.read_json(path)   # the save, or its backup if the save is damaged
+	if parsed == null:
 		return false
 	from_dict(parsed)
 	return true

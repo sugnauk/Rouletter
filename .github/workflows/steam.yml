@@ -1,0 +1,100 @@
+# Steam builds (Windows + Linux, which the Steam Deck runs).
+# Does nothing until the Steam app exists. To switch it on (see tools/steam/README.md):
+#   - repository variable STEAM_APP_ID       the App ID from Steamworks
+#   - repository variable STEAM_DEPOT_WINDOWS (optional, default App ID + 1)
+#   - repository variable STEAM_DEPOT_LINUX   (optional, default App ID + 2)
+#   - repository variable GODOTSTEAM_URL      a zip of the GodotSteam GDExtension for Godot 4.7
+#                                             (its addons/godotsteam folder)
+#   - repository secrets  STEAM_USERNAME and STEAM_CONFIG_VDF (a builder account's steamcmd login)
+# Runs by hand (Actions > Steam builds > Run workflow) or on a push to main that changes the version,
+# and uploads to the Steam beta branch "staging": set it live in Steamworks when you're happy.
+name: Steam builds
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - core/version.gd
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  steam:
+    if: vars.STEAM_APP_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and export templates
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          tdir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tdir"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mv templates/* "$tdir/"
+          rm -rf templates *.zip *.tpz
+
+      - name: Add GodotSteam
+        env:
+          GODOTSTEAM_URL: ${{ vars.GODOTSTEAM_URL }}
+        run: |
+          test -n "$GODOTSTEAM_URL" || { echo "Set the GODOTSTEAM_URL repository variable"; exit 1; }
+          mkdir -p /tmp/gs && wget -q -O /tmp/gs/gs.zip "$GODOTSTEAM_URL"
+          unzip -q /tmp/gs/gs.zip -d /tmp/gs/x
+          src="$(dirname "$(find /tmp/gs/x -name '*.gdextension' | head -1)")"
+          test -d "$src" || { echo "No .gdextension in the GodotSteam zip"; exit 1; }
+          mkdir -p addons && cp -r "$src" addons/godotsteam
+          ls addons/godotsteam
+
+      - name: Import project
+        run: ./godot --headless --path . --import
+
+      - name: Read version
+        id: ver
+        run: echo "version=$(grep -oP 'const VERSION := "\K[^"]+' core/version.gd)" >> "$GITHUB_OUTPUT"
+
+      - name: Stamp build version
+        run: |
+          stamp="$(git rev-parse --short HEAD) $(date -u +'%Y-%m-%d %H:%M')Z steam"
+          sed -i "s|^const BUILD := .*|const BUILD := \"$stamp\"|" core/version.gd
+
+      - name: Export Windows and Linux
+        run: |
+          mkdir -p build/steam/windows build/steam/linux
+          ./godot --headless --path . --export-release "Windows Desktop" build/steam/windows/Rouletter.exe
+          ./godot --headless --path . --export-release "Linux" build/steam/linux/Rouletter.x86_64
+          test -f build/steam/windows/Rouletter.exe && test -f build/steam/linux/Rouletter.x86_64
+          ls -la build/steam/windows build/steam/linux
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: steam-builds
+          path: build/steam/
+
+      - name: Depot IDs
+        id: depots
+        run: |
+          app="${{ vars.STEAM_APP_ID }}"
+          echo "windows=${{ vars.STEAM_DEPOT_WINDOWS }}" >> "$GITHUB_OUTPUT"
+          echo "linux=${{ vars.STEAM_DEPOT_LINUX }}" >> "$GITHUB_OUTPUT"
+          if [ -z "${{ vars.STEAM_DEPOT_WINDOWS }}" ]; then echo "windows=$((app + 1))" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "${{ vars.STEAM_DEPOT_LINUX }}" ]; then echo "linux=$((app + 2))" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Upload to Steam (beta branch "staging")
+        uses: game-ci/steam-deploy@v3
+        with:
+          username: ${{ secrets.STEAM_USERNAME }}
+          configVdf: ${{ secrets.STEAM_CONFIG_VDF }}
+          appId: ${{ vars.STEAM_APP_ID }}
+          buildDescription: v${{ steps.ver.outputs.version }}
+          rootPath: build/steam
+          depot1Path: windows
+          depot2Path: linux
+          releaseBranch: staging
