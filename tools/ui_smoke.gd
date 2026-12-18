@@ -3180,6 +3180,17 @@ func _tools_plan() -> Array:
 				await get_tree().process_frame
 			print("SMOKE CHECK TRICKS FILL EMPTY RACK: ", "PASS" if not t.rack_grid.visible and t._trick_s() >= 4.0 else "FAIL s=%s" % t._trick_s())
 			shot("t09b_tricks_big")
+			# Hot Square through the UI: the card waits, then a click on the felt heats the spot.
+			main.run.tricks = ["hot"]
+			t.refresh()
+			var waits: bool = not t.play_trick(0) and t._aim_trick == 0
+			t._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)
+			for i in 4:
+				await get_tree().process_frame
+			print("SMOKE CHECK HOT SQUARE: ", "PASS" if waits and main.run.hot_square() == "S17" and t.felt_view.hot == "S17" and main.run.tricks.is_empty() and t._aim_trick == -1 else "FAIL waits=%s hot=%s" % [waits, main.run.hot_square()])
+			shot("t09c_hot_square")
+			main.run.table.hot = ""
+			main.run.felt.hot_square = ""
 			main.run.inventory.assign(keep)
 			main.run.tricks = []
 			t.refresh()
@@ -3187,7 +3198,7 @@ func _tools_plan() -> Array:
 		[2.9, func():   # a Cage on Night 3: the Cashier deals a Trick
 			main.shortcuts.close()
 			var r = main.run
-			r.tricks = ["pin"]
+			r.tricks = ["hot"]
 			r.night = Content.TRICKS_FROM_NIGHT
 			r.cash = 40
 			_finish_table()],

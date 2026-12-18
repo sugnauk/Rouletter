@@ -77,6 +77,7 @@ var odds_btn   ## % : the odds view (each bet's chance and payout on the felt)
 var trick_view: Control       ## the Trick holder (the rack's bay, under any chips waiting there): two cards, tap to play
 var _mid_bay := Rect2()       ## the tray's middle bay (rack + Tricks), in screen coordinates
 var _trick_tapped := -1       ## touch: the slot tapped once (its card shows); a second tap plays it
+var _aim_trick := -1          ## Hot Square: the slot waiting for a spot on the felt (right-click / Esc cancels)
 var layout_btns: Array = []   ## the BET bay's 1 2 3: saved bet layouts (click: lay it; right-click or hold: save)
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
@@ -618,7 +619,7 @@ func _draw_tricks() -> void:
 		var r := _trick_slot_rect(i)
 		if i < run.tricks.size():
 			var ok: bool = run.trick_block(i) == "" and not spinning
-			if i == hover or i == _trick_tapped:
+			if i == hover or i == _trick_tapped or i == _aim_trick:
 				v.draw_rect(r.grow(1), Color(P.GOLD, 0.8), false, 1.0)
 			Art.trick_card(v, run.tricks[i], r.get_center(), _trick_s())
 			if not ok:
@@ -627,8 +628,10 @@ func _draw_tricks() -> void:
 			Art.rbox(v, r, Color(P.PANEL, 0.6), Color(P.LINE, 0.25), 2, 1)
 	# What's waiting on this spin, beside the cards.
 	var armed: Array = run.table.get("armed", [])
-	var short := {"double": "TAKE x2", "pin": "PINNED", "second": "2ND CHANCE"}
+	var short := {"double": "TAKE x2", "second": "2ND CHANCE"}
 	var bits: Array = armed.map(func(a): return short.get(a, Content.TRICKS[a].name.to_upper()))
+	if run.hot_square() != "":
+		bits.push_front("HOT %s x%d" % [_bet_name(run.hot_square()), int(Content.HOT_SQUARE_MULT)])
 	if not run.tell_pockets().is_empty():
 		bits.push_front("TELL %d" % int(run.table.peek))
 	if not bits.is_empty():   # beside the cards if there's room, else under them
@@ -676,8 +679,18 @@ func _trick_input(e: InputEvent) -> void:
 		accept_event()
 
 
-## Play trick slot `i` (a click, a second tap, or the smoke test).
-func play_trick(i: int) -> bool:
+## Stop waiting for Hot Square's spot (the card stays in its slot).
+func _cancel_aim() -> void:
+	if _aim_trick < 0:
+		return
+	_aim_trick = -1
+	_status("Hot Square put away.", true)
+	trick_view.queue_redraw()
+
+
+## Play trick slot `i` (a click, a second tap, or the smoke test). Hot Square first waits for a
+## spot: the next click on the felt (`key`) heats it.
+func play_trick(i: int, key: String = "") -> bool:
 	var run = main.run
 	_trick_tapped = -1
 	if spinning:
@@ -688,8 +701,19 @@ func play_trick(i: int) -> bool:
 		Sfx.play("deny")
 		return false
 	var id: String = run.tricks[i]
+	if Content.TRICKS[id].get("aim", false):
+		if key == "":
+			_aim_trick = i
+			Sfx.play("click")
+			_status("%s: click a spot on the felt (right-click or Esc to cancel)." % Content.TRICKS[id].name, true)
+			trick_view.queue_redraw()
+			return false
+		if not run.hot_ok(key):
+			_refuse(key, "Not a spot you can bet on.")
+			return false
+		_aim_trick = -1
 	var at: Vector2 = main.fx.local(trick_view.get_global_transform() * _trick_slot_rect(i).get_center())
-	if not run.play_trick(i):
+	if not run.play_trick(i, key):
 		return false
 	main.hide_card(true)
 	Sfx.play("buy")
@@ -697,7 +721,7 @@ func play_trick(i: int) -> bool:
 	main.fx.pop_text(at - Vector2(0, 34), Content.TRICKS[id].name.to_upper(), P.VIOLET.lightened(0.35), 1.4)
 	var msg: String = {"tell": "The Tell: the ball will land in one of the lit numbers.",
 		"sleeve": "+2 wild chips in your hand, this spin.",
-		"pin": "Safety Pin: this spin, losing bets stay on the felt.",
+		"hot": "Hot Square: everything on %s pays x%d this spin." % [_bet_name(key), int(Content.HOT_SQUARE_MULT)],
 		"double": "Double Down: this spin's Take x2.",
 		"second": "Second Chance: if this ball misses every bet, it's thrown again."}.get(id, "")
 	refresh()
@@ -1385,6 +1409,9 @@ func refresh() -> void:
 	odds_btn.add_theme_color_override("font_color", P.GOLD if odds_on else P.CREAM)
 	_fit_tricks()
 	felt_view.tell = run.tell_pockets()
+	felt_view.hot = run.hot_square()
+	if _aim_trick >= run.tricks.size() or run.phase != RunState.Phase.TABLE:
+		_aim_trick = -1
 	for lb in layout_btns:   # saved layouts wait until the guided night is over
 		lb.visible = not main.tutorial_on() and not main.in_demo() and run.puzzle == ""
 	_style_layouts()
@@ -2367,6 +2394,12 @@ func _on_bet_clicked(key: String, button: int) -> void:
 	if button == MOUSE_BUTTON_LEFT and not zoomed and _zoom_enabled():
 		_zoom()
 		return
+	if _aim_trick >= 0:   # Hot Square: this click picks the spot
+		if button == MOUSE_BUTTON_LEFT:
+			play_trick(_aim_trick, key)
+		else:
+			_cancel_aim()
+		return
 	# Quick layout edits: Shift-click takes back one chip size, Ctrl-click an outside box (or a
 	# street/line) clears every bet inside that region, Alt-click pins a bet so Clear keeps it.
 	# On touch screens a long press opens the same edits as a menu (_on_bet_held).
@@ -2418,6 +2451,10 @@ func _on_bet_clicked(key: String, button: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or main.dialogue.is_open():
+		return
+	if _aim_trick >= 0 and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_cancel_aim()
+		get_viewport().set_input_as_handled()
 		return
 	match Controls.action_of(event):   # Options > Controls remaps these
 		"spin":

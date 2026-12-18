@@ -1492,6 +1492,9 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 	if straight and up == "double_felt":
 		amount = _times(steps, amount, 2.0 + 0.5 * (w.sq_level(pocket) - 1), _lv("Double Felt", w.sq_level(pocket)), "double_felt")
 		res.log.upgrades.append("Double Felt: x2")
+	if w.hot_square != "" and c.bet == w.hot_square:   # the Hot Square Trick
+		amount = _times(steps, amount, Content.HOT_SQUARE_MULT, "Hot Square", "")
+		res.log.rules.append("Hot Square %s: x%s" % [c.bet, _fmt(Content.HOT_SQUARE_MULT)])
 	if w.has_rule("thirteen") and straight and B.numbers >= 13:
 		if pocket == 13:
 			res.log.rules.append("Thirteen: cursed, pays nothing")

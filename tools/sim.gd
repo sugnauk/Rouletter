@@ -585,7 +585,16 @@ func bot_tricks(run) -> void:
 	if run.table.spins_left > 1 and run.tricks.size() < Content.TRICK_SLOTS:
 		return
 	for i in range(run.tricks.size() - 1, -1, -1):
-		run.play_trick(i)
+		if run.tricks[i] == "hot":   # Hot Square: the spot with the most riding on it
+			var best := ""
+			var most := 0
+			for c in run.felt.chips:
+				if c.is_bet() and run.felt.bet_value_on(c.bet) > most:
+					most = run.felt.bet_value_on(c.bet)
+					best = c.bet
+			run.play_trick(i, best)
+		else:
+			run.play_trick(i)
 
 
 ## Cash items first (chips, upgrades), Dealer perks with spare Take, then House Rules only if

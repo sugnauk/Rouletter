@@ -5341,17 +5341,27 @@ func test_tricks() -> void:
 	var rb: Dictionary = b.spin(17)
 	check(rb.take > 0.0 and is_equal_approx(ra.take, rb.take * 2.0), "Double Down doubles the Take (%s vs %s)" % [ra.take, rb.take])
 	check(a.table.get("armed", []).is_empty(), "spent after one spin")
-	# Safety Pin: losing bets stay on the felt.
-	var c = new_run()
-	c.place_bet("BLACK", 1)
-	c.tricks = ["pin"]
-	c.play_trick(0)
-	c.spin(1)   # 1 is red: BLACK loses
-	check(c.felt.chips_on("BLACK").any(func(x): return x.is_bet()), "Safety Pin keeps the losing bet")
-	var c2 = new_run()
-	c2.place_bet("BLACK", 1)
-	c2.spin(1)
-	check(not c2.felt.chips_on("BLACK").any(func(x): return x.is_bet()), "without it the losing bet goes")
+	# Hot Square: pick a spot; everything on it pays x3 this spin.
+	var h = new_run()
+	var h2 = new_run()
+	for run in [h, h2]:
+		run.place_bet("RED", 1)
+		run.place_bet("S1", 1)
+	h.tricks = ["hot"]
+	check(not h.play_trick(0) and h.tricks.size() == 1 and not h.play_trick(0, "NOPE"), "Hot Square needs a real spot")
+	check(h.play_trick(0, "S1") and h.hot_square() == "S1" and h.felt.hot_square == "S1", "Hot Square heats the spot")
+	var hd: Dictionary = h.to_dict()
+	var hb = RunState.new()
+	check(hb.from_dict(hd) and hb.hot_square() == "S1" and hb.felt.hot_square == "S1", "a heated spot is saved")
+	var rh: Dictionary = h.spin(1)
+	var rh2: Dictionary = h2.spin(1)
+	var s1_plain := 35.0   # S1 x1 pays 35:1; RED x1 pays 1:1
+	check(is_equal_approx(rh.take - rh2.take, s1_plain * (Content.HOT_SQUARE_MULT - 1.0) * (rh2.take / (s1_plain + 1.0))), "Hot Square: S1 pays x3, RED unchanged (%s vs %s)" % [rh.take, rh2.take])
+	check(h.hot_square() == "" and h.felt.hot_square == "", "Hot Square is spent after one spin")
+	var old := RunState.new()
+	var od: Dictionary = new_run().to_dict()
+	od.tricks = ["pin", "double"]
+	check(old.from_dict(od) and old.tricks == ["hot", "double"], "an old save's Safety Pin comes back as Hot Square")
 	# The Tell: the next ball lands among the lit pockets.
 	for sd in range(20):
 		var t = new_run("european", 500 + sd)

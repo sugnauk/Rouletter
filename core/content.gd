@@ -146,8 +146,9 @@ const TRICKS := {
 		"more": "The ball still has to land; it will land in one of them."},
 	"sleeve": {"name": "Ace Up the Sleeve", "price": 3, "now": true,
 		"desc": "+2 wild chips in your hand, this spin only. Wild chips go on any bet."},
-	"pin": {"name": "Safety Pin", "price": 3,
-		"desc": "This spin, losing bets stay on the felt like winners do."},
+	"hot": {"name": "Hot Square", "price": 4, "aim": true,
+		"desc": "Pick a spot on the felt: everything on it pays x3 this spin.",
+		"more": "Your betting chips there and any felt chips on it, numbers or outside boxes alike."},
 	"double": {"name": "Double Down", "price": 5,
 		"desc": "This spin's Take x2."},
 	"second": {"name": "Second Chance", "price": 4,
@@ -156,6 +157,7 @@ const TRICKS := {
 const TRICK_SLOTS := 2          ## tricks you can hold
 const TRICKS_FROM_NIGHT := 2    ## the Cashier deals them from Night 3 (0-based night 2)
 const TELL_SPREAD := 4          ## The Tell lights the pocket and this many either side on the wheel
+const HOT_SQUARE_MULT := 3.0    ## Hot Square: everything on the chosen spot pays this many times
 
 
 const VOUCHERS := {

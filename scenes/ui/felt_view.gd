@@ -128,7 +128,7 @@ func _enter_tree() -> void:
 		odds_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		odds_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 		odds_layer.draw.connect(_draw_odds)
-		odds_layer.visible = odds_on or not tell.is_empty()
+		odds_layer.visible = odds_on or not tell.is_empty() or hot != ""
 		add_child(odds_layer)
 
 
@@ -137,7 +137,7 @@ func _enter_tree() -> void:
 func set_odds(on: bool) -> void:
 	odds_on = on
 	if odds_layer != null:
-		odds_layer.visible = on or not tell.is_empty()
+		odds_layer.visible = on or not tell.is_empty() or hot != ""
 		odds_layer.queue_redraw()
 
 
@@ -169,7 +169,17 @@ var tell: Array = []:
 		if v != tell:
 			tell = v
 			if odds_layer != null:
-				odds_layer.visible = odds_on or not tell.is_empty()
+				odds_layer.visible = odds_on or not tell.is_empty() or hot != ""
+				odds_layer.queue_redraw()
+
+
+## Hot Square (a Trick): the spot paying x3 this spin, framed in flame orange.
+var hot: String = "":
+	set(v):
+		if v != hot:
+			hot = v
+			if odds_layer != null:
+				odds_layer.visible = odds_on or not tell.is_empty() or hot != ""
 				odds_layer.queue_redraw()
 
 
@@ -182,6 +192,19 @@ func _draw_odds() -> void:
 		if tr.size != Vector2.ZERO:
 			l.draw_rect(tr.grow(-1), Color(P.K_CYAN, 0.22))
 			l.draw_rect(tr.grow(-1), P.K_CYAN, false, 2.0)
+	if hot != "":
+		var hr: Rect2 = rects.get(hot, line_rects.get(hot, Rect2()))
+		if hr.size != Vector2.ZERO:
+			var flame := Color("#ff7a2e")
+			l.draw_rect(hr.grow(-1), Color(flame, 0.25))
+			l.draw_rect(hr.grow(-1), flame, false, 2.0)
+			# Tag in the bottom-right corner, clear of the number and the chip.
+			# Drawn after the Tell frames so a heated Tell number still reads as hot.
+			var label := "x%d" % int(Content.HOT_SQUARE_MULT)
+			var tw: float = ceilf(P.title_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+			var tag := Rect2(hr.end - Vector2(tw + 4, 10), Vector2(tw + 3, 9))
+			l.draw_rect(tag, flame)
+			Art.text8(l, P.title_font(), tag.position + Vector2(1.5, 7), label, 8, Color("#1a0d06"))
 	if not odds_on:
 		return
 	var font := P.font()

@@ -21,6 +21,7 @@ var red_streak: int = 0
 var hit_streak: int = 0                ## scoring spins in a row (Momentum)
 var struck: Array = []                 ## Lightning Rod: the numbers struck for the next spin
 var final_spin := false                ## this spin is the table's last (Last Call)
+var hot_square := ""                  ## Hot Square (a Trick): the bet spot paying x3 this spin
 var spin_no := 0                       ## which spin of the table this is, 1-based (Double Down, Late Bloomer)
 var last_pocket: int = -99
 var next_id: int = 1
@@ -59,6 +60,7 @@ func copy():
 	f.hit_streak = hit_streak
 	f.final_spin = final_spin
 	f.spin_no = spin_no
+	f.hot_square = hot_square
 	f.last_pocket = last_pocket
 	f.next_id = next_id
 	f.weights = weights.duplicate()

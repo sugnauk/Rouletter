@@ -456,6 +456,10 @@ func from_dict(d_in: Dictionary) -> bool:
 		goal_night = int(d.paid_off_night)
 	# Retired vouchers (Wide Felt, 0.0.82) drop out of older saves, and off the Cage counter.
 	vouchers = vouchers.filter(func(v): return Content.VOUCHERS.has(v))
+	# Safety Pin (rc13-rc17) became Hot Square: a held one comes back as one, a waiting one is dropped.
+	tricks = tricks.map(func(t): return "hot" if t == "pin" else t).filter(func(t): return Content.TRICKS.has(t))
+	if table is Dictionary and table.has("armed"):
+		table.armed = (table.armed as Array).filter(func(t): return Content.TRICKS.has(t))
 	if shop is Dictionary and shop.has("stock"):
 		shop.stock = shop.stock.filter(func(it): return (it.get("type", "") != "voucher" or Content.VOUCHERS.has(it.get("id", ""))) and it.get("type", "") != "loan")
 		for it in shop.stock:   # (0.3.65) the Pit Boss takes spare Take now, not chips off the next hands
@@ -465,6 +469,8 @@ func from_dict(d_in: Dictionary) -> bool:
 	if shop is Dictionary and shop.has("vendors"):
 		shop.vendors = shop.vendors.filter(func(v): return Content.VENDORS.has(v))
 	felt = FeltState.from_dict(d.felt)
+	if table is Dictionary:
+		felt.hot_square = str(table.get("hot", ""))
 	table_offer = []   # free chips are given in the Cage now (0.3.22), never at a table
 	if balls.is_empty():
 		for i in range(Content.BAG_SIZE):
@@ -1349,20 +1355,26 @@ func trick_block(i: int) -> String:
 	if is_called_spin():
 		return "Not on a called spin."
 	var id: String = tricks[i]
-	if id in table.get("armed", []):
+	if id in table.get("armed", []) or (id == "hot" and str(table.get("hot", "")) != ""):
 		return "%s is already waiting on this spin." % Content.TRICKS[id].name
 	if id == "tell" and int(table.get("peek", -99)) != -99:
 		return "You already know where this one's going."
 	return ""
 
 
-## Play trick slot `i`: it's used up. The Tell and Ace Up the Sleeve work now; the rest wait for the spin.
-func play_trick(i: int) -> bool:
+## Play trick slot `i`: it's used up. The Tell and Ace Up the Sleeve work now; the rest wait for
+## the spin. Hot Square needs `key`, the bet spot it heats (any spot you could bet on).
+func play_trick(i: int, key: String = "") -> bool:
 	if trick_block(i) != "":
 		return false
 	var id: String = tricks[i]
+	if Content.TRICKS[id].get("aim", false) and not hot_ok(key):
+		return false
 	tricks.remove_at(i)
 	match id:
+		"hot":
+			table.hot = key
+			felt.hot_square = key   # (previews and the pay-off chance count it from now)
 		"tell":
 			table.peek = _draw_pocket()
 		"sleeve":
@@ -1375,6 +1387,16 @@ func play_trick(i: int) -> bool:
 	note("Trick: played %s" % Content.TRICKS[id].name)
 	changed.emit()
 	return true
+
+
+## A spot Hot Square can heat: any bet spot on this wheel.
+func hot_ok(key: String) -> bool:
+	return key != "" and felt.board.has_bet(key)
+
+
+## The spot Hot Square heated for this spin ("" if none).
+func hot_square() -> String:
+	return str(table.get("hot", "")) if phase == Phase.TABLE else ""
 
 
 ## The pockets The Tell lit (the ball lands in one of them), or [] if it isn't in play.
@@ -1436,6 +1458,8 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		forced_pocket = peek
 	var armed: Array = table.get("armed", [])
 	table.armed = []
+	felt.hot_square = str(table.get("hot", ""))   # Hot Square: this spin only
+	table.hot = ""
 	var pocket: int = forced_pocket if forced_pocket != -99 else _draw_pocket()
 	var twin: bool = felt.board.def.get("twin", false)
 	var pocket2: int = (forced_second if forced_second != -99 else _draw_pocket()) if twin else -99
@@ -1470,11 +1494,6 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		res = Resolver.resolve_spin(felt, pocket)
 		res.log.rules.append("Second Chance: %d missed, thrown again" % first)
 		res.second_from = first
-	var pin_bets := {}
-	if "pin" in armed:   # Safety Pin: every bet now on the felt is still there after the spin
-		for c in felt.chips:
-			if c.is_bet():
-				pin_bets[c.bet] = int(pin_bets.get(c.bet, 0)) + int(c.value)
 	if not demo:
 		_note_landing(int(res.get("pocket", pocket)))
 		if twin:
@@ -1499,13 +1518,8 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		res.events.append({"kind": "mult", "key": "", "amount": 2.0, "label": "Double Down"})
 		res.log.rules.append("Double Down: x2")
 	felt = res.felt_after
-	for k in pin_bets:
-		if not felt.chips_on(k).any(func(c): return c.is_bet()):
-			felt.add_chip("bet", k, pin_bets[k])
-			res.pinned = int(res.get("pinned", 0)) + 1
-	if not pin_bets.is_empty():
-		res.log.rules.append("Safety Pin: losing bets stay on the felt")
 	res.tricks = armed
+	felt.hot_square = ""
 	_strike()
 	_after_throw(ball, res)
 	if felt.arc_start >= 0:   # the Carousel's arc moves on (backwards, at the Ringmaster's table)

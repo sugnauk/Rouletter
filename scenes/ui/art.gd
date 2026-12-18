@@ -1256,9 +1256,12 @@ static func trick_card(ci: CanvasItem, id: String, c: Vector2, s: float = 1.0) -
 			ci.draw_circle(g + Vector2(-1.3, 0.8) * u, 1.8 * u, ink)
 			ci.draw_circle(g + Vector2(1.3, -0.8) * u, 1.8 * u, red)
 			ci.draw_circle(g + Vector2(1.3, -0.8) * u, 0.7 * u, Color("#f4ead5"))
-		"pin":   # a pin through the felt
-			ci.draw_line(g + Vector2(-2.5, 2.5) * u, g + Vector2(2.0, -2.0) * u, ink, maxf(1.0, 0.8 * u))
-			ci.draw_circle(g + Vector2(2.2, -2.2) * u, 1.1 * u, red)
+		"hot":   # a flame over a square
+			ci.draw_rect(Rect2(g + Vector2(-3.0, 0.5) * u, Vector2(6.0, 3.0) * u), ink)
+			var fl := PackedVector2Array([g + Vector2(-2.2, 0.5) * u, g + Vector2(-1.6, -2.2) * u, g + Vector2(-0.6, -1.0) * u,
+				g + Vector2(0.2, -3.6) * u, g + Vector2(1.2, -1.2) * u, g + Vector2(1.8, -2.4) * u, g + Vector2(2.2, 0.5) * u])
+			ci.draw_colored_polygon(fl, Color("#ff7a2e"))
+			ci.draw_circle(g + Vector2(0.0, -0.2) * u, 0.9 * u, Color("#ffd166"))
 		"double":   # two stacked pips: x2
 			ci.draw_rect(Rect2(g + Vector2(-2.5, -3.0) * u, Vector2(3.0, 3.0) * u), red)
 			ci.draw_rect(Rect2(g + Vector2(-0.5, 0.0) * u, Vector2(3.0, 3.0) * u), ink)

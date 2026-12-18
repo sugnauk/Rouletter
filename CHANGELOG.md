@@ -4,6 +4,7 @@ The version is shown bottom-right on the title screen (`core/version.gd`). Every
 the last number; a bigger change of direction bumps the middle one.
 
 ## 1.0.0-rc17
+- **Hot Square replaces Safety Pin.** Winners already stay on the felt and every spin deals a fresh hand, so keeping losing bets did little. Hot Square ($4) is aimed instead: play the card, click any spot (a number, a split, an outside box) and everything on it pays x3 this spin, your betting chips and felt chips alike. The spot glows orange with an x3 tag. Right-click or Esc cancels before you pick. A save holding a Safety Pin gets a Hot Square instead.
 - **Remap your controls.** Options > Gameplay > Remap controls lists every action (spin, rebet, undo, clear, odds view, the spin log, game speed, run info, the menu, the shortcuts card, pinning a card, saving a picture, the CRT filter) with its key and its controller button. Click a box and press the new key or button; one that was already in use swaps over. Esc or B cancels; RESET TO DEFAULTS puts everything back. Changes are saved with your options and apply at once.
   - On a controller, A (click) and B (back), the sticks and the D-pad stay as they are; every other button and both triggers can be rebound.
   - On the keyboard, Esc always opens the menu (a new key for it works as well), and 1-3, Enter and F11 stay fixed.
@@ -37,7 +38,7 @@ the last number; a bigger change of direction bumps the middle one.
 - **Tricks.** A new kind of item: single-use cards, not chips. From Night 3 the Cashier deals one Trick a visit; you hold two at most, in the TRICKS holder at the bottom of the table's House Rules bay, and play one by clicking it (tap twice on a phone) before a spin.
   - **The Tell** ($4): the nine numbers around where the next ball will land light up on the felt.
   - **Ace Up the Sleeve** ($3): +2 wild chips in your hand, this spin.
-  - **Safety Pin** ($3): this spin, losing bets stay on the felt like winners do.
+  - **Hot Square** ($4): play it, then click a spot on the felt; everything on that spot pays x3 this spin.
   - **Double Down** ($5): this spin's Take x2.
   - **Second Chance** ($4): if this spin's ball would miss every bet, it's thrown again.
 - Tricks are saved with the run, listed in the Cage beside your perks, and on the shortcuts card. The guides explain them the first time one turns up.
