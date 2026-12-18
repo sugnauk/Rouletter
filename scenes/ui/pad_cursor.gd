@@ -6,11 +6,13 @@ extends Node
 ##   Left stick / D-pad  move the cursor        A  click (hold and move: drag)
 ##   Right stick         scroll                  B  take back (right-click); closes the menu / info
 ##   X  spin, next line      Y  rebet on/off     LB undo   RB clear bets
-##   LT undo   RT game speed   START menu   SELECT/BACK run info
+##   LT undo   RT game speed   START menu   SELECT/BACK run info   L3 shortcuts
+## (the defaults: Options > Controls remaps every button but A and B; core/controls.gd)
 ##
 ## The cursor shows on the first pad input and hides when the mouse or a finger is used again.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 
 const DEADZONE := 0.18
 const SPEED := 1.1        ## screen heights a second at full tilt
@@ -104,10 +106,14 @@ func _trigger(axis: int, v: float) -> void:
 	_trig[axis] = on
 	if on:
 		_wake()
-		_key(KEY_Z if axis == JOY_AXIS_TRIGGER_LEFT else KEY_F)
+		_press("lt" if axis == JOY_AXIS_TRIGGER_LEFT else "rt")
 
 
 func _button(b: int, pressed: bool) -> void:
+	if Controls.capturing and pressed and (b == JOY_BUTTON_B or Controls.pad_name(b) != ""):   # Options > Controls is waiting for a button (B cancels)
+		if Controls.on_pad_capture.is_valid():
+			Controls.on_pad_capture.call("" if b == JOY_BUTTON_B else Controls.pad_name(b))
+		return
 	match b:
 		JOY_BUTTON_A:
 			if pressed and not _held_a:
@@ -123,27 +129,9 @@ func _button(b: int, pressed: bool) -> void:
 			else:
 				_mouse_button(MOUSE_BUTTON_RIGHT, true)
 				_mouse_button(MOUSE_BUTTON_RIGHT, false)
-		JOY_BUTTON_X:
+		_:
 			if pressed:
-				_key(KEY_SPACE)
-		JOY_BUTTON_Y:
-			if pressed:
-				_key(KEY_R)
-		JOY_BUTTON_LEFT_SHOULDER:
-			if pressed:
-				_key(KEY_Z)
-		JOY_BUTTON_RIGHT_SHOULDER:
-			if pressed:
-				_key(KEY_C)
-		JOY_BUTTON_START:
-			if pressed:
-				_key(KEY_ESCAPE)
-		JOY_BUTTON_BACK:
-			if pressed:
-				_key(KEY_TAB)
-		JOY_BUTTON_LEFT_STICK:
-			if pressed:
-				_key(KEY_F1)
+				_press(Controls.pad_name(b))
 
 
 ## A let go. Mid-drag, a stick held still never told the drop target the pointer is over it, so
@@ -214,6 +202,24 @@ func _mouse_button(b: int, pressed: bool) -> void:
 		e.factor = 1.0
 	Input.parse_input_event(e)
 	_draw.queue_redraw()
+
+
+## A spare button or trigger: send the action it's bound to (Options > Controls).
+func _press(button: String) -> void:
+	if button == "":
+		return
+	if Controls.capturing:
+		if Controls.on_pad_capture.is_valid():
+			Controls.on_pad_capture.call(button)
+		return
+	var a: String = Controls.action_for_pad(button)
+	if a == "":
+		return
+	for down in [true, false]:
+		var e := InputEventAction.new()
+		e.action = a
+		e.pressed = down
+		Input.parse_input_event(e)
 
 
 func _key(k: int) -> void:

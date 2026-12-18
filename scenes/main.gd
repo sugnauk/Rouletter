@@ -23,6 +23,7 @@ const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const Shortcuts := preload("res://scenes/ui/shortcuts.gd")
+const Controls := preload("res://core/controls.gd")
 const Comic := preload("res://scenes/ui/comic.gd")
 const RunInfo := preload("res://scenes/ui/run_info.gd")
 const NightCard := preload("res://scenes/ui/night_card.gd")
@@ -99,6 +100,8 @@ func _ready() -> void:
 		run = RunState.new()
 		profile = Profile.new()
 	P.apply_theme(str(profile.settings.get("theme", P.DEFAULT_THEME)))
+	P.set_readable(bool(profile.settings.get("readable_font", false)))
+	Controls.load_from(profile.settings.get("controls", {}))
 	theme = P.make_theme()
 	P.text_level = int(profile.settings.get("text_size", 1))
 	P.touch = DisplayServer.is_touchscreen_available() or "touch" in OS.get_cmdline_user_args()
@@ -1469,30 +1472,36 @@ func _process(delta: float) -> void:
 		stage.position = Vector2.ZERO
 
 
+## The keys and pad buttons that work anywhere (Options > Controls remaps them; see core/controls.gd).
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_F1 or event.keycode == KEY_QUESTION or (event.keycode == KEY_SLASH and event.shift_pressed):
-			if not dialogue.is_open():
-				open_shortcuts()
-				get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_ESCAPE and in_run() and not pause.visible and not dialogue.is_open():
-			open_pause()
+	var a := Controls.action_of(event)
+	var key: bool = event is InputEventKey and event.pressed and not event.echo
+	if key and (event.keycode == KEY_QUESTION or (event.keycode == KEY_SLASH and event.shift_pressed)):
+		a = "shortcuts"
+	elif key and event.keycode == KEY_ESCAPE:
+		a = "pause"   # Esc always opens the menu, whatever else it's given
+	if a == "shortcuts":
+		if not dialogue.is_open():
+			open_shortcuts()
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_TAB and in_run() and not dialogue.is_open() and not pause.visible:
-			open_info()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_F and in_run() and not dialogue.is_open():
-			cycle_speed()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_P and not dialogue.is_open():
-			toggle_pin()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_F2:
-			set_option("crt", not profile.settings.crt)
-		elif event.keycode == KEY_F9:
-			save_picture()
-		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
-			toggle_fullscreen()
+	elif a == "pause" and in_run() and not pause.visible and not dialogue.is_open():
+		open_pause()
+		get_viewport().set_input_as_handled()
+	elif a == "run_info" and in_run() and not dialogue.is_open() and not pause.visible:
+		open_info()
+		get_viewport().set_input_as_handled()
+	elif a == "speed" and in_run() and not dialogue.is_open():
+		cycle_speed()
+		get_viewport().set_input_as_handled()
+	elif a == "pin" and not dialogue.is_open():
+		toggle_pin()
+		get_viewport().set_input_as_handled()
+	elif a == "crt":
+		set_option("crt", not profile.settings.crt)
+	elif a == "picture":
+		save_picture()
+	elif key and (event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed)):
+		toggle_fullscreen()
 
 
 ## ? / F1 (L3 on a pad): the shortcuts card for the screen you're on.
@@ -1709,6 +1718,10 @@ func set_option(key: String, value) -> void:
 		dialogue.relayout()
 	if key == "orientation":
 		lock_screen()
+	if key == "readable_font":
+		P.set_readable(bool(value))
+	if key == "controls":
+		Controls.load_from(value)
 	if key == "fullscreen":
 		_apply_window(bool(value))
 	if key == "theme":

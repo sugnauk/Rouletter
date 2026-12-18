@@ -6,6 +6,7 @@ extends Control
 ## covers the whole window.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 const Ambience := preload("res://scenes/ui/ambience.gd")
@@ -151,7 +152,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if stage != 0 and event is InputEventKey and event.pressed and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+	if stage != 0 and ((event is InputEventKey and event.pressed and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]) or Controls.action_of(event) in ["spin", "pause"]):
 		if stage == 2:
 			_out()
 		get_viewport().set_input_as_handled()

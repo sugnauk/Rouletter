@@ -44,7 +44,8 @@ var act2_wins: int = 0
 ## Player options (Options screen). Missing keys fall back to these defaults.
 const DEFAULT_SETTINGS := {"lang": "en", "instant_count": false, "cash_warn": true, "seasonal": true, "voice": true, "crt": true, "cb_marks": false, "cards": true, "shake": true, "music": 0.6, "sfx": 1.0, "zoom_felt": false, "auto_rebet": true,
 	"fit": 1.0, "speed": 0, "vibrate": true, "motion": 0, "big_fx": true, "text_size": 1, "cloth": "", "finish": "", "chip_skin": "", "ball_skin": "", "trail": "", "lamp": "", "decor": [], "lounge": [], "tutorial": true, "particles": -1, "orientation": 0,
-	"theme": "noir", "theme_note": false, "fullscreen": true, "hot_cold": true, "odds_view": false, "comics": true, "music_builds": true, "crowd": true}
+	"theme": "noir", "theme_note": false, "fullscreen": true, "hot_cold": true, "odds_view": false, "comics": true, "music_builds": true, "crowd": true,
+	"controls": {}, "readable_font": false}
 ## Game speed (the >> button): Normal takes its time, Fast is brisk, Fastest also cuts the spin and
 ## the count short. time: Engine.time_scale; short: use the shortened wheel spin and count.
 const SPEEDS := [
@@ -530,6 +531,8 @@ func from_dict(d_in: Dictionary) -> void:
 				settings[k] = clampi(int(saved[k]), 0, 2)
 			elif k == "particles":   # -1 AUTO, 0 LOW .. 2 HIGH
 				settings[k] = clampi(int(saved[k]), -1, 2)
+			elif k == "controls":   # remapped keys and buttons (core/controls.gd checks each one)
+				settings[k] = (saved[k] as Dictionary).duplicate(true) if saved[k] is Dictionary else {}
 			elif k == "decor" or k == "lounge":   # several out at once (an older string is dropped)
 				settings[k] = (saved[k] as Array).map(func(x): return str(x)) if saved[k] is Array else []
 			elif DEFAULT_SETTINGS[k] is int:

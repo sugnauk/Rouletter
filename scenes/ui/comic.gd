@@ -7,6 +7,7 @@ extends Control
 ## switch it off ("Enforcer intros"). `done` runs when it closes.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Content := preload("res://core/content.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 const Guides := preload("res://scenes/ui/guides.gd")
@@ -208,6 +209,12 @@ func _gui_input(ev: InputEvent) -> void:
 func _input(ev: InputEvent) -> void:
 	if visible and ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.keycode == KEY_ESCAPE:
+			close()
+		else:
+			advance()
+		get_viewport().set_input_as_handled()
+	elif visible and ev is InputEventAction and ev.pressed:   # a pad button's action
+		if ev.action == "pause":
 			close()
 		else:
 			advance()

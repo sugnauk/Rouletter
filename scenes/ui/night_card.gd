@@ -8,6 +8,7 @@ extends Control
 ## table you could skip, and from the Cage's night track (to look). `done` runs when you PLAY.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Content := preload("res://core/content.gd")
 const Guides := preload("res://scenes/ui/guides.gd")
@@ -108,6 +109,10 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if visible and Controls.action_of(e) in ["spin", "pause"]:
+		close()
+		get_viewport().set_input_as_handled()
+		return
 	if not visible or not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	if e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE, KEY_KP_ENTER]:

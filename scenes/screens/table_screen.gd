@@ -4,6 +4,7 @@ extends Control
 ## slams into the meter.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
@@ -2384,21 +2385,22 @@ func _on_bet_clicked(key: String, button: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or main.dialogue.is_open():
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_SPACE:
+	match Controls.action_of(event):   # Options > Controls remaps these
+		"spin":
 			_on_spin()
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_C:
+		"clear":
 			_on_clear()
-		elif event.keycode == KEY_R:
+		"rebet":
 			_on_rebet()
-		elif event.keycode == KEY_Z or event.keycode == KEY_BACKSPACE:
+		"undo":
 			_on_undo()
-		elif event.keycode == KEY_L:
+		"log":
 			log_box.visible = not log_box.visible
-		elif event.keycode == KEY_O:
+		"odds":
 			_toggle_odds()
-		elif event.keycode in [KEY_1, KEY_2, KEY_3]:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_1, KEY_2, KEY_3]:
 			_layout_slot(event.keycode - KEY_1, event.ctrl_pressed or event.meta_pressed)
 
 

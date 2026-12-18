@@ -18,6 +18,7 @@ const SECTIONS := [
 		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit", "web"],
 		["fullscreen", "Full screen", "ON fills the screen; OFF plays in a window you can resize. F11 or Alt+Enter switches it anywhere.", ["ON", "OFF"], "desktop"],
 		["crt", "CRT filter", "Scanlines and a soft vignette over the whole screen (F2 toggles it anywhere).", ["ON", "OFF"]],
+		["readable_font", "Readable font", "Swaps the pixel lettering of menus, labels and card text for Atkinson Hyperlegible, a typeface drawn so letters that look alike (b d p q, I l 1, O 0) stay apart. Easier for dyslexia and low vision. Titles and scores keep their pixel style.", ["ON", "OFF"]],
 		["cb_marks", "Colour-blind aid", "A small cross on every red square of the felt, so red and black don't rely on colour alone.", ["ON", "OFF"]],
 	]],
 	["GAMEPLAY", [
@@ -47,6 +48,9 @@ const SECTIONS := [
 		["voice", "Dealer voice", "The dealer calls the bets and the numbers, where the recorded lines are installed.", ["ON", "OFF"]],
 	]],
 ]
+const ControlsPage := preload("res://scenes/ui/controls_page.gd")
+const Controls := preload("res://core/controls.gd")
+## The default keys (the label under Gameplay shows what's bound now: keys_text()).
 const KEYS_TEXT := "F11 full screen. F9 saves a picture. ? or F1 lists every key. At the table: Z undo, R rebet on/off, C clear, Space spin, O odds, 1-3 lay a saved layout (Ctrl+1-3 saves).\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, L3 shortcuts, START menu."
 
 var main
@@ -60,6 +64,8 @@ var list_b: VBoxContainer
 var detail: Label
 var panel: Panel
 var keys_lbl: Label
+var controls_btn: Button
+var controls_page
 var reset_btn: Button
 var reset_confirm := false
 var back_btn
@@ -92,6 +98,8 @@ func setup() -> void:
 		if sec[0] == "GAMEPLAY":
 			keys_lbl = P.label(v, KEYS_TEXT, P.FONT_SMALL, P.MONO_DIM)
 			keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			controls_btn = P.button(v, "Remap controls", open_controls, Vector2(0, 20), P.FONT_SMALL)
+			controls_btn.mouse_entered.connect(func(): _explain("Change the key or pad button for each action: spin, undo, clear, rebet, odds, the menu and more."))
 		cards.append(card)
 	panel = Panel.new()
 	panel.add_theme_stylebox_override("panel", P.box(P.MONO_PANEL, P.MONO_LINE, 1, 3))
@@ -107,7 +115,22 @@ func setup() -> void:
 	feedback_btn = P.button(self, "Feedback", func(): OS.shell_open(FEEDBACK_URL), Vector2(88, 22))
 	feedback_btn.visible = FEEDBACK_URL != ""
 	reset_btn = P.button(self, "Reset progress", _reset, Vector2(140, 22))
+	controls_page = ControlsPage.new()
+	controls_page.main = main
+	controls_page.z_index = 5
+	add_child(controls_page)
+	controls_page.setup()
 	relayout(P.portrait)
+
+
+## Options > Controls: rebind each action for the keyboard and the pad.
+func open_controls() -> void:
+	Sfx.play("click")
+	controls_page.main = main
+	controls_page.open()
+
+
+
 
 
 func _column() -> ScrollContainer:
@@ -233,6 +256,8 @@ func relayout(tall: bool) -> void:
 	var ds: ScrollContainer = panel.get_node("dscroll")
 	P.place(ds, Vector2(6, 4), panel.custom_minimum_size - Vector2(12, 8))
 	detail.custom_minimum_size = Vector2(panel.custom_minimum_size.x - 24, 0)
+	if controls_page != null:
+		controls_page.relayout(tall)
 	if main != null and visible:
 		refresh()
 
@@ -241,6 +266,9 @@ func refresh() -> void:
 	reset_confirm = false
 	reset_btn.text = "Reset progress"
 	reset_btn.visible = main.options_return == "" or main.options_return == "title"
+	keys_lbl.text = Controls.keys_text(KEYS_TEXT)
+	if controls_page.visible:
+		controls_page.refresh()
 	var s: Dictionary = main.profile.settings
 	for k in rows:
 		var r: Dictionary = rows[k]

@@ -2324,7 +2324,48 @@ func _menus_plan() -> Array:
 			print("SMOKE CHECK replay tutorial: ", "PASS" if main.tutorial_on() and main.current == "table" and fresh else "FAIL tut=%s cur=%s fresh=%s" % [main.tutorial_on(), main.current, fresh])
 			shot("m6_replayed")],
 		[3.35, func(): shot("m5_credits")],
-		[5.2, func(): get_tree().quit()],
+		# Options > Controls: rebind a key and a pad button, then reset; then the readable font.
+		[5.3, func():
+			_close_dialogue()
+			main.open_options()],
+		[5.4, func(): main.screens.options.open_controls()],
+		[5.8, func(): shot("m7_controls")],
+		[5.9, func():
+			main.screens.options.controls_page._start("spin", false)
+			var e := InputEventKey.new()
+			e.keycode = KEY_K
+			e.physical_keycode = KEY_K
+			e.pressed = true
+			Input.parse_input_event(e)],
+		[6.1, func():
+			var C = main.screens.options.Controls
+			var saved: Dictionary = main.profile.settings.get("controls", {})
+			var card: String = main.shortcuts.text_for("table", false)
+			print("SMOKE CHECK REMAP KEY: ", "PASS" if C.keys.spin == [KEY_K] and saved.get("keys", {}).get("spin", []) == [KEY_K] and "]K[/color]" in card else "FAIL %s %s" % [C.keys.spin, saved])
+			main.screens.options.controls_page._start("undo", true)
+			_joy_button(JOY_BUTTON_Y, true)
+			_joy_button(JOY_BUTTON_Y, false)],
+		[6.3, func():
+			var C = main.screens.options.Controls
+			print("SMOKE CHECK REMAP PAD: ", "PASS" if C.pad.undo == ["y"] and C.pad.rebet == ["lb"] and not C.capturing else "FAIL %s %s" % [C.pad.undo, C.pad.rebet])
+			shot("m8_controls_rebound")],
+		[6.4, func():
+			main.screens.options.controls_page._reset()
+			var C = main.screens.options.Controls
+			print("SMOKE CHECK REMAP RESET: ", "PASS" if C.keys.spin == [KEY_SPACE] and C.pad.undo == ["lb", "lt"] and main.profile.settings.controls == {} else "FAIL")
+			main.screens.options.controls_page.close()
+			main.set_option("readable_font", true)],
+		[6.8, func(): shot("m9_readable_options")],
+		[6.9, func():
+			main.close_options()
+			main.screens.casebook.tab = "collection"
+			main.show_screen("casebook")
+			main.screens.casebook.refresh()],
+		[7.4, func():
+			print("SMOKE CHECK READABLE FONT: ", "PASS" if Pal.readable and Pal.font().base_font.resource_path == Pal.READABLE_FONT_PATH else "FAIL")
+			shot("m10_readable_casebook")
+			main.set_option("readable_font", false)],
+		[7.6, func(): get_tree().quit()],
 	]
 
 
@@ -2842,7 +2883,12 @@ func _portrait_plan() -> Array:
 		[14.5, func():
 			main.screens.options.show_touch = true
 			main.open_options()],
-		[14.8, func(): shot("p12_options")],
+		[14.8, func():
+			shot("p12_options")
+			main.screens.options.open_controls()],
+		[14.86, func():
+			shot("p12b_controls")
+			main.screens.options.controls_page.close()],
 		[14.9, func(): main.show_screen("credits")],
 		[15.2, func(): shot("p13_credits")],
 		[15.3, func():

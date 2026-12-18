@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc17
+- **Remap your controls.** Options > Gameplay > Remap controls lists every action (spin, rebet, undo, clear, odds view, the spin log, game speed, run info, the menu, the shortcuts card, pinning a card, saving a picture, the CRT filter) with its key and its controller button. Click a box and press the new key or button; one that was already in use swaps over. Esc or B cancels; RESET TO DEFAULTS puts everything back. Changes are saved with your options and apply at once.
+  - On a controller, A (click) and B (back), the sticks and the D-pad stay as they are; every other button and both triggers can be rebound.
+  - On the keyboard, Esc always opens the menu (a new key for it works as well), and 1-3, Enter and F11 stay fixed.
+  - The shortcuts card (? or F1) and the keys line in Options show your bindings, not the defaults.
+- **Readable font.** Options > Display > Readable font swaps the pixel lettering of menus, labels, buttons and card text for Atkinson Hyperlegible, a typeface from the Braille Institute drawn so letters that look alike (b d p q, I l 1, O 0) stay distinct. It helps with dyslexia and low vision. Titles, scores and the wheel's numbers keep their pixel style. Its licence (SIL Open Font Licence) is in Credits > Licences.
+
 ## 1.0.0-rc16
 - **The band builds.** At the table the lounge band plays in layers: just the chords to start, then the drums come in at a fifth of the payment, the bass at half and the tune at 80%. A spin that misses everything drops the band back to the chords until your next win. Each layer fades in and out over a second or so. Off the table the whole band plays. Options > Music builds turns it off.
 - **Wheel sounds by material.** The ball's clicks over the frets and its drop into a pocket now sound like the wheel it's on: the house and walnut, rosewood and cherry wheels are wood, ebony is harder and brighter, bone is dull and dry, jade rings like stone, and the gilded and chrome wheels ring like metal.

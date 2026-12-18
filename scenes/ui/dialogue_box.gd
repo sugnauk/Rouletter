@@ -3,6 +3,7 @@ extends Control
 ## `say(lines, on_done)`; click, Space or Enter advances (or completes the current line).
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Portraits := preload("res://scenes/ui/portraits.gd")
 const Guides := preload("res://scenes/ui/guides.gd")
 const Art := preload("res://scenes/ui/art.gd")
@@ -285,7 +286,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+	if visible and ((event is InputEventKey and event.pressed and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]) or Controls.action_of(event) == "spin"):
 		_tap_advance()
 		get_viewport().set_input_as_handled()
 

@@ -8,6 +8,7 @@ extends Control
 ## A modal panel like the pause menu; it scrolls with the wheel, a drag or a swipe.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Content := preload("res://core/content.gd")
 const Board := preload("res://core/board.gd")
@@ -425,6 +426,6 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and (event.keycode == KEY_ESCAPE or event.keycode == KEY_TAB):
+	if visible and ((event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE, KEY_TAB]) or Controls.action_of(event) in ["pause", "run_info"]):
 		close()
 		get_viewport().set_input_as_handled()

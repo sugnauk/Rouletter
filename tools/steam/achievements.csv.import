@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://qwqq0mu4gfod"
+
+[deps]
+
+files=["res://tools/steam/achievements.display.translation", "res://tools/steam/achievements.description.translation", "res://tools/steam/achievements.group.translation", "res://tools/steam/achievements.hidden.translation", "res://tools/steam/achievements.icon.translation", "res://tools/steam/achievements.icon.translation"]
+
+source_file="res://tools/steam/achievements.csv"
+dest_files=["res://tools/steam/achievements.display.translation", "res://tools/steam/achievements.description.translation", "res://tools/steam/achievements.group.translation", "res://tools/steam/achievements.hidden.translation", "res://tools/steam/achievements.icon.translation", "res://tools/steam/achievements.icon.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

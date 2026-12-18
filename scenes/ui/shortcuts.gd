@@ -3,25 +3,27 @@ extends Control
 ## for the screen you're on, then the ones that work anywhere. Any key, click or button closes it.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 
 var main
 var panel: Panel
 var title: Label
 var body: RichTextLabel
 
-## Per screen: [keyboard, pad] lines. "*" is everywhere.
+## Per screen: [keyboard, pad, what it does(, action)] lines. "*" is everywhere. A row with an
+## action shows what Options > Controls has bound to it (the first two are the defaults).
 const SECTIONS := {
 	"table": ["AT THE TABLE", [
-		["Space", "X", "Spin (CONTINUE when the table is over)"],
+		["Space", "X", "Spin (CONTINUE when the table is over)", "spin"],
 		["Click a square", "A", "Bet a chip there (Shift: inside, Ctrl: outside)"],
 		["Right-click", "B", "Pick the chips on a square back up"],
-		["Z / Backspace", "LB / LT", "Undo the last bet"],
-		["C", "RB", "Clear every bet"],
-		["R", "Y", "REBET on or off"],
+		["Z / Backspace", "LB / LT", "Undo the last bet", "undo"],
+		["C", "RB", "Clear every bet", "clear"],
+		["R", "Y", "REBET on or off", "rebet"],
 		["1 2 3", "", "Lay a saved bet layout"],
 		["Ctrl+1 2 3", "", "Save the bets on the felt as a layout"],
-		["O", "", "Odds view: each bet's chance and payout"],
-		["L", "", "The spin log"],
+		["O", "", "Odds view: each bet's chance and payout", "odds"],
+		["L", "", "The spin log", "log"],
 		["Click a Trick", "A on a Trick", "Play it (from Night 3; single use)"],
 	]],
 	"shop": ["IN THE CAGE", [
@@ -30,13 +32,13 @@ const SECTIONS := {
 		["Right-click", "B", "Put back what you're holding"],
 	]],
 	"*": ["ANYWHERE", [
-		["Esc", "START", "Menu (in a run) / back"],
-		["Tab", "SELECT", "Your run: House Rules, felt and bag"],
-		["F", "RT", "Game speed"],
-		["P", "", "Pin the card you're looking at"],
-		["? / F1", "L3", "This card"],
-		["F2", "", "CRT filter on or off"],
-		["F9", "", "Save a picture"],
+		["Esc", "START", "Menu (in a run) / back", "pause"],
+		["Tab", "SELECT", "Your run: House Rules, felt and bag", "run_info"],
+		["F", "RT", "Game speed", "speed"],
+		["P", "", "Pin the card you're looking at", "pin"],
+		["? / F1", "L3", "This card", "shortcuts"],
+		["F2", "", "CRT filter on or off", "crt"],
+		["F9", "", "Save a picture", "picture"],
 		["F11 / Alt+Enter", "", "Full screen"],
 		["", "Left stick", "Move the cursor (right stick scrolls)"],
 	]],
@@ -90,6 +92,12 @@ static func text_for(screen: String, pad: bool) -> String:
 		var rows := ""
 		for row in sec[1]:
 			var key: String = row[1] if pad else row[0]
+			if row.size() > 3 and not Controls.keys.is_empty():
+				key = Controls.pad_label(row[3]) if pad else Controls.key_label(row[3])
+				if key == "-":
+					key = ""
+				elif row[3] == "shortcuts" and not pad:
+					key = "? / " + key
 			if key == "":
 				continue
 			rows += "[cell][color=#%s]%s[/color][/cell][cell]%s[/cell]" % [P.GOLD.to_html(false), key.to_upper(), row[2]]
@@ -118,6 +126,6 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if visible and e is InputEventKey and e.pressed and not e.echo:
+	if visible and ((e is InputEventKey and e.pressed and not e.echo) or (e is InputEventAction and e.pressed)):
 		close()
 		get_viewport().set_input_as_handled()

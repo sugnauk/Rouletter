@@ -33,7 +33,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore", "test_meta_rewards", "test_presentation",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore", "test_meta_rewards", "test_presentation", "test_controls", "test_readable_font",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -698,7 +698,7 @@ func test_run_save() -> void:
 func test_licences() -> void:
 	var t: String = load("res://scenes/screens/credits_screen.gd").licence_text()
 	check("Permission is hereby granted" in t and "Godot Engine" in t, "licences: Godot's MIT text is shipped")
-	check(t.count("SIL OPEN FONT LICENSE") >= 2, "licences: both fonts' OFL texts are shipped")
+	check(t.count("SIL OPEN FONT LICENSE") >= 2, "licences: every font's OFL text is shipped")
 	check("FreeType" in t, "licences: the engine's third-party components are listed")
 	check(t.begins_with("Rouletter (c)") and "All rights reserved" in t.substr(0, 80), "licences: the game's own copyright comes first")
 	check(t.find("do not cover Rouletter itself") < t.find("Permission is hereby granted"), "licences: says third-party terms don't cover the game, before Godot's text")
@@ -5605,3 +5605,74 @@ func test_presentation() -> void:
 	rm.big_win(2.0)
 	check(rm.jump_t < 0.0, "Crowd OFF: nobody jumps")
 	rm.free()
+
+
+func _key(code: int, ctrl := false) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	e.ctrl_pressed = ctrl
+	return e
+
+
+func test_controls() -> void:
+	var C := preload("res://core/controls.gd")
+	C.load_from({})
+	check(C.keys.spin == [KEY_SPACE] and C.pad.spin == ["x"] and C.pad.undo == ["lb", "lt"], "controls: the defaults")
+	check(InputMap.has_action("spin") and InputMap.action_get_events("spin").size() == 1, "controls: the keys go into InputMap")
+	check(C.action_of(_key(KEY_SPACE)) == "spin" and C.action_of(_key(KEY_BACKSPACE)) == "undo" and C.action_of(_key(KEY_Z, true)) == "undo", "controls: keys fire their actions (Ctrl+Z still undoes)")
+	var held := _key(KEY_SPACE)
+	held.echo = true
+	check(C.action_of(held) == "" and C.action_of(_key(KEY_1)) == "", "controls: held-down repeats and the layout keys fire nothing")
+	var pa := InputEventAction.new()
+	pa.action = "spin"
+	pa.pressed = true
+	check(C.action_of(pa) == "spin", "controls: a pad button's action comes through")
+	check(C.action_for_pad("lt") == "undo" and C.action_for_pad("start") == "pause" and C.pad_name(JOY_BUTTON_X) == "x" and C.pad_name(JOY_BUTTON_A) == "", "controls: pad buttons map to actions (A is never one)")
+	# Rebinding: the new key works, the old one doesn't, and a taken key swaps over.
+	check(C.bind_key("spin", KEY_K) == "" and C.action_of(_key(KEY_K)) == "spin" and C.action_of(_key(KEY_SPACE)) == "", "controls: rebinding a key")
+	check(C.bind_key("spin", KEY_C) == "clear" and C.keys.clear == [KEY_K] and C.action_of(_key(KEY_C)) == "spin", "controls: a taken key swaps")
+	check(C.bind_key("odds", KEY_ESCAPE) == "" and C.keys.odds == [KEY_O] and not C.can_bind_key(KEY_F11) and not C.can_bind_key(KEY_2), "controls: Esc, F11 and 1-3 can't be taken")
+	C.bind_key("pause", KEY_Q)
+	check(C.keys.pause == [KEY_ESCAPE, KEY_Q], "controls: Esc keeps opening the menu beside a new key")
+	check(C.bind_pad("rebet", "rb") == "clear" and C.pad.clear == ["y"] and C.action_for_pad("rb") == "rebet", "controls: a taken pad button swaps")
+	# Saved: only the changes, and they come back the same.
+	var o: Dictionary = C.overrides()
+	check(o.keys.has("spin") and not o.keys.has("undo") and o.pad.has("rebet") and not o.pad.has("spin"), "controls: only changes are saved")
+	var before: Dictionary = C.keys.duplicate(true)
+	var pbefore: Dictionary = C.pad.duplicate(true)
+	var pr := Profile.new()
+	pr.settings.controls = o
+	var pr2 := Profile.new()
+	pr2.from_dict(JSON.parse_string(JSON.stringify(pr.to_dict())))
+	C.load_from(pr2.settings.controls)
+	check(C.keys == before and C.pad == pbefore, "controls: they survive a save and load (JSON)")
+	# The shortcuts card and the Options keys line show what's bound now.
+	var card: String = preload("res://scenes/ui/shortcuts.gd").text_for("table", false)
+	var pcard: String = preload("res://scenes/ui/shortcuts.gd").text_for("table", true)
+	check("]C[/color][/cell][cell]Spin" in card and "]RB[/color][/cell][cell]REBET" in pcard, "controls: the shortcuts card follows the bindings")
+	check(", C spin" in C.keys_text(""), "controls: the Options keys line follows the bindings")
+	# A bad save falls back to the defaults.
+	C.load_from({"keys": {"spin": ["x", -5], "nope": [KEY_A]}, "pad": {"spin": ["zz"], "undo": "lb"}})
+	check(C.keys.spin == [KEY_SPACE] and C.pad.spin == [] and C.pad.undo == ["lb", "lt"] and not C.keys.has("nope"), "controls: bad entries are dropped")
+	C.load_from("junk")
+	check(C.keys.spin == [KEY_SPACE], "controls: a junk save is the defaults")
+	var d := Profile.new()
+	d.from_dict({"settings": {"controls": "junk"}})
+	check(d.settings.controls == {}, "controls: the profile drops a bad controls entry")
+	C.reset()
+	check(C.overrides() == {"keys": {}, "pad": {}} and C.key_label("undo") == "Z / Backspace" and C.pad_label("odds") == "-", "controls: reset, and the labels")
+
+
+func test_readable_font() -> void:
+	var PP := preload("res://scenes/ui/palette.gd")
+	var f: FontVariation = PP.font()
+	PP.set_readable(true)
+	check(PP.font() == f and f.base_font.resource_path == PP.READABLE_FONT_PATH, "readable font: the same font object switches face (every label follows)")
+	check(f.base_font.has_char("é".unicode_at(0)) and f.base_font.has_char("ß".unicode_at(0)) and f.base_font.has_char("ñ".unicode_at(0)), "readable font: covers the FR/DE/ES/IT letters")
+	check(PP.title_font().resource_path == PP.TITLE_FONT_PATH, "readable font: titles keep Jersey 10")
+	PP.set_readable(false)
+	check(f.base_font.resource_path == PP.FONT_PATH and f.spacing_glyph == -1, "readable font: off goes back to Silkscreen")
+	check(Profile.DEFAULT_SETTINGS.readable_font == false, "readable font: off by default")
+	var t: String = load("res://scenes/screens/credits_screen.gd").licence_text()
+	check(t.count("SIL OPEN FONT LICENSE") >= 3 and "Atkinson" in t, "readable font: its OFL text ships in the licences")

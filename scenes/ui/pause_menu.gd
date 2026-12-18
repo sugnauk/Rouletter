@@ -4,6 +4,7 @@ extends Control
 ## visit, so quitting to the title keeps it for "Continue Run".
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Content := preload("res://core/content.gd")
 
 var main
@@ -119,6 +120,6 @@ func _abandon() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if visible and ((event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) or Controls.action_of(event) == "pause"):
 		close()
 		get_viewport().set_input_as_handled()

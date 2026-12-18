@@ -7,7 +7,7 @@ const Version := preload("res://core/version.gd")
 const LINES := [
 	["ROULETTER", "A roulette roguelite. The wheel is always fair; the felt is what you build."],
 	["BUILT WITH", "Godot Engine (godotengine.org), MIT licence"],
-	["FONTS", "Silkscreen by Jason Kottke  -  Jersey 10 by the Soft Type Project  -  SIL Open Font License"],
+	["FONTS", "Silkscreen by Jason Kottke  -  Jersey 10 by the Soft Type Project  -  Atkinson Hyperlegible by the Braille Institute  -  SIL Open Font License"],
 	["MUSIC & SOUND", "Synthesised in code at runtime: the lounge band, its Enforcer cousin, every chip and coin"],
 	["ART", "Every sprite, portrait and wheel is drawn procedurally in pixels"],
 	["THANKS", "To everyone who has ever been almost even with the house"],
@@ -18,7 +18,7 @@ const CREATOR := "sugnauk"
 ## The studio or seller name shown on Steam (left blank until you fill it in).
 const STUDIO := ""    # TODO(launch): studio / seller name
 const YEAR := "2026"
-const OFL := ["res://fonts/Silkscreen-OFL.txt", "res://fonts/Jersey10-OFL.txt"]
+const OFL := ["res://fonts/Silkscreen-OFL.txt", "res://fonts/Jersey10-OFL.txt", "res://fonts/AtkinsonHyperlegible-OFL.txt"]
 
 var main
 var rows := []     ## [heading label, body label]

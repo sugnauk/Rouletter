@@ -288,6 +288,9 @@ const UPGRADE_COLORS := {
 ##                re-gridded (unitsPerEm 600) so a font pixel is a screen pixel at 8, 16 and 24px
 const FONT_PATH := "res://fonts/Silkscreen-Regular.ttf"
 const TITLE_FONT_PATH := "res://fonts/Jersey10Rouletter-Regular.ttf"
+## Options > Readable font: Atkinson Hyperlegible (Braille Institute, SIL OFL) for the reading
+## text, with letters drawn to be hard to mix up (b d p q, I l 1, O 0). Titles keep Jersey 10.
+const READABLE_FONT_PATH := "res://fonts/AtkinsonHyperlegible-Regular.ttf"
 const FONT_SMALL := 8
 const MARGIN := 8.0   ## the screen's outer margin (panels and buttons stop this far from the edge)
 const GUTTER := 8.0   ## the gap between neighbouring panels
@@ -413,17 +416,38 @@ static func label_dy() -> float:
 static func text_k() -> float:
 	return clampi(text_level, 0, 2) / 2.0
 
-static var _font: Font
+static var _font: FontVariation
 static var _title_font: FontFile
+static var _readable_font: FontFile
+static var readable := false   ## Options > Readable font is on
 
 
 static func font() -> Font:
 	if _font == null:
-		var v := FontVariation.new()
-		v.base_font = _pixel(FONT_PATH)
-		v.spacing_glyph = -1   # Silkscreen's own spacing is airy: a pixel less reads more refined
-		_font = v
+		_font = FontVariation.new()
+		_set_face()
 	return _font
+
+
+## Swap the reading text's face in place: every label, button and theme holds this one
+## FontVariation, so changing its base font changes them all at once.
+static func set_readable(on: bool) -> void:
+	readable = on
+	if _font != null:
+		_set_face()
+
+
+static func _set_face() -> void:
+	if readable:
+		if _readable_font == null:
+			_readable_font = load(READABLE_FONT_PATH)
+			_readable_font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			_readable_font.hinting = TextServer.HINTING_LIGHT
+		_font.base_font = _readable_font
+		_font.spacing_glyph = 0
+	else:
+		_font.base_font = _pixel(FONT_PATH)
+		_font.spacing_glyph = -1   # Silkscreen's own spacing is airy: a pixel less reads more refined
 
 
 static func title_font() -> Font:
