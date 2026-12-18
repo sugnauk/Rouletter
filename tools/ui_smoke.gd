@@ -1855,6 +1855,7 @@ func _features_plan() -> Array:
 			# Table decor: buy three and set them on the home table.
 			var pr = main.profile
 			pr.markers += 20
+			pr.settings.decor = []   # (a reused smoke profile may have them out already: equipping toggles)
 			for id in ["fern", "lucky_cat", "panda"]:
 				pr.buy_unlock(id)
 				pr.equip_style("decor", id)
@@ -3184,8 +3185,33 @@ func _tools_plan() -> Array:
 			shot("t16_pawn_lounge")
 			print("LOUNGE: ", "OK" if main.profile.lounge().size() == Content.LOUNGE.size() else "FAIL")
 			main.quit_to_title()],
-		[9.4, func(): shot("t17_title_lounge")],
-		[9.6, func(): get_tree().quit()],
+		[9.4, func():
+			shot("t17_title_lounge")
+			# rc16: chips that grow, the crowd and the lamp.
+			main.start_run("european", 1, 0, {"seed": 778})],
+		[10.2, func():
+			_close_dialogue()
+			var run = main.run
+			run.skip_table_offer()
+			for kd in [["magnet", "S17", 1], ["perm", "S5", 2], ["magnet", "S20", 4], ["perm", "S11", 6], ["magnet", "S32", 8], ["perm", "S26", 12]]:
+				run.felt.add_chip(kd[0], kd[1], kd[2])
+			main.screens.table.refresh()
+			main.screens.table.felt_view.queue_redraw()
+			var rm = main.screens.table.room
+			rm.lean_in(true)],
+		[10.9, func():
+			shot("t18_crowd_lean")
+			print("CROWD: ", "OK" if main.screens.table.room.lean > 0.9 else "FAIL %.2f" % main.screens.table.room.lean)
+			print("BUILD: ", "OK" if Sfx.build <= 1 else "FAIL %d" % Sfx.build)
+			var rm = main.screens.table.room
+			rm.lean_in(false)
+			rm.big_win(1.5)],
+		[11.15, func(): shot("t19_crowd_jump")],
+		[11.3, func(): main.screens.table.room.bust()],
+		[13.2, func():
+			shot("t20_table_bust")
+			print("LAMP DIM: ", "OK" if main.screens.table.room.dim > 0.9 else "FAIL")],
+		[13.4, func(): get_tree().quit()],
 	]
 
 

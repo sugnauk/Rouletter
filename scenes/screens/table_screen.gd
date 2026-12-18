@@ -13,6 +13,7 @@ const Odds := preload("res://core/odds.gd")
 const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
 const WheelView := preload("res://scenes/ui/wheel_view.gd")
+const TableRoom := preload("res://scenes/ui/table_room.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 const Tutorial := preload("res://core/tutorial.gd")
 const TableCount := preload("res://scenes/screens/table_count.gd")
@@ -49,6 +50,7 @@ var balls_view: Control   ## "BALLS 4/6" under the wheel
 var lean_dim: ColorRect   ## the room dims while a decisive throw leans in
 var lean_active := false  ## a decisive throw is leaning in right now (the smoke run checks it)
 var spot_cone: Control    ## the spotlight moment: a cone of light down onto the wheel
+var room: TableRoom       ## the lamp over the wheel and the onlookers behind it (scenes/ui/table_room.gd)
 var spot_col: Color = Color(1.0, 0.9, 0.6)
 var moment := ""          ## which staged moment the current decisive throw is playing
 var last_moment := ""
@@ -217,7 +219,20 @@ func setup() -> void:
 			if i != _ball_hover or not e is InputEventMouseMotion:
 				_ball_hover = i
 				main.card_near(balls_view, _bag_card(i)))
+	room = TableRoom.new()
+	room.wheel = wheel_view
+	P.place(room, Vector2(-400, -400), Vector2(1600, 1400))
+	add_child(room)
+	move_child(room, 0)   # behind everything on the table screen
 	add_child(wheel_view)
+	room.front = Control.new()   # the lamp's sheen across the wheel
+	room.front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	room.front.material = add_mat
+	P.place(room.front, Vector2(-400, -400), Vector2(1600, 1400))
+	room.front.draw.connect(func(): room.draw_front(room.front))
+	add_child(room.front)
 	spin_btn = P.button(self, "SPIN", _on_spin, Vector2(168, 22), P.FONT)
 	spin_btn.add_theme_font_override("font", P.title_font())
 	spin_btn.set("hero", true)
@@ -1255,8 +1270,11 @@ func _process(delta: float) -> void:
 		if need > 0.0 and need <= tb.target * 0.3:
 			lvl = maxf(lvl, 0.5)
 		Sfx.set_tension(lvl)
+		# The band builds as the counted Take climbs toward the payment; a miss sends it back to the chords.
+		Sfx.set_build(Sfx.build_for(shown_take, float(tb.target), int(tb.get("cold", 0)) > 0) if main.profile.settings.get("music_builds", true) else 3)
 	else:
 		Sfx.set_tension(0.0)
+		Sfx.set_build(3)
 	# The SPIN button breathes while it's ready and bets are down.
 	# The SPIN button glows hot (chasing bulbs, a hop now and then) while it's ready and bets are down.
 	spin_btn.set("hot_ready", not spin_btn.disabled and _has_bets())
@@ -1322,6 +1340,10 @@ func refresh() -> void:
 	if run.phase != RunState.Phase.TABLE and not spinning:
 		return
 	felt_view.marks = main.profile.settings.cb_marks
+	room.crowd_on = bool(main.profile.settings.get("crowd", true))
+	room.still = int(main.profile.settings.get("motion", 0)) == 2
+	if run.phase == RunState.Phase.TABLE and int(run.table.get("spins_used", 0)) == 0 and not spinning:
+		room.reset()   # a new table: the lamp comes back up
 	var odds_on: bool = bool(main.profile.settings.get("odds_view", false))
 	if felt_view.odds_on != odds_on:
 		felt_view.set_odds(odds_on)
@@ -2502,7 +2524,7 @@ func _on_spin() -> void:
 	_held = false
 	_lean_out()
 	_spin_zoom_out()
-	Sfx.play("ball_drop")
+	Sfx.wheel("ball_drop")
 	_call_pocket(pocket)
 	if held:   # the band lets go of its held chord: a hit on a winner, a fall on a miss
 		Sfx.duck(1.0, 0.0)
@@ -2522,7 +2544,7 @@ func _on_spin() -> void:
 	if lit.size() > 1:
 		wheel_view.split_to(lit.slice(1).map(func(l): return l.pocket), 0.35 if fast() else 0.6)
 		felt_view.show_lit(lit)
-		Sfx.play("ball_drop")
+		Sfx.wheel("ball_drop")
 		main.buzz("tick")
 		await get_tree().create_timer((0.25 if fast() else 0.5) + 0.12 * (lit.size() - 1)).timeout
 	if res.get("glass_broke", false):
@@ -2536,7 +2558,10 @@ func _on_spin() -> void:
 	history_view.queue_redraw()
 	last_pocket = pocket
 	last_pocket2 = pocket2
+	room.lean_in(_land_ratio >= 0.2)   # a count worth watching: the onlookers lean in
 	await count.play(res, ctx)
+	room.lean_in(false)
+	room.big_win(_land_ratio)
 	# The winning bets go home to your stack now the count is done.
 	for hc in felt_view.held_bets:
 		_chips_home(hc.bet)
@@ -2560,6 +2585,7 @@ func _on_spin() -> void:
 		if run.phase == RunState.Phase.GAME_OVER:
 			main.fx.stamp("BUSTED", P.DANGER, 1.6)
 			main.shake(5.0, 0.5)
+			room.bust()
 			Sfx.play("bust")
 			Sfx.play("groan")
 		else:
@@ -2690,7 +2716,7 @@ func _on_fret(speed: float) -> void:
 	if now - _tick_at < 38:
 		return
 	_tick_at = now
-	Sfx.play("tick", 0.75 + 0.6 * speed)
+	Sfx.wheel("tick", 0.75 + 0.6 * speed)
 
 
 var _hop_takes := {}   ## this spin: what each pocket would pay (for the hops and the landing)
@@ -2759,7 +2785,7 @@ func _land_punch(pocket: int) -> void:
 
 ## The ball bouncing into the pockets: a clatter that climbs, and a tap on phones.
 func _on_bounce(n: int) -> void:
-	Sfx.play("tick", 1.3 + 0.2 * n)
+	Sfx.wheel("tick", 1.3 + 0.2 * n)
 	Sfx.play("chip_place", 0.7 + 0.1 * n)
 	main.buzz("tick")
 

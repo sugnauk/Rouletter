@@ -1188,7 +1188,7 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 		if e.kind == "bet":
 			Art.bet_chip(_ci, p, rad * scale, e.col, e.value, 0.66 if is_line else 0.6)
 		else:
-			Art.chip(_ci, p, rad * scale, e.col, e.kind, 0, e.frozen)
+			Art.chip(_ci, p, rad * scale, e.col, e.kind, e.value, e.frozen)   # its level shows on its rim
 		if e.get("fresh", false):
 			spot.fresh.append(p)   # its dashed cyan ring turns on the live layer
 		if e.get("mod", "") != "":

@@ -11,7 +11,7 @@ const Content := preload("res://core/content.gd")
 static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String = "", value: int = 0, frozen: bool = false) -> void:
 	c = c.round()
 	if kind != "" and kind != "bet" and rad >= 4.5 and SPRITES.has(kind) and SPRITES[kind].size() == 12 and col.a >= 0.99:
-		_item_chip(ci, c, rad, col, kind, frozen)
+		_item_chip(ci, c, rad, col, kind, frozen, value)
 		return
 	ci.draw_circle(c + Vector2(0, 1), rad, col.darkened(0.55), true, -1.0, false)
 	ci.draw_circle(c, rad, col, true, -1.0, false)
@@ -83,11 +83,11 @@ static func chip_label(ci: CanvasItem, font: Font, c: Vector2, s: String, max_w:
 
 ## An item chip: its own painted texture (scenes/ui/chip_art.gd), a shadow under it, and the
 ## live bits on top (a mythic's colour-cycling rim, the frozen cross).
-static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String, frozen: bool) -> void:
+static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String, frozen: bool, level: int = 1) -> void:
 	# Painted at whole-pixel sizes up to 12 (a chip popping bigger just stretches the 12).
 	var tr: float = clampf(round(rad), 5.0, 12.0)
 	var sd: float = ChipArt.side(tr) * rad / tr
-	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, hd_texture(kind))
+	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, hd_texture(kind), level)
 	ci.draw_circle(c + Vector2(0, 1), rad, Color(0, 0, 0, 0.45), true, -1.0, false)
 	ci.draw_texture_rect(tex, Rect2(c - Vector2(sd, sd) / 2.0, Vector2(sd, sd)), false)
 	if Content.rarity_of(kind) == "mythic":

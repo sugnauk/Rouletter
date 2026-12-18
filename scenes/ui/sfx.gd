@@ -22,6 +22,22 @@ var _duck_hold := 0.0
 var _tracks: Dictionary = {}
 var current_track := ""
 var _jobs: Array = []          ## music being synthesised a slice at a time: [{name, job, i}]
+var layers: Array = []         ## a stemmed tune's drums, bass and lead players (music plays its base)
+var build := 3                 ## how many of those layers the band plays (the table sets it; 3 off the table)
+var _layer_now := [1.0, 1.0, 1.0]
+var _playing := ""             ## the tune the players hold
+
+var material := "wood"          ## what the wheel is made of (main sets it from the wheel finish)
+## How the ball sounds on each material: the fret click's pitch, wave and length, its rattle
+## (noise) and ring, and the pitch of the drop into a pocket. Wood is the original sound.
+const MATERIALS := {
+	"wood": {"f": 3100.0, "wave": "square", "len": 0.012, "noise": 0.4, "ring": 0.0, "drop": 2600.0},
+	"ebony": {"f": 3700.0, "wave": "square", "len": 0.009, "noise": 0.3, "ring": 0.0, "drop": 3100.0},
+	"bone": {"f": 2300.0, "wave": "square", "len": 0.008, "noise": 0.5, "ring": 0.0, "drop": 1900.0},
+	"stone": {"f": 2800.0, "wave": "sine", "len": 0.02, "noise": 0.32, "ring": 0.04, "drop": 2300.0},
+	"brass": {"f": 4300.0, "wave": "sine", "len": 0.03, "noise": 0.18, "ring": 0.09, "drop": 3500.0},
+	"steel": {"f": 5300.0, "wave": "sine", "len": 0.045, "noise": 0.14, "ring": 0.12, "drop": 4400.0},
+}
 
 const JOB_BUDGET_MS := 5        ## per frame for music synthesis, so nothing ever hitches
 
@@ -37,6 +53,26 @@ func _ready() -> void:
 	tension_player = AudioStreamPlayer.new()
 	tension_player.volume_db = -80.0
 	add_child(tension_player)
+	for i in 3:
+		var lp := AudioStreamPlayer.new()
+		lp.volume_db = MUSIC_DB
+		add_child(lp)
+		layers.append(lp)
+
+
+## The band builds with the table: 0 is the chords alone, then drums, bass and the lead come in
+## (3, the whole band, everywhere off the table). Each layer fades in or out over a second or so.
+func set_build(n: int) -> void:
+	build = clampi(n, 0, 3)
+
+
+## How many layers a table wants: drums from a fifth of the payment, bass from a half, the lead
+## from 80%; `cold` (the last spin missed) drops the band back to the chords until the next win.
+static func build_for(take: float, target: float, cold: bool) -> int:
+	if cold:
+		return 0
+	var k: float = take / maxf(1.0, target)
+	return 3 if k >= 0.8 else (2 if k >= 0.5 else (1 if k >= 0.2 else 0))
 
 
 ## How tight the table is (0 calm .. 1 last ball / payment within reach). Fades smoothly.
@@ -55,8 +91,16 @@ func _process(delta: float) -> void:
 	_run_jobs()
 	_duck_hold = maxf(0.0, _duck_hold - delta)
 	var want: float = _duck_to if _duck_hold > 0.0 else 1.0
+	var moved := false
 	if not is_equal_approx(_duck, want):
 		_duck = move_toward(_duck, want, delta * (6.0 if want < _duck else 1.5))
+		moved = true
+	for i in 3:
+		var lw: float = 1.0 if i < build else 0.0
+		if not is_equal_approx(_layer_now[i], lw):
+			_layer_now[i] = move_toward(_layer_now[i], lw, delta * (0.5 if lw > _layer_now[i] else 0.9))
+			moved = true
+	if moved:
 		_apply_music_volume()
 	if tension_player == null or tension_player.stream == null:
 		return
@@ -71,27 +115,59 @@ func play_music(track: String) -> void:
 	if track == current_track or music == null:
 		return
 	current_track = track
-	if not (_tracks.has(track) and _tracks.has(track + "_tension")):
+	if not is_ready(track):
 		preload_track(track, true)
 		return   # _run_jobs starts it when it's ready
 	_start(track)
 
 
+## The streams a tune needs: its stems (or the whole tune) and its tension layer.
+static func parts_of(track: String) -> Array:
+	var out := []
+	if Music.stemmed(track):
+		for st in Music.STEM_ORDER:
+			out.append(track + "@" + st)
+	else:
+		out.append(track)
+	out.append(track + "_tension")
+	return out
+
+
+func is_ready(track: String) -> bool:
+	return parts_of(track).all(func(n): return _tracks.has(n))
+
+
 func _start(track: String) -> void:
-	music.stream = _tracks[track]
+	var names := parts_of(track)
+	_playing = track
+	music.stream = _tracks[names[0]]
+	for i in 3:
+		layers[i].stop()
+		layers[i].stream = _tracks[names[i + 1]] if names.size() == 5 else null
 	tension_player.stream = _tracks[track + "_tension"]
 	music.stop()
 	tension_player.stop()
 	_apply_music_volume()
 	if music_volume > 0.0:
-		music.play()
-		tension_player.play()  # started together so the layer stays in time
+		_play_all()
+
+
+## Start every player together so the layers stay in time.
+func _play_all() -> void:
+	music.play()
+	for lp in layers:
+		if lp.stream != null:
+			lp.play()
+	tension_player.play()
 
 
 ## Get a tune ready ahead of time so switching to it later is instant. A file in res://audio
-## loads at once; a synthesised tune joins the queue (`urgent`: at the front).
+## loads at once; a synthesised tune joins the queue (`urgent`: at the front, base first).
 func preload_track(track: String, urgent: bool = false) -> void:
-	for name in [track, track + "_tension"]:
+	var names := parts_of(track)
+	if urgent:
+		names.reverse()   # each goes to the front, so the last pushed (the base) runs first
+	for name in names:
 		if _tracks.has(name):
 			continue
 		var queued := -1
@@ -102,7 +178,7 @@ func preload_track(track: String, urgent: bool = false) -> void:
 			if urgent:
 				_jobs.push_front(_jobs.pop_at(queued))
 			continue
-		if not name.ends_with("_tension"):
+		if name == track:
 			var st: AudioStream = Music.load_file(name)
 			if st != null:
 				_tracks[name] = st
@@ -112,8 +188,6 @@ func preload_track(track: String, urgent: bool = false) -> void:
 			_jobs.push_front(entry)
 		else:
 			_jobs.append(entry)
-	if urgent and _jobs.size() >= 2 and _jobs[1].name == track and _jobs[0].name == track + "_tension":
-		_jobs.push_front(_jobs.pop_at(1))   # the tune before its tension layer
 
 
 ## Run queued synthesis steps until this frame's budget is spent.
@@ -127,7 +201,7 @@ func _run_jobs() -> void:
 		if e.i >= steps.size():
 			_tracks[e.name] = e.job.out[0]
 			_jobs.pop_front()
-			if _tracks.has(current_track) and _tracks.has(current_track + "_tension") and music.stream != _tracks[current_track]:
+			if _playing != current_track and current_track != "" and is_ready(current_track):
 				_start(current_track)
 
 
@@ -138,7 +212,7 @@ func finish_jobs() -> void:
 		for st in e.job.steps:
 			st.call()
 		_tracks[e.name] = e.job.out[0]
-	if current_track != "" and _tracks.has(current_track) and music.stream != _tracks[current_track]:
+	if current_track != "" and _playing != current_track and is_ready(current_track):
 		_start(current_track)
 
 
@@ -155,12 +229,21 @@ func _apply_music_volume() -> void:
 	if music == null:
 		return
 	music.volume_db = MUSIC_DB + linear_to_db(maxf(0.0001, music_volume * _duck))
+	for i in layers.size():
+		var lin: float = music_volume * _duck * _layer_now[i]
+		layers[i].volume_db = MUSIC_DB + linear_to_db(maxf(0.0001, lin)) if lin > 0.001 else -80.0
 	if music_volume <= 0.0:
 		music.stop()
+		for lp in layers:
+			lp.stop()
 		tension_player.stop()
 	elif not music.playing and music.stream != null:
-		music.play()
-		tension_player.play()
+		_play_all()
+
+
+## A wheel sound (the ball on a fret, dropping into a pocket) in the wheel's material.
+func wheel(cue: String, pitch: float = 1.0) -> void:
+	play(cue if material == "wood" or not MATERIALS.has(material) else "%s@%s" % [cue, material], pitch)
 
 
 func play(cue: String, pitch: float = 1.0) -> void:
@@ -236,6 +319,23 @@ static func synth(cue: String) -> AudioStreamWAV:
 	var s := []
 	if cue.begins_with("enforcer:"):
 		_enforcer_sting(s, cue.substr(9))
+		return _to_wav(s)
+	if "@" in cue:   # a wheel sound in a material: "tick@steel", "ball_drop@bone"
+		var m: Dictionary = MATERIALS.get(cue.get_slice("@", 1), {})
+		if m.is_empty():
+			return null
+		match cue.get_slice("@", 0):
+			"tick":
+				_noise(s, 0.0, 0.006, m.noise)
+				_tone(s, 0.0, m.len, m.f, 0.18, m.wave)
+				if m.ring > 0.0:   # metal and stone ring on after the click
+					_tone(s, 0.0, 0.09, m.f * 1.5, m.ring, "sine")
+			"ball_drop":
+				for i in range(3):
+					_noise(s, i * 0.07, 0.02, (0.45 - i * 0.1) * m.noise / 0.4)
+					_tone(s, i * 0.07, 0.03 + m.ring * 0.6, m.drop - i * 300.0, 0.2, "sine")
+			_:
+				return null
 		return _to_wav(s)
 	match cue:
 		"click":

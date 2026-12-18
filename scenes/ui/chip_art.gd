@@ -9,7 +9,10 @@ extends RefCounted
 ##   - the item's picture in a recessed dish;
 ##   - rarity: a silver ring round the dish (rare), a gold outer rim (legendary), a gold rim the
 ##     felt colour-cycles live (mythic).
-## Each kind and size is painted once and cached; Art.chip draws the texture plus the live bits.
+##   - growth: a chip's level shows on its rim, baked into the texture (so a late, levelled felt
+##     costs nothing extra to draw): a pip on the rim per level from level 2 (the ring is full at
+##     8), and from level 6 an engraved edge, gold from level 10.
+## Each kind, size and level step is painted once and cached; Art.chip draws the texture plus the live bits.
 
 const P := preload("res://scenes/ui/palette.gd")
 const HdIcons := preload("res://scenes/ui/hd_icons.gd")
@@ -31,11 +34,23 @@ static func pattern_of(kind: String) -> String:
 
 
 ## The cached chip texture for `kind` at radius `rad` (canvas pixels, to the half pixel).
-static func texture(kind: String, rad: float, body: Color, rows: Array, cols: Dictionary, hd: Texture2D) -> Texture2D:
-	var key := "%s|%d|%s" % [kind, int(round(rad * 2.0)), body.to_html(false)]
+static func texture(kind: String, rad: float, body: Color, rows: Array, cols: Dictionary, hd: Texture2D, level: int = 1) -> Texture2D:
+	var lv: int = growth_step(level)
+	var key := "%s|%d|%s|%d" % [kind, int(round(rad * 2.0)), body.to_html(false), lv]
 	if not _cache.has(key):
-		_cache[key] = ImageTexture.create_from_image(paint(kind, round(rad * 2.0) / 2.0, body, rows, cols, hd))
+		_cache[key] = ImageTexture.create_from_image(paint(kind, round(rad * 2.0) / 2.0, body, rows, cols, hd, lv))
 	return _cache[key]
+
+
+const PIPS_MAX := 8       ## the pip ring is full at this level
+const ENGRAVE_AT := 6     ## the engraved edge from this level...
+const GOLD_AT := 10       ## ...in gold from this one
+
+
+## The level steps that look different (1..GOLD_AT): every level past GOLD_AT looks the same, so
+## the cache holds at most GOLD_AT textures per kind and size.
+static func growth_step(level: int) -> int:
+	return clampi(level, 1, GOLD_AT)
 
 
 ## The texture's side in canvas pixels for a chip of radius `rad`.
@@ -96,7 +111,7 @@ static func _dist(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
-static func paint(kind: String, rad: float, body: Color, rows: Array, cols: Dictionary, hd: Texture2D) -> Image:
+static func paint(kind: String, rad: float, body: Color, rows: Array, cols: Dictionary, hd: Texture2D, level: int = 1) -> Image:
 	var side_px: int = side(rad) * PX
 	var img := Image.create(side_px, side_px, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
@@ -156,12 +171,48 @@ static func paint(kind: String, rad: float, body: Color, rows: Array, cols: Dict
 	if face != null:
 		var o := Vector2i((cc - Vector2(fs, fs) / 2.0).round())
 		img.blend_rect(face, Rect2i(0, 0, fs, fs), o)
+	_grow(img, cc, R, rimw, rmid, level, rar)
 	# A glint on the rim, top left.
 	var g := Vector2i((cc + Vector2(-0.6, -0.6).normalized() * (R - rimw * 0.5)).floor())
 	for p in [g, g + Vector2i(1, -1), g + Vector2i(-1, 1)]:
 		if p.x >= 0 and p.y >= 0 and p.x < side_px and p.y < side_px:
 			img.set_pixel(p.x, p.y, Color("#fff8d8") if p == g else img.get_pixel(p.x, p.y).lerp(Color("#fff8d8"), 0.5))
 	return img
+
+
+## Growth marks: a ring of pips on the rim (one per level from 2, full at PIPS_MAX) and, from
+## ENGRAVE_AT, an engraved edge: fine notches all round the outer rim (gold from GOLD_AT).
+static func _grow(img: Image, cc: Vector2, R: float, rimw: float, rmid: float, level: int, rar: String) -> void:
+	if level < 2:
+		return
+	var n: int = mini(level, PIPS_MAX)
+	var pip := Color("#fff4cc") if level < GOLD_AT else Color("#ffe27a")
+	var core: int = 2 if R >= 14.0 else 1   # each pip: a bright core in a dark ring, so it reads on any rim
+	for i in n:
+		var a: float = -PI / 2.0 + TAU * i / PIPS_MAX
+		var p := Vector2i((cc + Vector2(cos(a), sin(a)) * rmid).round()) - Vector2i(core / 2 + 1, core / 2 + 1)
+		for yy in core + 2:
+			for xx in core + 2:
+				var q := p + Vector2i(xx, yy)
+				if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height():
+					var edge: bool = xx == 0 or yy == 0 or xx == core + 1 or yy == core + 1
+					img.set_pixel(q.x, q.y, Color("#1a120c") if edge else pip)
+	if level < ENGRAVE_AT:
+		return
+	# The engraving: alternate notches in the outermost two pixels of the rim.
+	var light := Color("#ffd75a") if level >= GOLD_AT else Color("#e8e0d0")
+	var dark := Color("#3a2a14") if level >= GOLD_AT else Color("#2a2620")
+	var notches: int = int(TAU * R / 3.0)
+	var w := img.get_width()
+	for y in range(w):
+		for x in range(w):
+			var v := Vector2(x + 0.5, y + 0.5) - cc
+			var d: float = v.length()
+			if d > R - 1.0 or d < R - 3.0:
+				continue
+			var k: int = int(fposmod(atan2(v.y, v.x), TAU) / TAU * notches)
+			var c: Color = img.get_pixel(x, y)
+			img.set_pixel(x, y, c.lerp(light if k % 2 == 0 else dark, 0.8))
 
 
 ## Which insert (0 none, 1 first accent, 2 second, 3 a dark cut) the rim shows at this point.

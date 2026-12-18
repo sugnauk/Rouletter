@@ -477,6 +477,7 @@ func show_screen(n: String) -> void:
 		Platform.set_presence(Platform.presence_text(n, run if n in ["table", "shop"] else null))
 	if n != "table":
 		Sfx.set_tension(0.0)
+		Sfx.set_build(3)   # the whole band, away from the table
 
 
 # --- Run saves: the run in progress is kept next to the profile ---------------------------
@@ -1442,8 +1443,11 @@ func save_profile() -> void:
 func announce_rewards() -> void:
 	if profile.rewards_pending.is_empty() or fx == null or in_demo():
 		return
+	var skins: Array = profile.rewards_pending.filter(func(id): return Content.COLLECTION_SKINS.has(id))
+	if skins.size() > 2:   # many at once (an older save's first load): one toast, not a pile
+		fx.toast("%d FAMILIES COMPLETE" % skins.size(), "%d new sets of betting chips are yours: wear them from Pawn Shop > STYLES." % skins.size(), P.GOLD)
 	for id in profile.rewards_pending:
-		if Content.COLLECTION_SKINS.has(id):
+		if Content.COLLECTION_SKINS.has(id) and skins.size() <= 2:
 			var sk: Dictionary = Content.COLLECTION_SKINS[id]
 			fx.toast("FAMILY COMPLETE: %s" % str(sk.family), "%s are yours: wear them from Pawn Shop > STYLES." % sk.name, P.GOLD)
 		elif id == "grand_collection":
@@ -1664,6 +1668,7 @@ func _apply_motion() -> void:
 func apply_styles() -> void:
 	P.cloth = Content.CLOTHS.get(str(profile.settings.get("cloth", "")), {})
 	P.finish = Content.FINISHES.get(str(profile.settings.get("finish", "")), {})
+	Sfx.material = Content.wheel_material(str(profile.settings.get("finish", "")))
 	P.chip_skin = Content.style_table("chip_skin").get(str(profile.settings.get("chip_skin", "")), {})
 	P.trail = Content.TRAILS.get(str(profile.settings.get("trail", "")), {})
 	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})

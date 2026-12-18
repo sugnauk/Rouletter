@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc16
+- **The band builds.** At the table the lounge band plays in layers: just the chords to start, then the drums come in at a fifth of the payment, the bass at half and the tune at 80%. A spin that misses everything drops the band back to the chords until your next win. Each layer fades in and out over a second or so. Off the table the whole band plays. Options > Music builds turns it off.
+- **Wheel sounds by material.** The ball's clicks over the frets and its drop into a pocket now sound like the wheel it's on: the house and walnut, rosewood and cherry wheels are wood, ebony is harder and brighter, bone is dull and dry, jade rings like stone, and the gilded and chrome wheels ring like metal.
+- **The lamp.** A pool of lamplight sits behind the wheel, with a sheen across it. A spin worth half the payment sets the lamp swinging, harder the bigger the win. A busted table dims the lamp and the wheel, with a flicker, until the next table. Options > Room motion OFF keeps it still.
+- **The crowd.** A handful of onlookers stand behind the wheel (six on a wide screen, four on a phone). They lean in while a big spin is counted, jump when one spin pays the whole table, and sag at a bust. Options > Crowd turns them off.
+- **Chips that grow.** A levelled chip on the felt shows its level on its rim: a pip per level from level 2 (a full ring at 8), and from level 6 an engraved edge, in gold from level 10. Each look is painted once and cached, so a late, levelled felt costs nothing extra to draw.
+- Several collection rewards earned at once (an older save's first load) now arrive as one toast instead of a pile.
+
 ## 1.0.0-rc15
 - **Run graph.** The run recap gains a third page (BUILD > MONEY > GRAPH): a bar for every table you played, showing its Take against a tick for its payment, on a log scale, split by night. A table you lost shows in red.
 - **Polaroid.** Your final felt now sits in the recap as a tilted photo, captioned with the wheel, WON or LOST and the Take. Click it to save it as a picture (a download on the web).

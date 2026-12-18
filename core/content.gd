@@ -1216,25 +1216,30 @@ const CLOTHS := {
 }
 ## Finishes re-wood every wheel: its bowl, rails and the turret.
 const FINISHES := {
-	"walnut": {"name": "Walnut Wheel", "style": "walnut", "wood": "#5a3a1e", "dark": "#2e1c0e", "turret": "#e0b45a", "metal": "#d8a848", "metal_l": "#fff0c0", "unlock": 1,
+	"walnut": {"name": "Walnut Wheel", "style": "walnut", "wood": "#5a3a1e", "dark": "#2e1c0e", "turret": "#e0b45a", "metal": "#d8a848", "metal_l": "#fff0c0", "material": "wood", "unlock": 1,
 		"desc": "Dark walnut with a brass turret."},
-	"ebony": {"name": "Ebony Wheel", "style": "ebony", "wood": "#26202a", "dark": "#100c12", "turret": "#c9d1dc", "metal": "#b8c2d0", "metal_l": "#ffffff", "unlock": 2,
+	"ebony": {"name": "Ebony Wheel", "style": "ebony", "wood": "#26202a", "dark": "#100c12", "turret": "#c9d1dc", "metal": "#b8c2d0", "metal_l": "#ffffff", "material": "ebony", "unlock": 2,
 		"desc": "Black ebony with a chrome turret."},
-	"rosewood": {"name": "Rosewood Wheel", "style": "rosewood", "wood": "#7a2e2a", "dark": "#3e1412", "turret": "#f2c14e", "metal": "#f2c14e", "metal_l": "#fff4c8", "unlock": 2,
+	"rosewood": {"name": "Rosewood Wheel", "style": "rosewood", "wood": "#7a2e2a", "dark": "#3e1412", "turret": "#f2c14e", "metal": "#f2c14e", "metal_l": "#fff4c8", "material": "wood", "unlock": 2,
 		"desc": "Red rosewood with a gold turret."},
-	"gold_rim": {"name": "Gilded Wheel", "style": "gilded", "wood": "#d4a03a", "dark": "#6b4a12", "turret": "#fff1b0", "metal": "#f2c14e", "metal_l": "#fffbe0", "unlock": 3,
+	"gold_rim": {"name": "Gilded Wheel", "style": "gilded", "wood": "#d4a03a", "dark": "#6b4a12", "turret": "#fff1b0", "metal": "#f2c14e", "metal_l": "#fffbe0", "material": "brass", "unlock": 3,
 		"desc": "Gold leaf, engraved scrollwork, ruby and sapphire studs."},
-	"chrome": {"name": "Chrome Wheel", "style": "chrome", "wood": "#8a96a6", "dark": "#3a4250", "turret": "#e8f0ff", "metal": "#d8e2ee", "metal_l": "#ffffff", "unlock": 3,
+	"chrome": {"name": "Chrome Wheel", "style": "chrome", "wood": "#8a96a6", "dark": "#3a4250", "turret": "#e8f0ff", "metal": "#d8e2ee", "metal_l": "#ffffff", "material": "steel", "unlock": 3,
 		"desc": "Polished steel, cold and modern."},
-	"cherry": {"name": "Cherry Wheel", "style": "rosewood", "wood": "#9a3a24", "dark": "#4a160c", "turret": "#e0b45a", "metal": "#d8a848", "metal_l": "#fff0c0", "unlock": 1,
+	"cherry": {"name": "Cherry Wheel", "style": "rosewood", "wood": "#9a3a24", "dark": "#4a160c", "turret": "#e0b45a", "metal": "#d8a848", "metal_l": "#fff0c0", "material": "wood", "unlock": 1,
 		"desc": "Bright cherry wood with a brass turret."},
-	"bone": {"name": "Bone Wheel", "style": "chrome", "wood": "#d8ccb0", "dark": "#7a6a50", "turret": "#f4ead5", "metal": "#e8dcc0", "metal_l": "#ffffff", "unlock": 3,
+	"bone": {"name": "Bone Wheel", "style": "chrome", "wood": "#d8ccb0", "dark": "#7a6a50", "turret": "#f4ead5", "metal": "#e8dcc0", "metal_l": "#ffffff", "material": "bone", "unlock": 3,
 		"desc": "Carved bone and old ivory, warm and pale."},
-	"jade_wheel": {"name": "Jade Wheel", "style": "ebony", "wood": "#1e5a44", "dark": "#0a2a1e", "turret": "#e8d8a0", "metal": "#c8b878", "metal_l": "#fff8d8", "unlock": 4,
+	"jade_wheel": {"name": "Jade Wheel", "style": "ebony", "wood": "#1e5a44", "dark": "#0a2a1e", "turret": "#e8d8a0", "metal": "#c8b878", "metal_l": "#fff8d8", "material": "stone", "unlock": 4,
 		"desc": "Green jade with an old-gold turret."},
-	"midnight_chrome": {"name": "Midnight Chrome", "style": "chrome", "wood": "#3a4a6a", "dark": "#141c30", "turret": "#bfe6ff", "metal": "#9ab8e0", "metal_l": "#e8f4ff", "unlock": 5,
+	"midnight_chrome": {"name": "Midnight Chrome", "style": "chrome", "wood": "#3a4a6a", "dark": "#141c30", "turret": "#bfe6ff", "metal": "#9ab8e0", "metal_l": "#e8f4ff", "material": "steel", "unlock": 5,
 		"desc": "Blued steel that glints like the small hours."},
 }
+
+
+## What a wheel finish is made of (how the ball sounds on it: Sfx.MATERIALS). The house wheel is wood.
+static func wheel_material(finish_id: String) -> String:
+	return str(FINISHES.get(finish_id, {}).get("material", "wood"))
 
 
 ## Chip skins: the betting chips' colours (1 / 5 / 10 / 25).

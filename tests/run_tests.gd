@@ -33,7 +33,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore", "test_meta_rewards",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore", "test_meta_rewards", "test_presentation",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -5531,3 +5531,77 @@ func test_meta_rewards() -> void:
 	var Lounge := preload("res://scenes/ui/lounge.gd")
 	for id in Content.LOUNGE:
 		check(Lounge.SPOTS.has(id) and Lounge.SIZE.has(id), "%s has a place in the room and a size" % id)
+
+
+## rc16: the band that builds, wheel sounds by material, the lamp and crowd, chips that grow.
+func test_presentation() -> void:
+	var MusicS := preload("res://scenes/ui/music.gd")
+	var SfxS := preload("res://scenes/ui/sfx.gd")
+	var ChipA := preload("res://scenes/ui/chip_art.gd")
+	var ArtS := preload("res://scenes/ui/art.gd")
+	var Room := preload("res://scenes/ui/table_room.gd")
+	# Stems: every table tune comes apart in four, each as long as the whole tune.
+	for tk in MusicS.STEMMED:
+		check(MusicS.TRACKS.has(tk), "%s is a tune" % tk)
+	check(SfxS.parts_of("enforcer") == ["enforcer@base", "enforcer@drums", "enforcer@bass", "enforcer@lead", "enforcer_tension"], "a table tune plays as four stems and its tension")
+	check(SfxS.parts_of("title") == ["title", "title_tension"], "the title plays whole")
+	var whole: AudioStreamWAV = MusicS.synth("enforcer")
+	var datas := []
+	for st in MusicS.STEM_ORDER:
+		var w: AudioStreamWAV = MusicS.synth("enforcer@" + st)
+		check(w.data.size() == whole.data.size() and w.loop_mode == AudioStreamWAV.LOOP_FORWARD, "stem %s loops in time with the tune" % st)
+		var loud := 0
+		for i in range(0, w.data.size(), 202):
+			loud = maxi(loud, absi(w.data.decode_s16(i)))
+		check(loud > 300, "stem %s isn't silent (%d)" % [st, loud])
+		datas.append(w.data)
+	check(datas[0] != datas[1] and datas[1] != datas[2] and datas[2] != datas[3], "each stem is its own part")
+	# The build: drums from a fifth, bass from a half, the lead from 80%; a miss drops to the chords.
+	check(SfxS.build_for(0.0, 100.0, false) == 0 and SfxS.build_for(19.0, 100.0, false) == 0, "an empty table: chords only")
+	check(SfxS.build_for(20.0, 100.0, false) == 1 and SfxS.build_for(50.0, 100.0, false) == 2 and SfxS.build_for(80.0, 100.0, false) == 3, "the band comes in layer by layer")
+	check(SfxS.build_for(500.0, 100.0, false) == 3 and SfxS.build_for(90.0, 100.0, true) == 0, "past the payment the whole band; a miss drops it back")
+	check(bool(Profile.DEFAULT_SETTINGS.get("music_builds", false)) and bool(Profile.DEFAULT_SETTINGS.get("crowd", false)), "music builds and the crowd are on by default")
+	# Wheel sounds: every finish is made of something with its own sound.
+	check(Content.wheel_material("") == "wood", "the house wheel is wood")
+	for f in Content.FINISHES:
+		check(SfxS.MATERIALS.has(Content.wheel_material(f)), "%s's material (%s) has a sound" % [f, Content.wheel_material(f)])
+	var wood_tick: AudioStreamWAV = SfxS.synth("tick")
+	for m in SfxS.MATERIALS:
+		if m == "wood":
+			continue
+		var tk: AudioStreamWAV = SfxS.synth("tick@" + m)
+		var dr: AudioStreamWAV = SfxS.synth("ball_drop@" + m)
+		check(tk != null and dr != null and tk.data != wood_tick.data, "the ball sounds different on %s" % m)
+	check(SfxS.synth("tick@plastic") == null, "an unknown material makes no sound (the caller falls back)")
+	# Chips that grow: the rim changes with the level, then stops changing at GOLD_AT.
+	check(ChipA.growth_step(0) == 1 and ChipA.growth_step(4) == 4 and ChipA.growth_step(99) == ChipA.GOLD_AT, "level steps")
+	var kind := "magnet"
+	var col: Color = preload("res://scenes/ui/palette.gd").chip_color(kind)
+	var imgs := {}
+	for lv in [1, 2, 5, ChipA.ENGRAVE_AT, ChipA.GOLD_AT]:
+		imgs[lv] = ChipA.paint(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, ArtS.hd_texture(kind), lv).get_data()
+	check(imgs[1] != imgs[2] and imgs[2] != imgs[5] and imgs[5] != imgs[ChipA.ENGRAVE_AT] and imgs[ChipA.ENGRAVE_AT] != imgs[ChipA.GOLD_AT], "every growth step looks different")
+	var t12: Texture2D = ChipA.texture(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, ArtS.hd_texture(kind), 12)
+	var t50: Texture2D = ChipA.texture(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, ArtS.hd_texture(kind), 50)
+	check(t12 == t50, "past the last step a chip reuses its cached picture (no new texture per level)")
+	# The lamp and crowd.
+	var rm = Room.new()
+	rm.big_win(0.3)
+	check(rm.swing == 0.0 and rm.jump_t < 0.0, "a small win moves nothing")
+	rm.big_win(0.6)
+	check(rm.swing > 0.0 and rm.jump_t < 0.0, "half the payment swings the lamp")
+	rm.big_win(1.2)
+	check(rm.jump_t == 0.0, "the whole payment sends the crowd up")
+	rm.bust()
+	check(rm._dim_to == 1.0 and rm.sag == 1.0, "a bust dims the lamp")
+	rm.reset()
+	check(rm._dim_to == 0.0, "a new table lights it again")
+	rm.still = true
+	rm.swing = 0.0
+	rm.big_win(2.0)
+	check(rm.swing == 0.0 and rm.lamp_angle() == 0.0, "Room motion OFF: the lamp holds still")
+	rm.crowd_on = false
+	rm.jump_t = -1.0
+	rm.big_win(2.0)
+	check(rm.jump_t < 0.0, "Crowd OFF: nobody jumps")
+	rm.free()
