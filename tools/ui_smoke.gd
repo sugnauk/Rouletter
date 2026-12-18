@@ -3162,25 +3162,28 @@ func _tools_plan() -> Array:
 			main.screens.table.play_trick(0)
 			main.screens.table.play_trick(0)],
 		[2.4, func(): shot("t09_tell_and_double")],
-		[2.42, func():
-			main.run.tricks = ["sleeve", "second"]
-			var keep: Array = main.run.inventory.duplicate(true)
-			main.run.inventory.clear()
-			main.screens.table.refresh()
-			main.run.set_meta("smoke_inv", keep)],
-		[2.46, func():
-			var t = main.screens.table
-			print("SMOKE CHECK TRICKS FILL EMPTY RACK: ", "PASS" if not t.rack_grid.visible and t._trick_s() >= 4.0 else "FAIL s=%s" % t._trick_s())
-			shot("t09b_tricks_big")
-			main.run.inventory.assign(main.run.get_meta("smoke_inv"))
-			main.run.tricks = []
-			t.refresh()],
 		[2.3, func(): main.open_shortcuts()],
 		[2.5, func(): shot("t05_shortcuts")],
 		[2.6, func():
 			main.shortcuts.close()
 			main.shortcuts.open("", true)],
 		[2.8, func(): shot("t06_shortcuts_pad")],
+		[2.81, func():   # an empty rack: the Tricks fill its bay
+			_busy = true
+			main.shortcuts.close()
+			var t = main.screens.table
+			main.run.tricks = ["sleeve", "second"]
+			var keep: Array = main.run.inventory.duplicate(true)
+			main.run.inventory.clear()
+			t.refresh()
+			for i in 4:
+				await get_tree().process_frame
+			print("SMOKE CHECK TRICKS FILL EMPTY RACK: ", "PASS" if not t.rack_grid.visible and t._trick_s() >= 4.0 else "FAIL s=%s" % t._trick_s())
+			shot("t09b_tricks_big")
+			main.run.inventory.assign(keep)
+			main.run.tricks = []
+			t.refresh()
+			_busy = false],
 		[2.9, func():   # a Cage on Night 3: the Cashier deals a Trick
 			main.shortcuts.close()
 			var r = main.run
