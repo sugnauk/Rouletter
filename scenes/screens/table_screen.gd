@@ -74,7 +74,8 @@ var rules_lbl: Label
 var menu_btn
 var info_btn   ## opens the run at a glance: rules, felt, bag
 var odds_btn   ## % : the odds view (each bet's chance and payout on the felt)
-var trick_view: Control       ## the Trick holder (bottom of the House Rules bay): two cards, tap to play
+var trick_view: Control       ## the Trick holder (the rack's bay, under any chips waiting there): two cards, tap to play
+var _mid_bay := Rect2()       ## the tray's middle bay (rack + Tricks), in screen coordinates
 var _trick_tapped := -1       ## touch: the slot tapped once (its card shows); a second tap plays it
 var layout_btns: Array = []   ## the BET bay's 1 2 3: saved bet layouts (click: lay it; right-click or hold: save)
 var zoom_lbl: Label
@@ -487,7 +488,8 @@ func relayout(tall: bool) -> void:
 		P.place(rules_lbl, Vector2(rx + 2, tr.position.y + 4))
 		P.place(rules_flow, Vector2(rx, tr.position.y + ty0))
 		rules_flow.columns = maxi(2, int((150.0 + ex - floor(ex / 2.0)) / (_rule_ts() + 4.0)))
-		_place_tricks(Rect2(rx, tr.position.y, tr.end.x - rx - 2, tr.size.y))
+		_mid_bay = Rect2(312, tr.position.y + 6, 162 + floor(ex / 2.0), tr.size.y - 10)
+		_fit_tricks()
 		_place_hud_btns()
 	else:
 		var top0: float = 8.0 + 2.0 * bh
@@ -542,7 +544,8 @@ func relayout(tall: bool) -> void:
 		P.place(rules_lbl, Vector2(252, tr.position.y + 4))
 		P.place(rules_flow, Vector2(250, tr.position.y + ty0))
 		rules_flow.columns = maxi(2, int(106.0 / (_rule_ts() + 4.0)))
-		_place_tricks(Rect2(250, tr.position.y, tr.end.x - 252, tr.size.y))
+		_mid_bay = Rect2(122, tr.position.y + 6, 120, tr.size.y - 10)
+		_fit_tricks()
 		_place_hud_btns()
 	_tray_top = tray_view.position.y
 	if not zoomed:
@@ -557,7 +560,9 @@ func relayout(tall: bool) -> void:
 
 ## --- Tricks -----------------------------------------------------------------------------------
 
-const TRICK_CARD := Vector2(18, 24)
+## A Trick card is 9 x 12 at scale 1; the holder draws them as big as its room allows.
+const TRICK_MIN_S := 2.0
+const TRICK_MAX_S := 4.5
 
 
 func _tricks_shown() -> bool:
@@ -567,14 +572,38 @@ func _tricks_shown() -> bool:
 	return not run.tricks.is_empty() or run.night >= Content.TRICKS_FROM_NIGHT or not run.table.get("armed", []).is_empty()
 
 
-## The holder sits along the bottom of the House Rules bay.
-func _place_tricks(bay: Rect2) -> void:
-	var h: float = TRICK_CARD.y + P.label_size() + 6.0
-	P.place(trick_view, Vector2(bay.position.x + 2, bay.end.y - h - 3), Vector2(bay.size.x - 2, h))
+## The rack's bay holds the Tricks. At the table every chip has to be placed, so the rack is
+## usually empty: then the cards take the whole bay. Chips waiting to be placed keep their row at
+## the top and the cards sit under it, smaller.
+func _fit_tricks() -> void:
+	if trick_view == null or _mid_bay.size == Vector2.ZERO:
+		return
+	var run = main.run
+	var shown: bool = _tricks_shown()
+	var waiting: bool = run != null and not run.inventory.is_empty()
+	rack_lbl.visible = waiting or not shown
+	rack_grid.visible = waiting or not shown
+	var top: float = _mid_bay.position.y + 2.0
+	if waiting and shown:
+		top = rack_grid.position.y + _rack_ts() + 4.0
+	P.place(trick_view, Vector2(_mid_bay.position.x + 4, top), Vector2(_mid_bay.size.x - 8, _mid_bay.end.y - top - 2))
+	trick_view.visible = shown
+	trick_view.queue_redraw()
+
+
+## How big the cards draw: two side by side under the heading, filling the holder.
+func _trick_s() -> float:
+	var sz: Vector2 = trick_view.size
+	var fs: float = P.label_size()
+	var by_h: float = (sz.y - fs - 6.0) / 12.0
+	var by_w: float = (sz.x * (0.62 if not portrait else 0.9) / Content.TRICK_SLOTS - 6.0) / 9.0
+	return clampf(floorf(minf(by_h, by_w) * 2.0) / 2.0, TRICK_MIN_S, TRICK_MAX_S)
 
 
 func _trick_slot_rect(i: int) -> Rect2:
-	return Rect2(Vector2(2 + i * (TRICK_CARD.x + 4), P.label_size() + 3), TRICK_CARD)
+	var s: float = _trick_s()
+	var card := Vector2(9.0, 12.0) * s
+	return Rect2(Vector2(2 + i * (card.x + 6), P.label_size() + 4), card)
 
 
 func _draw_tricks() -> void:
@@ -591,7 +620,7 @@ func _draw_tricks() -> void:
 			var ok: bool = run.trick_block(i) == "" and not spinning
 			if i == hover or i == _trick_tapped:
 				v.draw_rect(r.grow(1), Color(P.GOLD, 0.8), false, 1.0)
-			Art.trick_card(v, run.tricks[i], r.get_center(), 2.0)
+			Art.trick_card(v, run.tricks[i], r.get_center(), _trick_s())
 			if not ok:
 				v.draw_rect(r, Color(0, 0, 0, 0.45))
 		else:
@@ -602,10 +631,15 @@ func _draw_tricks() -> void:
 	var bits: Array = armed.map(func(a): return short.get(a, Content.TRICKS[a].name.to_upper()))
 	if not run.tell_pockets().is_empty():
 		bits.push_front("TELL %d" % int(run.table.peek))
-	if not bits.is_empty():
-		var x0: float = _trick_slot_rect(Content.TRICK_SLOTS - 1).end.x + 6
+	if not bits.is_empty():   # beside the cards if there's room, else under them
+		var last := _trick_slot_rect(Content.TRICK_SLOTS - 1)
+		var x0: float = last.end.x + 6
+		var y0: float = last.position.y
+		if v.size.x - x0 < 56.0:
+			x0 = 2.0
+			y0 = last.end.y + 2.0
 		for k in range(bits.size()):
-			Art.text(v, P.font(), Vector2(x0, fs + 4 + (k + 1) * (fs + 1)), bits[k], fs, P.GOLD)
+			Art.text(v, P.font(), Vector2(x0, y0 + (k + 1) * (fs + 1)), bits[k], fs, P.GOLD)
 
 
 func _trick_at(at: Vector2) -> int:
@@ -1349,8 +1383,7 @@ func refresh() -> void:
 	if felt_view.odds_on != odds_on:
 		felt_view.set_odds(odds_on)
 	odds_btn.add_theme_color_override("font_color", P.GOLD if odds_on else P.CREAM)
-	trick_view.visible = _tricks_shown()
-	trick_view.queue_redraw()
+	_fit_tricks()
 	felt_view.tell = run.tell_pockets()
 	for lb in layout_btns:   # saved layouts wait until the guided night is over
 		lb.visible = not main.tutorial_on() and not main.in_demo() and run.puzzle == ""
@@ -1555,6 +1588,7 @@ func _refresh_tokens() -> void:
 		rules_flow.add_child(vt)
 	rack_lbl.text = "RACK"
 	rules_lbl.text = "HOUSE RULES %d/%d  +" % [run.felt.house_rules.size(), run.relic_slots()]
+	_fit_tricks()   # chips waiting (or not) decide how much of the bay the Tricks get
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.

@@ -9,6 +9,7 @@ the last number; a bigger change of direction bumps the middle one.
   - On the keyboard, Esc always opens the menu (a new key for it works as well), and 1-3, Enter and F11 stay fixed.
   - The shortcuts card (? or F1) and the keys line in Options show your bindings, not the defaults.
 - **Readable font.** Options > Display > Readable font swaps the pixel lettering of menus, labels, buttons and card text for Atkinson Hyperlegible, a typeface from the Braille Institute drawn so letters that look alike (b d p q, I l 1, O 0) stay distinct. It helps with dyslexia and low vision. Titles, scores and the wheel's numbers keep their pixel style. Its licence (SIL Open Font Licence) is in Credits > Licences.
+- **Bigger Tricks.** The Tricks holder moves out of the House Rules bay into the rack's bay. At the table every chip has to be placed, so the rack is usually empty: the RACK heading steps aside and the two cards fill the bay at more than twice their old size. Chips still waiting to be placed keep their row at the top, with the cards under it.
 
 ## 1.0.0-rc16
 - **The band builds.** At the table the lounge band plays in layers: just the chords to start, then the drums come in at a fifth of the payment, the bass at half and the tune at 80%. A spin that misses everything drops the band back to the chords until your next win. Each layer fades in and out over a second or so. Off the table the whole band plays. Options > Music builds turns it off.

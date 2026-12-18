@@ -1363,6 +1363,7 @@ func _pad_plan() -> Array:
 		[0.6, func():
 			if "tutorial_done" not in main.profile.seen_beats:
 				main.profile.seen_beats.append("tutorial_done")
+			main.profile.settings.auto_rebet = true   # Y toggles REBET: start from ON (this profile is reused between runs)
 			main.start_run("european")],
 		[2.4, func():
 			_close_dialogue()
@@ -3153,11 +3154,27 @@ func _tools_plan() -> Array:
 		[2.21, func():
 			main.run.tricks = ["tell", "double"]
 			main.screens.table.refresh()],
-		[2.24, func(): shot("t08_tricks_held")],
+		[2.24, func():
+			var tv = main.screens.table.trick_view
+			print("SMOKE CHECK TRICKS IN RACK BAY: ", "PASS" if tv.visible and tv.size.y >= 40.0 and main.screens.table._trick_s() >= 3.0 else "FAIL vis=%s size=%s" % [tv.visible, tv.size])
+			shot("t08_tricks_held")],
 		[2.25, func():
 			main.screens.table.play_trick(0)
 			main.screens.table.play_trick(0)],
 		[2.4, func(): shot("t09_tell_and_double")],
+		[2.42, func():
+			main.run.tricks = ["sleeve", "second"]
+			var keep: Array = main.run.inventory.duplicate(true)
+			main.run.inventory.clear()
+			main.screens.table.refresh()
+			main.run.set_meta("smoke_inv", keep)],
+		[2.46, func():
+			var t = main.screens.table
+			print("SMOKE CHECK TRICKS FILL EMPTY RACK: ", "PASS" if not t.rack_grid.visible and t._trick_s() >= 4.0 else "FAIL s=%s" % t._trick_s())
+			shot("t09b_tricks_big")
+			main.run.inventory.assign(main.run.get_meta("smoke_inv"))
+			main.run.tricks = []
+			t.refresh()],
 		[2.3, func(): main.open_shortcuts()],
 		[2.5, func(): shot("t05_shortcuts")],
 		[2.6, func():
