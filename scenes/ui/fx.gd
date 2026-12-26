@@ -9,6 +9,7 @@ const Portraits := preload("res://scenes/ui/portraits.gd")
 
 ## Particles live in packed arrays, updated in place (swap-remove, no per-frame allocation) and
 ## drawn in one batch through a MultiMesh: thousands cost about what a few hundred used to.
+var quiet := false   ## trailer clips and store shots: no notices in the corner
 var _pp := PackedVector2Array()      ## position
 var _pv := PackedVector2Array()      ## velocity
 var _pl := PackedFloat32Array()      ## life left (s)
@@ -196,6 +197,10 @@ func wait_callouts(cap: float = 1.5) -> void:
 		waited += get_process_delta_time() / maxf(0.01, Engine.time_scale)
 
 
+func clear_stamps() -> void:
+	stamps.clear()
+
+
 func clear_callouts() -> void:
 	callq.clear()
 	callouts.clear()
@@ -301,6 +306,8 @@ func pop_text(pos: Vector2, text: String, col: Color = P.K_GOLD, dur: float = 0.
 
 ## A notification card at the top of the screen (Feats).
 func toast(title: String, sub: String, col = null) -> void:
+	if quiet:
+		return
 	toasts.append({"title": title, "sub": sub, "t": -0.6 * toasts.size(), "dur": 2.6 if col == null else 3.4, "col": col})
 	Sfx.play("feat")
 

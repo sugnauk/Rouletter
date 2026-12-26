@@ -33,23 +33,22 @@ Steam, or your OS's capture). Steam needs at least 5; show the felt, the count, 
 A draft trailer is cut automatically (about 38 s, 1920×1080, 60 fps):
 
 ```bash
-TRAILER_ARGS=nomusic GODOT=godot tools/trailer.sh 1920x1080 features moments late
+GODOT=godot tools/trailer.sh
 GODOT=godot tools/cut_trailer.sh
 ```
 
-`tools/trailer.sh` records the scripted tours with Godot's movie writer (`--write-movie`) as `.avi`
-clips in `docs/store/trailer/`; `nomusic` keeps only the sound effects. `tools/cut_trailer.sh` then
-cuts `docs/store/trailer/rouletter_trailer.mp4`:
+`tools/trailer.sh` films the scripted tours with Godot's movie writer (`--write-movie`), drawing only
+the seconds the trailer uses, into `.avi` clips in `docs/store/trailer/` (sound effects, no music).
+`tools/cut_trailer.sh` then cuts `docs/store/trailer/rouletter_trailer.mp4`:
 
-1. the count climbing GREAT! to LEGENDARY!!!!;
+1. a near miss nudged home, counted to LEGENDARY!!!! and PAID;
 2. "The wheel is always fair.";
-3. a slow-mo landing;
+3. the Cage opening, a buy and a reroll;
 4. "The felt is what you build.";
 5. TAKE × MULT counting up;
-6. a packed night-14 felt;
+6. an Enforcer walking in, then a packed night-14 felt;
 7. "Pay off a $1,000,000 marker.";
-8. the Cage;
-9. the logo and "Wishlist on Steam".
+8. the logo and "Wishlist on Steam".
 
 The game's victory theme plays under the whole trailer. Everything in that folder is git-ignored
 (the clips are large).

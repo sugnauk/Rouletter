@@ -2287,7 +2287,11 @@ func score_num_at() -> Vector2:
 ##   6+ (MASSIVE)     sparks pour off it, the shake grows
 ## Returns its width.
 ## The header's sum: [TAKE] x [MULT], then = TOTAL. Boxes pop as they change; the words shake.
+var _sum_end := 0.0   ## where the header's sum stops: the note on its right keeps clear
+
+
 func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: float) -> void:
+	_sum_end = x0
 	var tnum: String = _fmt(snappedf(spin_base, 0.1)) if spin_base < 100.0 else P.num(round(spin_base))
 	var mnum: String = "x" + _fmt(snappedf(spin_mult, 0.1))
 	var total: String = P.num(round(shown_score))
@@ -2346,6 +2350,7 @@ func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: flo
 	# = TOTAL
 	Art.text8(c, tfont, Vector2(x + 6.0, 24.0 + nsz * 0.35), "=", nsz, P.CREAM, true)
 	x += 14.0
+	_sum_end = x + tfont.get_string_size(total, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x + 6.0
 	var ty: float = 33.0 if tsz == 24 else 24.0 + tsz * 0.35
 	var tp: Vector2 = Vector2(x, ty) + jit.call(9.0, score_jitter * 1.2)
 	if tier >= 1:
@@ -2470,6 +2475,10 @@ func _draw_score(c: Control) -> void:
 		if not spinning:
 			var hidden: int = score_rows.size() - int(view_h / rh)
 			var tag := "%d LINES  -  SCROLL  -  ALL >" % score_rows.size()
+			for short in ["%d LINES  -  ALL >" % score_rows.size(), "%d LINES >" % score_rows.size(), "ALL >"]:
+				if c.size.x - 8.0 - font.get_string_size(Lang.tr_text(tag), HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x >= _sum_end:
+					break
+				tag = short   # a long total: say less
 			var gw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 			Art.text(c, font, Vector2(c.size.x - gw - 8, 12), tag, 8, P.DIM if hidden <= 0 else P.GOLD)
 
@@ -2727,6 +2736,8 @@ func _finale(kind: String, word: String, power: float = 1.0) -> void:
 	if kind == "paid" and tb.get("boss", false) and Content.ENFORCERS.has(tb.get("enforcer", "")):
 		who = Content.ENFORCERS[tb.enforcer].name
 	main.fx.callouts_done(0.0)   # the win's words make way
+	main.fx.clear_callouts()   # the last word goes up on a clear screen
+	main.fx.clear_stamps()
 	main.fx.finale.play(kind, word, power, who, Color(str(main.run.room().get("lamp", "#ffd27a"))))
 
 

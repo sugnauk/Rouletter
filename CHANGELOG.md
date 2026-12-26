@@ -11,6 +11,7 @@ A whole new look.
 - **One gold button on each screen** is always the way forward: SPIN, NEXT TABLE, DEAL ME IN, CONTINUE.
 - **Smoother with 70 chips down.** The felt's lines and numbers are only redrawn when they change, chips in the air have their own layer, and the odds wait a moment after a click so the chip lands first.
 - The Mini Wheel's payments are higher: with nudges it had become much the easiest wheel.
+- PAID no longer lands on top of the LEGENDARY sign, and long totals no longer run into the line count beside them.
 - The pause menu's last line no longer touches its buttons.
 
 ## 1.0.0-rc24

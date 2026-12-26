@@ -47,7 +47,148 @@ var wait_idle := false   ## the plan's clock holds while a spin is counting (set
 var _busy := false   ## a scripted step is still working (the plan's clock holds)
 
 
+## Trailer clips (tools/trailer.sh): only the seconds a clip needs are drawn, the rest of the tour
+## runs undrawn and fast. `film=4.2-14,19.3-25.7` gives the windows on the tour's clock; the reel
+## tour calls _film itself. Each window goes to the log as "FILM <from> <to>" in movie seconds.
+var _film_on := true
+var _film_from := 0.0
+var _film_windows: Array = []
+
+
+func _film(on: bool) -> void:
+	if on == _film_on:
+		return
+	_film_on = on
+	RenderingServer.render_loop_enabled = on
+	var at: float = Engine.get_process_frames() / 60.0
+	if on:
+		_film_from = at + 0.1   # the first drawn frames settle
+	else:
+		if _film_from > 0.0:
+			print("FILM %.3f %.3f" % [_film_from, at])
+
+
+func _film_tick() -> void:
+	if _film_windows.is_empty():
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("film="):
+				for w in a.substr(5).split(","):
+					_film_windows.append([float(w.get_slice("-", 0)), float(w.get_slice("-", 1))])
+		if _film_windows.is_empty():
+			_film_windows = [[]]
+	if _film_windows[0].is_empty():
+		return
+	_film(_film_windows.any(func(w): return t >= w[0] and t < w[1]))
+	if t >= _film_windows[-1][1]:
+		get_tree().quit()
+
+
+## `-- reel part=nudge|cage|boss`: staged for the trailer.
+func _reel_plan() -> Array:
+	return [[0.6, func():
+		_busy = true
+		_film(false)
+		var part := "nudge"
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("part="):
+				part = a.substr(5)
+		main.profile.seen_beats.append("tutorial_done")
+		main.profile.settings.speed = 0
+		main.start_run("european", 1, 0, {"seed": 777})
+		await _hold_frames(20)
+		_close_dialogue()
+		var r = main.run
+		var tb = main.screens.table
+		r.skip_table_offer()
+		r.inventory.clear()
+		r.night = 2
+		for c in [["ace", "S17"], ["box_office", "DOZ2"], ["magnet", "S14"], ["porch_light", "S20"], ["hinge", "SP17_20"], ["crown", "S26"], ["keystone", "S5"], ["landlord", "S32"], ["perm", "BLACK"]]:
+			if r.can_place_chip(c[0], c[1]):
+				r.felt.add_chip(c[0], c[1], 2)
+		r.felt.house_rules.append_array(["satin_gloves", "crowd_pleaser", "black_tie", "high_society"])
+		match part:
+			"nudge":   # two pockets short, nudged home, counted and paid
+				r.table.target = 300.0
+				r.table.spins_left = 4
+				for k in ["S17", "BLACK", "DOZ2", "SP17_20"]:
+					r.place_bet(k, 1)
+				main.show_screen("table")
+				tb.stage_test = true
+				tb.nudge_test = true
+				var order: Array = r.felt.board.order
+				var at: int = order.find(17)
+				tb.force_pocket = order[posmod(at - 2, order.size())]
+				tb.refresh()
+				await _wait(0.8)
+				_film(true)
+				await _wait(1.2)
+				tb._on_spin()
+				for n in 3000:
+					if tb.nudge_bar != null:
+						break
+					await get_tree().process_frame
+				await _wait(1.1)
+				var ev := InputEventKey.new()
+				ev.pressed = true
+				ev.keycode = KEY_RIGHT
+				if tb.nudge_bar != null:
+					tb.nudge_bar._input(ev)
+					await _wait(0.35)
+					tb.nudge_bar._input(ev)
+					await _wait(0.7)
+					shot("reel_nudge")
+					ev.keycode = KEY_ENTER
+					tb.nudge_bar._input(ev)
+				while tb.spinning and not (tb.score_totalled and tb.climb_dur > 0.0 and not tb.climbing()):
+					await get_tree().process_frame
+				await _wait(1.9)   # the white flash is over
+				shot("reel_total")
+				while tb.spinning and not (main.fx.finale.kind != "" and main.fx.finale.t > 0.9):
+					await get_tree().process_frame
+				shot("reel_paid")
+				await _spin_over(tb)
+				await _wait(0.4)
+			"cage":   # the shutters open, a chip is bought, the counter is turned over
+				var shop = main.screens.shop
+				shop.play.test = true
+				r.cash = 60
+				_finish_table()
+				r.shop.vendors = ["cashier", "pit_boss", "tailor"]
+				r.shop.offer = []
+				r._restock()
+				shop.play._visit = ""
+				_film(true)
+				shop.refresh()
+				if shop.free_box != null:
+					shop._close_free_pick()
+				_close_dialogue()
+				while shop.play.mode != "":
+					await get_tree().process_frame
+				await _wait(0.6)
+				shot("reel_cage")
+				for i in r.shop.stock.size():
+					if r.shop.stock[i].type == "chip" and r.shop.stock[i].vendor == "cashier" and r.buy_block(i) == "":
+						shop._buy(i)
+						break
+				await _wait(1.1)
+				_close_dialogue()
+				r.shop.free_rerolls = 1
+				shop.refresh()
+				await _hold_frames(3)
+				shop.reroll_tok.pressed.emit()
+				await _wait(1.8)
+			"boss":   # an Enforcer walks in, then their table
+				_film(true)
+				main.transition.play("NIGHT 3", "Big Sal  -  Every 3rd spin is called.", func(): pass, Color("#e05252"), "Big Sal", Content.NIGHT_ROOMS[2])
+				await _wait(1.4)
+				shot("reel_boss")
+				await _wait(1.6)
+		_film(false)
+		get_tree().quit()]]
+
+
 func _process(delta: float) -> void:
+	_film_tick()
 	if _measure and _late:   # the late-game run counts every frame, spins included
 		_frames.append(delta)
 		_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
@@ -62,12 +203,17 @@ func _process(delta: float) -> void:
 		_lessons_done = true
 		if not coach:
 			_lessons_seen()   # The guides' lessons would stop the scripted tours (the coach plan shows them)
+		if "clean" in OS.get_cmdline_user_args():
+			main.fx.quiet = true
 		if "nomusic" in OS.get_cmdline_user_args():   # trailer clips: sound effects only, music is laid under later
 			main.profile.settings.music = 0.0
 			Sfx.set_volumes(0.0, main.profile.settings.sfx)
 	if "stage" in OS.get_cmdline_user_args():   # any tour with the full-screen spin on (fast UI skips it)
 		main.screens.table.stage_test = true
 	var run = main.run
+	if "reel" in OS.get_cmdline_user_args():
+		_run_plan(_reel_plan())
+		return
 	if "themeswitch" in OS.get_cmdline_user_args():
 		_run_plan(_themeswitch_plan())
 		return
@@ -2097,6 +2243,9 @@ func _features_plan() -> Array:
 			main.quit_to_title()],
 		[41.1, func():
 			print("DECOR: ", "OK" if main.profile.decor() == ["fern", "lucky_cat", "panda"] else "FAIL %s" % [main.profile.decor()])
+			main.fx.clear_callouts()
+			await get_tree().process_frame
+			await get_tree().process_frame
 			shot("f19_home_decor")
 			main.screens.pawn.tab = "styles"
 			main.show_screen("pawn")],

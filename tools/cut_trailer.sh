@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Cuts a draft Steam trailer (1920x1080, 60 fps, H.264 + AAC) from the raw clips that
 # tools/trailer.sh records, with text cards, an end card and the game's own music underneath.
-#   TRAILER_ARGS=nomusic GODOT=/path/to/godot tools/trailer.sh 1920x1080 features moments late
+#   GODOT=/path/to/godot tools/trailer.sh
 #   GODOT=/path/to/godot tools/cut_trailer.sh
 # Output: docs/store/trailer/rouletter_trailer.mp4 (git-ignored, like the clips).
-# Record the clips with `nomusic` so the music doesn't jump at every cut; this script lays one
+# The clips carry no music, so it doesn't jump at every cut; this script lays one
 # continuous track (the victory theme, synthesised by scenes/ui/music.gd) under the whole thing.
 # The shot list below is timed to the scripted tours in tools/ui_smoke.gd: if a tour's timings
 # change, re-check the in/out points (a contact sheet helps:
@@ -18,19 +18,19 @@ work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 JERSEY=fonts/Jersey10Rouletter-Regular.ttf
 GOLD=0xf2c14e
-BG=0x0b0a0f
+BG=0x1a1038
 FADE=0.15
 
 # Shot list: clip  in-point  length (seconds), or card TEXT length (_ is a space, | a new line).
 SHOTS=(
-  "clip features 19.2 6.4"                       # the count climbs: GREAT! .. OBSCENE!!! .. LEGENDARY!!!!
-  "card THE_WHEEL|IS_ALWAYS_FAIR. 1.7"
-  "clip moments 2.2 5.0"                         # a slow-mo landing on a straight-up bet
-  "card THE_FELT|IS_WHAT_YOU_BUILD. 1.7"
-  "clip features 4.3 9.6"                        # TAKE x MULT: chips fire, the multiplier climbs
-  "clip late 1.8 4.0"                            # a night-14 felt, packed with chips
+  "clip nudge 0.3 15.6"                          # a near miss nudged home, counted, LEGENDARY!!!!, PAID
+  "card THE_WHEEL|IS_ALWAYS_FAIR. 1.6"
+  "clip cage 0.0 4.1"                            # the counters open, a buy, a reroll
+  "card THE_FELT|IS_WHAT_YOU_BUILD. 1.6"
+  "clip climb 1.95 6.95"                          # TAKE x MULT: chips fire, the multiplier climbs
+  "clip boss 0.0 1.9"                            # an Enforcer walks in
+  "clip late 0.0 1.8"                            # a night-14 felt, packed with chips
   "card PAY_OFF_A|\$1,000,000_MARKER. 1.9"
-  "clip late 32.8 3.6"                           # the Cage, over that felt
 )
 
 # The music: the victory theme, rendered from the game's synthesiser.
@@ -78,7 +78,7 @@ part="$work/$(printf %02d $n).mp4"
 printf 'WISHLIST ON STEAM' > "$work/end.txt"
 ffmpeg -v error -y -loop 1 -t 4.5 -i docs/store/art/page_background.png -loop 1 -t 4.5 -i docs/store/art/library_logo.png \
   -f lavfi -t 4.5 -i "anullsrc=r=48000:cl=stereo" \
-  -filter_complex "[0:v]scale=1920:1080:flags=neighbor,eq=brightness=-0.12[bg];[1:v]scale=1440:-1:flags=neighbor[logo];[bg][logo]overlay=(W-w)/2:(H-h)/2-110,drawtext=fontfile=$JERSEY:textfile=$work/end.txt:fontsize=96:fontcolor=$GOLD:x=(w-tw)/2:y=h-250,fps=60,fade=in:d=0.4,format=yuv420p[v]" \
+  -filter_complex "[0:v]scale=1920:1080:flags=neighbor,eq=brightness=0.03[bg];[1:v]scale=1440:-1:flags=neighbor[logo];[bg][logo]overlay=(W-w)/2:(H-h)/2-110,drawtext=fontfile=$JERSEY:textfile=$work/end.txt:fontsize=96:fontcolor=$GOLD:x=(w-tw)/2:y=h-250,fps=60,fade=in:d=0.4,format=yuv420p[v]" \
   -map "[v]" -map 2:a -c:v libx264 -crf 16 -preset medium -c:a aac -b:a 192k "$part"
 parts+=("$part")
 

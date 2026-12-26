@@ -1,26 +1,41 @@
 #!/usr/bin/env bash
-# Raw trailer clips: records the scripted smoke tours with Godot's movie writer (fixed 60 fps,
-# so slow machines still give smooth clips) into docs/store/trailer/*.avi (MJPEG + WAV audio).
-# Cut the trailer from these in any video editor; see docs/store/README.md.
-#   GODOT=/path/to/godot tools/trailer.sh [WIDTHxHEIGHT] [tour ...]
-# Tours: features (the count, titles, Cage, Casebook), moments (slow-mo ball landings),
-# late (a night-14 felt), styles (Pawn Shop cosmetics), tour (title to Cage).
-# TRAILER_ARGS=nomusic records sound effects only (tools/cut_trailer.sh lays the music under).
+# Raw trailer clips: records scripted tours (tools/ui_smoke.gd) with Godot's movie writer (fixed
+# 60 fps, so slow machines still give smooth clips) into docs/store/trailer/*.avi (MJPEG + WAV
+# audio), sound effects only: tools/cut_trailer.sh lays the music under. Only the seconds the
+# trailer uses are drawn (the tours' "FILM from to" lines), and each clip is cut down to them.
+#   GODOT=/path/to/godot tools/trailer.sh [WIDTHxHEIGHT] [clip ...]
+# Clips: nudge (a ball nudged home), cage (the counters open, a buy, a reroll), boss (an
+# Enforcer's entrance), climb (a crowded count), late (a night-14 felt).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT=${GODOT:-godot}
 res=${1:-1920x1080}
 shift || true
-tours=("$@")
-[ ${#tours[@]} -eq 0 ] && tours=(features moments late styles tour)
+clips=("$@")
+[ ${#clips[@]} -eq 0 ] && clips=(nudge cage boss climb late)
 out=docs/store/trailer
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
-for t in "${tours[@]}"; do
-  echo "recording $t at $res..."
-  timeout 1800 xvfb-run -a -s "-screen 0 ${res}x24" "$GODOT" --path . --windowed --resolution "$res" \
-    --write-movie "$out/$t.avi" --fixed-fps 60 \
-    -- smoke="$work" "$t" ${TRAILER_ARGS:-} profile="user://trailer_$t.json" > "$work/$t.log" 2>&1 || echo "  ($t exited early; see the clip)"
-  ls -lh "$out/$t.avi" 2>/dev/null || echo "  no clip for $t" >&2
+for c in "${clips[@]}"; do
+  case $c in
+    climb) args=(features film=4.15-13.0) ;;
+    late) args=(late film=3.0-4.9) ;;
+    *) args=(reel "part=$c") ;;
+  esac
+  echo "recording $c at $res..."
+  timeout 3000 xvfb-run -a -s "-screen 0 ${res}x24" "$GODOT" --path . --windowed --resolution "$res" \
+    --write-movie "$work/$c.avi" --fixed-fps 60 \
+    -- smoke="$work" "${args[@]}" nomusic clean profile="user://trailer_$c.json" > "$work/$c.log" 2>&1 || echo "  ($c exited early; see the clip)"
+  grep -E "SCRIPT ERROR" -A2 "$work/$c.log" || true
+  n=0
+  : > "$work/$c.txt"
+  while read -r _ from to; do   # MJPEG: every frame stands alone, so the cuts are exact copies
+    n=$((n + 1))
+    ffmpeg -nostdin -v error -y -ss "$from" -t "$(echo "$to - $from" | bc)" -i "$work/$c.avi" -c copy "$work/${c}_$n.avi"
+    echo "file '$work/${c}_$n.avi'" >> "$work/$c.txt"
+  done < <(grep "^FILM" "$work/$c.log")
+  [ "$n" -gt 0 ] || { echo "  no film for $c" >&2; continue; }
+  ffmpeg -nostdin -v error -y -f concat -safe 0 -i "$work/$c.txt" -c copy "$out/$c.avi"
+  ls -lh "$out/$c.avi"
 done
