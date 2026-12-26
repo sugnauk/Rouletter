@@ -98,6 +98,7 @@ var landings: Array = []
 var table_log: Array = []   ## the run graph: one [night, table, take, target, result] per table played ("cleared", "LOST", "solved")
 var tricks: Array = []   ## Tricks held (ids, Content.TRICKS), at most Content.TRICK_SLOTS     ## where the balls landed this run, oldest first (the hot/cold strip; LANDINGS_MAX kept)
 const LANDINGS_MAX := 60
+var nudges_used := 0           ## run summary: pockets nudged
 var nights_cleared: int = 0
 var message: String = ""
 var last_result: Dictionary = {}
@@ -108,6 +109,7 @@ func start_run(seed_in: int, wheel: String = "european", unlocked_ids: Array = [
 	challenge = opts.get("challenge", "")
 	puzzle = ""
 	puzzle_pockets = []
+	nudges_used = 0
 	starter = opts.get("starter", "")
 	new_player = opts.get("new_player", false)
 	weekly = opts.get("weekly", "")
@@ -353,7 +355,7 @@ static func parse_seed(text: String) -> int:
 const SAVE_VERSION := 5   ## run save format (see migrate())
 
 ## Saved too, but optional, so saves from before they existed still load.
-const OPTIONAL_FIELDS := {"puzzle": "", "puzzle_pockets": [], "run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
+const OPTIONAL_FIELDS := {"nudges_used": 0, "puzzle": "", "puzzle_pockets": [], "run_seed": 0, "challenge": "", "starter": "", "weekly": "", "table_offer": [], "report": [], "fresh": {},
 	"contrib": {}, "best_spin_info": {}, "cash_log": {}, "balls": [], "goal_night": -1, "items_bought": 0,
 	"vendor_cycle": [], "last_vendor": "", "aim": "", "aim_until": 0,
 	"skips": 0, "boss_swaps_total": 0, "skip_rerolls": 0, "free_chip_owed": false, "skipped_tables": [], "balls_sold": 0, "take_marks": [], "landings": [], "tricks": [], "table_log": []}
@@ -471,6 +473,10 @@ func from_dict(d_in: Dictionary) -> bool:
 		shop.vendors = shop.vendors.filter(func(v): return Content.VENDORS.has(v))
 	felt = FeltState.from_dict(d.felt)
 	if table is Dictionary:
+		if table.has("drawn"):   # closed mid-throw: that throw never happened (its nudges come back)
+			table.nudges = int(table.get("nudges", 0)) + int(table.get("nudged", 0))
+			table.erase("drawn")
+			table.erase("nudged")
 		felt.hot_square = str(table.get("hot", ""))
 	table_offer = []   # free chips are given in the Cage now (0.3.22), never at a table
 	if balls.is_empty():
@@ -667,7 +673,9 @@ func _start_table() -> void:
 		"boss": boss, "enforcer": enforcer, "docked": hand_owed, "loan": loan,
 		"favours": favours.duplicate(), "base_target": target, "route": shop.get("route", ""),
 		"lou_bet": shop.get("lou_bet", false), "quick_bet": shop.get("quick_bet", false), "rigged": shop.get("rigged", false), "condition": "", "objective": "", "obj_ok": true, "obj_hits": 0, "obj_spins": 0,
-		"prev_keys": []}
+		"prev_keys": [], "nudges": table_nudges()}
+	felt.nudged = 0
+	felt.nudges_left = table.nudges
 	# Table conditions (ordinary tables from night 2) and a side objective (every table).
 	var cond: String = route.get("condition", "")
 	if cond == "" and not boss:
@@ -1455,6 +1463,152 @@ func _last_seen(p: int) -> int:
 	return landings.size() + 1
 
 
+## Nudges a table starts with: after the ball lands you may shift it a pocket or more along the
+## wheel, a nudge a pocket. (None on puzzle nights and demo felts: their balls are the point.)
+func table_nudges() -> int:
+	if puzzle != "" or demo:
+		return 0
+	return Content.NUDGES + (felt.rule_level("soft_touch") if felt.has_rule("soft_touch") else 0)
+
+
+func nudges_left() -> int:
+	return int(table.get("nudges", 0)) if phase == Phase.TABLE and puzzle == "" and not demo else 0
+
+
+## Throw the ball: where it lands, [pocket, second pocket (Twin Ball) or -99]. Kept with the table
+## until the spin is scored, so asking again (or reloading the run) gives the same ball. Puzzle
+## nights and The Tell have already said where it goes.
+func draw_ball() -> Array:
+	var d: Array = table.get("drawn", [])
+	if d.size() == 2:
+		return [int(d[0]), int(d[1])]
+	var p: int = int(table.get("peek", -99))
+	if puzzle != "" and not puzzle_pockets.is_empty():
+		p = int(puzzle_pockets[mini(int(table.spins_used), puzzle_pockets.size() - 1)])
+	elif p == -99:
+		p = _draw_pocket()
+	table.drawn = [p, _draw_pocket() if felt.board.def.get("twin", false) else -99]
+	return table.drawn.duplicate()
+
+
+## What the thrown ball would score where it lies and wherever a nudge can take it, in wheel order:
+## [{"d": pockets moved (minus is anticlockwise), "pocket", "take", "cash", "grown", "pays"}].
+## Worked out by the spin itself (balls, Tricks and rules included), so it's what you'd get.
+func nudge_options() -> Array:
+	var from: Array = draw_ball()
+	var order: Array = felt.board.order
+	var at: int = order.find(from[0])
+	var reach: int = mini(nudges_left(), (order.size() - 1) / 2)
+	var out := []
+	_ready_throw()
+	for d in range(-reach, reach + 1):
+		var p: int = order[posmod(at + d, order.size())]
+		_set_nudged(absi(d))
+		var res := _resolve_throw(p, from[1], table.get("armed", []))
+		var grown := 0
+		for e in res.effects:
+			if e.get("type", "") == "value" and int(e.get("delta", 0)) > 0:
+				grown += int(e.delta)
+		out.append({"d": d, "pocket": p, "take": res.take, "cash": res.cash, "grown": grown,
+			"pays": float(table.take) + res.take >= float(table.target)})
+	_set_nudged(0)
+	return out
+
+
+## Is there anything to nudge for: a pocket in reach that scores more (or as much, with more cash)?
+static func nudge_worth(options: Array) -> bool:
+	var here := {}
+	for o in options:
+		if o.d == 0:
+			here = o
+	return not here.is_empty() and options.any(func(o): return o.take > here.take + 0.5 or (o.take >= here.take and o.cash > here.cash))
+
+
+## The nudge a sensible player would make: pay the table off as cheaply as possible; otherwise only
+## for a gain worth the nudges (all of them on the last ball). Auto-spin and the sim bot use it.
+func best_nudge(options: Array) -> int:
+	var need: float = maxf(1.0, float(table.target) - float(table.take))
+	var last: bool = int(table.spins_left) <= 1
+	var best := 0
+	var top := -INF
+	for o in options:
+		var v: float = minf(o.take, need) / need + 0.02 * minf(o.take / need, 5.0) + 0.002 * o.cash + 0.002 * o.grown
+		v -= absi(o.d) * (0.0001 if last else Content.NUDGE_WORTH)
+		if v > top + 1e-9 or (absf(v - top) <= 1e-9 and absi(o.d) < absi(best)):
+			top = v
+			best = o.d
+	return best
+
+
+## Shift the thrown ball `d` pockets along the wheel (minus is anticlockwise). False if you can't.
+func nudge(d: int) -> bool:
+	var cost: int = absi(d)
+	if d == 0 or cost > nudges_left():
+		return false
+	var from: Array = draw_ball()
+	var order: Array = felt.board.order
+	table.drawn = [order[posmod(order.find(from[0]) + d, order.size())], from[1]]
+	table.nudges = nudges_left() - cost
+	table.nudged = int(table.get("nudged", 0)) + cost
+	nudges_used += cost
+	note("Nudged %d pocket%s, %s to %s" % [cost, "" if cost == 1 else "s", felt.board.label(from[0]), felt.board.label(table.drawn[0])])
+	return true
+
+
+## The felt reads how far the ball was nudged this spin and the nudges still in hand.
+func _set_nudged(more: int) -> void:
+	felt.nudged = int(table.get("nudged", 0)) + more
+	felt.nudges_left = maxi(0, nudges_left() - more)
+
+
+## What the felt needs to know about the throw that's about to be scored.
+func _ready_throw() -> void:
+	felt.hot_square = str(table.get("hot", ""))   # Hot Square: this spin only
+	felt.final_spin = table.spins_left <= 1
+	felt.spin_no = table.spins_used + 1
+	felt.purse = cash
+	felt.hoard = hand_count(table.get("hand_base", hand_size))
+	felt.bought = items_bought
+	felt.extra_ball = table.spins_used >= table.get("base_spins", 99)
+	var ball := next_ball()
+	ball.chalk_at = int(table.get("chalk", -99))
+	_fire_state(ball)
+	felt.ball = ball
+	_set_nudged(0)
+
+
+## Score one landing without moving the run on: the whole of a spin's result (the ball's extra
+## pockets and Double Down included), the same every time it's asked.
+func _resolve_throw(pocket: int, pocket2: int, armed: Array) -> Dictionary:
+	var twin: bool = pocket2 != -99
+	var ball: Dictionary = felt.ball
+	var boss_rule: String = felt.boss_rule
+	var thief: bool = (ball.kind == "thief" or ball.get("eng", "") == "hex") and boss_rule != ""
+	if thief:   # the Thief Ball slips past the Enforcer's twist
+		felt.boss_rule = ""
+	var res := Resolver.resolve_twin(felt, pocket, pocket2) if twin else Resolver.resolve_spin(felt, pocket)
+	if thief:
+		felt.boss_rule = boss_rule
+		res.felt_after.boss_rule = boss_rule
+		res.log.rules.append("%s: slips past %s" % ["Thief Ball" if ball.kind == "thief" else "Hex", Content.ENFORCERS.get(table.get("enforcer", ""), {}).get("name", "the Enforcer")])
+	var brng = _ball_rng(100 + int(table.get("thrown", 0)))
+	var before = felt
+	var draw := func() -> int:
+		var ps: Array = before.board.pockets
+		if before.weights.is_empty():
+			return ps[brng.range_i(0, ps.size() - 1)]
+		return brng.pick_weighted(ps, ps.map(func(q): return before.weight(q)))
+	var rnd := func(n: int) -> int: return brng.range_i(0, n - 1)
+	res.once = table.get("once", {}).duplicate(true)
+	Balls.apply(res, before, ball, draw, rnd, res.once)
+	res.ball = ball
+	if "double" in armed and res.take > 0.0:   # Double Down
+		res.take *= 2.0
+		res.events.append({"kind": "mult", "key": "", "amount": 2.0, "label": "Double Down"})
+		res.log.rules.append("Double Down: x2")
+	return res
+
+
 func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	if phase != Phase.TABLE:
 		return {}
@@ -1462,20 +1616,16 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	if not table_offer.is_empty():   # spinning passes on the free pick (the table screen asks first)
 		note("Free chip: passed by spinning (offered %s)" % ", ".join(table_offer.map(func(o): return Content.CHIPS[o.id].name)))
 	table_offer = []
-	if puzzle != "" and forced_pocket == -99 and not puzzle_pockets.is_empty():   # the dealer said where it goes
-		forced_pocket = int(puzzle_pockets[mini(int(table.spins_used), puzzle_pockets.size() - 1)])
 	var pressing: bool = is_paid()   # past the payment: a win counts, a miss gives back everything over it
 	var over: float = press_over()
 	var press_ask: float = press_need()
-	var peek: int = int(table.get("peek", -99))   # The Tell saw where this one goes
-	table.peek = -99
-	if forced_pocket == -99 and peek != -99:
-		forced_pocket = peek
 	var armed: Array = table.get("armed", [])
-	table.armed = []
-	felt.hot_square = str(table.get("hot", ""))   # Hot Square: this spin only
-	table.hot = ""
-	var pocket: int = forced_pocket if forced_pocket != -99 else _draw_pocket()
+	if forced_pocket == -99:   # the ball as thrown (and nudged)
+		var d: Array = draw_ball()
+		forced_pocket = d[0]
+		if forced_second == -99:
+			forced_second = d[1]
+	var pocket: int = forced_pocket
 	var twin: bool = felt.board.def.get("twin", false)
 	var pocket2: int = (forced_second if forced_second != -99 else _draw_pocket()) if twin else -99
 	if not is_called_spin():
@@ -1483,58 +1633,31 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		for c in felt.chips:
 			if c.is_bet():
 				last_bets[c.bet] = last_bets.get(c.bet, 0) + c.value
-	felt.final_spin = table.spins_left <= 1
-	felt.spin_no = table.spins_used + 1
-	felt.purse = cash
-	felt.hoard = hand_count(table.get("hand_base", hand_size))
-	felt.bought = items_bought
-	felt.extra_ball = table.spins_used >= table.get("base_spins", 99)
+	_ready_throw()
 	var keys := {}
 	for c in felt.chips:
 		if c.is_bet():
 			keys[c.bet] = true
-	var ball := next_ball()
-	ball.chalk_at = int(table.get("chalk", -99))
-	_fire_state(ball)
-	felt.ball = ball
-	var boss_rule: String = felt.boss_rule
-	var thief: bool = (ball.kind == "thief" or ball.get("eng", "") == "hex") and boss_rule != ""
-	if thief:   # the Thief Ball slips past the Enforcer's twist
-		felt.boss_rule = ""
-	var before = felt
-	var res := Resolver.resolve_twin(felt, pocket, pocket2) if twin else Resolver.resolve_spin(felt, pocket)
+	var res := _resolve_throw(pocket, pocket2, armed)
 	if "second" in armed and res.take <= 0.0 and not twin and not keys.is_empty():   # Second Chance
 		var first: int = pocket
 		pocket = _draw_pocket()
-		res = Resolver.resolve_spin(felt, pocket)
+		res = _resolve_throw(pocket, pocket2, armed)
 		res.log.rules.append("Second Chance: %d missed, thrown again" % first)
 		res.second_from = first
+	var ball: Dictionary = res.ball
+	table.once = res.once
+	res.nudged = int(table.get("nudged", 0))
+	for k in ["armed", "drawn", "nudged", "hot", "peek"]:   # used up
+		table.erase(k)
 	if not demo:
 		_note_landing(int(res.get("pocket", pocket)))
 		if twin:
 			_note_landing(pocket2)
-	if thief:
-		before.boss_rule = boss_rule
-		res.felt_after.boss_rule = boss_rule
-		res.log.rules.append("%s: slips past %s" % ["Thief Ball" if ball.kind == "thief" else "Hex", Content.ENFORCERS.get(table.get("enforcer", ""), {}).get("name", "the Enforcer")])
-	var brng = _ball_rng(100 + int(table.get("thrown", 0)))
-	var draw := func() -> int:
-		var ps: Array = before.board.pockets
-		if before.weights.is_empty():
-			return ps[brng.range_i(0, ps.size() - 1)]
-		return brng.pick_weighted(ps, ps.map(func(q): return before.weight(q)))
-	var rnd := func(n: int) -> int: return brng.range_i(0, n - 1)
-	var once: Dictionary = table.get("once", {})
-	Balls.apply(res, before, ball, draw, rnd, once)
-	table.once = once
-	res.ball = ball
-	if "double" in armed and res.take > 0.0:   # Double Down
-		res.take *= 2.0
-		res.events.append({"kind": "mult", "key": "", "amount": 2.0, "label": "Double Down"})
-		res.log.rules.append("Double Down: x2")
 	felt = res.felt_after
 	res.tricks = armed
 	felt.hot_square = ""
+	_set_nudged(0)
 	_strike()
 	_after_throw(ball, res)
 	if felt.arc_start >= 0:   # the Carousel's arc moves on (backwards, at the Ringmaster's table)

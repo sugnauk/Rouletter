@@ -81,7 +81,7 @@ static func signature(felt) -> String:
 	var all := [felt.board.wheel_id, ",".join(parts), ",".join(felt.house_rules), ",".join(felt.wheel_rules),
 		felt.square_upgrades, felt.bet_upgrades, felt.boss_rule, felt.condition, felt.frozen_id,
 		felt.red_streak, felt.hit_streak, felt.last_pocket, felt.spin_no, felt.final_spin,
-		felt.weights, felt.arc_start, felt.extra_ball, felt.second_wind_used, felt.ovation_used, felt.ball]
+		felt.weights, felt.arc_start, felt.extra_ball, felt.second_wind_used, felt.ovation_used, felt.ball, felt.nudged, felt.nudges_left]
 	return "|".join(all.map(func(x): return str(x)))
 
 
@@ -315,7 +315,7 @@ static func rep_key(felt, kind: String) -> String:
 ## Triggers whose pockets don't depend on where the chip sits (safe to preview from the Cage).
 static func absolute_trigger(kind: String) -> bool:
 	var t: Dictionary = Content.CHIPS.get(kind, {}).get("trigger", {})
-	return not t.is_empty() and t.on in ["odd", "even", "low", "high", "set", "zero"]
+	return not t.is_empty() and t.on in ["odd", "even", "low", "high", "set", "zero", "by_zero"]
 
 
 ## Average extra Take per spin from adding a House Rule to your felt as it stands.

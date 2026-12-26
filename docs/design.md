@@ -177,6 +177,13 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
 - **Dealer voice**: recorded lines only (`audio/voice/`, `docs/voice_lines.md`).
 - **Seasons**: `Ambience.season_for(date)` dresses the room (December, Halloween week, Valentine's week).
 
+## Nudges (1.0.0-rc24)
+- The run's answer to Balatro's discards. `Content.NUDGES` (3) a table; one moves the landed ball a pocket along the wheel.
+- A throw is `draw_ball()` (stored in `table.drawn`; The Tell and puzzle nights are honoured here), then `nudge(d)` as often as wanted, then `spin()`. `nudge_options()` scores every pocket in reach with the real spin (`_resolve_throw`), so what's shown is what's paid.
+- The screen asks (`scenes/ui/nudge_bar.gd`) only when a pocket in reach scores more (`nudge_worth`). Auto-spin and the sim bot use `best_nudge`.
+- None at puzzle nights, demo felts and the guided night. PAY-OFF CHANCE is `Odds.Nudged`: exact, with every nudge used as well as it can be (Twin Ball leaves nudges out).
+- "Near" chips (`Content.NEAR` and the `near` / `by_zero` triggers) act with the ball on their number or one touching it.
+
 ## Known gaps and next steps
 - Late-game scaling is mostly additive. It needs more multiplicative synergies (Balatro-style) so builds can explode.
 - Run saves (resuming mid-run), an endless mode, more Enforcers and a Floor 2 / Owner arc.

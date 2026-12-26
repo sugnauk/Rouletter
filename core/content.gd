@@ -12,12 +12,13 @@ const TABLE_NAMES := ["Floor", "High Roller", "Enforcer"]
 const TABLE_NAMES_ACT2 := ["Private Room", "Velvet Room", "Enforcer"]
 const ACT2_NIGHTS := 8                  ## Act II runs go on upstairs for nights 5-8
 ## Take target of each night's first table (three tables a night: Floor, High Roller, Enforcer).
-## A few chips on night 1, ten thousand by night 7, and the run's million-Take goal around night
-## 10. After that payments keep climbing x3 a night, steep but playable: a solid build keeps up
+## (Three nudges a table make most spins score, so these ask for a build, not a lucky ball.)
+## One good number on night 1, twenty-five thousand by night 7, the run's million-Take goal around
+## night 8. After that payments keep climbing x3 a night, steep but playable: a solid build keeps up
 ## for a while. The towering numbers (quadrillions by night 14, e-notation by 17 or 18) are what
 ## a perfect build's spins reach, not what the tables ask.
-const FIRST_TARGET := 8.0
-const NIGHT_TARGETS := [8.0, 42.0, 78.0, 260.0, 390.0, 810.0, 2860.0, 25000.0, 75000.0, 200000.0]
+const FIRST_TARGET := 32.0
+const NIGHT_TARGETS := [32.0, 252.0, 624.0, 2080.0, 3510.0, 7290.0, 25740.0, 200000.0, 600000.0, 1600000.0]
 ## Building up pays off: levels compound, a crowded square lifts every chip on it, and a
 ## crowded neighbourhood lifts the chips in it. These are what carry a build up the wall.
 ## Each kicks in once you've committed: levels compound past level 3, a stack counts from three
@@ -47,6 +48,10 @@ const CROOKED_WIDTH := 3                ## ...and how much wider they are
 const UPSTAIRS_SPINS := 7               ## Act II tables (the floor above) and endless: room to hunt numbers
 ## Betting chips: a fresh hand every spin (run_table.gd). Inside chips go on numbers and line
 ## bets, outside chips on the boxes, wild chips anywhere. Unplaced chips are gone after the spin.
+const NUDGES := 3                      ## nudges a table: after the ball lands, shift it a pocket for each
+const NUDGE_WORTH := 0.08              ## what a nudge kept is worth to auto-spin and the bots, as a share of what's still to pay
+const NUDGE_MULT := 0.25               ## Thumb on the Rail: Take per pocket nudged
+const COOL_STEP := 0.15                ## Cool Head: Take per nudge still in hand
 const HAND_START := {"inside": 4, "outside": 4, "wild": 0}
 const HAND_MAX := 8                     ## inside or outside chips per hand, at most (Cage buys stop here)
 const HAND_PRICE := 4                   ## the Cage's +1 INSIDE / +1 OUTSIDE: $4...
@@ -478,7 +483,7 @@ const LEVELLING_RULES := [
 	"satin_gloves", "last_call", "comped", "insurance", "high_society", "black_tie", "zero_tolerance", "bankroll", "compound_interest",
 	"double_down", "corner_office", "big_spender", "patron", "late_bloomer", "veterans", "momentum", "outside_connection", "inside_track",
 	"colour_coded", "sals_whistle", "oros_coin", "accountants_book", "velvet_rope", "klines_watch", "crowd_pleaser", "purist", "high_rise",
-	"encore", "second_wind", "standing_ovation", "house_odds", "high_stakes", "rainy_day"
+	"encore", "second_wind", "standing_ovation", "house_odds", "high_stakes", "rainy_day", "soft_touch", "thumb_on_the_rail", "cool_head"
 ]
 const RULE_LEVEL_PRICE_STEP := 3      ## each level a rule already has adds this to its price
 const AUTOSPIN_NIGHT := 0               ## AUTO spin is there from the first night (once the guided night is over)
@@ -495,6 +500,12 @@ const MARKERS_PER_NIGHT := 1
 const MARKERS_VICTORY := 3
 
 # --- Chips (permanent; bought in the shop, placed at a table) -------------------------
+## Chips whose special effect works with the ball on their number or on one touching it (their
+## odds still need the number itself). Landlord, Block Captain, Green Thumb and the "near" triggers
+## do the same. (On its own number alone an effect came up 1 spin in 37: it felt like luck.)
+const NEAR := {"croupier": 1, "penny": 1, "snowball": 1, "landslide": 1, "ledger": 1, "deep_pockets": 1, "chip_leader": 1,
+	"full_felt": 1, "collector": 1, "keystone": 1, "echo": 1, "kingmaker": 1, "fractal": 1}
+const WIND_UP_CAP := 20
 const CHIPS := {
 	"perm": {"name": "Keeper", "desc": "Ball lands on its bet: pays the bet's odds x its level.", "more": "Stays on the felt all run; it is never lost like a betting chip.",
 		"price": 3, "tier": 0, "any_bet": true,
@@ -505,7 +516,7 @@ const CHIPS := {
 	"compounding": {"name": "Compounding", "desc": "Every spin, win or lose: it gains a level (up to 8).", "more": "Levels last the rest of the run.",
 		"price": 6, "tier": 0,
 		"note": "'Let it ride' on a bet nobody ever collects."},
-	"croupier": {"name": "Croupier", "desc": "Ball lands on it: +1 Take per betting chip lost, per level.", "per": "level", "more": "Counts the betting chips you lose on that same spin.",
+	"croupier": {"name": "Croupier", "desc": "Ball on or near it: +1 Take per bet chip lost, per level.", "per": "level", "more": "Near = directly above, below, left or right on the felt. Counts the betting chips you lose on that same spin.",
 		"price": 3, "tier": 0,
 		"note": "The rake sweeping the losers off the layout, paid to you."},
 	"wildcard_zero": {"name": "Wildcard Zero", "desc": "Ball lands on 0: +15 Take; losing outside bets cost no Take.", "per": "stack", "more": "Normally every losing bet comes off the spin's Take.",
@@ -517,10 +528,10 @@ const CHIPS := {
 	"respin": {"name": "Respin", "desc": "Ball lands on it: +1 ball at this table.", "per": "stack",
 		"price": 7, "tier": 0,
 		"note": "Buys time against the payment clock."},
-	"ledger": {"name": "Ledger", "desc": "Ball lands on it: chips on numbers next to it gain a level.", "per": "stack", "more": "Next to = directly above, below, left or right on the felt. Levels last the rest of the run.",
+	"ledger": {"name": "Ledger", "desc": "Ball on or near it: chips next to the ball gain a level.", "per": "stack", "more": "Near = directly above, below, left or right on the felt. Levels last the rest of the run.",
 		"price": 7, "tier": 2,
 		"note": "Growth spreads along felt neighbours, the same geometry splits and corners use."},
-	"collector": {"name": "Collector", "desc": "Ball on it: +1 Take per chip level in its dozen or column.", "per": "stack", "more": "Adds up the levels of your other chips on single numbers that share its dozen or its column.",
+	"collector": {"name": "Collector", "desc": "Ball on or near: +1 Take per level in its dozen or column.", "per": "stack", "more": "Near = directly above, below, left or right on the felt. Adds up the levels of your other chips on single numbers that share its dozen or its column.",
 		"price": 6, "tier": 2,
 		"note": "Pays off roulette's own groupings when you crowd them."},
 	"bridge": {"name": "Bridge", "desc": "Its line wins: +3 Take per number on the line, per level.", "per": "level",
@@ -535,10 +546,10 @@ const CHIPS := {
 	"black_cat": {"name": "Black Cat", "desc": "Ball lands on black: +1 Take per chip on black, per level.", "per": "level", "more": "Counts your chips on black numbers, itself always included.",
 		"price": 3, "tier": 0,
 		"note": "Superstition turned upside down: the black numbers bring the luck."},
-	"penny": {"name": "Lucky Penny", "desc": "Ball lands on it: +$2 per level.", "per": "level",
+	"penny": {"name": "Lucky Penny", "desc": "Ball on or near it: +$2 per level.", "more": "Near = directly above, below, left or right on the felt.", "per": "level",
 		"price": 3, "tier": 0,
 		"note": "A coin that pays the gambler, not the house."},
-	"snowball": {"name": "Snowball", "desc": "Ball lands on it: it gains a level (up to 12).", "per": "stack", "more": "Levels last the rest of the run.",
+	"snowball": {"name": "Snowball", "desc": "Ball on or near it: it gains a level (up to 12).", "per": "stack", "more": "Near = directly above, below, left or right on the felt. Levels last the rest of the run.",
 		"price": 7, "tier": 0,
 		"note": "'Let it ride', but only when it wins."},
 	"street_light": {"name": "Street Light", "desc": "Another number in its street wins: +3 Take per level.", "per": "level", "more": "Street = the row of 3 numbers it sits in. Its own number doesn't fire it.",
@@ -556,7 +567,7 @@ const CHIPS := {
 	"wheel_spoke": {"name": "Wheel Spoke", "desc": "Ball 1-2 pockets from it on the wheel: +8 Take per level.", "per": "level", "more": "Its own number doesn't fire it.",
 		"price": 8, "tier": 2,
 		"note": "Plays the wheel's order, the way a 'neighbours' bet does."},
-	"echo": {"name": "Echo", "desc": "Ball lands on it: your chips in its column gain a level.", "per": "stack", "more": "Every other chip of yours on a number in its column. Levels last the rest of the run.",
+	"echo": {"name": "Echo", "desc": "Ball on or near it: chips in its column gain a level.", "per": "stack", "more": "Near = directly above, below, left or right on the felt. Every other chip of yours on a number in its column. Levels last the rest of the run.",
 		"price": 12, "tier": 3,
 		"note": "One hit that ripples across the whole felt."},
 	"ace": {"name": "Ace of Spades", "desc": "Ball lands on it: the whole spin's Take x2.", "more": "Level 2: x3. Level 3: x4. Each level after: x1.5 more (level 4 is x6).",
@@ -565,7 +576,7 @@ const CHIPS := {
 	"tip_jar": {"name": "Tip Jar", "desc": "Every spin: +$1 per betting chip lost (max 5), per level.", "per": "level",
 		"price": 5, "tier": 0,
 		"note": "The croupier's tip box, emptied into your pocket."},
-	"green_thumb": {"name": "Green Thumb", "desc": "Ball lands on 0: it gains a level.", "per": "stack", "more": "Levels last the rest of the run.",
+	"green_thumb": {"name": "Green Thumb", "desc": "Ball on or near 0: it gains a level.", "per": "stack", "more": "Near = 1, 2 or 3 on most felts: the numbers touching the zero. Levels last the rest of the run.",
 		"price": 4, "tier": 0, "zero_only": true,
 		"note": "Grows on the green, the one colour the house owns."},
 	"signpost": {"name": "Signpost", "desc": "Its line wins: +$3 per level.", "per": "level",
@@ -594,13 +605,13 @@ const CHIPS := {
 	"odds_maker": {"name": "Odds Maker", "desc": "Everything on its box pays +0.5 to 1 more, per level.", "per": "level", "more": "Betting chips too: at level 2, red pays 2 to 1.",
 		"price": 4, "tier": 0, "box_only": true,
 		"note": "Shortens the house's odds on the one place it's always been generous: the outside boxes."},
-	"keystone": {"name": "Keystone", "desc": "Ball lands on it: +4 Take.", "per": "stack", "more": "Levels don't raise it.",
+	"keystone": {"name": "Keystone", "desc": "Ball on or near it: +4 Take.", "per": "stack", "more": "Near = directly above, below, left or right on the felt. Levels don't raise it.",
 		"price": 6, "tier": 0,
 		"note": "The tall stack in the middle of the layout: the more you pile on, the more it holds up."},
 	"tall_stack": {"name": "Skyline", "desc": "Every spin: +1 Take per chip in its column, per level.", "per": "level", "more": "Counts your chips on single numbers in its column, itself included.",
 		"price": 7, "tier": 0,
 		"note": "Pays for the one towering pile every table regular builds."},
-	"wind_up": {"name": "Wind-Up", "desc": "Each extra ball you earn: it gains a level.", "per": "stack", "more": "Levels last the rest of the run.",
+	"wind_up": {"name": "Wind-Up", "desc": "Each nudge used or extra ball earned: it gains a level.", "per": "stack", "more": "Up to level 20. Levels last the rest of the run.",
 		"price": 8, "tier": 0,
 		"note": "Every extra ball winds the spring a little tighter."},
 	"ivory_tower": {"name": "Ivory Tower", "desc": "Any bet wins: your top-level chip pays half its odds again.", "more": "Half of that chip's own odds x its level, on top of whatever else hit.",
@@ -657,20 +668,20 @@ const CHIPS := {
 	"last_digit": {"name": "Last Digit", "desc": "Same last digit wins: +2 Take per chip on those, per level.", "per": "level", "more": "On 17: 7 or 27 fires it, not 17 itself. Zero never counts. Counts your chips on those numbers, itself included.",
 		"price": 4, "tier": 0, "trigger": {"on": "digit", "take": 2.0, "per_chip": true},
 		"note": "Matches the last digit, a classic 'finals' bet."},
-	"far_side": {"name": "Far Side", "desc": "Ball lands opposite it on the wheel: +20 Take per level.", "per": "level",
+	"far_side": {"name": "Far Side", "desc": "Ball lands across the wheel from it: +20 Take per level.", "more": "Straight across, or a pocket to either side.", "per": "level",
 		"price": 3, "tier": 2, "trigger": {"on": "opposite", "take": 20.0},
 		"note": "Bets on the pocket opposite on the wheel, the farthest one."},
 	"seedling": {"name": "Seedling", "desc": "Each spin the ball misses it: it gains a level (up to 5).", "per": "stack", "more": "Levels last the rest of the run. Up to 5 levels.",
 		"price": 7, "tier": 0, "trigger": {"on": "miss", "grow": 1, "cap": 5},
 		"note": "Plant it early; it pays later."},
-	"golden_goose": {"name": "Golden Goose", "desc": "Ball lands on it: +$5 per level.", "per": "level",
-		"price": 8, "tier": 0, "trigger": {"on": "hit", "cash": 5},
+	"golden_goose": {"name": "Golden Goose", "desc": "Ball on or near it: +$5 per level.", "more": "Near = directly above, below, left or right on the felt.", "per": "level",
+		"price": 8, "tier": 0, "trigger": {"on": "near", "cash": 5},
 		"note": "Lays a golden egg each time."},
-	"heart_of_gold": {"name": "Heart of Gold", "desc": "Ball lands on it: +10 Take per level, on top of its odds.", "per": "level",
-		"price": 8, "tier": 0, "trigger": {"on": "hit", "take": 10.0},
+	"heart_of_gold": {"name": "Heart of Gold", "desc": "Ball on or near it: +10 Take per level.", "more": "Near = directly above, below, left or right on the felt.", "per": "level",
+		"price": 8, "tier": 0, "trigger": {"on": "near", "take": 10.0},
 		"note": "A generous chip with a big bonus."},
-	"spare_key": {"name": "Zero Stash", "desc": "Ball lands on 0: +$4 per level.", "per": "level",
-		"price": 4, "tier": 0, "trigger": {"on": "zero", "cash": 4},
+	"spare_key": {"name": "Zero Stash", "desc": "Ball on or near 0: +$4 per level.", "more": "Near = 1, 2 or 3 on most felts: the numbers touching the zero.", "per": "level",
+		"price": 4, "tier": 0, "trigger": {"on": "by_zero", "cash": 4},
 		"note": "For the night the green comes up."},
 	"conductor": {"name": "Conductor", "desc": "Ball lands on it: your Kingmaker, Ace and Crown all fire.", "more": "Each multiplies the spin wherever it sits,, once per Conductor that fires. Sentinel isn't included.",
 		"price": 13, "tier": 0, "note": "Strikes up the whole band at once."},
@@ -692,7 +703,7 @@ const CHIPS := {
 	"compound": {"name": "Nest Egg", "desc": "Every scoring spin: Take +10% per level. +1 level a night.", "more": "Gains a level when you clear a night's Enforcer. Levels last the rest of the run.",
 		"price": 9, "tier": 1,
 		"note": "The house's own trick, turned round: money that makes money."},
-	"landslide": {"name": "Landslide", "desc": "Ball lands on it: its level doubles (up to 16).", "more": "Levels last the rest of the run.",
+	"landslide": {"name": "Landslide", "desc": "Ball on or near it: its level doubles (up to 16).", "more": "Near = directly above, below, left or right on the felt. Levels last the rest of the run.",
 		"price": 7, "tier": 0,
 		"note": "One pebble, then the whole mountainside."},
 	"jackpot_bell": {"name": "Jackpot Bell", "desc": "Each miss: +1 level. Ball lands on it: Take x(1 + level/4).", "more": "Then it drops back to level 1. Level 8 rings x3.",
@@ -701,7 +712,7 @@ const CHIPS := {
 	"war_chest": {"name": "War Chest", "desc": "Every scoring spin: Take x(1 + level x your cash / 30).", "more": "$30 in hand at level 1 is x2. Counts your cash as the ball is thrown.",
 		"price": 8, "tier": 0,
 		"note": "Money in the pocket makes a player bold."},
-	"fractal": {"name": "Fractal", "desc": "Ball lands on it: multiplier chips count +1 level this spin.", "per": "stack", "more": "Kingmaker, Ace of Spades, Column Crown and Nest Egg, when they fire that spin. Their real levels don't change.",
+	"fractal": {"name": "Fractal", "desc": "Ball on or near it: multiplier chips count +1 level.", "per": "stack", "more": "Near = directly above, below, left or right on the felt. Kingmaker, Ace of Spades, Column Crown and Nest Egg, when they fire that spin. Their real levels don't change.",
 		"price": 10, "tier": 2,
 		"note": "A pattern inside the pattern."},
 	# Cluster chips: sit on an inside line bet and multiply your permanent number chips inside it.
@@ -720,23 +731,23 @@ const CHIPS := {
 		"note": "Six numbers, six chambers."},
 	"tower": {"name": "Tall Stack", "desc": "Chips on its number score x(1 + 0.5 per chip there).", "more": "Counts every chip in the pile, itself included: 3 chips is x2.5. Each level adds the bonus again.",
 		"price": 13, "tier": 1, "note": "Pile them high. The house hates a skyline."},
-	"block_captain": {"name": "Block Captain", "desc": "Its number wins: +3 Take per chip next to it, per level.", "per": "level", "more": "Next to = directly above, below, left or right on the felt.",
+	"block_captain": {"name": "Block Captain", "desc": "Ball on or near it: +3 Take per chip next to it/level.", "per": "level", "more": "Near = directly above, below, left or right on the felt.",
 		"price": 5, "tier": 0, "note": "Knows every neighbour by name, and what they owe."},
-	"landlord": {"name": "Landlord", "desc": "Its number wins: chips next to it on the felt gain a level.", "more": "Directly above, below, left and right. 1 level each. Levels last the rest of the run.",
+	"landlord": {"name": "Landlord", "desc": "Ball on or near it: chips next to it gain a level.", "more": "Near = directly above, below, left or right on the felt. 1 level each. Levels last the rest of the run.",
 		"price": 9, "tier": 2, "note": "Collects rent in levels, not dollars."},
 	"packed_house": {"name": "Packed House", "desc": "Take x1.1 per chip of yours on or next to the ball's number.", "more": "Every scoring spin. Compounds: 12 chips (the most it counts) is x3.1. Each level adds 0.05 per chip: level 2 is x1.15 a chip.",
 		"price": 13, "tier": 2, "note": "Standing room only, and every seat is yours."},
-	"kingmaker": {"name": "Kingmaker", "desc": "Ball lands on it: the whole spin's Take x1.5.", "more": "Level 2: x2. Level 3: x2.5. Each level after: x1.33 more (level 4 is x3.33).",
+	"kingmaker": {"name": "Kingmaker", "desc": "Ball on or near it: the whole spin's Take x1.5.", "more": "Near = directly above, below, left or right on the felt. Level 2: x2. Level 3: x2.5. Each level after: x1.33 more (level 4 is x3.33).",
 		"price": 10, "tier": 0,
 		"note": "A crowned number: one pocket that makes the whole spin."},
 	# --- Chips that scale with what you hold: cash, betting chips, felt chips, purchases ---
-	"deep_pockets": {"name": "Deep Pockets", "desc": "Ball lands on it: +1 Take per $3 you hold, per level.", "per": "level", "more": "Counts your cash as the ball is thrown.", "price": 5, "tier": 0,
+	"deep_pockets": {"name": "Deep Pockets", "desc": "Ball on or near it: +1 Take per $3 you hold, per level.", "per": "level", "more": "Near = directly above, below, left or right on the felt. Counts your cash as the ball is thrown.", "price": 5, "tier": 0,
 		"note": "Money talks, louder the more of it you carry."},
-	"chip_leader": {"name": "Chip Leader", "desc": "Ball lands on it: +3 Take per chip in your hand, per level.", "per": "level", "more": "Counts the betting chips you're dealt each spin.", "price": 5, "tier": 0,
+	"chip_leader": {"name": "Chip Leader", "desc": "Ball on or near it: +3 Take per chip in hand, per level.", "per": "level", "more": "Near = directly above, below, left or right on the felt. Counts the betting chips you're dealt each spin.", "price": 5, "tier": 0,
 		"note": "The tallest stack at the table sets the tone."},
 	"whale": {"name": "Whale", "desc": "Every scoring spin: Take +6% per chip in hand, per level.", "per": "level", "more": "Multiplies the spin. A 10-chip hand at level 1 is x1.6.", "price": 8, "tier": 1,
 		"note": "Casinos roll out the carpet for whales."},
-	"full_felt": {"name": "Full Felt", "desc": "Ball lands on it: +2 Take per chip on your felt, per level.", "per": "level", "more": "Counts each spot of yours on the felt once.", "price": 5, "tier": 1,
+	"full_felt": {"name": "Full Felt", "desc": "Ball on or near it: +2 Take per chip on felt, per level.", "per": "level", "more": "Near = directly above, below, left or right on the felt. Counts each spot of yours on the felt once.", "price": 5, "tier": 1,
 		"note": "Every chip on the cloth chips in."},
 	"gallery": {"name": "Gallery", "desc": "Every scoring spin: Take +5% per chip on felt, per level.", "per": "level", "more": "Multiplies the spin. 20 chips on the felt at level 1 is x2.", "price": 11, "tier": 2,
 		"note": "A collector's wall, every piece on show."},
@@ -774,6 +785,7 @@ const SPECIAL_ON_STRAIGHT := ["magnet", "compounding", "croupier", "wildcard_zer
 
 ## Rarity: how often something shows up in the Cage (common unless listed) and the frame it gets.
 const RARITY := {
+	"thumb_on_the_rail": "rare", "cool_head": "rare",
 	"whale": "rare", "shopaholic": "rare", "gallery": "legendary",
 	"lightning_rod": "mythic", "gravity_well": "mythic", "philosophers_stone": "mythic", "hall_of_mirrors": "mythic", "doppelganger": "mythic",
 	"open_house": "mythic", "grand_collection": "mythic",
@@ -868,6 +880,7 @@ const HIGH_RISE_LEVEL := 4
 
 ## Build families, for "works with your ..." hints in the Cage.
 const TAGS := {
+	"soft_touch": ["easy", "wheel"], "thumb_on_the_rail": ["multiplier", "wheel"], "cool_head": ["multiplier"],
 	"deep_pockets": ["cash"], "chip_leader": ["numbers"], "whale": ["multiplier"], "full_felt": ["numbers"], "gallery": ["multiplier"],
 	"shopaholic": ["grow"],
 	"lightning_rod": ["numbers", "multiplier"], "gravity_well": ["numbers", "wheel"], "philosophers_stone": ["grow"],
@@ -1112,6 +1125,7 @@ const ALMANAC := [
 	["SAFETY RULES", "HOUSE_RULES", ["la_partage", "en_prison", "insurance", "zero_tolerance", "rent_control", "patron", "bankroll"]],
 	["MONEY RULES", "HOUSE_RULES", ["comped", "compound_interest", "big_spender"]],
 	["BRIDGE RULES", "HOUSE_RULES", ["outside_connection", "inside_track", "colour_coded", "rainy_day"]],
+	["NUDGE RULES", "HOUSE_RULES", ["soft_touch", "thumb_on_the_rail", "cool_head"]],
 	["SCALING RULES", "HOUSE_RULES", ["crowd_pleaser", "purist", "high_stakes", "high_rise", "encore", "second_wind", "standing_ovation", "house_odds"]],
 	["TROPHIES", "HOUSE_RULES", ["sals_whistle", "oros_coin", "accountants_book", "velvet_rope", "klines_watch"]],
 	["DEALER FAVOURS", "FAVOURS", ["extra_spin", "fat_stack", "head_start"]],
@@ -1309,6 +1323,8 @@ const COLLECTION_SKINS := {
 		"desc": "Lifeguard blue. Nothing falls through. Earned by completing Safety Rules in the Casebook."},
 	"money_set": {"name": "Comped Chips", "cols": ["#fefae0", "#dda15e", "#606c38", "#283618"], "family": "MONEY RULES",
 		"desc": "Old money: olive and tan. Earned by completing Money Rules in the Casebook."},
+	"nudge_set": {"name": "Sleight Chips", "cols": ["#e8f1f2", "#7fd1ae", "#ffb703", "#8338ec"], "family": "NUDGE RULES",
+		"desc": "Palmed, not played. Earned by completing Nudge Rules in the Casebook."},
 	"bridge_set": {"name": "Bridge Chips", "cols": ["#f0efeb", "#ffc8dd", "#b5e48c", "#34a0a4"], "family": "BRIDGE RULES",
 		"desc": "Painted ironwork at dawn. Earned by completing Bridge Rules in the Casebook."},
 	"scaling_rules_set": {"name": "Standing Ovation Chips", "cols": ["#fff5f5", "#ffbe0b", "#fb5607", "#8338ec"], "family": "SCALING RULES",
@@ -1501,6 +1517,13 @@ const HOUSE_RULES := {
 		"price": 8, "tier": 2, "note": "The longer you sit, the better it gets."},
 	"veterans": {"name": "Old Timers", "desc": "Your chips at level 3 or more score x1.5.",
 		"price": 10, "tier": 2, "note": "Respect for the chips that have been around."},
+	# Nudge rules: moving the ball, or being the kind of player who doesn't need to.
+	"soft_touch": {"name": "Soft Touch", "desc": "+1 nudge at every table.",
+		"price": 5, "tier": 0, "note": "A fingertip on the rail, and nobody saw a thing."},
+	"thumb_on_the_rail": {"name": "Thumb on the Rail", "desc": "Each pocket you nudge the ball: that spin's Take +25%.", "more": "Three pockets in one spin is x1.75.",
+		"price": 8, "tier": 0, "note": "The harder you lean, the better it pays."},
+	"cool_head": {"name": "Cool Head", "desc": "Every scoring spin: Take +15% per nudge you still have.", "more": "Counts the nudges left after this spin's.",
+		"price": 8, "tier": 0, "note": "The best move is the one you never had to make."},
 	"momentum": {"name": "Momentum", "desc": "Take +25% for each scoring spin in a row before this one.", "more": "A spin that scores no more than it loses resets it.",
 		"price": 13, "tier": 2, "note": "The gambler's 'hot table', paid out as a growing multiplier."},
 	# Bridges: one way of betting feeds another.

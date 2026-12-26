@@ -34,6 +34,8 @@ var purse: int = 0                     ## the run's cash as the ball is thrown (
 var hoard: int = 0                     ## the run's betting-chip stack as the ball is thrown (Chip Leader, Whale)
 var bought: int = 0                    ## items bought in the Cage this run (Shopaholic)
 var flat_scale := 1.0                  ## flat Take bonuses scale with the night's payments (1.0 on night 1)
+var nudged: int = 0                    ## pockets the ball was nudged this spin (Thumb on the Rail)
+var nudges_left: int = 0               ## nudges still in hand as the spin scores (Cool Head)
 var ball: Dictionary = {}              ## the ball about to be thrown (run.next_ball()); {} = a plain ball
 
 
@@ -77,6 +79,8 @@ func copy():
 	f.hoard = hoard
 	f.bought = bought
 	f.flat_scale = flat_scale
+	f.nudged = nudged
+	f.nudges_left = nudges_left
 	f.sets = sets
 	return f
 

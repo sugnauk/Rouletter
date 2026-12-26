@@ -298,6 +298,33 @@ func _ball_at(b: Dictionary, t: float) -> Array:
 	return [rot + b.t_rel + hops[hops.size() - 1] * b.seg, 0.6]
 
 
+## The nudge: the settled ball hops `d` pockets along the wheel (minus is anticlockwise), one
+## fret at a time. With `still` (Room motion off, or a fast game) it's just there.
+func nudge_to(d: int, still: bool = false) -> void:
+	var n: int = board.order.size()
+	var at: int = board.order.find(result)
+	if at < 0 or d == 0:
+		return
+	var tw := create_tween()
+	for i in absi(d):
+		var i0: int = posmod(at + signi(d) * i, n)
+		var i1: int = posmod(at + signi(d) * (i + 1), n)
+		var a0: float = pocket_angle(i0)
+		var a1: float = a0 + signi(d) * (_seg(i0) + _seg(i1)) / 2.0
+		tw.tween_method(func(v: float):
+			ball_angle = lerpf(a0, a1, v)
+			ball_radius_k = 0.6 + 0.09 * sin(v * PI)
+			queue_redraw(), 0.0, 1.0, 0.01 if still else 0.2)
+		tw.tween_callback(func(): bounce.emit(i + 1))
+	tw.tween_callback(func():
+		result = board.order[posmod(at + d, n)]
+		ball_angle = pocket_angle(board.order.find(result))
+		ball_radius_k = 0.6
+		land = 0.0 if still else 1.0
+		queue_redraw())
+	await tw.finished
+
+
 ## Advance the throw; when it's over, play the finish (if any) and report the landing.
 func _sim_step(delta: float) -> void:
 	if _sim.is_empty():

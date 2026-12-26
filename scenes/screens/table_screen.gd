@@ -14,6 +14,7 @@ const Resolver := preload("res://core/resolver.gd")
 const Odds := preload("res://core/odds.gd")
 const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
+const NudgeBar := preload("res://scenes/ui/nudge_bar.gd")
 const SpinStage := preload("res://scenes/ui/spin_stage.gd")
 const WheelView := preload("res://scenes/ui/wheel_view.gd")
 const TableRoom := preload("res://scenes/ui/table_room.gd")
@@ -1261,6 +1262,7 @@ func _run_analysis(budget_usec: int) -> void:
 	if spinning or run.phase != RunState.Phase.TABLE or run.table.is_empty():
 		_analysis_dirty = false
 		_analysis_stage = 0
+		_odds_job = null
 		return
 	# In steps, one per frame, so a crowded late-game felt never stalls a frame: the pockets a
 	# few at a time (one budget for the felt and its plain-ball copy together), then the odds,
@@ -1281,8 +1283,19 @@ func _run_analysis(budget_usec: int) -> void:
 	if _analysis_stage == 1:
 		var t: Dictionary = run.table
 		take_per_spin = run.expected_value().take
-		chance = Odds.hit_chance(run.felt, run.press_need(), 1, run.upcoming_balls()) if run.is_paid() \
-			else Odds.hit_chance(run.felt, t.target - t.take, t.spins_left, run.upcoming_balls())
+		var need: float = run.press_need() if run.is_paid() else float(t.target - t.take)
+		var throws: int = 1 if run.is_paid() else int(t.spins_left)
+		if run.nudges_left() > 0 and need > 0.0 and throws > 0 and not run.felt.board.def.get("twin", false) and not main.in_demo():
+			if _odds_job == null:   # the best use of the nudges counts too: a few ms a frame
+				_odds_job = Odds.Nudged.new()
+				_odds_job.begin(run.felt, need, throws, run.upcoming_balls(), run.nudges_left())
+				return
+			if not _odds_job.step(budget_usec):
+				return
+			chance = _odds_job.result
+			_odds_job = null
+		else:
+			chance = Odds.hit_chance(run.felt, need, throws, run.upcoming_balls())
 		if run.is_paid():
 			_status(_press_text())
 			gauge_view.queue_redraw()
@@ -1291,11 +1304,13 @@ func _run_analysis(budget_usec: int) -> void:
 		return
 	_analysis_dirty = false
 	_analysis_stage = 0
+	_odds_job = null
 	_mark_clearing()
 	hud.queue_redraw()
 	felt_view.queue_redraw()
 
 
+var _odds_job = null       ## the pay-off chance being worked out
 var _analysis_stage := 0   ## 0 pockets, 1 odds, 2 rings
 var _plain_felt = null     ## the felt with a plain ball, while its pockets are worked out
 
@@ -1584,6 +1599,7 @@ func refresh() -> void:
 		# out a few milliseconds a frame (in _process) so a crowded felt never stalls a click.
 		_analysis_dirty = true
 		_analysis_stage = 0
+		_odds_job = null
 		_plain_felt = null
 		if Preview.frame_left() > 0:   # (several refreshes in one frame share its one slice)
 			var at := Time.get_ticks_usec()
@@ -2010,7 +2026,12 @@ func _draw_balls(c: Control) -> void:
 		var head := "NEXT "
 		Art.text(c, font, Vector2(4, 21 + 2.0 * dy), head, P.FONT_SMALL, P.GOLD)
 		var x: float = 4.0 + font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-		var line: String = _fit(font, (name + ": " + what).to_upper(), c.size.x - x - 2.0)
+		var nw := 0.0
+		if run.table_nudges() > 0:   # the nudges in hand, at the end of the row
+			var ns := "NUDGE %d" % run.nudges_left()
+			nw = font.get_string_size(ns, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 6.0
+			Art.text(c, font, Vector2(c.size.x - nw + 4.0, 21 + 2.0 * dy), ns, P.FONT_SMALL, P.GOLD if run.nudges_left() > 0 else P.K_DIM)
+		var line: String = _fit(font, (name + ": " + what).to_upper(), c.size.x - x - 2.0 - nw)
 		Art.text(c, font, Vector2(x, 21 + 2.0 * dy), line, P.FONT_SMALL, P.CREAM)
 
 
@@ -2596,7 +2617,7 @@ func _on_bet_clicked(key: String, button: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or main.dialogue.is_open():
+	if not visible or main.dialogue.is_open() or nudge_bar != null:
 		return
 	if _aim_trick >= 0 and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		_cancel_aim()
@@ -2786,9 +2807,14 @@ func _on_spin() -> void:
 	score_slam = 0.0
 	spin_score_vis = false
 	receipt = ""
-	var pocket: int = rigged if rigged != -99 else (force_pocket if force_pocket != -99 else run._draw_pocket())
+	# The ball for this throw (The Tell and puzzle nights have already called it).
+	var called: int = rigged if rigged != -99 else force_pocket
 	force_pocket = -99
-	var pocket2: int = run._draw_pocket() if run.felt.board.def.get("twin", false) else -99
+	if called != -99:
+		run.table.drawn = [called, run._draw_pocket() if run.felt.board.def.get("twin", false) else -99]
+	var ball_in: Array = run.draw_ball()
+	var pocket: int = ball_in[0]
+	var pocket2: int = ball_in[1]
 	# The outcome is decided now; how it's shown can build to it. A throw that would pay the
 	# table off leans in; it and a near miss teeter on the fret before they drop.
 	var dur: float = 0.7 if fast() else 1.9
@@ -2845,6 +2871,11 @@ func _on_spin() -> void:
 	main.buzz("place")
 	main.shake(1.2, 0.1)
 	_land_punch(pocket)
+	var moved: int = 0 if called != -99 and not nudge_test else await _offer_nudge(run, staged)
+	if moved != 0:
+		pocket = run.draw_ball()[0]
+		_land_ratio = run.spin_ratio(pocket)
+		_land_punch(pocket)
 	if staged:   # the number has been seen: back to the felt for the count
 		await _stage_out()
 	main.fx.beam(main.fx.local(wheel_view.pocket_global(pocket)), main.fx.local(felt_view.key_global(Board.straight_key(pocket))))
@@ -3359,6 +3390,70 @@ func _stage_out() -> void:
 	_stage_tw.tween_property(stage, "k", 0.0, 0.3).set_trans(Tween.TRANS_SINE)
 	_stage_tw.tween_callback(func(): wheel_view.marks = {})
 	await get_tree().create_timer(0.36).timeout
+
+
+## The ball has landed. If a nudge or two would do better, ask (auto-spin decides for itself), and
+## move it. Returns how many pockets it moved (minus is anticlockwise).
+var nudge_bar = null
+var nudge_test := false   ## scripted runs (fast_ui) are only asked when they test it
+
+
+func _offer_nudge(run, staged: bool) -> int:
+	if run.nudges_left() <= 0 or main.in_demo() or (main.tutorial_on() and not nudge_test) or (main.fast_ui and not nudge_test):
+		return 0
+	var opts: Array = run.nudge_options()
+	if not run.nudge_worth(opts):
+		return 0
+	var d := 0
+	if auto_spin:
+		d = run.best_nudge(opts)
+	else:
+		if not fast():
+			await get_tree().create_timer(0.35).timeout   # the number first, then the question
+		main.lesson("nudges")
+		while main.dialogue.is_open():
+			await get_tree().process_frame
+		nudge_bar = NudgeBar.new()
+		var bar = nudge_bar
+		bar.on_show = func(q: int):
+			wheel_view.highlight = [q]
+			wheel_view.queue_redraw()
+			felt_view.flash(Board.straight_key(q), 0.5)
+		var rise: float = 34.0 if staged and not portrait else 0.0   # the bar covers the wheel's foot: slide it up into view
+		if rise > 0.0:
+			var up := create_tween().set_parallel(true)
+			up.tween_property(wheel_view, "position:y", wheel_view.position.y - rise, 0.2).set_trans(Tween.TRANS_SINE)
+			up.tween_property(stage, "wheel_at:y", stage.wheel_at.y - rise, 0.2).set_trans(Tween.TRANS_SINE)
+		add_child(bar)
+		bar.open(main, run.felt.board, opts, run.nudges_left(), _nudge_rect(staged))
+		Sfx.play("ooh", 1.0)
+		main.buzz("tick")
+		d = await bar.picked
+		nudge_bar = null
+		bar.queue_free()
+		wheel_view.highlight = []
+	if d == 0 or not run.nudge(d):
+		return 0
+	balls_view.queue_redraw()
+	main.buzz("place")
+	await wheel_view.nudge_to(d, fast() or main.fast_ui or int(main.profile.settings.get("motion", 0)) == 2)
+	var B = run.felt.board
+	var q: int = run.draw_ball()[0]
+	if staged:
+		var got: Dictionary = opts.filter(func(o): return o.pocket == q and o.d == d)[0]
+		stage.landed(B.label(q), B.colour_name(q), P.pocket_of(B, q), "surprised" if got.pays else "smile", 2 if got.pays else (1 if got.take > 0.0 else 0))
+	_call_pocket(q)
+	return d
+
+
+## Where the choice opens: along the foot of the room, or over the tray with the felt in view.
+func _nudge_rect(staged: bool) -> Rect2:
+	var h: float = 66.0 + 3.0 * _dy()
+	if portrait:
+		return Rect2(4, tray_view.position.y - 2.0, 352, h + 6.0) if not staged else Rect2(4, minf(size.y, 640.0) - h - 90.0, 352, h + 6.0)
+	if staged:
+		return Rect2(floor((P.W + _ex()) / 2.0 - 200.0), 354.0 - h, 400, h)
+	return Rect2(tray_view.position + Vector2(8, 4), Vector2(minf(tray_view.size.x - 16.0, 470.0), h))
 
 
 func _lean_out() -> void:

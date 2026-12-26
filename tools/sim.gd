@@ -27,6 +27,7 @@ const Preview := preload("res://core/preview.gd")
 
 var smart := false
 var backroom: bool = not ("backroom=0" in OS.get_cmdline_user_args())   ## `backroom=0`: the bot never sells a ball
+var nudges: bool = not ("nonudge" in OS.get_cmdline_user_args())   ## `nonudge`: the bot never moves the ball
 var strength := false  ## `strength`: rank every item by how much it adds to late-game builds
 var stuck := 0          ## runs the bot left stuck in the Cage (a bot bug)
 var snapshots := []     ## late-game runs saved for the strength report (run.to_dict())
@@ -288,6 +289,7 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 				var was_paid: bool = run.is_paid()
 				var boss_now: String = run.table.enforcer if run.table.boss else ""
 				var cond_now: String = run.table.get("condition", "")
+				bot_nudge(run)
 				var pr: Dictionary = run.spin()
 				if pr.has("press_lost"):
 					press_n[2] += 1
@@ -564,6 +566,13 @@ func synergy_score(run, id: String) -> int:
 
 ## The bot sets its throw order: Kissed for Luck first, then the fanciest balls (so a short
 ## table still throws them), Avalanche and Ivory last.
+func bot_nudge(run) -> void:
+	if nudges and run.nudges_left() > 0:
+		var d: int = run.best_nudge(run.nudge_options())
+		if d != 0:
+			run.nudge(d)
+
+
 func bot_order_bag(run) -> void:
 	var Balls = load("res://core/balls.gd")
 	var rank := func(b: Dictionary) -> int:
@@ -765,6 +774,7 @@ func _study_run(wheel: String, bot: String, sd: int, unlocks: Array) -> Dictiona
 				_build_bet(run)
 			else:
 				bot_bet(run)
+			bot_nudge(run)
 			var res: Dictionary = run.spin()
 			var tk: float = float(res.get("take", 0.0))
 			tab.used += 1

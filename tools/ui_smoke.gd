@@ -131,6 +131,9 @@ func _process(delta: float) -> void:
 	if "layout" in OS.get_cmdline_user_args():   # `-- layout`: the Cage in its busy states, then every screen
 		_run_plan(_layout_plan())
 		return
+	if "nudge" in OS.get_cmdline_user_args():   # `-- nudge`: the ball goes where the game said, and where you nudge it
+		_run_plan(_nudge_plan())
+		return
 	if "lag" in OS.get_cmdline_user_args():   # `-- lag chips=40`: what each part of play costs with a crowded felt
 		_run_plan(_lag_plan())
 		return
@@ -1602,6 +1605,104 @@ func _turn_plan() -> Array:
 
 ## Milliseconds of work a frame while playing on a felt with `chips=N` chips down (default 40): one
 ## line per phase. Run it with --headless to time the scripts alone, without a slow renderer.
+var _nudge_bad := false
+
+
+func _nudge_check(ok: bool, what: String) -> void:
+	print("NUDGE %s %s" % ["ok" if ok else "FAIL", what])
+	_nudge_bad = _nudge_bad or not ok
+
+
+func _spin_over(tb) -> void:
+	for n in 4000:
+		if not tb.spinning and not tb.wheel_view.animating:
+			return
+		await get_tree().process_frame
+
+
+func _nudge_plan() -> Array:
+	return [[0.6, func():
+		_busy = true
+		main.profile.seen_beats.append("tutorial_done")
+		_lessons_seen()
+		main.profile.settings.speed = 3
+		var told := 0
+		for i in 6:   # The Tell's word is good on the real table screen
+			main.start_run("european", 1, 0, {"seed": 700 + i})
+			await _hold_frames(6)
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.inventory.clear()
+			r.table.target = 1.0e9
+			r.tricks = ["tell"]
+			r.play_trick(0)
+			var lit: Array = r.tell_pockets()
+			r.place_bet("RED", 1)
+			main.screens.table.refresh()
+			main.screens.table._on_spin()
+			await _spin_over(main.screens.table)
+			told += 1 if main.screens.table.last_pocket in lit else 0
+		_nudge_check(told == 6, "The Tell was right %d times in 6" % told)
+		var tb = main.screens.table
+		tb.nudge_test = true
+		for look in [[1, true, "stage"], [3, false, "fast"]]:   # the choice itself: in the room, and at the table
+			main.profile.settings.speed = look[0]
+			main.start_run("european", 1, 0, {"seed": 4300})
+			await _hold_frames(6)
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.inventory.clear()
+			r.table.target = 1.0e9
+			var order: Array = r.felt.board.order
+			r.place_bet("S%d" % order[6], 1)
+			tb.stage_test = look[1]
+			tb.force_pocket = order[4]
+			tb.refresh()
+			tb._on_spin()
+			for n in 3000:
+				if tb.nudge_bar != null:
+					break
+				await get_tree().process_frame
+			_nudge_check(tb.nudge_bar != null, "%s: a scoring pocket two along is offered" % look[2])
+			if tb.nudge_bar == null:
+				continue
+			await get_tree().create_timer(0.6).timeout
+			shot("nudge_%s_%s" % [look[2], "tall" if P.portrait else "wide"])
+			var ev := InputEventKey.new()
+			ev.pressed = true
+			ev.keycode = KEY_RIGHT
+			tb.nudge_bar._input(ev)
+			tb.nudge_bar._input(ev)
+			ev.keycode = KEY_ENTER
+			tb.nudge_bar._input(ev)
+			await _spin_over(tb)
+			_nudge_check(tb.last_pocket == order[6] and r.table.take > 0.0 and r.nudges_left() == Content.NUDGES - 2, "%s: two nudges put it on %d and it scored" % [look[2], order[6]])
+			_nudge_check(tb.wheel_view.result == order[6], "%s: the ball sits there on the wheel" % look[2])
+		tb.nudge_test = false
+		# A puzzle night's called balls land as called, with no nudges.
+		main.profile.settings.speed = 3
+		var pz: Dictionary = load("res://core/puzzles.gd").PUZZLES[0]
+		main.start_run("european", 1, 0, {"puzzle": pz.id})
+		await _hold_frames(6)
+		_close_dialogue()
+		var pr = main.run
+		var landed := []
+		_nudge_check(pr.nudges_left() == 0, "a puzzle night has no nudges")
+		for i in pz.pockets.size():
+			if pr.phase != pr.Phase.TABLE or pr.is_paid():
+				break
+			pr.inventory.clear()
+			pr.place_bet("RED", 1)
+			tb.refresh()
+			tb._on_spin()
+			await _spin_over(tb)
+			landed.append(tb.last_pocket)
+		_nudge_check(landed.size() > 0 and landed == pz.pockets.slice(0, landed.size()), "a puzzle night's balls land as called: %s" % str(landed))
+		get_tree().quit(1 if _nudge_bad else 0)]]
+
+
 func _lag_plan() -> Array:
 	return [[0.6, func():
 		_busy = true

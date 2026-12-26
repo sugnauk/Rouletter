@@ -219,7 +219,15 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	var bells := []
 	var fractal := 0
 	var conduct := 0
-	for c in hits:
+	# Most special chips (Content.NEAR) work with the ball on them or on a number touching them.
+	var fired: Array = hits
+	var by: Array = B.neighbours(pocket)
+	for c: Chip in w.perm_chips():
+		if Content.NEAR.has(c.kind) and c.id != w.frozen_id and Board.is_straight(c.bet) and Board.straight_number(c.bet) in by:
+			if is_same(fired, hits):
+				fired = hits.duplicate()
+			fired.append(c)
+	for c in fired:
 		match c.kind:
 			"conductor":
 				conduct += c.copies
@@ -380,14 +388,14 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		var covered: bool = pocket in B.bet(c.bet).numbers
 		match c.kind:
 			"block_captain":
-				if covered and own > 0:
+				if (covered or own in by) and own > 0:
 					var bc_n := _touching(w, own)
 					if bc_n > 0:
 						var bcb: float = Content.CAPTAIN_BONUS * bc_n * c.value * crack
 						take += bcb
 						_bonus(res, c, bcb, "block captain")
 			"landlord":
-				if covered and own > 0:
+				if (covered or own in by) and own > 0:
 					var nb_l: Array = B.neighbours(own)
 					var raised := 0
 					for lo: Chip in w.perm_chips():
@@ -426,7 +434,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				if not covered:
 					_value(res, c, 1)
 			"green_thumb":
-				if zero_hit:
+				if zero_hit or own in by:
 					_value(res, c, c.copies)
 					res.log.chips.append("Green Thumb grows to %d" % c.value)
 			"tip_jar":
@@ -604,6 +612,16 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.red_streak = felt.red_streak + 1
 		else:
 			res.red_streak = 0
+	if w.has_rule("thumb_on_the_rail") and w.nudged > 0 and take > 0.0:
+		var tm: float = 1.0 + Content.NUDGE_MULT * w.nudged
+		take *= tm
+		res.log.rules.append("Thumb on the Rail: %d nudged, x%s" % [w.nudged, _fmt(tm)])
+		_mult(res, tm, "Thumb on the Rail")
+	if w.has_rule("cool_head") and w.nudges_left > 0 and take > 0.0:
+		var ch: float = 1.0 + Content.COOL_STEP * w.nudges_left
+		take *= ch
+		res.log.rules.append("Cool Head: %d nudges in hand, x%s" % [w.nudges_left, _fmt(ch)])
+		_mult(res, ch, "Cool Head")
 	if w.has_rule("hot_hand") and pocket == felt.last_pocket and take > 0.0:
 		take *= Content.HOT_HAND_MULT
 		res.log.rules.append("Hot Hand: %s again! x%s" % [B.label(pocket), _fmt(Content.HOT_HAND_MULT)])
@@ -777,10 +795,11 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		w.ovation_used = true
 		res.log.rules.append("Standing Ovation: an extra ball, +1 ball")
 	# Wind-Up: every respin earned winds it a level tighter.
-	if res.respins > 0:
+	var turns: int = res.respins + w.nudged   # every nudge too
+	if turns > 0:
 		for wc: Chip in w.perm_chips():
-			if wc.kind == "wind_up":
-				_value(res, wc, res.respins * wc.copies)
+			if wc.kind == "wind_up" and _own_lv(wc) < Content.WIND_UP_CAP * wc.copies:
+				_value(res, wc, mini(turns * wc.copies, Content.WIND_UP_CAP * wc.copies - _own_lv(wc)))
 				res.log.chips.append("Wind-Up on %s grows to %d" % [wc.bet, wc.value])
 	if w.has_rule("velvet_rope"):
 		res.bonus += Content.VELVET_ROPE_CHIPS * w.rule_level("velvet_rope")
@@ -1111,10 +1130,14 @@ static func _triggered(t: Dictionary, B, own: int, pocket: int, covered: bool) -
 			return true
 		"hit":
 			return covered
+		"near":   # on it, or on a number touching it
+			return covered or (own != -99 and pocket in B.neighbours(own))
 		"miss":
 			return not covered
 		"zero":
 			return B.is_zero(pocket)
+		"by_zero":   # a zero, or a number touching one
+			return B.is_zero(pocket) or B.neighbours(pocket).any(func(n): return B.is_zero(n))
 		"odd":
 			return pocket > 0 and pocket % 2 == 1
 		"even":
@@ -1139,7 +1162,7 @@ static func _triggered(t: Dictionary, B, own: int, pocket: int, covered: bool) -
 		"digit":
 			return pocket > 0 and pocket % 10 == own % 10
 		"opposite":
-			return B.wheel_distance(own, pocket) == B.order.size() / 2
+			return B.wheel_distance(own, pocket) >= B.order.size() / 2 - 1   # straight across, or a pocket to either side
 	return false
 
 
@@ -1567,7 +1590,7 @@ static func _lv(label: String, level: int) -> String:
 const RULE_MULT_LABELS := {"Red Streak": "red_streak", "Hot Hand": "hot_hand", "Signature": "dealer_signature",
 	"Oro's Coin": "oros_coin", "Crowd Pleaser": "crowd_pleaser", "Purist": "purist", "High Stakes": "high_stakes",
 	"Sal's Whistle": "sals_whistle", "Double Down": "double_down", "Late Bloomer": "late_bloomer", "Last Call": "last_call",
-	"Encore": "encore", "Momentum": "momentum"}
+	"Encore": "encore", "Momentum": "momentum", "Thumb on the Rail": "thumb_on_the_rail", "Cool Head": "cool_head"}
 
 
 static func _rule_levels(res: Dictionary, w, from: int, take: float) -> float:

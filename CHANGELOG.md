@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc24
+Less luck, more you.
+- **Nudge the ball.** You get 3 nudges at every table. When the ball lands and there's a better pocket within reach, you're shown what each one would score, and each nudge moves the ball one pocket along the wheel. Spend them early to stay alive or save them for the ball that pays the table off. AUTO uses them sensibly for you.
+- **Chips that hardly ever did anything now work often.** Nineteen chips (Croupier, Penny, Snowball, Landslide, Ledger, Landlord, Kingmaker, Keystone, Echo, Fractal and more) used to need the ball on their exact number. Now a ball on a number touching them works too. Far Side takes the pockets either side of the opposite one, and Wind-Up gains a level for every nudge.
+- **Three House Rules to build around nudges:** Soft Touch (one more a table), Thumb on the Rail (nudged spins score more) and Cool Head (nudges you keep raise every spin).
+- **Payments ask for a build, not a lucky ball.** They're higher, because most spins now score.
+- **PAY-OFF CHANCE counts your nudges.**
+- **Fixed: The Tell was usually wrong.** The ball it showed you wasn't the ball that was thrown. The same fault meant a puzzle night's balls didn't land where the dealer called them. Both now do what they say.
+- How to Play has a page on nudging.
+
 ## 1.0.0-rc23
 A crowded felt no longer drags the game down.
 - **Smooth with 40 chips and more down.** Holding a chip over a full felt was the worst of it: the search for its BEST spot could stall the game for up to a fifth of a second at a time. It now works in small slices, and all the sums done in the background share one time limit per frame.

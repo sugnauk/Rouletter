@@ -33,7 +33,7 @@ func _initialize() -> void:
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
 		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_press_your_luck", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_crowded_felt", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
-		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_motion", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore", "test_meta_rewards", "test_presentation", "test_controls", "test_readable_font",
+		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_motion", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore", "test_meta_rewards", "test_presentation", "test_controls", "test_readable_font", "test_nudges", "test_near_chips",
 	]:
 		call(t)
 	print("\n%d passed, %d failed" % [passed, failed])
@@ -5807,3 +5807,76 @@ func test_crowded_felt() -> void:
 	told[0] = 0
 	r2.apply_layout({"S17": 1, "S5": 1, "RED": 2})
 	check(told[0] == 1, "a saved layout refreshes once (%d)" % told[0])
+
+
+func test_nudges() -> void:
+	var run = new_run()
+	run.inventory.clear()
+	run.table.target = 1.0e9
+	check(run.nudges_left() == Content.NUDGES, "every table starts with its nudges")
+	var order: Array = run.felt.board.order
+	run.place_bet("S%d" % order[12], 1)
+	run.table.drawn = [order[10], -99]
+	check(run.draw_ball() == [order[10], -99] and run.draw_ball() == run.draw_ball(), "the ball is drawn once")
+	var opts: Array = run.nudge_options()
+	check(opts.map(func(o): return o.pocket) == order.slice(7, 14), "three pockets either way are in reach, in wheel order")
+	check(run.nudge_worth(opts) and opts[5].take > 0.0 and opts[3].take == 0.0, "the pocket two along scores")
+	check(not run.nudge(4) and run.nudges_left() == 3, "no nudging past what you have")
+	run.felt.house_rules.append_array(["thumb_on_the_rail", "cool_head"])
+	opts = run.nudge_options()
+	near(opts[5].take, 35.0 * 1.5 * 1.15, "Thumb on the Rail and Cool Head: two used, one in hand")
+	check(run.nudge(2) and run.nudges_left() == 1, "two nudges, one left")
+	var res: Dictionary = run.spin()
+	check(res.pocket == order[12] and res.nudged == 2, "the nudged ball is what's scored")
+	near(res.take, opts[5].take, "...for just what was shown")
+	check(not run.table.has("drawn") and run.nudges_left() == 1 and run.nudges_used == 2, "the next ball is a fresh one")
+	run.place_bet("RED", 1)
+	run.draw_ball()
+	run.nudge(1)
+	var back = RunState.new()
+	check(back.from_dict(run.to_dict()) and back.nudges_left() == 1 and not back.table.has("drawn"), "closed mid-throw: that throw's nudges come back")
+	var g = new_run()
+	g.felt.house_rules.append("soft_touch")
+	check(g.table_nudges() == Content.NUDGES + 1, "Soft Touch: one more")
+	# Wind-Up counts nudges, to its cap.
+	var w = new_run()
+	w.inventory.clear()
+	w.table.target = 1.0e9
+	var wc = w.felt.add_chip("wind_up", "S5", 1)
+	w.draw_ball()
+	w.nudge(2)
+	w.spin()
+	check(w.felt.perm_chips()[0].value == 3, "Wind-Up: a level a nudge (%d)" % w.felt.perm_chips()[0].value)
+	# The Tell's word is good whatever the screen does.
+	var t = new_run()
+	t.inventory.clear()
+	t.tricks = ["tell"]
+	t.play_trick(0)
+	check(t.draw_ball()[0] in t.tell_pockets(), "The Tell: the ball it saw is the ball that's thrown")
+	# The pay-off chance with nudges is never below the chance without.
+	var f = new_run().felt
+	f.add_chip("perm", "S17", 1)
+	for nd in [35.0, 70.0]:
+		check(Odds.nudged_chance(f, nd, 3, [], 3) > Odds.hit_chance(f, nd, 3), "nudges raise the pay-off chance")
+	near(Odds.nudged_chance(f, 35.0, 1, [], 3), 7.0 / 37.0, "one throw, three nudges: 7 pockets of 37")
+
+
+## "Near" chips act with the ball on their number or on one touching it, and nowhere else.
+func test_near_chips() -> void:
+	for q in [17, 14]:   # Kingmaker: the Keeper on 14 pays x1.5 with the ball on 14, next door
+		var k = new_run()
+		k.felt.add_chip("perm", "S14", 1)
+		var plain: float = Resolver.resolve_spin(k.felt, q).take
+		k.felt.add_chip("kingmaker", "S17", 1)
+		check(q == 17 or Resolver.resolve_spin(k.felt, q).take > plain * 1.4, "Kingmaker crowns the number next door")
+	for kind in ["penny", "golden_goose", "heart_of_gold", "snowball", "landlord", "block_captain"]:
+		var acts := {}
+		for q in [17, 16, 18, 14, 20, 15, 23]:
+			var run = new_run()
+			run.felt.add_chip(kind, "S17", 1)
+			run.felt.add_chip("perm", "S14", 1)
+			var res := Resolver.resolve_spin(run.felt, q)
+			acts[q] = res.events.any(func(e): return str(e.get("chip", "")) == kind) or res.effects.any(func(e): return e.get("type", "") == "value") or res.cash > 0
+		for q in [17, 16, 18, 14, 20]:
+			check(acts[q], "%s acts with the ball on %d" % [kind, q])
+		check(not acts[15] and not acts[23], "%s stays quiet with the ball two away" % kind)
