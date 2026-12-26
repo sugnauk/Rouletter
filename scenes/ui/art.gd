@@ -8,10 +8,10 @@ const Content := preload("res://core/content.gd")
 
 
 ## A casino chip: rim with edge spots, inner inlay, optional icon or value.
-static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String = "", value: int = 0, frozen: bool = false) -> void:
+static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String = "", value: int = 0, frozen: bool = false, shadow: bool = true) -> void:
 	c = c.round()
 	if kind != "" and kind != "bet" and rad >= 4.5 and SPRITES.has(kind) and SPRITES[kind].size() == 12 and col.a >= 0.99:
-		_item_chip(ci, c, rad, col, kind, frozen, value)
+		_item_chip(ci, c, rad, col, kind, frozen, value, shadow)
 		return
 	ci.draw_circle(c + Vector2(0, 1), rad, col.darkened(0.55), true, -1.0, false)
 	ci.draw_circle(c, rad, col, true, -1.0, false)
@@ -37,6 +37,23 @@ static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: Strin
 		ci.draw_line(c + Vector2(-rad, rad), c + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
 
 
+## A plain filled circle, from one shared picture: any number of them in a row is a single draw
+## call, where draw_circle is one each (a crowded felt has hundreds).
+static var _disc: Texture2D
+
+
+static func disc(ci: CanvasItem, c: Vector2, rad: float, col: Color) -> void:
+	if _disc == null:
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		img.fill(Color(1, 1, 1, 0))
+		for y in range(128):
+			var half: float = sqrt(64.0 * 64.0 - pow(y + 0.5 - 64.0, 2.0))
+			var x0: int = int(round(64.0 - half))
+			img.fill_rect(Rect2i(x0, y, 128 - 2 * x0, 1), Color.WHITE)
+		_disc = ImageTexture.create_from_image(img)
+	ci.draw_texture_rect(_disc, Rect2(c - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false, col)
+
+
 ## A betting chip from the hand (inside red, outside blue, wild gold), drawn like a real casino
 ## chip: a dark outline so it stands off any square (red on red too), a little stack under it for
 ## bigger bets, the chip colour with six thick cream edge stripes, and a cream centre for the count.
@@ -45,11 +62,11 @@ static func bet_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, stack: 
 	var under: int = clampi(stack - 1, 0, 2)
 	for i in range(under, 0, -1):   # the chips below peek out underneath, a pixel each
 		var q := c + Vector2(0, 2 * i)
-		ci.draw_circle(q, rad + 1.0, Color(0, 0, 0, 0.75), true, -1.0, false)
-		ci.draw_circle(q, rad, col.darkened(0.35), true, -1.0, false)
-	ci.draw_circle(c + Vector2(0, 2 * under + 1), rad + 1.0, Color(0, 0, 0, 0.45), true, -1.0, false)
-	ci.draw_circle(c, rad + 1.0, Color("#0d0a0c"), true, -1.0, false)   # outline
-	ci.draw_circle(c, rad, col, true, -1.0, false)
+		disc(ci, q, rad + 1.0, Color(0, 0, 0, 0.75))
+		disc(ci, q, rad, col.darkened(0.35))
+	disc(ci, c + Vector2(0, 2 * under + 1), rad + 1.0, Color(0, 0, 0, 0.45))
+	disc(ci, c, rad + 1.0, Color("#0d0a0c"))   # outline
+	disc(ci, c, rad, col)
 	# Edge stripes: six short cream bars set into the rim.
 	var stripes := 6 if rad >= 6.0 else 4
 	var sw: float = maxf(1.0, round(rad * 0.28))
@@ -58,8 +75,8 @@ static func bet_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, stack: 
 		var d := Vector2(cos(a), sin(a))
 		ci.draw_line(c + d * (rad * 0.68), c + d * (rad - 0.5), P.K_CREAM, sw, false)
 	var inlay: float = bet_inlay(rad, centre)
-	ci.draw_circle(c, inlay + 1.0, col.darkened(0.3), true, -1.0, false)
-	ci.draw_circle(c, inlay, P.K_CREAM, true, -1.0, false)
+	disc(ci, c, inlay + 1.0, col.darkened(0.3))
+	disc(ci, c, inlay, P.K_CREAM)
 
 
 ## The radius of a betting chip's cream centre.
@@ -83,12 +100,13 @@ static func chip_label(ci: CanvasItem, font: Font, c: Vector2, s: String, max_w:
 
 ## An item chip: its own painted texture (scenes/ui/chip_art.gd), a shadow under it, and the
 ## live bits on top (a mythic's colour-cycling rim, the frozen cross).
-static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String, frozen: bool, level: int = 1) -> void:
+static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String, frozen: bool, level: int = 1, shadow: bool = true) -> void:
 	# Painted at whole-pixel sizes up to 12 (a chip popping bigger just stretches the 12).
 	var tr: float = clampf(round(rad), 5.0, 12.0)
 	var sd: float = ChipArt.side(tr) * rad / tr
 	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, hd_texture(kind), level)
-	ci.draw_circle(c + Vector2(0, 1), rad, Color(0, 0, 0, 0.45), true, -1.0, false)
+	if shadow:
+		disc(ci, c + Vector2(0, 1), rad, Color(0, 0, 0, 0.45))
 	ci.draw_texture_rect(tex, Rect2(c - Vector2(sd, sd) / 2.0, Vector2(sd, sd)), false)
 	if Content.rarity_of(kind) == "mythic":
 		var segs := 12
@@ -901,12 +919,22 @@ static func _tiny(ci: CanvasItem, id: String, c: Vector2) -> void:
 	face(ci, id, c)
 
 
+## A rectangle's border from four filled strips, which draw together with other fills in one call
+## (an unfilled draw_rect is a call of its own).
+static func outline(ci: CanvasItem, r: Rect2, col: Color, width: float = 1.0) -> void:
+	var o: Rect2 = r.grow(width / 2.0)
+	ci.draw_rect(Rect2(o.position, Vector2(o.size.x, width)), col)
+	ci.draw_rect(Rect2(o.position.x, o.end.y - width, o.size.x, width), col)
+	ci.draw_rect(Rect2(o.position.x, o.position.y + width, width, o.size.y - 2.0 * width), col)
+	ci.draw_rect(Rect2(o.end.x - width, o.position.y + width, width, o.size.y - 2.0 * width), col)
+
+
 ## A felt upgrade's badge: its HD picture (12x12 on the canvas) on a dark tile with a coloured
 ## frame, its top left at `pos`. Falls back to the 5x5 face where there's no picture.
 static func badge(ci: CanvasItem, id: String, pos: Vector2, frame: Color) -> void:
 	pos = pos.floor()
 	ci.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(14, 14)), Color(P.BLACK, 0.85))
-	ci.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(14, 14)), frame, false, 1.0)
+	outline(ci, Rect2(pos - Vector2(1, 1), Vector2(14, 14)), frame)
 	var hd: Texture2D = hd_texture(id)
 	if hd != null:
 		ci.draw_texture_rect(hd, Rect2(pos, Vector2(12, 12)), false)

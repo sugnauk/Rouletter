@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc23
+A crowded felt no longer drags the game down.
+- **Smooth with 40 chips and more down.** Holding a chip over a full felt was the worst of it: the search for its BEST spot could stall the game for up to a fifth of a second at a time. It now works in small slices, and all the sums done in the background share one time limit per frame.
+- **Betting, hovering and REBET are quicker:** a spin's sums take less time to work out, with exactly the same scores, and laying several bets at once refreshes the table once instead of once per bet.
+- **Less work for the graphics card:** a felt with 40 chips takes about half the drawing it did.
+- On a felt with more than 12 permanent chips, the BEST tag now tries every spot quickly and only the 12 most promising in full. It nearly always lands on the same spot, or one almost as good.
+
 ## 1.0.0-rc22
 The Cage comes to life.
 - **The Cage opens up.** Each vendor's shutter rolls up and they push their goods out across the counter, one at a time; a vendor standing full height reaches out to do it. The shutters come down again when you leave.

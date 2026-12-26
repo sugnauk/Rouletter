@@ -104,6 +104,8 @@ Full-run win rate: French 14%, European 18%, American 7%, Mini 17%, Triple Zero 
 4. Done: Act II (nights 5-8 upstairs, the Owner), three new Enforcers, Sunrise and Cheater's wheels, Act II story beats and interludes, `tools/sim.gd -- act=2`.
 5. Vouchers, Dealer favours, run saves, endless mode, onboarding and accessibility.
 
+Lag check: `godot --headless --path . -- smoke=<dir> lag chips=40 profile=user://lag.json` fills the felt and prints frame times (`LAG` lines) for idling, hovering, betting, holding a chip and the count; run it windowed for draw calls too. Rules that keep a crowded felt smooth: background sums draw on one slice per frame (`Preview.frame_left()` / `spend()`); lay several bets with `_put_bet` and emit `changed` once; draw alike things together (`Art.disc`, `Art.outline`, `felt_view._paint_chips`).
+
 CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots on every non-main push and PR (screenshots are the run's artifact); `deploy-web.yml` publishes `main` to Pages.
 
 ## Marker grades (difficulty)

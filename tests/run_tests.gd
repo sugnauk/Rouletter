@@ -31,7 +31,7 @@ func _initialize() -> void:
 		"test_collector", "test_wildcard_zero", "test_en_prison", "test_red_streak", "test_hot_hand",
 		"test_signature", "test_thirteen", "test_enforcers", "test_resolver_is_pure", "test_odds",
 		"test_run_table_flow", "test_rebet_and_clear", "test_pit_boss", "test_pit_boss_back_room", "test_loan_shark_and_fence", "test_inside_content", "test_act2", "test_dealer_and_endless", "test_run_save", "test_safe_saves", "test_platform", "test_licences", "test_run_marker", "test_feats", "test_rarity_and_levels", "test_version", "test_staged_vendors", "test_tailor_window", "test_item_hints", "test_abandon_reset_history", "test_grades", "test_content_batch", "test_almanac_categories", "test_big_content_batch", "test_trigger_chips", "test_new_rules", "test_shop", "test_lose_and_bust", "test_rent_control_target",
-		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_press_your_luck", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_how_to_play", "test_pending_upgrade",
+		"test_full_run_victory", "test_seeded_reproducible", "test_profile", "test_preview", "test_pinned_clear", "test_wheel_density", "test_cage_decisions", "test_bridges", "test_refine", "test_table_variety", "test_long_term", "test_stacking_twins", "test_sets", "test_run_codes", "test_cage_juice", "test_languages", "test_qol_batch", "test_seasons", "test_puzzles", "test_ghost", "test_build_log", "test_free_chips", "test_onboarding", "test_explosive", "test_bosses_and_grades", "test_meta", "test_save_versions", "test_speed", "test_goal_groups", "test_run_report", "test_provisional_placement", "test_concise_text", "test_balance_content", "test_tutorial", "test_fast_odds", "test_run_arc", "test_novel_wheels", "test_box_chips", "test_drag_buy", "test_story_beats", "test_item_ladder", "test_mythics", "test_hoard_chips", "test_sfx_synth", "test_music_synth", "test_chip_faces", "test_pattern_placement", "test_cast", "test_tutorial_red_back", "test_tutorial_safety_net", "test_press_your_luck", "test_coach", "test_dialogue_pacing", "test_chip_polish", "test_showcase_and_builds", "test_preview_cache_bounded", "test_crowded_felt", "test_how_to_play", "test_pending_upgrade",
 		"test_ball_bag", "test_payout_balls", "test_multi_balls", "test_engravings", "test_ballmaker", "test_bag_enforcers", "test_juice_core", "test_square_card", "test_no_felt_limit", "test_breakdown_adds_up", "test_chip_descriptions", "test_text_matches_code", "test_pays_on_own", "test_wheel_colours", "test_big_text", "test_big_cards", "test_free_pool", "test_spin_moments", "test_works_with", "test_new_enforcers", "test_daily_and_balls", "test_build_feats", "test_daily_weekly_apart", "test_table_events", "test_level_depth", "test_scaling_economy", "test_rarity_strength", "test_cluster_chips", "test_multi_ball_pooling", "test_odds_fast_on_big_targets", "test_lessons",
 		"test_big_numbers", "test_itemised_count", "test_win_titles", "test_enchants", "test_rule_levels", "test_night_plan", "test_skip_tables", "test_boss_swap", "test_night_rooms", "test_motion", "test_table_decor", "test_ui_themes", "test_ui_amount_colours", "test_hd_pictures", "test_label_size_follows_text_size", "test_no_fixed_small_text", "test_chance_matches_take", "test_chance_monte_carlo", "test_chance_rounding", "test_table_tools", "test_tricks", "test_lore", "test_meta_rewards", "test_presentation", "test_controls", "test_readable_font",
 	]:
@@ -5761,3 +5761,49 @@ func test_readable_font() -> void:
 	check(Profile.DEFAULT_SETTINGS.readable_font == false, "readable font: off by default")
 	var t: String = load("res://scenes/screens/credits_screen.gd").licence_text()
 	check(t.count("SIL OPEN FONT LICENSE") >= 3 and "Atkinson" in t, "readable font: its OFL text ships in the licences")
+
+
+## A felt with 40 chips: the shortcuts that keep it quick change nothing.
+func test_crowded_felt() -> void:
+	# The board's remembered lists are the ones it would work out fresh.
+	for w in Wheels.WHEELS:
+		var b = FeltState.new(w).board
+		var ok := true
+		for n in b.pockets:
+			ok = ok and b.neighbours(n) == b._neighbours(n) and b.neighbours(n) == b._neighbours(n)
+			for m in b.pockets:
+				var d: int = absi(b.order.find(n) - b.order.find(m))
+				ok = ok and b.wheel_distance(n, m) == mini(d, b.order.size() - d)
+		ok = ok and b.area("red") == range(1, b.numbers + 1).filter(func(n): return b.colour_of(n) == "red")
+		ok = ok and b.area("row1") == range(1, b.numbers + 1).filter(func(n): return b.grid_row(n) == b.grid_row(1))
+		check(ok, "%s: neighbours, distances and areas" % w)
+	# Best spot on a crowded felt: narrowed, legal, and one small step at a time.
+	var run = new_run()
+	var kinds: Array = Content.CHIPS.keys().filter(func(k): return k != "bet")
+	for i in 40:
+		run.felt.add_chip(kinds[i % kinds.size()], "S%d" % (i % 37), 2)
+	var held: Array = run.felt.perm_chips()
+	run.felt.remove(held[0].id)
+	check(run.felt.perm_chips().size() == held.size() - 1, "a removed chip leaves the list")
+	var keys: Array = run.felt.board.all_bet_keys().filter(func(k): return run.can_place_chip("perm", k))
+	var before: String = str(run.felt.to_dict())
+	var job: Dictionary = Placing.best_job(run, "perm", "", keys)
+	var steps := 0
+	while not Placing.step_best(job, 1) and steps < 20000:
+		steps += 1
+	check(job.has("done") and (job.done == "" or job.done in keys), "crowded: a legal best spot (%s)" % job.get("done"))
+	check(steps > keys.size() and job.keys.size() <= Placing.SHORTLIST, "crowded: many small steps, then a shortlist")
+	check(str(run.felt.to_dict()) == before, "the search leaves the felt alone")
+	# The frame's slice is shared.
+	Preview.spend(Time.get_ticks_usec() - Preview.frame_budget() * 2)
+	check(Preview.frame_left() == 0, "a spent slice leaves nothing for the next job")
+	# Several bets at once tell the screens once, and always do.
+	var r2 = new_run()
+	var told := [0]
+	r2.changed.connect(func(): told[0] += 1)
+	r2.last_bets = {"S17": 1, "S5": 1, "RED": 2}
+	check(r2.rebet() == 4 and told[0] == 1, "REBET refreshes once (%d)" % told[0])
+	r2.clear_bets()
+	told[0] = 0
+	r2.apply_layout({"S17": 1, "S5": 1, "RED": 2})
+	check(told[0] == 1, "a saved layout refreshes once (%d)" % told[0])

@@ -988,6 +988,15 @@ func deal_hand() -> void:
 
 
 func place_bet(key: String, amount: int) -> bool:
+	if not _put_bet(key, amount):
+		return false
+	changed.emit()
+	return true
+
+
+## place_bet without telling the screens: whoever lays several at once tells them once, at the end
+## (each telling is a full refresh of the table).
+func _put_bet(key: String, amount: int) -> bool:
 	if phase != Phase.TABLE or is_called_spin() or amount <= 0 or hand_for(key) < amount or not can_bet_on(key):
 		return false
 	var ty := bet_type(key)
@@ -1004,10 +1013,8 @@ func place_bet(key: String, amount: int) -> bool:
 	for c in felt.chips_on(key):
 		if c.is_bet():
 			c.value += amount
-			changed.emit()
 			return true
 	felt.add_chip("bet", key, amount)
-	changed.emit()
 	return true
 
 
@@ -1063,11 +1070,13 @@ func apply_layout(layout: Dictionary) -> Dictionary:
 			short += want
 			continue
 		var amt: int = mini(want, hand_for(key))
-		if amt > 0 and place_bet(key, amt):
+		if amt > 0 and _put_bet(key, amt):
 			placed += amt
 			short += want - amt
 		else:
 			short += want
+	if placed > 0:
+		changed.emit()
 	return {"placed": placed, "short": short}
 
 
@@ -1100,8 +1109,10 @@ func rebet(only: Array = []) -> int:
 			if c.is_bet():
 				have += c.value
 		var amt: int = mini(last_bets[key] - have, hand_for(key))
-		if amt > 0 and place_bet(key, amt):
+		if amt > 0 and _put_bet(key, amt):
 			placed += amt
+	if placed > 0:
+		changed.emit()
 	return placed
 
 

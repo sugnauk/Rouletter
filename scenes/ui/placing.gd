@@ -43,26 +43,57 @@ static func best_job(run, kind: String, flaw: String, keys: Array) -> Dictionary
 	var ck := "%s|%s|%s|%s" % [kind, flaw, Preview.sig(f), str(run.last_bets)]
 	if _best_cache.has(ck):
 		return {"done": _best_cache[ck]}
-	return {"kind": kind, "flaw": flaw, "keys": keys, "i": 0, "f": f, "base": -1.0, "best": "", "g": BEST_MIN, "ck": ck}
+	return {"kind": kind, "flaw": flaw, "keys": keys, "i": 0, "f": f, "best": "", "g": BEST_MIN, "ck": ck}
 
 
-## Work on a best-spot job for up to `budget_usec`. True once it's done (its answer in "done").
+## On a felt with more chips than this the search is narrowed first: every spot is tried on its own
+## pockets alone, and only the SHORTLIST best of those get the whole wheel. (Trying every spot on
+## every pocket is thousands of spins, each slower the more chips there are.)
+const CROWDED := 12
+const SHORTLIST := 12
+
+
+## Work on a best-spot job for up to `budget_usec`, one pocket at a time, so it never holds up a
+## frame however crowded the felt. True once it's done (its answer in "done").
 static func step_best(job: Dictionary, budget_usec: int) -> bool:
 	if job.is_empty() or job.has("done"):
 		return true
 	var t0 := Time.get_ticks_usec()
-	if job.base < 0.0:
-		job.base = Resolver.expected_value(job.f).take
-	var arrive: int = preload("res://core/content.gd").arrival_level(job.kind)
-	while job.i < job.keys.size():
+	if not Preview.fill_spins(job.f, budget_usec):   # the felt without the chip (shared with the HUD's odds)
+		return false
+	var f = job.f
+	if not job.has("sp"):
+		job.sp = Preview.spins(f)
+		job.narrow = f.perm_chips().size() > CROWDED and job.keys.size() > SHORTLIST
+		job.scores = []
+		job.arrive = preload("res://core/content.gd").arrival_level(job.kind)
+	while true:
+		if job.i >= job.keys.size():
+			if not job.narrow:
+				break
+			job.narrow = false   # the shortlist, best first; now each gets the whole wheel
+			job.scores.sort_custom(func(a, b): return a[0] > b[0])
+			job.keys = job.scores.slice(0, SHORTLIST).map(func(e): return e[1])
+			job.i = 0
+			continue
 		var k: String = job.keys[job.i]
-		job.i += 1
-		var with = job.f.copy()
-		with.add_chip(job.kind, k, arrive, job.flaw)
-		var g: float = Resolver.expected_value(with).take - job.base
-		if g > job.g:
-			job.g = g
-			job.best = k
+		if not job.has("with"):
+			job.with = f.copy()
+			job.with.add_chip(job.kind, k, job.arrive, job.flaw)
+			job.ps = f.board.bet(k).numbers if job.narrow else f.board.pockets
+			job.p = 0
+			job.sum = 0.0
+		var p: int = job.ps[job.p]
+		job.sum += (Resolver.resolve_spin(job.with, p).take - job.sp[p].take) * f.pocket_chance(p)
+		job.p += 1
+		if job.p >= job.ps.size():
+			job.erase("with")
+			job.i += 1
+			if job.narrow:
+				job.scores.append([job.sum, k])
+			elif job.sum > job.g + 1e-9:
+				job.g = job.sum
+				job.best = k
 		if Time.get_ticks_usec() - t0 > budget_usec:
 			return false
 	job["done"] = job.best

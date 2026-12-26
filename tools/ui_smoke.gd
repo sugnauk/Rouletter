@@ -131,6 +131,9 @@ func _process(delta: float) -> void:
 	if "layout" in OS.get_cmdline_user_args():   # `-- layout`: the Cage in its busy states, then every screen
 		_run_plan(_layout_plan())
 		return
+	if "lag" in OS.get_cmdline_user_args():   # `-- lag chips=40`: what each part of play costs with a crowded felt
+		_run_plan(_lag_plan())
+		return
 	if perf:
 		if _storm:
 			_storm_tick(delta)
@@ -1595,6 +1598,124 @@ func _turn_plan() -> Array:
 			main.screens.options.show_touch = false
 			get_tree().quit()],
 	]
+
+
+## Milliseconds of work a frame while playing on a felt with `chips=N` chips down (default 40): one
+## line per phase. Run it with --headless to time the scripts alone, without a slow renderer.
+func _lag_plan() -> Array:
+	return [[0.6, func():
+		_busy = true
+		var want := 40
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("chips="):
+				want = int(arg.substr(6))
+		main.profile.seen_beats.append("tutorial_done")
+		_lessons_seen()
+		main.profile.settings.speed = 1
+		main.start_run("european", 1, 0, {"seed": 4242})
+		await _hold_frames(10)
+		_close_dialogue()
+		var r = main.run
+		r.skip_table_offer()
+		r.night = 7
+		r.table_idx = 0
+		r.inventory.clear()
+		var kinds: Array = Content.CHIPS.keys()
+		var placed := 0
+		var i := 0
+		while placed < want and i < 3000:
+			var k: String = kinds[(i * 7) % kinds.size()]
+			var key: String = "S%d" % (i % 37) if i % 5 != 0 else ["COL1", "COL2", "DOZ3", "BLACK", "SP17_20", "CO16", "ST16", "LN16"][i % 8]
+			if r.can_place_chip(k, key):
+				r.felt.add_chip(k, key, 2)
+				placed += 1
+			i += 1
+		r.felt.house_rules.append_array(["satin_gloves", "crowd_pleaser", "black_tie", "high_society"])
+		for sq in [17, 5, 20, 32]:
+			r.felt.square_upgrades[sq] = "gilded"
+		r._start_table()
+		r.skip_table_offer()
+		r.table.hand_base = {"inside": 8, "outside": 8, "wild": 0}
+		r.deal_hand()
+		r.table.target = 1.0e12
+		main.show_screen("table")
+		await _hold_frames(10)
+		_close_dialogue()
+		var tb = main.screens.table
+		print("LAG chips down: %d" % r.felt.perm_chips().size())
+		for spec in [["felt redraw, cloth", func(): tb.felt_view._draw_felt()], ["refresh", func(): tb.refresh()], ["analysis step", func(): tb._run_analysis(4000)]]:
+			if spec[0] == "felt redraw, cloth":
+				continue   # (drawing outside a draw call isn't allowed)
+			var t0 := Time.get_ticks_usec()
+			for n in 10:
+				spec[1].call()
+			print("LAG call %-16s %.2f ms" % [spec[0], (Time.get_ticks_usec() - t0) / 10000.0])
+		await _lag_phase("idle, first second", 1.0)
+		await _lag_phase("idle", 1.5)
+		if DisplayServer.get_name() != "headless":
+			shot("lag_felt")
+		await _lag_phase("felt redrawn", 1.5, func(_n): tb.felt_view.queue_redraw())
+		var keys: Array = tb.felt_view.rects.keys()
+		await _lag_phase("hover over squares", 2.0, func(n):
+			if n % 6 == 0:
+				tb.felt_view.hover_key = keys[(n / 6) % keys.size()]
+				tb._on_hover(tb.felt_view.hover_key))
+		tb.felt_view.hover_key = ""
+		tb._on_hover("")
+		await _lag_phase("placing bets", 2.0, func(n):
+			if n % 10 == 0:
+				var bk: String = keys[(n / 10) % keys.size()]
+				r.place_bet(bk, 1)
+				tb.refresh())
+		r.inventory.append({"kind": "ace", "value": 1})
+		tb.selected_item = 0
+		tb.refresh()
+		await _lag_phase("holding a chip", 2.0, func(n):
+			if n % 6 == 0:
+				tb.felt_view.hover_key = keys[(n / 6) % keys.size()]
+				tb._on_hover(tb.felt_view.hover_key))
+		if DisplayServer.get_name() != "headless":
+			shot("lag_held")
+		r.inventory.clear()
+		tb.selected_item = -1
+		tb.felt_view.hover_key = ""
+		tb.refresh()
+		tb.force_pocket = 17
+		_close_dialogue()
+		r.table_offer = []
+		var t1 := Time.get_ticks_usec()
+		tb._on_spin()
+		print("LAG call %-16s %.2f ms" % ["spin press", (Time.get_ticks_usec() - t1) / 1000.0])
+		if not tb.spinning:
+			print("LAG FAIL no spin: phase %s, paid %s, wait %s, rack %s, dialogue %s, tutorial %s" % [r.phase, r.is_paid(), tb.await_continue, r.inventory.size(), main.dialogue.is_open(), main.tutorial_on()])
+		var st := Time.get_ticks_msec()
+		while tb.spinning and Time.get_ticks_msec() - st < 25000:
+			await _lag_phase("spin and count", 3.0)
+		await _lag_phase("after the spin", 1.5)
+		get_tree().quit()]]
+
+
+func _lag_phase(label: String, secs: float, each := Callable()) -> void:
+	var out: Array = []
+	var sum := 0.0
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	var n := 0
+	while Time.get_ticks_usec() - t0 < secs * 1.0e6:
+		if each.is_valid():
+			each.call(n)
+		n += 1
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		out.append((now - last) / 1000.0)
+		sum += (now - last) / 1000.0
+		if now - last > 25000 and DisplayServer.get_name() == "headless":
+			var tb = main.screens.table
+			print("LAG   slow frame %.0f ms at %.2f s: count %s, balls left %s, paid %s" % [(now - last) / 1000.0, (now - t0) / 1.0e6, tb.score_rows.size(), main.run.table.get("spins_left", -1), main.run.is_paid()])
+		last = now
+	out.sort()
+	print("LAG %-20s avg %6.2f  p95 %6.2f  p99 %6.2f  worst %6.2f ms  (%d frames)  %d draw calls, %d primitives" % [label, sum / out.size(), out[int(out.size() * 0.95)], out[int(out.size() * 0.99)], out[-1], out.size(),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 
 
 func _perf_plan() -> Array:

@@ -128,19 +128,25 @@ static func _hit_chance(felt, need: float, spins: int, balls: Array = []) -> flo
 		if not steps.has(key):
 			steps[key] = _bin(throw_distribution(felt, b), scale, goal)
 		per_spin.append(steps[key])
-	# Cap sums at the goal: everything at or above it counts as a hit.
-	var cur := {0: 1.0}
-	for step in per_spin:
-		var nxt := {}
-		for a in cur:
-			if a >= goal:
-				nxt[a] = nxt.get(a, 0.0) + cur[a]
+	# Cap sums at the goal: everything at or above it counts as a hit. (Flat arrays: a big bag on a
+	# crowded felt is tens of thousands of sums.)
+	var cur := PackedFloat64Array()
+	cur.resize(goal + 1)
+	cur[0] = 1.0
+	for step: Dictionary in per_spin:
+		var nxt := PackedFloat64Array()
+		nxt.resize(goal + 1)
+		nxt[goal] = cur[goal]
+		var ds := PackedInt32Array(step.keys())
+		var qs := PackedFloat64Array(step.values())
+		for a in range(goal):
+			var ca: float = cur[a]
+			if ca == 0.0:
 				continue
-			for d in step:
-				var s := mini(a + d, goal)
-				nxt[s] = nxt.get(s, 0.0) + cur[a] * step[d]
+			for i in range(ds.size()):
+				nxt[mini(a + ds[i], goal)] += ca * qs[i]
 		cur = nxt
-	return clampf(cur.get(goal, 0.0), 0.0, 1.0)
+	return clampf(cur[goal], 0.0, 1.0)
 
 
 static func _bin(dist: Dictionary, scale: float, goal: int) -> Dictionary:

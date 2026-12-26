@@ -28,6 +28,24 @@ static func frame_budget() -> int:
 	return 1500 if OS.has_feature("web") or DisplayServer.is_touchscreen_available() else 4000
 
 
+## What's left of this frame's slice. Everything that works in the background (the HUD's odds, a
+## held chip's pockets, its best spot) draws on the one slice: spend() what you used.
+static var _slice_frame := -1
+static var _slice_used := 0
+
+
+static func frame_left() -> int:
+	if Engine.get_process_frames() != _slice_frame:
+		_slice_frame = Engine.get_process_frames()
+		_slice_used = 0
+	return maxi(0, frame_budget() - _slice_used)
+
+
+static func spend(since_usec: int) -> void:
+	frame_left()   # (a new frame starts a new slice)
+	_slice_used += Time.get_ticks_usec() - since_usec
+
+
 ## Forget everything (a new table, a Cage visit, a new run: old layouts never come back).
 static func clear() -> void:
 	_cache.clear()

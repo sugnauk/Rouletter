@@ -1447,24 +1447,35 @@ func _process(delta: float) -> void:
 		hud.queue_redraw()
 		stack_view.queue_redraw()
 		balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
-	# The HUD's odds and rings for a new layout, a few milliseconds a frame.
-	if _analysis_dirty:
-		_run_analysis(Preview.frame_budget())
+	# Background sums, all out of one slice of the frame (Preview.frame_left), what you're pointing at first.
 	# A rack chip held over a square: where it would pay, a few pockets a frame.
 	if not _pay_job.is_empty():
 		if felt_view.hover_key != _pay_job.key or spinning or selected_item < 0:
 			_pay_job = {}
-		elif Preview.pays_on_try(main.run.felt, _pay_job.kind, _pay_job.key, _pay_job.value, _pay_job.flaw, Preview.frame_budget()) != null:
-			var hk: String = _pay_job.key
-			_pay_job = {}
-			_on_hover(hk)
+		else:
+			var pt := Time.get_ticks_usec()
+			var pays = Preview.pays_on_try(main.run.felt, _pay_job.kind, _pay_job.key, _pay_job.value, _pay_job.flaw, Preview.frame_left())
+			Preview.spend(pt)
+			if pays != null:
+				var hk: String = _pay_job.key
+				_pay_job = {}
+				_on_hover(hk)
 	# The hovered square's chips: where they pay, a few pockets a frame; then the card fills in.
 	if not _jobs.is_empty():
 		if felt_view.hover_key != _jobs_key or spinning:
 			_jobs = []
-		elif Preview.step_jobs(_jobs, Preview.frame_budget()):
-			_jobs = []
-			_on_hover(_jobs_key)
+		elif Preview.frame_left() > 0:
+			var jt := Time.get_ticks_usec()
+			var ready: bool = Preview.step_jobs(_jobs, Preview.frame_left())
+			Preview.spend(jt)
+			if ready:
+				_jobs = []
+				_on_hover(_jobs_key)
+	# The HUD's odds and rings for a new layout, a few milliseconds a frame.
+	if _analysis_dirty and Preview.frame_left() > 0:
+		var at := Time.get_ticks_usec()
+		_run_analysis(Preview.frame_left())
+		Preview.spend(at)
 	# Streaks warm the room; a cold run cools it.
 	if main.run.phase == RunState.Phase.TABLE and not tb.is_empty() and main.backdrop != null and main.big_fx():
 		main.backdrop.tint(clampf(int(tb.get("streak", 0)) / 5.0, 0.0, 1.0), clampf((int(tb.get("cold", 0)) - 1) / 4.0, 0.0, 1.0))
@@ -1574,7 +1585,10 @@ func refresh() -> void:
 		_analysis_dirty = true
 		_analysis_stage = 0
 		_plain_felt = null
-		_run_analysis(Preview.frame_budget())
+		if Preview.frame_left() > 0:   # (several refreshes in one frame share its one slice)
+			var at := Time.get_ticks_usec()
+			_run_analysis(Preview.frame_left())
+			Preview.spend(at)
 	if run.phase == RunState.Phase.TABLE:
 		await_continue = false
 	spin_btn.disabled = spinning or (run.phase != RunState.Phase.TABLE and not await_continue)

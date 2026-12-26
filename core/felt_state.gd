@@ -44,8 +44,12 @@ func _init(wheel_id: String = "european", shared_board = null) -> void:
 
 func copy():
 	var f = get_script().new(board.wheel_id, board)  # geometry is immutable, safe to share
-	for c in chips:
-		f.chips.append(c.copy())
+	for c: Chip in chips:   # (chip.copy(), written out: every spin worked out starts here)
+		var o := Chip.new(c.id, c.kind, c.bet, c.value)
+		o.flaw = c.flaw
+		o.mod = c.mod
+		o.copies = c.copies
+		f.chips.append(o)
 	f.square_upgrades = square_upgrades.duplicate()
 	f.bet_upgrades = bet_upgrades.duplicate()
 	f.upgrade_levels = upgrade_levels.duplicate()
@@ -132,6 +136,8 @@ func weight(p: int) -> int:
 
 
 func total_weight() -> int:
+	if weights.is_empty():
+		return board.pockets.size()
 	var t := 0
 	for p in board.pockets:
 		t += weight(p)
@@ -222,12 +228,14 @@ func remove(id: int) -> void:
 	for i in range(chips.size()):
 		if chips[i].id == id:
 			chips.remove_at(i)
+			if _perms != null:
+				_perms = _list_perms()   # (a new list: someone may be walking the old one)
 			return
 
 
 func chips_on(key: String) -> Array:
 	var out := []
-	for c in chips:
+	for c: Chip in chips:
 		if c.bet == key:
 			out.append(c)
 	return out
@@ -243,7 +251,7 @@ func set_size(kind: String) -> int:
 	if not sets or kind == "bet":
 		return 0
 	var n := 0
-	for c in chips:
+	for c: Chip in chips:
 		if c.kind == kind:
 			n += 1
 	return n
@@ -257,11 +265,24 @@ func bet_chips() -> Array:
 	return chips.filter(func(c): return c.is_bet())
 
 
+## The permanent chips. While a spin is being resolved (hold_perms) it's one list kept ready: the
+## resolver asks for it hundreds of times on a crowded felt.
 func perm_chips() -> Array:
-	# A plain loop: the resolver asks for this dozens of times a spin on a crowded felt.
+	return _perms if _perms != null else _list_perms()
+
+
+var _perms = null
+
+
+## Only the resolver's own working copy may do this, and only while chips leave by remove().
+func hold_perms(on: bool) -> void:
+	_perms = _list_perms() if on else null
+
+
+func _list_perms() -> Array:
 	var out: Array = []
-	for c in chips:
-		if not c.is_bet():
+	for c: Chip in chips:
+		if c.kind != "bet":
 			out.append(c)
 	return out
 

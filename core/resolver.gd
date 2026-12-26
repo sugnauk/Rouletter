@@ -16,14 +16,17 @@ extends RefCounted
 
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
+const Felt := preload("res://core/felt_state.gd")
+const Chip := preload("res://core/chip.gd")   # (loops over chips are typed: far quicker, and this runs thousands of times)
 
 const STAGES := ["base", "upgrades", "chips", "rules"]
 
 
 static func resolve_spin(felt, pocket: int) -> Dictionary:
 	_bonus_mods = []
-	var w = felt.copy()
-	var B = w.board
+	var w: Felt = felt.copy()
+	w.hold_perms(true)
+	var B: Board = w.board
 	var res := {
 		"pocket": pocket, "take": 0.0, "gross": 0.0, "lost": 0, "stack": 0, "bonus": 0, "cash": 0, "respins": 0,
 		"zero_tax": false, "zero_sweep": false, "red_streak": felt.red_streak, "hit_streak": felt.hit_streak, "effects": [], "events": [],
@@ -36,8 +39,12 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	# again at the end, so growth earned during the spin is kept).
 	var set_boost := {}
 	_set_boost = set_boost
-	for c in w.perm_chips():
-		var sb: int = w.set_bonus(c.kind)
+	var set_of := {}
+	if w.sets:
+		for c: Chip in w.perm_chips():
+			set_of[c.kind] = set_of.get(c.kind, 0) + 1
+	for c: Chip in w.perm_chips():
+		var sb: int = clampi(set_of.get(c.kind, 0) - 1, 0, Felt.SET_MAX)   # (w.set_bonus, counted once)
 		if sb > 0:
 			set_boost[c.id] = sb
 			c.value += sb
@@ -45,10 +52,10 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.chips.append("Sets: %d chips play higher" % set_boost.size())
 	# Doppelganger (mythic): for this spin it is your highest-level other chip.
 	var dops := []
-	for c in w.perm_chips():
+	for c: Chip in w.perm_chips():
 		if c.kind == "doppelganger" and c.id != w.frozen_id:
 			var best = null
-			for oc in w.perm_chips():
+			for oc: Chip in w.perm_chips():
 				if oc.kind != "doppelganger" and oc.id != c.id and (best == null or oc.value > best.value):
 					best = oc
 			if best != null:
@@ -57,7 +64,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				res.log.chips.append("Doppelganger on %s copies %s" % [c.bet, Content.CHIPS[best.kind].name])
 
 	# Magnets slide as the ball drops.
-	for c in w.chips:
+	for c: Chip in w.chips:
 		if c.kind == "magnet" and Board.is_straight(c.bet):
 			var n := Board.straight_number(c.bet)
 			if n != pocket and pocket in B.neighbours(n) and not w.chips_on(pkey).any(func(o): return o.kind == "magnet"):   # twins never share a spot
@@ -66,7 +73,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				c.bet = pkey
 
 	var wildcards := 0
-	for c in w.chips:
+	for c: Chip in w.chips:
 		if c.kind == "wildcard_zero":
 			wildcards += c.copies
 
@@ -76,7 +83,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	var lost_chips := 0
 	var hits := []
 	var region_m := _region_mult(w, B, pocket)   # positional multipliers on the outside boxes
-	for c in w.chips.duplicate():
+	for c: Chip in w.chips.duplicate():
 		var b: Dictionary = B.bet(c.bet)
 		var covers: bool = pocket in b.numbers
 		var mirrored := false
@@ -159,7 +166,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.log.chips.append("Mirror on %s catches %s" % [c.bet, B.label(pocket)])
 		hits.append(c)
 	# Porch Light: half a straight when the ball lands one pocket away on the wheel.
-	for c in w.perm_chips():
+	for c: Chip in w.perm_chips():
 		if c.kind == "porch_light" and Board.is_straight(c.bet):
 			var pn := Board.straight_number(c.bet)
 			if pn != pocket and B.wheel_distance(pn, pocket) == 1 and c.id != w.frozen_id:
@@ -173,22 +180,22 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.base.append("%d betting chips lost" % lost)
 
 	# Gravity Well (mythic): a ball within 2 wheel pockets of it pays its number as a hit.
-	for gw in w.perm_chips():
+	for gw: Chip in w.perm_chips():
 		if gw.kind == "gravity_well" and gw.id != w.frozen_id and Board.is_straight(gw.bet):
 			var gn: int = Board.straight_number(gw.bet)
 			if gn != pocket and B.wheel_distance(pocket, gn) <= 2:
-				for c in w.chips_on(gw.bet):
+				for c: Chip in w.chips_on(gw.bet):
 					if Content.CHIPS.get(c.kind, {}).get("pays_odds", true):
 						var ga: float = c.value * w.payout_of(gw.bet) * (0.5 if c.flaw == "cracked" else 1.0)
 						take += ga
 						_bonus(res, c, ga, "gravity well")
 				res.log.chips.append("Gravity Well pulls %s onto %s" % [B.label(pocket), B.label(gn)])
 	# Open House (mythic): the ball on it, every bet on a square touching it wins too.
-	for oh in w.perm_chips():
+	for oh: Chip in w.perm_chips():
 		if oh.kind == "open_house" and oh.id != w.frozen_id and oh.bet == pkey:
 			for m in B.neighbours(pocket):
 				var mk := Board.straight_key(m)
-				for c in w.chips_on(mk):
+				for c: Chip in w.chips_on(mk):
 					if Content.CHIPS.get(c.kind, {}).get("pays_odds", true):
 						var oa: float = c.value * w.payout_of(mk) * (0.5 if c.flaw == "cracked" else 1.0)
 						take += oa
@@ -198,7 +205,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	# Neighbour Link.
 	if w.square_upgrades.get(pocket, "") == "link":
 		for m in B.neighbours(pocket):
-			for c in w.chips_on(Board.straight_key(m)):
+			for c: Chip in w.chips_on(Board.straight_key(m)):
 				var amt: float = c.value * w.payout_of(Board.straight_key(m)) * Content.LINK_SHARE * w.sq_level(pocket)
 				take += amt
 				res.log.upgrades.append("Link: chip on %s scores %.1f" % [B.label(m), amt])
@@ -217,7 +224,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			"conductor":
 				conduct += c.copies
 			"relay":
-				for oc in w.perm_chips():
+				for oc: Chip in w.perm_chips():
 					if oc.id != c.id and Board.is_straight(oc.bet) and not oc in hits and oc.id != w.frozen_id:
 						var ra: float = oc.value * w.payout_of(oc.bet) * Content.RELAY_SHARE * c.copies
 						take += ra
@@ -256,7 +263,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					_value(res, c, c.copies - c.value)
 			"echo":   # its column's chips gain a level
 				var eo: int = Board.straight_number(c.bet) if Board.is_straight(c.bet) else -99
-				for oc in w.perm_chips():
+				for oc: Chip in w.perm_chips():
 					if oc.id != c.id and eo > 0 and Board.is_straight(oc.bet) and Board.straight_number(oc.bet) > 0 \
 							and Board.grid_row(Board.straight_number(oc.bet)) == Board.grid_row(eo):
 						_value(res, oc, c.copies)
@@ -274,13 +281,13 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					_event(res, "bonus", c.bet, lost * c.value, "rake", c.kind)
 			"ledger":
 				for m in B.neighbours(pocket):
-					for pc in w.chips_on(Board.straight_key(m)):
+					for pc: Chip in w.chips_on(Board.straight_key(m)):
 						if not pc.is_bet():
 							_value(res, pc, c.copies)
 							res.log.chips.append("Ledger: chip on %s grows to %d" % [B.label(m), pc.value])
 			"spotlight":   # the other chips on its square pay their odds again
 				var sl := 0.0
-				for oc in w.perm_chips():
+				for oc: Chip in w.perm_chips():
 					if oc.id != c.id and oc.bet == c.bet and oc.id != w.frozen_id and Content.CHIPS[oc.kind].get("pays_odds", true):
 						sl += oc.value * w.payout_of(oc.bet) * 0.5 * (0.5 if oc.flaw == "cracked" else 1.0)
 				if sl > 0.0:
@@ -316,10 +323,10 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					_event(res, "bonus", c.bet, bonus, "collector", c.kind)
 	# Ivory Tower: when anything hits, your tallest chip scores half its own pay too.
 	if res.events.any(func(e): return e.kind == "win"):
-		for it in w.perm_chips():
+		for it: Chip in w.perm_chips():
 			if it.kind == "ivory_tower" and it.id != w.frozen_id:
 				var tallest = null
-				for oc in w.perm_chips():
+				for oc: Chip in w.perm_chips():
 					if tallest == null or oc.value > tallest.value:
 						tallest = oc
 				if tallest != null:
@@ -328,7 +335,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					_bonus(res, it, iv, "ivory tower")
 	# Conductor: every multiplier chip you own fires too (once per Conductor in the stack).
 	for i in range(conduct):
-		for oc in w.perm_chips():
+		for oc: Chip in w.perm_chips():
 			if oc.id == w.frozen_id:
 				continue
 			match oc.kind:
@@ -346,15 +353,15 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	if zero_hit and wildcards > 0:
 		take += Content.WILDCARD_BONUS * wildcards
 		res.log.chips.append("Wildcard Zero: +%d" % int(Content.WILDCARD_BONUS * wildcards))
-		for c in w.chips:
+		for c: Chip in w.chips:
 			if c.kind == "wildcard_zero":
 				_event(res, "bonus", c.bet, Content.WILDCARD_BONUS * c.copies, "wildcard", c.kind)
 	# Amplifier: other box chips' bonuses and cash, doubled (once more per Amplifier stacked).
 	var amps := 0
-	for ac in w.perm_chips():
+	for ac: Chip in w.perm_chips():
 		if ac.kind == "amplifier" and ac.id != w.frozen_id:
 			amps += ac.copies
-	for c in w.perm_chips():
+	for c: Chip in w.perm_chips():
 		if c.id == w.frozen_id:
 			continue
 		var crack: float = 0.5 if c.flaw == "cracked" else 1.0
@@ -383,14 +390,14 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				if covered and own > 0:
 					var nb_l: Array = B.neighbours(own)
 					var raised := 0
-					for lo in w.perm_chips():
+					for lo: Chip in w.perm_chips():
 						if lo.id != c.id and Board.is_straight(lo.bet) and Board.straight_number(lo.bet) in nb_l:
 							_value(res, lo, c.copies)
 							raised += 1
 					if raised > 0:
 						res.log.chips.append("Landlord on %s: %d chips touching it gain a level" % [c.bet, raised])
 			"tall_stack":   # Skyline: every spin, +1 per chip of yours in its column
-				var col_nums: Array = range(1, B.numbers + 1).filter(func(n): return own > 0 and Board.grid_row(n) == Board.grid_row(own))
+				var col_nums: Array = B.area("row%d" % own) if own > 0 else []
 				var ts: float = Content.TALL_STACK_STEP * _area_count(w, col_nums, c) * c.value * crack
 				if ts > 0.0:
 					take += ts
@@ -401,7 +408,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 					take += Content.STREET_LIGHT_BONUS * c.value * crack
 			"red_herring":
 				if pocket > 0 and B.is_red(pocket):
-					var rh: float = Content.RED_HERRING_BONUS * c.value * crack * _area_count(w, B.pockets.filter(func(n): return n > 0 and B.is_red(n)), c)
+					var rh: float = Content.RED_HERRING_BONUS * c.value * crack * _area_count(w, B.area("red"), c)
 					if rh > 0.0:
 						_bonus(res, c, rh, "red herring")
 						take += rh
@@ -460,7 +467,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			take += sh
 			_bonus(res, c, sh, "shopaholic")
 		if c.kind == "black_cat" and B.is_black(pocket):
-			var bc: float = Content.BLACK_CAT_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0) * _area_count(w, B.pockets.filter(func(n): return n > 0 and B.is_black(n)), c)
+			var bc: float = Content.BLACK_CAT_BONUS * c.value * (0.5 if c.flaw == "cracked" else 1.0) * _area_count(w, B.area("black"), c)
 			take += bc
 			res.log.chips.append("Black Cat: black %s, +%s" % [B.label(pocket), _fmt(bc)])
 			_event(res, "bonus", c.bet, bc, "black cat", c.kind)
@@ -475,13 +482,13 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		var idx: int = B.order.find(pocket)
 		for d in [-1, 1]:
 			var nb: int = B.order[(idx + d + B.order.size()) % B.order.size()]
-			for c in w.chips_on(Board.straight_key(nb)):
+			for c: Chip in w.chips_on(Board.straight_key(nb)):
 				if not c.is_bet():
 					var sp: float = c.value * w.payout_of(c.bet) * 0.5 * w.sq_level(pocket)
 					take += sp
 					_bonus(res, c, sp, "spoke")
 	if w.square_upgrades.get(pocket, "") == "diamond":
-		for c in w.chips_on(pkey):
+		for c: Chip in w.chips_on(pkey):
 			if not c.is_bet():
 				_value(res, c, w.sq_level(pocket))
 				res.log.upgrades.append("Diamond Square: %s chip grows to %d" % [c.kind, c.value])
@@ -491,12 +498,12 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.upgrades.append("Lucky Lamp on %s: +$%d" % [B.label(pocket), lc])
 		_event(res, "cash", pkey, lc, "lamp")
 	if zero_hit:
-		for c in w.perm_chips():
+		for c: Chip in w.perm_chips():
 			if c.flaw == "hot":
 				res.log.chips.append("Hot chip on %s confiscated by the house" % c.bet)
 				_event(res, "loss", c.bet, 0.0, "confiscated")
 				_remove(res, w, c, "confiscated")
-	for c in w.perm_chips():
+	for c: Chip in w.perm_chips():
 		if c.kind == "mint":
 			res.cash += c.value
 			res.log.chips.append("Mint: +$%d" % c.value)
@@ -521,7 +528,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				continue
 			var nums: Array = B.bet(k).numbers
 			var lv := 0
-			for c in w.perm_chips():
+			for c: Chip in w.perm_chips():
 				if Board.is_straight(c.bet) and Board.straight_number(c.bet) in nums:
 					lv += c.value
 			lv *= w.rule_level("outside_connection" if rule == "outside connection" else "colour_coded")
@@ -530,14 +537,14 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				res.log.rules.append("%s: +%d from number chips in %s" % [rule.capitalize(), lv, k])
 				_event(res, "bonus", k, lv, rule)
 	if w.has_rule("inside_track") and won_keys.any(func(k): return B.is_line_bet(k)):
-		for c in w.chips_on(pkey):
+		for c: Chip in w.chips_on(pkey):
 			if not c.is_bet() and _own_lv(c) < Content.INSIDE_TRACK_CAP:
 				_value(res, c, mini(w.rule_level("inside_track"), Content.INSIDE_TRACK_CAP - _own_lv(c)))
 				res.log.rules.append("Inside Track: %s chip grows to %d" % [c.kind, c.value])
 				break
 
 	# Fuse: growth turns into score.
-	for fc in w.perm_chips():
+	for fc: Chip in w.perm_chips():
 		if fc.kind == "fuse" and fc.id != w.frozen_id:
 			var grown := 0
 			for e in res.effects:
@@ -551,7 +558,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	# Table condition "Spread Out": bets covering all three dozens score +25%.
 	if w.condition == "regions" and take > 0.0:
 		var doz := {}
-		for c in felt.chips:
+		for c: Chip in felt.chips:
 			if c.is_bet():
 				for n in B.bet(c.bet).numbers:
 					if n > 0:
@@ -562,11 +569,11 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			_mult(res, Content.REGIONS_MULT, "Spread Out")
 
 	# Jackpot Bell: every miss winds it a level higher.
-	for bc in w.perm_chips():
+	for bc: Chip in w.perm_chips():
 		if bc.kind == "jackpot_bell" and not bc in hits and bc.id != w.frozen_id:
 			_value(res, bc, bc.copies)
 	# Philosopher's Stone (mythic): every spin your lowest-level chip gains a level (two from level 8).
-	for ps in w.perm_chips():
+	for ps: Chip in w.perm_chips():
 		if ps.kind == "philosophers_stone" and ps.id != w.frozen_id:
 			var others: Array = w.perm_chips().filter(func(oc): return oc.id != ps.id)
 			others.sort_custom(func(a, b): return a.value < b.value or (a.value == b.value and a.id < b.id))
@@ -582,7 +589,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 
 	# Hall of Mirrors (mythic): every multiplier chip's bonus counts twice (more past level 4).
 	var mirrors := 0.0
-	for hm in w.perm_chips():
+	for hm: Chip in w.perm_chips():
 		if hm.kind == "hall_of_mirrors" and hm.id != w.frozen_id:
 			mirrors += (1.0 + 0.25 * maxi(0, hm.value - 4)) * hm.copies
 	# House Rules multiply the spin.
@@ -618,7 +625,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.rules.append("Oro's Coin: the zero doubles the spin")
 		_mult(res, Content.OROS_COIN_MULT, "Oro's Coin")
 	if w.has_rule("crowd_pleaser") and take > 0.0:
-		var on_col: int = _area_count(w, B.pockets.filter(func(n): return n > 0 and pocket > 0 and B.colour_of(n) == B.colour_of(pocket)))
+		var on_col: int = _area_count(w, B.area(B.colour_of(pocket)) if pocket > 0 else [])
 		var cpm: float = 1.0 + Content.CROWD_STEP * on_col
 		if cpm > 1.0:
 			take *= cpm
@@ -631,7 +638,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		_mult(res, 2.0, "Purist")
 	if w.has_rule("high_stakes") and take > 0.0:
 		var riding := 0
-		for bc in felt.chips:
+		for bc: Chip in felt.chips:
 			if bc.is_bet():
 				riding += bc.value
 		if riding >= maxi(Content.HIGH_STAKES_CHIPS, w.hoard):   # every chip of the hand down
@@ -689,7 +696,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 			res.log.chips.append("Jackpot Bell x%s" % _fmt(bm))
 			_mult(res, bm, "Jackpot Bell")
 	if take > 0.0:
-		for sc in w.perm_chips():
+		for sc: Chip in w.perm_chips():
 			if sc.id == w.frozen_id:
 				continue
 			if sc.kind == "compound":   # any win: x1.1 per level (it grows a level each table cleared)
@@ -709,7 +716,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				_mult(res, gm, "Gallery")
 			elif sc.kind == "grand_collection":   # any win: +10% per different chip on the felt, per level
 				var kinds := {}
-				for pc in w.perm_chips():
+				for pc: Chip in w.perm_chips():
 					kinds[pc.kind] = true
 				var gcm: float = 1.0 + Content.GRAND_COLLECTION_STEP * kinds.size() * sc.value
 				take *= gcm
@@ -722,7 +729,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 				_mult(res, wm, "War Chest")
 	# Lightning Rod (mythic): the ball on a struck number multiplies the spin by its level + 1.
 	if take > 0.0 and pocket in felt.struck:
-		for lr in w.perm_chips():
+		for lr: Chip in w.perm_chips():
 			if lr.kind == "lightning_rod" and lr.id != w.frozen_id:
 				var lm: float = 1.0 + lr.value
 				take *= lm
@@ -771,7 +778,7 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 		res.log.rules.append("Standing Ovation: an extra ball, +1 ball")
 	# Wind-Up: every respin earned winds it a level tighter.
 	if res.respins > 0:
-		for wc in w.perm_chips():
+		for wc: Chip in w.perm_chips():
 			if wc.kind == "wind_up":
 				_value(res, wc, res.respins * wc.copies)
 				res.log.chips.append("Wind-Up on %s grows to %d" % [wc.bet, wc.value])
@@ -813,17 +820,18 @@ static func resolve_spin(felt, pocket: int) -> Dictionary:
 	for sc in w.chips:   # set levels were for this spin only
 		if set_boost.has(sc.id):
 			sc.value = maxi(1, sc.value - set_boost[sc.id])
+	w.hold_perms(false)
 	return res
 
 
 ## Chips that read the rest of your felt and multiply the spin: Crescendo (how many of your
 ## chips scored), Block Party (how many sit near the ball on the wheel), True Colours (all your
 ## number chips on one colour).
-static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float:
+static func _felt_readers(res: Dictionary, w: Felt, pocket: int, take: float) -> float:
 	if take <= 0.0:
 		return take
-	var B = w.board
-	for sc in w.perm_chips():
+	var B: Board = w.board
+	for sc: Chip in w.perm_chips():
 		if sc.id == w.frozen_id:
 			continue
 		var m := 1.0
@@ -839,7 +847,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 					why = "Crescendo"
 			"block_party":
 				var nums := {}   # distinct numbers of yours near the ball (a pile counts once)
-				for oc in w.perm_chips():
+				for oc: Chip in w.perm_chips():
 					if Board.is_straight(oc.bet) and B.wheel_distance(Board.straight_number(oc.bet), pocket) <= Content.BLOCK_RANGE:
 						nums[Board.straight_number(oc.bet)] = true
 				var near: int = mini(nums.size(), Content.BLOCK_CAP)
@@ -849,7 +857,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 			"packed_house":
 				if pocket > 0:
 					var crowd: int = _touching(w, pocket)
-					for oc in w.perm_chips():
+					for oc: Chip in w.perm_chips():
 						if oc.bet == Board.straight_key(pocket) and oc.id != w.frozen_id:
 							crowd += oc.copies
 					if crowd > 0:
@@ -858,7 +866,7 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 			"true_colours":
 				var seen := {}
 				var count := 0
-				for oc in w.perm_chips():
+				for oc: Chip in w.perm_chips():
 					if Board.is_straight(oc.bet) and Board.straight_number(oc.bet) > 0:
 						seen[B.colour_of(Board.straight_number(oc.bet))] = true
 						count += 1
@@ -878,11 +886,11 @@ static func _felt_readers(res: Dictionary, w, pocket: int, take: float) -> float
 ## The ball being thrown (felt.ball, see core/balls.gd): payout balls and engravings change
 ## what this pocket pays. Flat bonuses first, then multipliers. Multi balls' extra pockets are
 ## scored afterwards by Balls.apply().
-static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> float:
+static func _ball_payout(res: Dictionary, w: Felt, felt, pocket: int, take: float) -> float:
 	var ball: Dictionary = w.ball
 	if ball.is_empty():
 		return take
-	var B = w.board
+	var B: Board = w.board
 	var kind: String = ball.get("kind", "ivory")
 	var eng: String = ball.get("eng", "")
 	# Flat bonuses.
@@ -892,7 +900,7 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 		res.log.rules.append("Sevens Charm: %s, +%s" % [B.label(pocket), _fmt(sb)])
 		_event(res, "bonus", Board.straight_key(pocket), sb, "lucky seven", "ball")
 	if eng == "rabbit":
-		for c in felt.chips:
+		for c: Chip in felt.chips:
 			if c.is_bet() and Board.is_straight(c.bet):
 				var n := Board.straight_number(c.bet)
 				if n != pocket and B.wheel_distance(n, pocket) == 1:
@@ -920,7 +928,7 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 				_event(res, "bonus", e.key, e.amount, "straight shooter", "ball")
 	if eng == "gilded_ball":
 		var best = null
-		for c in w.perm_chips():
+		for c: Chip in w.perm_chips():
 			if c.bet == Board.straight_key(pocket) and (best == null or c.value > best.value):
 				best = c
 		if best != null:
@@ -993,7 +1001,7 @@ static func _ball_payout(res: Dictionary, w, felt, pocket: int, take: float) -> 
 		"crowd":
 			var near := 0
 			if pocket > 0:
-				for c in felt.perm_chips():
+				for c: Chip in felt.perm_chips():
 					if Board.is_straight(c.bet) and Board.straight_number(c.bet) in B.neighbours(pocket):
 						near += 1
 			if near > 0:
@@ -1137,10 +1145,10 @@ static func _triggered(t: Dictionary, B, own: int, pocket: int, covered: bool) -
 
 ## How many of your permanent chips sit on single numbers in `nums` (zeros never count).
 ## `me`: the chip asking, which always counts itself once (so a lone chip still pays its base).
-static func _area_count(w, nums: Array, me = null) -> int:
+static func _area_count(w: Felt, nums: Array, me = null) -> int:
 	var n := 0
 	var counted_me := false
-	for c in w.perm_chips():
+	for c: Chip in w.perm_chips():
 		if Board.is_straight(c.bet):
 			var v := Board.straight_number(c.bet)
 			if v > 0 and v in nums:
@@ -1387,14 +1395,14 @@ static func log_lines(res: Dictionary) -> Array:
 
 ## Score one covering chip: base payout, then felt upgrades, then Thirteen.
 ## The Cardsharp: a chip on the number that hit last spin is marked and can't score.
-static func _marked(w, c) -> bool:
+static func _marked(w: Felt, c: Chip) -> bool:
 	return w.boss_is("marked") and w.last_pocket > 0 and Board.is_straight(c.bet) and Board.straight_number(c.bet) == w.last_pocket
 
 
-static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Array = []) -> float:
+static func _score(w: Felt, c: Chip, b: Dictionary, pocket: int, res: Dictionary, steps: Array = []) -> float:
 	# `steps` collects every modifier as its own line for the count: {label, icon, d (Take it
 	# adds), tag ("+1x", "x2")}. The base line's d plus every step's d adds up to the result.
-	var B = w.board
+	var B: Board = w.board
 	var straight: bool = b.type == "straight"
 	var payout: float = w.payout_of(b.key)
 	var up: String = w.square_upgrades.get(pocket, "")
@@ -1411,14 +1419,14 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 		payout += 1.0 * hb
 		steps.append({"label": _lv("Hot Box", hb), "icon": "hot", "d": v * hb, "tag": "+%dx" % hb})
 		res.log.upgrades.append("Hot %s: +1x" % c.bet)
-	for om in w.chips_on(c.bet):
+	for om: Chip in w.chips_on(c.bet):
 		if om.kind == "odds_maker" and om.id != w.frozen_id:
 			payout += Content.ODDS_STEP * om.value
 			steps.append({"label": "Odds Maker", "icon": "odds_maker", "d": v * Content.ODDS_STEP * om.value, "tag": "+%sx" % _fmt(Content.ODDS_STEP * om.value)})
 			res.log.chips.append("Odds Maker on %s: +%s" % [c.bet, _fmt(Content.ODDS_STEP * om.value)])
 	if w.has_rule("house_odds") and B.is_outside(c.bet) and b.type != "sector":
 		var boxes := 0
-		for bc in w.perm_chips():
+		for bc: Chip in w.perm_chips():
 			if "box" in Content.tags_of(bc.kind):
 				boxes += 1
 		if boxes >= 3:
@@ -1510,14 +1518,14 @@ static func _score(w, c, b: Dictionary, pocket: int, res: Dictionary, steps: Arr
 ## the same spot (a stack) lifts it, wherever it sits (a number, a line or an outside box); on a
 ## number the chips touching it (the neighbourhood) lift it too, and a Tall Stack lifts the whole
 ## stack. Each is its own line in the count.
-static func _crowd(w, c, b: Dictionary, steps: Array, amount: float) -> float:
+static func _crowd(w: Felt, c: Chip, b: Dictionary, steps: Array, amount: float) -> float:
 	var straight: bool = b.type == "straight"
 	if c.value > Content.COMPOUND_FROM:
 		amount = _times(steps, amount, pow(Content.LEVEL_COMPOUND, mini(c.value - Content.COMPOUND_FROM, LEVEL_CAP)), "Level %d compounds" % c.value, c.kind)
 	var n := Board.straight_number(c.bet)
 	var here := 0
 	var towers := []
-	for o in w.perm_chips():
+	for o: Chip in w.perm_chips():
 		if o.bet != c.bet or o.id == w.frozen_id:
 			continue
 		if o.id != c.id:
@@ -1537,10 +1545,10 @@ static func _crowd(w, c, b: Dictionary, steps: Array, amount: float) -> float:
 
 
 ## How many of your permanent chips sit on the numbers touching `n` on the felt (not on n).
-static func _touching(w, n: int) -> int:
+static func _touching(w: Felt, n: int) -> int:
 	var nb: Array = w.board.neighbours(n)
 	var k := 0
-	for o in w.perm_chips():
+	for o: Chip in w.perm_chips():
 		if o.id != w.frozen_id and Board.is_straight(o.bet) and Board.straight_number(o.bet) in nb:
 			k += o.copies
 	return k
@@ -1586,11 +1594,11 @@ static func _times(steps: Array, amount: float, m: float, label: String, icon: S
 ## Cluster multipliers (chips with a `region` step, on split / street / corner / six-line bets):
 ## every one whose bet covers the pocket multiplies the permanent number chip that hit there
 ## (region_base + region x level). Overlapping lines multiply each other.
-static func _region_mult(w, B, pocket: int) -> float:
+static func _region_mult(w: Felt, B: Board, pocket: int) -> float:
 	if pocket <= 0:
 		return 1.0
 	var m := 1.0
-	for c in w.perm_chips():
+	for c: Chip in w.perm_chips():
 		var spec: Dictionary = Content.CHIPS.get(c.kind, {})
 		var step: float = float(spec.get("region", 0.0))
 		if step <= 0.0 or c.id == w.frozen_id or not B.has_bet(c.bet):
@@ -1620,12 +1628,12 @@ static func _level_mult(first: float, step: float, vc: Array) -> float:
 
 
 static func _collector_bonus(w, chip) -> int:
-	var B = w.board
+	var B: Board = w.board
 	var n := Board.straight_number(chip.bet)
 	if n <= 0:
 		return 0
 	var total := 0
-	for c in w.perm_chips():
+	for c: Chip in w.perm_chips():
 		if c.id == chip.id or not Board.is_straight(c.bet):
 			continue
 		var m := Board.straight_number(c.bet)
