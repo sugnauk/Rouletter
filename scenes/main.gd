@@ -151,6 +151,14 @@ func _ready() -> void:
 	fx = FxLayer.new()
 	fx.z_index = 50   # above everything on the screens (the wheel and the spotlight raise their own z)
 	frame.add_child(fx)
+	fx.quip_fit = func() -> Dictionary:   # landscape: bubbles keep off the table's and the Cage's buttons
+		if P.portrait:   # upright, the Cage's bottom bar is NEXT TABLE: speak from above it
+			return {"lift": 60.0} if screens.has("shop") and screens.shop.visible else {}
+		if screens.has("table") and screens.table.visible:
+			return {"w": 108.0}
+		if screens.has("shop") and screens.shop.visible:
+			return {"w": 270.0, "inline": true}
+		return {}
 	apply_particles()
 	card = InfoCard.new()
 	card.z_index = 60
@@ -445,6 +453,8 @@ func _on_run_changed() -> void:
 
 
 func show_screen(n: String) -> void:
+	if n == "title" and fx != null:
+		fx.quips.clear()   # table talk stays at the table
 	if n == "title" and P.theme_id != str(profile.settings.get("theme", P.DEFAULT_THEME)) and is_inside_tree():
 		rebuild_ui("")   # a theme picked mid-run takes over once you're home
 		return

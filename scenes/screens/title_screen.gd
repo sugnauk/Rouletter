@@ -296,6 +296,9 @@ func refresh() -> void:
 	theme_note.visible = not bool(p.settings.get("theme_note", false))
 	var saved: bool = main.has_saved_run()
 	continue_btn.visible = saved
+	# One gold button, like SPIN: the thing you're most likely here to do.
+	_make_gold(new_btn, not saved)
+	_make_gold(continue_btn, saved)
 	ticket_view.visible = false
 	var nw: float = 320.0 if portrait else (200.0 if saved else 316.0)
 	new_btn.custom_minimum_size.x = nw
@@ -328,3 +331,19 @@ func refresh() -> void:
 		board_text[1] = "Next: %s at %d" % [nu.name, nu.cost]
 		board_text[2] = float(p.markers) / float(nu.cost)
 	info_lbl.text = "RUNS %d    WINS %d    BEST NIGHT %d    BEST TAKE %s" % [p.runs, p.wins, p.best_night, P.num(p.best_take)]
+
+
+func _make_gold(b: Button, on: bool) -> void:
+	b.set("hero", on)
+	b.set("marquee", not on)
+	for st in ["normal", "hover", "pressed"]:
+		if on:
+			b.add_theme_stylebox_override(st, P.box(Color({"normal": "#b8862b", "hover": "#d9a63c", "pressed": "#8a6420"}[st]), P.BLACK, 1))
+		else:
+			b.remove_theme_stylebox_override(st)
+	for col in ["font_color", "font_hover_color", "font_pressed_color"]:
+		if on:
+			b.add_theme_color_override(col, P.K_WOOD_DARK)
+		else:
+			b.remove_theme_color_override(col)
+	b.queue_redraw()

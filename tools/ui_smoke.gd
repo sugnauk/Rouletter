@@ -3179,6 +3179,10 @@ func _tools_plan() -> Array:
 			for i in 4:
 				await get_tree().process_frame
 			print("SMOKE CHECK TRICKS FILL EMPTY RACK: ", "PASS" if not t.rack_grid.visible and t._trick_s() >= 4.0 else "FAIL s=%s" % t._trick_s())
+			# The bays share the tray without overlapping, and the rules' slots stay inside theirs.
+			var rb: Rect2 = t._rules_bay
+			var fit_ok: bool = not rb.intersects(t._mid_bay) and rb.end.x <= t.tray_view.position.x + t.tray_view.size.x and rb.encloses(Rect2(t.rules_flow.position, t.rules_flow.get_combined_minimum_size()))
+			print("SMOKE CHECK TRAY BAYS FIT: ", "PASS" if fit_ok and t._rule_px >= 34.0 else "FAIL bay=%s px=%s" % [rb, t._rule_px])
 			shot("t09b_tricks_big")
 			# Hot Square through the UI: the card waits, then a click on the felt heats the spot.
 			main.run.tricks = ["hot"]

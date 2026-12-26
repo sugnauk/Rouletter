@@ -4,6 +4,8 @@ extends Control
 ## place, move or sell your permanent chips.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Guides := preload("res://scenes/ui/guides.gd")
+const DUTY_W := 56.0   ## landscape: the bottom-left corner, where the vendor on duty stands
 const Art := preload("res://scenes/ui/art.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
@@ -342,9 +344,11 @@ func relayout(tall: bool) -> void:
 		# lines up with the modes and the House Rules beside it, its right edge with the rack's.
 		_nb_rect = Rect2(P.W - P.MARGIN - NB_W, by, NB_W, BOTTOM - by)
 		P.place(nb, _nb_rect.position, _nb_rect.size)
-		P.place(mode_box, Vector2(8, by), Vector2(200, 0))
-		P.place(buy_btn, Vector2(214, by), Vector2(120, 16))
-		P.place(status_lbl, Vector2(8, by + 22), Vector2(330, 356 - by - 22))
+		# The bottom-left corner is whoever's on duty (they speak from there): the modes and the
+		# hint line start beside them.
+		P.place(mode_box, Vector2(DUTY_W, by), Vector2(200, 0))
+		P.place(buy_btn, Vector2(DUTY_W + 202, by), Vector2(84, 16))
+		P.place(status_lbl, Vector2(DUTY_W, by + 20), Vector2(338 - DUTY_W, 358 - by - 20))
 		status_lbl.add_theme_font_size_override("font_size", P.FONT_SMALL)
 		status_lbl.add_theme_font_override("font", P.font())
 		status_lbl.clip_text = false
@@ -1131,6 +1135,7 @@ func _rang_up(item: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if visible:
 		t += delta
+		status_lbl.visible = portrait or main.fx.quips.is_empty()   # a bubble takes the hint line's place
 		if P.ambient():   # the lamps and the next table's ring pulse slowly
 			cage_view.queue_redraw()
 			night_track.queue_redraw()
@@ -1168,6 +1173,10 @@ func _cash_x() -> float:
 func _draw_cage() -> void:
 	var c := cage_view
 	var run = main.run
+	for win in windows:
+		_draw_window(c, win.rect, win.vendor)
+	if not portrait and not windows.is_empty() and main.fx.quips.is_empty():   # on duty, minding the counter
+		Guides.draw(c, Content.VENDORS[windows[0].vendor].name, main.fx.corner_foot(), 1.15, "smile", Time.get_ticks_msec() / 1000.0)
 	var font := P.title_font()
 	# The top bar: plaque, cash, Spare Take and the night track all centred on one line.
 	var dy: float = _dy()
@@ -1201,8 +1210,6 @@ func _draw_cage() -> void:
 		var lw: float = P.font().get_string_size("SPARE", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 		if tw + 4.0 + lw <= room:
 			Art.text(c, P.font(), Vector2(sx + tw + 4.0, Art.baseline_for(P.font(), P.label_size(), mid)), "SPARE", 8, P.DIM)
-	for win in windows:
-		_draw_window(c, win.rect, win.vendor)
 
 
 ## One vendor's window: the house card in the vendor's colour, a lamp glow at the top, the name
@@ -1561,7 +1568,13 @@ func refresh() -> void:
 	rules.text = rules.text.strip_edges()
 	_fill_rules_box(run)
 	# One line in the top bar; the hand, the table's rules and the rest are in its tooltip.
-	next_lbl.text = "NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(run.night_plan()[run.table_idx].target)]
+	# The payment is the part you need, so the words give way to it, never the number.
+	var pay: float = run.night_plan()[run.table_idx].target
+	for cand in ["NEXT: N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(pay)], "N%d %s - pay %s" % [run.night + 1, run.table_name(), P.num(pay)],
+			"NEXT: pay %s" % P.num(pay), "NEXT: pay %s" % P.num_short(pay)]:
+		next_lbl.text = cand
+		if portrait or P.font().get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= next_lbl.size.x:
+			break
 	_place_swap(run)
 	night_track.queue_redraw()
 	next_lbl.add_theme_color_override("font_color", P.DANGER if run.table_idx == 2 else P.CREAM)

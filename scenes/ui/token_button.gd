@@ -101,7 +101,7 @@ func _draw() -> void:
 	elif art.is_valid():
 		art.call(self, c)
 	elif icon_id != "":
-		Art.icon(self, icon_id, c, 1 if size.x < 34 else 2)
+		Art.icon(self, icon_id, c, 1 if size.x < 34 else (3 if size.x >= 44 and size.y >= 44 and price == "" else 2))
 	if badge != "":
 		var w := P.font().get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var by: float = 5.0 if (ribbon_text(rarity) != "" and not no_ribbon) or ribbon != "" else 0.0   # under the rarity ribbon

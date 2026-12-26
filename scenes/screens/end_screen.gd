@@ -105,6 +105,7 @@ func setup() -> void:
 	P.place(build_canvas, Vector2(6, BUILD_Y), Vector2(228, 112))
 	build_canvas.draw.connect(_draw_build)
 	build_panel.add_child(build_canvas)
+	relayout(P.portrait)
 
 
 ## Portrait: the verdict and stats on top, your build under them, the buttons at the bottom.
@@ -122,14 +123,14 @@ func relayout(tall: bool) -> void:
 			P.place(btns[i], Vector2([16, 142, 250][i], 556))
 		P.place(share_lbl, Vector2(16, 588), Vector2(328, 40))
 	else:
-		P.place(title_lbl, Vector2(40, 50), Vector2(560, 30))
-		P.place(msg_lbl, Vector2(42, 96), Vector2(556, 30))
-		P.place(stats_lbl, Vector2(42, 136))
-		P.place(values_lbl, Vector2(160, 136))
-		P.place(build_panel, Vector2(392, 128))
+		P.place(title_lbl, Vector2(22, 14), Vector2(596, 30))
+		P.place(msg_lbl, Vector2(24, 52), Vector2(592, 30))
+		P.place(stats_lbl, Vector2(24, 96))
+		P.place(values_lbl, Vector2(142, 96))
+		P.place(build_panel, Vector2(384, 96), Vector2(240, 214))
 		for i in range(3):
-			P.place(btns[i], Vector2([42, 170, 278][i], 300))
-		P.place(share_lbl, Vector2(42, 330), Vector2(330, 24))
+			P.place(btns[i], Vector2([24, 152, 260][i], 322))
+		P.place(share_lbl, Vector2(384, 326), Vector2(240, 24))
 
 
 func refresh() -> void:

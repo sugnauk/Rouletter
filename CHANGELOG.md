@@ -3,6 +3,17 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc18
+The interface revamp: the same game, easier to read and with nothing covering anything else.
+- **The table's tray** shares itself out by what's in it. House Rules are big cards with their names under them instead of small icons in a corner; an empty rack no longer takes a third of the tray; a chip waiting to be placed is drawn large.
+- **The payment bar** is bigger and so are its numbers. Late-night room names stay inside their plaque.
+- **The felt** moves up when there's no Enforcer or side-job strip, and the hint line shows in the space under it.
+- **The strip over the felt** shows an Enforcer's whole twist. A table with both a condition and a side job names the two; the card has the details.
+- **The Cage** has whoever's on duty standing in the corner. What characters say sits along the hint line, clear of PLACE, MOVE and SELL (and, at the table, clear of the betting buttons). The next payment is never cut off.
+- **The spin's TAKE and MULT boxes** have room for their labels. SPIN reads PLACE when SKIP and AUTO share its row, instead of being cut short.
+- **The title screen** has one gold button: CONTINUE when a run is waiting, NEW RUN otherwise.
+- **The results screen** and the wheel screen's difficulty card fit all their lines.
+
 ## 1.0.0-rc17
 - **Hot Square replaces Safety Pin.** Winners already stay on the felt and every spin deals a fresh hand, so keeping losing bets did little. Hot Square ($4) is aimed instead: play the card, click any spot (a number, a split, an outside box) and everything on it pays x3 this spin, your betting chips and felt chips alike. The spot glows orange with an x3 tag. Right-click or Esc cancels before you pick. A save holding a Safety Pin gets a Hot Square instead.
 - **Remap your controls.** Options > Gameplay > Remap controls lists every action (spin, rebet, undo, clear, odds view, the spin log, game speed, run info, the menu, the shortcuts card, pinning a card, saving a picture, the CRT filter) with its key and its controller button. Click a box and press the new key or button; one that was already in use swaps over. Esc or B cancels; RESET TO DEFAULTS puts everything back. Changes are saved with your options and apply at once.

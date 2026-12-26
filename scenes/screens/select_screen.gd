@@ -145,6 +145,7 @@ func setup() -> void:
 	diff_name = P.label(diff_panel, "", P.FONT_BIG)
 	diff_info = P.label(diff_panel, "", P.FONT_SMALL, P.CREAM)
 	diff_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	diff_info.add_theme_constant_override("line_spacing", -1)   # three lines have to fit
 	for d in [-1, 1]:
 		var b := P.button(diff_panel, "<" if d < 0 else ">", func(): _grade(d), Vector2(22, 22))
 		diff_arrows.append(b)
@@ -192,11 +193,11 @@ func relayout(tall: bool) -> void:
 		P.place(browse[1], Vector2(298, 132))
 		P.place(lock_lbl, Vector2(16, 286), Vector2(316, 14))
 		P.place(dots, Vector2(16, 304), Vector2(316, 8))
-		P.place(panel, Vector2(344, 46), Vector2(280, 194))
+		P.place(panel, Vector2(344, 46), Vector2(280, 184))
 		P.place(style_lbl, Vector2(8, 42), Vector2(264, 12))
 		P.place(desc_lbl, Vector2(8, 56), Vector2(264, 74))
 		P.place(stat_lbl, Vector2(8, 132), Vector2(264, 72))
-		_place_diff(Rect2(344, 244, 280, 72))
+		_place_diff(Rect2(344, 234, 280, 84))
 		P.place(level_btn, Vector2(126, 322))
 		P.place(act_btn, Vector2(334, 322))
 		P.place(go_btn, Vector2(504, 322))

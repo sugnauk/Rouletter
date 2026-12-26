@@ -365,18 +365,23 @@ func busy() -> bool:
 func quip(who: String, text: String) -> void:
 	if quips.size() >= 3:
 		return
-	var font := P.font()
+	quips.append({"who": who, "text": text, "t": 0.0, "dur": 2.4 + 0.035 * text.length()})
+
+
+## Break `text` into lines at most `w` wide; the first starts `indent` in.
+static func wrap_lines(font: Font, text: String, w: float, size: int, indent: float = 0.0) -> Array:
 	var lines: Array = []
 	var cur := ""
-	for w in text.split(" "):
-		var trial: String = w if cur == "" else cur + " " + w
-		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > QUIP_W:
+	for word in text.split(" "):
+		var trial: String = word if cur == "" else cur + " " + word
+		var room: float = w - (indent if lines.is_empty() else 0.0)
+		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
 			lines.append(cur)
-			cur = w
+			cur = word
 		else:
 			cur = trial
 	lines.append(cur)
-	quips.append({"who": who, "lines": lines.slice(0, 3 if P.label_size() <= 10 else 5), "t": 0.0, "dur": 2.4 + 0.035 * text.length()})
+	return lines
 
 
 func skip_quip() -> void:
@@ -385,6 +390,7 @@ func skip_quip() -> void:
 
 
 const QUIP_W := 200.0
+var quip_fit: Callable   ## the screen on show says where a bubble may go: {w, inline}, or {} for the usual
 
 
 func _process(delta: float) -> void:
@@ -737,6 +743,11 @@ func _draw_fancy(b: Dictionary, font: Font) -> void:
 		x += cw
 
 
+## Where the figure in the bottom-left corner stands.
+static func corner_foot() -> Vector2:
+	return Vector2(30.0, P.H + 14.0)
+
+
 ## Someone standing in at the bottom-left corner: their full-body sprite slides up from the edge,
 ## waist-up, breathing and (while `talking`) mouthing the words. Returns the head-and-shoulders box
 ## a speech bubble sits beside.
@@ -756,20 +767,32 @@ func _draw_quip(q: Dictionary, small: Font) -> void:
 	var k: float = q.t
 	var e: float = clampf(k / 0.25, 0.0, 1.0) * clampf((q.dur - k) / 0.25, 0.0, 1.0)
 	e = 1.0 - pow(1.0 - e, 3.0)
-	var lift: float = 58.0 if corner_k > 0.01 else 0.0   # sit above the guide watching the last ball
+	var fit: Dictionary = quip_fit.call() if quip_fit.is_valid() else {}
+	var lift: float = 58.0 if corner_k > 0.01 else fit.get("lift", 0.0)   # sit above the guide watching the last ball
 	var pr: Rect2 = _corner_figure(q.who, e, lift, "talk" if k < 1.1 else "smile", k < 1.1, k)
-	var w := 0.0
-	for ln in q.lines:
-		w = maxf(w, small.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
+	# The bubble stays clear of the screen's buttons: narrow and tall in the table's left column,
+	# wide and low (the name on the first line) along the Cage's hint line.
 	var ls: int = P.label_size()
-	var step: float = ls + 2.0
-	var h: float = ls + 6.0 + step * q.lines.size()
-	var bub := Rect2(pr.end.x + 6, pr.end.y - h, w + 12, h)
-	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.92 * e), Color(P.K_GOLD, e), 3)
+	var name_s: String = q.who.to_upper()
+	var inline: bool = fit.get("inline", false)
+	var name_w: float = small.get_string_size(name_s + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
+	var lines: Array = wrap_lines(small, q.text, fit.get("w", QUIP_W), ls, name_w if inline else 0.0)
+	if inline and lines.size() > 2:   # a long one: smaller type, so it stays under the buttons
+		ls = P.FONT_SMALL
+		name_w = small.get_string_size(name_s + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
+		lines = wrap_lines(small, q.text, fit.get("w", QUIP_W), ls, name_w)
+	var w: float = name_w if not inline else 0.0
+	for i in range(lines.size()):
+		w = maxf(w, small.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x + (name_w if inline and i == 0 else 0.0))
+	var step: float = ls + (1.0 if inline else 2.0)
+	var h: float = 6.0 + step * (lines.size() + (0 if inline else 1))
+	var bub := Rect2(pr.end.x + 6, (P.H - 2.0 if inline else pr.end.y) - h, w + 12, h)
+	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.96 * e), Color(P.K_GOLD, e), 3)
 	draw_colored_polygon(PackedVector2Array([Vector2(bub.position.x, bub.end.y - 10), Vector2(bub.position.x - 6, bub.end.y - 4), Vector2(bub.position.x, bub.end.y - 4)]), Color(P.K_GOLD, e))
-	draw_string(small, bub.position + Vector2(6, ls + 2), q.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_GOLD, e))
-	for i in range(q.lines.size()):
-		draw_string(small, bub.position + Vector2(6, ls + 2 + step * (i + 1)), q.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_CREAM, e))
+	draw_string(small, bub.position + Vector2(6, ls + 2), name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_GOLD, e))
+	for i in range(lines.size()):
+		var at := Vector2(6.0 + (name_w if inline and i == 0 else 0.0), ls + 2 + step * (i if inline else i + 1))
+		draw_string(small, bub.position + at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_CREAM, e))
 
 
 func _draw_tally(font: Font, small: Font) -> void:

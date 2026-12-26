@@ -75,7 +75,11 @@ var menu_btn
 var info_btn   ## opens the run at a glance: rules, felt, bag
 var odds_btn   ## % : the odds view (each bet's chance and payout on the felt)
 var trick_view: Control       ## the Trick holder (the rack's bay, under any chips waiting there): two cards, tap to play
-var _mid_bay := Rect2()       ## the tray's middle bay (rack + Tricks), in screen coordinates
+var _mid_bay := Rect2()       ## the tray's middle bay (rack + Tricks), in screen coordinates; empty when it isn't needed
+var _rules_bay := Rect2()     ## the House Rules bay: everything the other two leave
+var _rule_px := 24.0          ## a House Rule slot's size, as big as its bay allows (_fit_bays)
+var _rule_names := false      ## one row with room to spare: each rule's name goes under it
+var rules_names: Control      ## draws those names
 var _trick_tapped := -1       ## touch: the slot tapped once (its card shows); a second tap plays it
 var _aim_trick := -1          ## Hot Square: the slot waiting for a spot on the felt (right-click / Esc cancels)
 var layout_btns: Array = []   ## the BET bay's 1 2 3: saved bet layouts (click: lay it; right-click or hold: save)
@@ -365,6 +369,7 @@ func setup() -> void:
 	rules_flow.add_theme_constant_override("v_separation", 4)
 	P.place(rules_flow, Vector2(RIGHT_X, 156))
 	add_child(rules_flow)
+	rules_names = _canvas(Vector2(RIGHT_X, 200), Vector2(150, 24), _draw_rule_names)
 	# The strip over the felt: the Enforcer (portrait, name, twist) or the table's condition and
 	# side job. One line each; hover (or tap) it for the full text.
 	boss_panel = Panel.new()
@@ -437,7 +442,7 @@ func relayout(tall: bool) -> void:
 	if not tall:
 		var top0: float = 26.0 + dy
 		var ws: float = 164.0 - 7.0 * dy
-		P.place(hud, Vector2.ZERO, Vector2(P.W, 6 + bh))
+		P.place(hud, Vector2.ZERO, Vector2(P.W, 8 + bh))
 		P.place(wheel_view, Vector2(floor(4 + (176 - ws) / 2.0), top0), Vector2(ws, ws))
 		var by: float = top0 + ws + 2
 		P.place(balls_view, Vector2(4, by), Vector2(176, 25 + 2 * dy))
@@ -453,13 +458,16 @@ func relayout(tall: bool) -> void:
 		P.place(boss_lbl, Vector2(146 + ex, 5), Vector2(300, 10 + dy))
 		P.place(job_lbl, Vector2(6, 5), Vector2(438 + ex, 10 + dy))
 		# The tray: bet chips, then the stack and the buttons under them.
-		var ty0: float = 14 + dy                      # chips start under the bay headings
-		var sy: float = ty0 + tok.y + 10              # the stack readout
+		var ty0: float = 20 + dy                      # chips start under the bay headings
+		var sy: float = ty0 + tok.y + 5               # the stack readout
 		var bty: float = sy + 14 + dy + 6             # UNDO / REBET / CLEAR
-		var th: float = maxf(108.0, bty + _btn_rows_h(18.0) + 18)
+		var th: float = maxf(108.0, bty + _btn_rows_h(18.0) + 10)
 		var tr := Rect2(186, 356 - th, 450 + ex, th)
-		var felt_top: float = 50.0 + 2.0 * dy
-		felt_view.fit = Vector2(450 + ex, 194 - (felt_top - 50.0) - (th - 108.0) - 2.0 * dy)
+		# With no Enforcer or side-job strip the felt slides up into its room, and the hint line
+		# gets the space that opens under it.
+		_panel_room = boss_panel.visible or job_panel.visible
+		var felt_top: float = (50.0 + 2.0 * dy) if _panel_room else 35.0 + dy
+		felt_view.fit = Vector2(450 + ex, 194 - 4.0 * dy - (th - 108.0))   # the same size with or without the strip
 		if felt_view.run != null:
 			felt_view.layout()
 		var fs: Vector2 = felt_view.size
@@ -477,20 +485,12 @@ func relayout(tall: bool) -> void:
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
-		P.place(bet_lbl, Vector2(194, tr.position.y + 4))
+		P.place(bet_lbl, Vector2(196, tr.position.y + 7))
 		P.place(denom_box, Vector2(192, tr.position.y + ty0))
 		P.place(stack_view, Vector2(192, tr.position.y + sy), Vector2(112, 14 + dy))
 		_place_tray_btns(Vector2(192, tr.position.y + bty), 112.0, 18.0)
-		_place_layout_btns(Vector2(304, tr.position.y + 3))
-		P.place(rack_lbl, Vector2(316, tr.position.y + 4))
-		P.place(rack_grid, Vector2(314, tr.position.y + ty0))
-		rack_grid.columns = maxi(2, int((158.0 + floor(ex / 2.0)) / (_rack_ts() + 4.0)))   # half the extra room to the rack, half to the rules
-		var rx: float = 478 + floor(ex / 2.0)
-		P.place(rules_lbl, Vector2(rx + 2, tr.position.y + 4))
-		P.place(rules_flow, Vector2(rx, tr.position.y + ty0))
-		rules_flow.columns = maxi(2, int((150.0 + ex - floor(ex / 2.0)) / (_rule_ts() + 4.0)))
-		_mid_bay = Rect2(312, tr.position.y + 6, 162 + floor(ex / 2.0), tr.size.y - 10)
-		_fit_tricks()
+		_place_layout_btns(Vector2(304, tr.position.y + 8))
+		_fit_bays()
 		_place_hud_btns()
 	else:
 		var top0: float = 8.0 + 2.0 * bh
@@ -514,8 +514,8 @@ func relayout(tall: bool) -> void:
 		_panel_room = dy <= 0.0 or boss_panel.visible or job_panel.visible
 		var felt_top: float = y + (24 + dy if _panel_room else 2.0)
 		# The tray grows to fit bigger chips: two rows of rack chips, or the bet chips, stack and buttons.
-		var ty0: float = 14 + dy
-		var sy: float = ty0 + tok.y + 10
+		var ty0: float = 18 + dy
+		var sy: float = ty0 + tok.y + 6
 		var bty: float = sy + 14 + dy + 6
 		var th: float = maxf(maxf(134.0, bty + _btn_rows_h(20.0) + 10), ty0 + 2.0 * (_rack_ts() + 4.0) + 8.0)
 		var tr := Rect2(0, 640 + ey - th, 360, th)
@@ -534,20 +534,14 @@ func relayout(tall: bool) -> void:
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
-		P.place(bet_lbl, Vector2(8, tr.position.y + 4))
+		P.place(bet_lbl, Vector2(10, tr.position.y + 8))
 		P.place(denom_box, Vector2(6, tr.position.y + ty0))
 		P.place(stack_view, Vector2(6, tr.position.y + sy), Vector2(112, 14 + dy))
 		_place_tray_btns(Vector2(6, tr.position.y + bty), 112.0, 20.0)
-		_place_layout_btns(Vector2(118, tr.position.y + 3))
-		P.place(rack_lbl, Vector2(128, tr.position.y + 4))
-		P.place(rack_grid, Vector2(126, tr.position.y + ty0))
-		rack_grid.columns = maxi(2, int(116.0 / (_rack_ts() + 4.0)))
-		P.place(rules_lbl, Vector2(252, tr.position.y + 4))
-		P.place(rules_flow, Vector2(250, tr.position.y + ty0))
-		rules_flow.columns = maxi(2, int(106.0 / (_rule_ts() + 4.0)))
-		_mid_bay = Rect2(122, tr.position.y + 6, 120, tr.size.y - 10)
-		_fit_tricks()
+		_place_layout_btns(Vector2(118, tr.position.y + 8))
+		_fit_bays()
 		_place_hud_btns()
+	_fit_strip()
 	_tray_top = tray_view.position.y
 	if not zoomed:
 		felt_view.position = felt_home
@@ -564,6 +558,7 @@ func relayout(tall: bool) -> void:
 ## A Trick card is 9 x 12 at scale 1; the holder draws them as big as its room allows.
 const TRICK_MIN_S := 2.0
 const TRICK_MAX_S := 4.5
+const RULE_MAX := 48.0   ## a House Rule slot's biggest size in the tray
 
 
 func _tricks_shown() -> bool:
@@ -573,17 +568,98 @@ func _tricks_shown() -> bool:
 	return not run.tricks.is_empty() or run.night >= Content.TRICKS_FROM_NIGHT or not run.table.get("armed", []).is_empty()
 
 
+## Share the tray out. The BET bay is fixed; the rack and Tricks get a middle bay only while there
+## is something to put in it; House Rules take all the rest, drawn as big as they fit, with their
+## names under them when one row leaves the room.
+func _fit_bays() -> void:
+	if tray_view == null or rules_flow == null:
+		return
+	var tr := Rect2(tray_view.position, tray_view.size)
+	if tr.size == Vector2.ZERO:
+		return
+	var run = main.run
+	var top: float = tr.position.y + 6.0
+	var bh: float = tr.size.y - 10.0
+	var row: float = tr.position.y + (18.0 if portrait else 22.0) + _dy()   # where every bay's contents start
+	var x: float = tr.position.x + 126.0
+	var right: float = tr.end.x - 4.0
+	var waiting: bool = run != null and not run.inventory.is_empty()
+	if waiting or _tricks_shown():
+		_mid_bay = Rect2(x, top, 120.0 if portrait else 162.0 + floorf(_ex() / 2.0), bh)
+		x = _mid_bay.end.x + 4.0
+	else:
+		_mid_bay = Rect2()
+	_rules_bay = Rect2(x, top, right - x, bh)
+	P.place(rack_lbl, Vector2(_mid_bay.position.x + 6, top + 1))
+	P.place(rack_grid, Vector2(_mid_bay.position.x + 5, row))
+	rack_grid.columns = maxi(2, int((_mid_bay.size.x - 6.0) / (_rack_ts() + 4.0)))
+	P.place(rules_lbl, Vector2(_rules_bay.position.x + 6, top + 1))
+	# The biggest slot that fits every rule, voucher and empty place, in as many rows as that takes.
+	var n: int = 5
+	if run != null:
+		n = maxi(run.relic_slots(), run.felt.house_rules.size()) + run.felt.wheel_rules.size() + run.vouchers.size()
+	n = maxi(1, n)
+	var w: float = _rules_bay.size.x - 12.0
+	var h: float = _rules_bay.end.y - row - 4.0
+	var best := 0.0
+	var cols := n
+	for rows in range(1, 5):
+		var c: int = ceili(n / float(rows))
+		var px: float = floorf(minf(minf((w + 4.0) / c, (h + 4.0) / rows) - 4.0, RULE_MAX))
+		if px > best + 1.0:   # fewer rows win a tie
+			best = px
+			cols = c
+	_rule_px = maxf(best, 18.0)
+	var pitch: float = (w + 4.0) / cols
+	_rule_names = cols >= n and pitch >= 54.0 and h - _rule_px >= 2.0 * P.label_size() + 4.0
+	rules_flow.columns = cols
+	rules_flow.add_theme_constant_override("h_separation", int(pitch - _rule_px) if _rule_names else 4)
+	var inset: float = floorf((pitch - _rule_px) / 2.0) if _rule_names else 0.0
+	P.place(rules_flow, Vector2(_rules_bay.position.x + 6 + inset, row))
+	for c in rules_flow.get_children():
+		c.custom_minimum_size = Vector2(_rule_px, _rule_px)
+	P.place(rules_names, Vector2(_rules_bay.position.x + 6, row + _rule_px + 2), Vector2(w, 2.0 * P.label_size() + 4.0))
+	rules_names.visible = _rule_names
+	rules_names.queue_redraw()
+	tray_view.queue_redraw()
+	_fit_tricks()
+
+
+## Each House Rule's name, centred under its slot, on up to two lines.
+func _draw_rule_names(c: Control) -> void:
+	var run = main.run
+	if run == null or not _rule_names:
+		return
+	var names: Array = (run.felt.wheel_rules + run.felt.house_rules).map(func(id): return Content.HOUSE_RULES[id].name)
+	for _i in range(maxi(0, run.relic_slots() - run.felt.house_rules.size())):
+		names.append("")
+	names += run.vouchers.map(func(v): return Content.VOUCHERS[v].name)
+	var pitch: float = (c.size.x + 4.0) / rules_flow.columns
+	var font := P.font()
+	var fs: int = P.label_size()
+	for i in range(names.size()):
+		var lines: Array = [""]
+		for word in preload("res://core/lang.gd").tr_text(str(names[i])).to_upper().split(" ", false):
+			var joined: String = (lines[-1] + " " + word).strip_edges()
+			if lines[-1] == "" or lines.size() == 2 or font.get_string_size(joined, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= pitch - 4.0:
+				lines[-1] = joined
+			else:
+				lines.append(word)
+		for k in range(lines.size()):
+			Art.text(c, font, Vector2((i + 0.5) * pitch - 2.0, fs + k * (fs + 1)), _fit(font, lines[k], pitch - 3.0), P.FONT, P.CREAM, true)
+
+
 ## The rack's bay holds the Tricks. At the table every chip has to be placed, so the rack is
 ## usually empty: then the cards take the whole bay. Chips waiting to be placed keep their row at
 ## the top and the cards sit under it, smaller.
 func _fit_tricks() -> void:
-	if trick_view == null or _mid_bay.size == Vector2.ZERO:
+	if trick_view == null:
 		return
 	var run = main.run
-	var shown: bool = _tricks_shown()
+	var shown: bool = _tricks_shown() and _mid_bay.size != Vector2.ZERO
 	var waiting: bool = run != null and not run.inventory.is_empty()
-	rack_lbl.visible = waiting or not shown
-	rack_grid.visible = waiting or not shown
+	rack_lbl.visible = waiting
+	rack_grid.visible = waiting
 	var top: float = _mid_bay.position.y + 2.0
 	if waiting and shown:
 		top = rack_grid.position.y + _rack_ts() + 4.0
@@ -750,7 +826,7 @@ func _meter_rect() -> Rect2:
 	if portrait:
 		return Rect2(P.MARGIN, 5 + bh, P.W - 2.0 * P.MARGIN, bh)
 	var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-	return Rect2(MID_X, 3, maxf(120.0, _hud_left() - 8.0 - cash_room - 8.0 - MID_X), bh)
+	return Rect2(MID_X, 3, maxf(120.0, _hud_left() - 8.0 - cash_room - 8.0 - MID_X), bh).grow_individual(0, 2, 0, 2)
 
 
 ## The left edge of the top bar's buttons (the cash sits just before them).
@@ -934,14 +1010,12 @@ func _btn_rows_h(h0: float) -> float:
 var _tray_top := 506.0   ## where the tray starts (relayout), for the free-chip box over it
 
 
-## Rack and rule chip sizes in the tray: bigger at Large text and on a phone, capped so three
-## still fit across a bay.
+## Rack chip size in the tray: bigger at Large text and on a phone, capped so three still fit
+## across a bay beside the Tricks.
 func _rack_ts() -> float:
+	if not _tricks_shown() and main.run != null and main.run.inventory.size() <= (3 if portrait else 6):
+		return 34.0 if portrait else 46.0   # the bay to themselves: big enough to read and grab
 	return minf((30.0 if portrait else 25.0) * P.ui_k(), 36.0 if portrait else 34.0)
-
-
-func _rule_ts() -> float:
-	return minf((24.0 if portrait else 22.0) * P.ui_k(), 32.0 if portrait else 30.0)
 
 
 ## Where betting chips fly from and back to: the stack.
@@ -1260,6 +1334,19 @@ func _status(s: String, force: bool = false) -> void:
 	_fit_status()
 
 
+## The Enforcer / side-job strip: the twist starts right after the name, and long lines shrink
+## to fit rather than lose their end (the card has the full text either way).
+func _fit_strip() -> void:
+	var f: Font = boss_name.get_theme_font("font")
+	var x: float = 32.0 + f.get_string_size(boss_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	boss_lbl.position.x = x
+	boss_lbl.size.x = boss_panel.size.x - x - 4.0
+	if f.get_string_size(job_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > job_lbl.size.x - 2.0 and boss_card.has("short"):
+		job_lbl.text = boss_card.short   # a condition and a side job at once: just their names
+	for l in [boss_lbl, job_lbl]:
+		l.add_theme_font_size_override("font_size", Art.fit_size(f, [l.text], P.label_size(), l.size.x - 2.0))
+
+
 ## One line under the felt: long hover lines shrink to fit its width instead of running off.
 func _fit_status() -> void:
 	if not status_lbl.has_meta("fit_base") or status_lbl.size.x <= 0.0:
@@ -1407,7 +1494,7 @@ func refresh() -> void:
 	if felt_view.odds_on != odds_on:
 		felt_view.set_odds(odds_on)
 	odds_btn.add_theme_color_override("font_color", P.GOLD if odds_on else P.CREAM)
-	_fit_tricks()
+	_fit_bays()
 	felt_view.tell = run.tell_pockets()
 	felt_view.hot = run.hot_square()
 	if _aim_trick >= run.tricks.size() or run.phase != RunState.Phase.TABLE:
@@ -1480,6 +1567,8 @@ func refresh() -> void:
 	_style_rebet()
 	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
+	if spin_btn.text == "PLACE CHIPS" and spin_btn.size.x < 100.0:   # SKIP and AUTO share the row
+		spin_btn.text = "PLACE"
 	if await_continue:
 		spin_btn.text = "CONTINUE"
 	_refresh_tokens()
@@ -1531,7 +1620,12 @@ func refresh() -> void:
 		job_panel.visible = not lines.is_empty()
 		job_lbl.text = "   ".join(lines.map(func(l): return l.replace("\n", ": ")))
 		boss_card = InfoCard.for_text("THIS TABLE", "", "\n".join(lines), "", "") if not lines.is_empty() else {}
-	if portrait and _dy() > 0.0 and _panel_room != (boss_panel.visible or job_panel.visible):
+		if not lines.is_empty():
+			boss_card.short = "   +   ".join(lines.map(func(l):
+				var ps: PackedStringArray = l.split("\n")
+				return ps[0] + (": " + ps[1].get_slice(":", 0) if ps.size() > 1 and ps[0].begins_with("SIDE JOB") else "")))
+	_fit_strip()
+	if (not portrait or _dy() > 0.0) and not spinning and _panel_room != (boss_panel.visible or job_panel.visible):
 		relayout(portrait)   # a twist panel came or went: give the felt its room back (or take it)
 	if status_lbl.text == "":
 		_status("")
@@ -1593,10 +1687,8 @@ func _refresh_tokens() -> void:
 		rack_grid.add_child(tok)
 	Placing.mark(felt_view, run, selected_item)
 	_tutorial_light(run)
-	if inv.is_empty():
-		var e := P.label(rack_grid, "", P.FONT_SMALL, P.DIM)
-		e.text = "empty"
-	var rs: float = _rule_ts()
+	_fit_bays()   # what's owned or waiting decides the bays, and so the slot size
+	var rs: float = _rule_px
 	# Your House Rule slots, filled and empty, as in the Cage (the wheel's own rules lead the row).
 	for tok in RulesRow.fill(rules_flow, main, run, rs, true):
 		if tok is Token:
@@ -1615,7 +1707,7 @@ func _refresh_tokens() -> void:
 		rules_flow.add_child(vt)
 	rack_lbl.text = "RACK"
 	rules_lbl.text = "HOUSE RULES %d/%d  +" % [run.felt.house_rules.size(), run.relic_slots()]
-	_fit_tricks()   # chips waiting (or not) decide how much of the bay the Tricks get
+	rules_names.queue_redraw()
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.
@@ -1701,7 +1793,14 @@ func _draw_hud(c: Control) -> void:
 	var bh: float = _bar_h()
 	var plaque := Rect2(P.MARGIN, 3, _plaque_w_portrait(), bh) if portrait else Rect2(P.MARGIN, 3, MID_X - 8.0 - P.MARGIN, bh)
 	Art.plaque(c, plaque)
-	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), ("PUZZLE  " + str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()) if run.puzzle != "" else "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
+	var where: Array = ["NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], "N%d  %s" % [run.night + 1, run.table_name().to_upper()]]
+	if run.puzzle != "":
+		var pname: String = str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()
+		where = ["PUZZLE  " + pname, pname]
+	var wt: String = where[0]
+	if font.get_string_size(wt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > plaque.size.x - 12.0:
+		wt = where[1]   # a long room name on a late night: the short form stays inside the plaque
+	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), wt, 8, P.CREAM, true)
 	# Take meter.
 	var mr := _meter_rect()
 	meter_rect = mr
@@ -1755,7 +1854,10 @@ func _draw_hud(c: Control) -> void:
 		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
 		c.draw_rect(mr.grow(1), Color(P.GOLD, 0.5 + 0.5 * g), false, 2.0)
 		c.draw_rect(mr.grow(3), Color(P.GOLD, 0.25 * g), false, 1.0)
-	var mtxt: String = _meter_text(font, shown_take, t.target, mr.size.x - 6.0)
+	# The number that matters most, as big as the bar takes.
+	var ms: int = _meter_size()
+	var mtxt: String = _meter_text(font, shown_take, t.target, mr.size.x - 14.0, ms)
+	var mbase: float = Art.baseline_for(font, ms, mr.get_center().y)
 	# Past the payment: the spare Take spills into a little jar at the meter's end.
 	var spare: float = shown_take - t.target
 	if spare > 0.0:
@@ -1770,19 +1872,24 @@ func _draw_hud(c: Control) -> void:
 		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size(sp_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, jar.end.y - 1), sp_txt, P.FONT_SMALL, P.VIOLET.lightened(0.4))
 	var mcol: Color = P.K_CREAM if k < 0.55 else P.K_WOOD_DARK
 	if mtxt.begins_with("TAKE "):   # the Take's own mark stands in for the word, like a $ for cash
-		Art.take_amount(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt.substr(5), P.label_size(), mcol, true, P.VIOLET.lightened(0.15))
+		Art.take_amount(c, font, Vector2(mr.get_center().x, mbase), mtxt.substr(5), ms, mcol, true, P.VIOLET.lightened(0.15))
 	else:
-		Art.text(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt, 8, mcol, true)
+		Art.text8(c, font, Vector2(mr.get_center().x, mbase), mtxt, ms, mcol, true)
 	# Cash.
 	var cash_s: String = "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash))
 	var cash_x: float = _hud_left() - 8.0 - font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 	Art.text(c, font, Vector2(cash_x, _base(3, bh)), cash_s, 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
 
 
+## The payment line's type size: bigger than everything else in the top bar.
+func _meter_size() -> int:
+	return 14 if P.label_size() <= 10 else 16
+
+
 ## The meter line in full digits (TAKE 1,250 / 8,000   NEED 6,750), dropping NEED and then
 ## going to the short form (1.25M) only when it won't fit the meter.
-func _meter_text(font: Font, take: float, target: float, w: float) -> String:
-	var fits := func(s: String) -> bool: return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= w
+func _meter_text(font: Font, take: float, target: float, w: float, size: int) -> String:
+	var fits := func(s: String) -> bool: return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= w
 	for f in [P.num, P.num_short]:
 		if take >= target:
 			var paid := "PAID!  %s / %s" % [f.call(take), f.call(target)]
@@ -2062,11 +2169,13 @@ func _draw_tray(c: Control) -> void:
 	c.draw_rect(Rect2(4, 0, r.size.x - 8, 2), P.BRASS.lerp(P.GOLD, 0.35))
 	c.draw_rect(Rect2(4, 2, r.size.x - 8, 1), P.shade(0.6))
 	# Bays: sunk oxblood baize pockets in the wood (the felt itself stays green).
-	var bays: Array = [Rect2(4, 6, 116, r.size.y - 10), Rect2(122, 6, 120, r.size.y - 10), Rect2(246, 6, 110, r.size.y - 10)] if portrait \
-		else [Rect2(4, 6, 118, r.size.y - 10), Rect2(126, 6, 162 + floor(_ex() / 2.0), r.size.y - 10), Rect2(292 + floor(_ex() / 2.0), 6, 154 + _ex() - floor(_ex() / 2.0), r.size.y - 10)]
+	var bays: Array = [Rect2(4, 6, 118, r.size.y - 10)]
+	if _mid_bay.size != Vector2.ZERO:
+		bays.append(Rect2(_mid_bay.position - tray_view.position, _mid_bay.size))
+	bays.append(Rect2(_rules_bay.position - tray_view.position, _rules_bay.size))
 	for i in range(bays.size()):
 		var b: Rect2 = bays[i]
-		var lit: bool = i == 1 and main.run != null and not main.run.inventory.is_empty()
+		var lit: bool = i == 1 and bays.size() == 3 and main.run != null and not main.run.inventory.is_empty()
 		Art.rbox(c, b, P.PANEL_HI, Color(0, 0, 0, 0), 3)
 		c.draw_rect(Rect2(b.position + Vector2(3, 0), Vector2(b.size.x - 6, 1)), P.shade(0.6))
 		var edge: Color = P.LINE.darkened(0.55) if not P.LIGHT else P.LINE.lightened(0.35)
@@ -2140,7 +2249,7 @@ func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: flo
 	var jit := func(seed: float, amt: float) -> Vector2:
 		return Vector2(sin(t * 47.0 + seed), cos(t * 53.0 + seed * 1.3)) * amt
 	var lsz: float = float(P.label_size())
-	var bh: float = float(nsz) + (lsz + 4.0 if labels else 6.0)
+	var bh: float = Art.digit_h(tfont, nsz) + (lsz + 6.0 if labels else 6.0)
 	var by: float = 24.0 - bh / 2.0
 	# TAKE: blue box.
 	var bw1: float = maxf(tfont.get_string_size(tnum, HORIZONTAL_ALIGNMENT_LEFT, -1, nsz).x, 22.0) + 10.0
