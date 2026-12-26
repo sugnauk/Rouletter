@@ -18,6 +18,8 @@ const Coach := preload("res://core/coach.gd")
 const Builds := preload("res://core/builds.gd")
 const TABS := [["night", "NIGHT"], ["build", "BUILD"], ["rules", "RULES"], ["felt", "FELT"], ["bag", "BAG"], ["spin", "LAST SPIN"]]
 
+const PIC := 36.0   ## a row's picture
+
 var main
 var tab := "night"
 var panel: Panel
@@ -70,7 +72,7 @@ func relayout() -> void:
 	var x := 10.0 if P.portrait else 140.0
 	var y := 28.0 if P.portrait else 8.0
 	for t in TABS:
-		var bw: float = 51.0 if P.portrait else 58.0
+		var bw: float = 51.0 if P.portrait else (92.0 if t[0] == "spin" else 51.0)   # LAST SPIN is the long one
 		P.place(tab_btns[t[0]], Vector2(x, y), Vector2(bw, 18))
 		x += bw + (3.0 if P.portrait else 4.0)
 	P.place(close_btn, Vector2(sz.x - 80, 6.0 if P.portrait else y), Vector2(70, 18))
@@ -373,20 +375,30 @@ func _header(r: Dictionary) -> void:
 
 
 func _row(r: Dictionary) -> void:
+	# Each line is a card: a picture you can read, then the name and what it does.
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb: StyleBox = P.box(P.PANEL_HI.darkened(0.15), Color(r.get("col", P.GOLD), 0.35), 1).duplicate()
+	for side in [SIDE_LEFT, SIDE_RIGHT]:
+		sb.set_content_margin(side, 6)
+	for side in [SIDE_TOP, SIDE_BOTTOM]:
+		sb.set_content_margin(side, 5)
+	card.add_theme_stylebox_override("panel", sb)
+	list.add_child(card)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	list.add_child(row)
+	row.add_theme_constant_override("separation", 8)
+	card.add_child(row)
 	var pic := Control.new()
-	pic.custom_minimum_size = Vector2(26, 26) if (r.has("ball") or str(r.get("icon", "")) != "") else Vector2(4, 26)
+	pic.custom_minimum_size = Vector2(PIC, PIC) if (r.has("ball") or str(r.get("icon", "")) != "") else Vector2(4, 26)
 	pic.draw.connect(func():
 		if pic.size.x < 10:   # no picture: a thin coloured edge instead
 			pic.draw_rect(Rect2(Vector2.ZERO, pic.size), Color(r.get("col", P.GOLD), 0.6))
 			return
 		pic.draw_rect(Rect2(Vector2.ZERO, pic.size), Color(0, 0, 0, 0.3))
 		if r.has("ball"):
-			Art.ball(pic, pic.size / 2.0, 8.0, r.ball.get("kind", "ivory"), r.ball.get("eng", ""))
+			Art.ball(pic, pic.size / 2.0, 12.0, r.ball.get("kind", "ivory"), r.ball.get("eng", ""))
 		elif str(r.get("icon", "")) != "":
-			Art.icon(pic, r.icon, pic.size / 2.0, 1))
+			Art.icon(pic, r.icon, pic.size / 2.0, 2))
 	row.add_child(pic)
 	if r.has("ball") and r.ball.get("eng", "") != "":   # an enchanted ball keeps its element moving
 		var tick := Timer.new()
@@ -398,7 +410,7 @@ func _row(r: Dictionary) -> void:
 	col.add_theme_constant_override("separation", 0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
-	var w: float = list.custom_minimum_size.x - 32.0
+	var w: float = list.custom_minimum_size.x - PIC - 22.0
 	var t := P.label(col, r.title + ("   " + r.sub if r.get("sub", "") != "" else ""), P.FONT_SMALL, r.get("col", P.GOLD))
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.custom_minimum_size.x = w

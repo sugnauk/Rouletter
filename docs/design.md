@@ -127,6 +127,7 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
   - Each wheel has a named starter plan (`style`/`kit`/`house` in `core/wheels.gd`).
   - A free pick-1-of-3 from different build directions after the first table.
   - Clearing with 3+ balls left offers a bonus pick (the balls-left cash, a favour, or a reroll).
+  - Press your luck: a table paid with balls left stays open. Cash out, or press: the nth press must score n x 25% of the payment (`Content.PRESS_STEP`). A miss gives back everything over the payment and the balls, never the payment. Rules in `core/run_table.gd` (`is_paid`, `press_need`, `cash_out`); the UI turns it on with `press_offers`.
   - Hold one item through a reroll.
   - Cashier services: Trade ($3, a related chip) and Refine ($6: Focused or Steady, `Chip.mod`).
   - Four bridge House Rules.

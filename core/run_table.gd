@@ -33,6 +33,7 @@ var wheel_id: String = "european"
 var felt = FeltState.new()
 var phase: int = Phase.TABLE
 var safety_net := false   ## the guided night: a table that would be lost clears at its target instead (never saved)
+var press_offers := false   ## a table paid with balls left stays open: cash out, or press your luck (never saved; the game turns it on)
 var demo := false   ## a tutorial demo felt: its table never clears or ends, whatever the ball does
 var unlocked: Array = []
 var cash: int = 0
@@ -1452,6 +1453,9 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 	table_offer = []
 	if puzzle != "" and forced_pocket == -99 and not puzzle_pockets.is_empty():   # the dealer said where it goes
 		forced_pocket = int(puzzle_pockets[mini(int(table.spins_used), puzzle_pockets.size() - 1)])
+	var pressing: bool = is_paid()   # past the payment: a win counts, a miss gives back everything over it
+	var over: float = press_over()
+	var press_ask: float = press_need()
 	var peek: int = int(table.get("peek", -99))   # The Tell saw where this one goes
 	table.peek = -99
 	if forced_pocket == -99 and peek != -99:
@@ -1627,6 +1631,27 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		res.log.rules.append("The Timekeeper: the payment grows by %s" % Num.num(grow))
 	if demo:
 		pass   # a demo felt only shows off: no clear, no bust
+	elif pressing:
+		table.presses = int(table.get("presses", 0)) + 1
+		res.pressed = true
+		res.press_need = press_ask
+		if res.take < press_ask:   # the house takes back what was over the payment, and the balls
+			res.press_lost = over
+			table.press_lost = over
+			table.press_missed = true
+			table.take = table.target
+			table.spins_left = 0
+			res.log.rules.append("Pressed and missed (needed %s): %s spare Take goes back to the house" % [Num.num(press_ask), Num.num(over)])
+			_clear_table()
+		else:
+			table.take = maxf(table.take, table.target)
+			if table.spins_left <= 0:
+				_clear_table()
+	elif table.take >= table.target and press_offers and puzzle == "" and not safety_net and table.spins_left > 0:
+		table.paid = true   # paid, with balls left: cash out or press on
+		table.paid_used = table.spins_used   # side bets are settled now: pressing can't spoil them
+		table.paid_left = table.spins_left
+		table.paid_job = objective_met()
 	elif table.take >= table.target:
 		_clear_table()
 	elif safety_net and table.spins_left <= 0:
@@ -1637,6 +1662,30 @@ func spin(forced_pocket: int = -99, forced_second: int = -99) -> Dictionary:
 		_lose("Payment missed: %s of %s. Mr. Vance's men walk you out back." % [Num.num(table.take), Num.num(table.target)])
 	changed.emit()
 	return res
+
+
+## The payment is met and the table is still open: cash out, or press your luck with the next ball.
+func is_paid() -> bool:
+	return phase == Phase.TABLE and bool(table.get("paid", false))
+
+
+## The Take over the payment: what a missed press gives back.
+func press_over() -> float:
+	return maxf(0.0, float(table.take) - float(table.target)) if is_paid() else 0.0
+
+
+## What the next press must score to win: a quarter of the payment, then a half, and so on up.
+func press_need() -> float:
+	return maxf(1.0, ceilf(float(table.target) * Content.PRESS_STEP * (int(table.get("presses", 0)) + 1))) if is_paid() else 0.0
+
+
+## Leave a paid table with everything on it.
+func cash_out() -> bool:
+	if not is_paid():
+		return false
+	_clear_table()
+	changed.emit()
+	return true
 
 
 ## On Fire's state at this table: how many throws it has scored, and whether a miss put it out.
@@ -1725,18 +1774,18 @@ func _clear_table() -> void:
 	var extras := []   # [label, cash]: conditions, routes, objectives and side bets
 	match table.get("condition", ""):
 		"early":
-			if table.spins_used <= 3:
+			if int(table.get("paid_used", table.spins_used)) <= 3:
 				extras.append(["EARLY BIRD", 2])
 		"short_stack":
 			extras.append(["THIN STACK", 2])
 	var route: Dictionary = Content.ROUTES.get(table.get("route", ""), {})
 	if not route.is_empty() and not table.boss:
 		extras.append([route.name.to_upper(), route.cash])
-	if objective_met():
+	if bool(table.get("paid_job", objective_met())):
 		extras.append([Content.OBJECTIVES[table.objective].name.to_upper(), Content.OBJECTIVES[table.objective].cash])
-	if table.get("lou_bet", false) and table.spins_left >= 2:
+	if table.get("lou_bet", false) and int(table.get("paid_left", table.spins_left)) >= 2:
 		extras.append(["LOU'S SIDE BET", Content.LOU_PAYOUT])
-	if table.get("quick_bet", false) and table.spins_used <= Content.QUICK_BET_BALLS:
+	if table.get("quick_bet", false) and int(table.get("paid_used", table.spins_used)) <= Content.QUICK_BET_BALLS:
 		extras.append(["LOU'S QUICK BET", Content.QUICK_BET_PAY])
 	if table.get("rigged", false):   # the Pit Boss's special table: double the cash
 		extras.append(["RIGGED TABLE", reward])
@@ -1757,7 +1806,7 @@ func _clear_table() -> void:
 	var info := {"night": night, "table": table_idx, "take": t, "target": table.target,
 		"reward": reward, "spins_left": table.spins_left, "spins_used": table.spins_used, "comps": comps, "boss": table.boss, "bonus_pick": pick, "extras": extras,
 		"enforcer": table.enforcer, "scored": table.get("scored", {}), "mult_peak": table.get("mult_peak", 1.0),
-		"aim_bets": table.get("aim_bets", [0, 0])}
+		"aim_bets": table.get("aim_bets", [0, 0]), "presses": int(table.get("presses", 0)), "paid_used": int(table.get("paid_used", table.spins_used)), "paid_left": int(table.get("paid_left", table.spins_left)), "press_missed": bool(table.get("press_missed", false)), "press_lost": float(table.get("press_lost", 0.0))}
 	if table.boss:
 		beaten.append(table.enforcer)
 	if not goal_reached() and total_take >= goal_total():

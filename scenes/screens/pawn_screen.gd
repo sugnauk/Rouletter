@@ -22,7 +22,9 @@ const LANE_W := 86.0
 const TILE := 40.0
 const ROW_H := 44.0
 const TOP := 70.0
-const NODE := Vector2(30, 30)
+const BAND_H := 80.0      ## landscape: each chain sits in its own band
+const LANE_TITLE_W := 92.0
+var node := Vector2(30, 30)
 var portrait := false
 var lane_w := LANE_W
 var row_h := ROW_H
@@ -117,8 +119,9 @@ func setup() -> void:
 ## the detail panel above Back.
 func relayout(tall: bool) -> void:
 	portrait = tall
-	lane_w = floor((P.base().x - 32.0) / 2.0) if tall else 100.0
-	row_h = 58.0 if tall else 76.0
+	node = Vector2(40, 40) if tall else Vector2(44, 44)
+	lane_w = floor((P.base().x - 32.0) / 2.0) if tall else 85.0
+	row_h = 68.0 if tall else 76.0
 	top = 106.0 if tall else 82.0
 	for i in range(TABS.size()):   # portrait: the tabs get their own row under the title
 		if tall:
@@ -154,7 +157,7 @@ func _node_pos(lane: int, row: int, n: int) -> Vector2:
 	if portrait:
 		var total: float = n * lane_w
 		return Vector2((P.base().x - total) / 2.0 + lane * lane_w + lane_w / 2.0, top + 14 + row * row_h)
-	return Vector2(16 + lane_w / 2.0 + row * lane_w, top + 20 + lane * row_h)
+	return Vector2(16 + LANE_TITLE_W + lane_w / 2.0 + row * lane_w, 55 + lane * BAND_H + 10 + node.y / 2.0)
 
 
 ## Feats not yet earned whose Markers would cover `need`, easiest first.
@@ -242,29 +245,33 @@ func _refresh_unlocks() -> void:
 		var head := P.label(nodes, lane.title, P.FONT_SMALL, P.DIM)
 		if portrait:
 			head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			P.place(head, Vector2(_node_pos(li, 0, lanes.size()).x - lane_w / 2.0, top - 12), Vector2(lane_w, 10))
+			P.place(head, Vector2(_node_pos(li, 0, lanes.size()).x - lane_w / 2.0, top - 19), Vector2(lane_w, 10))
 		else:
-			P.place(head, Vector2(16, _node_pos(li, 0, lanes.size()).y - NODE.y / 2.0 - 12), Vector2(200, 10))
+			head.add_theme_color_override("font_color", P.GOLD)
+			var by: float = 55.0 + li * BAND_H
+			P.place(head, Vector2(26, by + 24), Vector2(LANE_TITLE_W - 12, 12))
+			var got: int = lane.ids.filter(func(id): return prof.is_unlocked(id)).size()
+			P.place(P.label(nodes, "%d / %d" % [got, lane.ids.size()], P.FONT_SMALL, P.GOOD if got == lane.ids.size() else P.DIM), Vector2(26, by + 40))
 		head.clip_text = true
 		for ri in range(lane.ids.size()):
 			var id: String = lane.ids[ri]
 			var e: Dictionary = catalogue[id]
 			var owned: bool = prof.is_unlocked(id)
 			var open: bool = prof.can_unlock(id)
-			var tok = Token.new("" if e.category == "wheel" else ICON_FOR.get(id, "ball:" + id if e.category == "ball" else id), NODE)
+			var tok = Token.new("" if e.category == "wheel" else ICON_FOR.get(id, "ball:" + id if e.category == "ball" else id), node)
 			if e.category == "wheel":   # a little copy of the wheel itself: its pockets, colours and count
-				tok.art = func(ci, c): board_wheel(ci, c, NODE.x / 2.0 - 3.0, id)
+				tok.art = func(ci, c): board_wheel(ci, c, node.x / 2.0 - 3.0, id)
 			tok.selected = owned
 			tok.dim = not owned and not open
 			tok.badge = "" if owned else "%dM" % e.cost
 			tok.wobble = open and not owned and prof.markers >= e.cost   # you can buy this now: it bobs
-			var at: Vector2 = _node_pos(li, ri, lanes.size()) - NODE / 2.0
+			var at: Vector2 = _node_pos(li, ri, lanes.size()) - node / 2.0
 			P.place(tok, at)
 			nodes.add_child(tok)
 			var nm := P.label(nodes, e.name, P.FONT_SMALL, P.CREAM if owned else (P.GOLD if open else P.DIM))
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			nm.clip_text = true
-			P.place(nm, Vector2(at.x + NODE.x / 2.0 - lane_w / 2.0 + 2, at.y + NODE.y + 1), Vector2(lane_w - 4, 9))
+			P.place(nm, Vector2(at.x + node.x / 2.0 - lane_w / 2.0 - 1, at.y + node.y + 1), Vector2(lane_w + 2, 9))
 			tok.hover_target = func(_s):
 				var req := Profile.requires(id)
 				detail.size.x = panel.size.x - 12
@@ -335,6 +342,8 @@ func _refresh_goals() -> void:
 			P.place(P.label(row, f.name.to_upper(), P.FONT_SMALL, P.GOLD if earned else P.CREAM), Vector2(24, 5))
 			var d := P.label(row, f.desc, P.FONT_SMALL, P.CREAM if earned else P.DIM)
 			d.clip_text = true
+			if not portrait and P.font().get_string_size(f.desc, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > 300.0:
+				d.add_theme_font_size_override("font_size", 8)   # a long one: smaller, not cut
 			P.place(d, Vector2(24, 17) if portrait else Vector2(176, 5), Vector2(gw - 30, 10) if portrait else Vector2(300, 10))
 			var tag := ""
 			var tag_col: Color = P.DIM
@@ -358,11 +367,16 @@ func _draw_lines() -> void:
 	if main == null:
 		return
 	var lanes := Profile.tree()
+	if not portrait:   # a band per chain, its name on the left
+		for li in range(lanes.size()):
+			var band := Rect2(16, 55 + li * BAND_H, P.base().x - 32.0, BAND_H - 5)
+			Art.rbox(lines_view, band, Color(P.PANEL, 0.82), P.LINE.darkened(0.55), 4)
+			lines_view.draw_rect(Rect2(band.position + Vector2(LANE_TITLE_W - 6, 10), Vector2(1, band.size.y - 20)), P.LINE.darkened(0.55))
 	for li in range(lanes.size()):
 		var ids: Array = lanes[li].ids
 		for ri in range(1, ids.size()):
-			var a := _node_pos(li, ri - 1, lanes.size()) + (Vector2(0, NODE.y / 2.0 + 10) if portrait else Vector2(NODE.x / 2.0 + 2, 0))
-			var b := _node_pos(li, ri, lanes.size()) - (Vector2(0, NODE.y / 2.0) if portrait else Vector2(NODE.x / 2.0 + 2, 0))
+			var a := _node_pos(li, ri - 1, lanes.size()) + (Vector2(0, node.y / 2.0 + 10) if portrait else Vector2(node.x / 2.0 + 2, 0))
+			var b := _node_pos(li, ri, lanes.size()) - (Vector2(0, node.y / 2.0) if portrait else Vector2(node.x / 2.0 + 2, 0))
 			var lit: bool = main.profile.is_unlocked(ids[ri - 1])
 			lines_view.draw_line(a, b, P.GOLD if lit else P.LINE.darkened(0.4), 1.0)
 
@@ -420,7 +434,7 @@ func _refresh_styles() -> void:
 			var bw: float = (P.base().x - 32.0 - (per - 1) * 4.0) / per
 			P.place(b, Vector2(16 + col * (bw + 4.0), top - 14 + (ki / 4) * 20), Vector2(bw, 16))
 		else:
-			P.place(b, Vector2(16, top - 26 + ki * 20), Vector2(shelf_w + 30, 16))
+			P.place(b, Vector2(16, top - 26 + ki * 29), Vector2(shelf_w + 30, 25))
 	# The open shelf: every item as a tile, wrapping onto more lines.
 	var table: Dictionary = Content.style_table(style_kind)
 	# Collection skins are earned in the Casebook, not sold: they only join the shelf once they're yours.
@@ -431,6 +445,14 @@ func _refresh_styles() -> void:
 	var t_: float = TILE
 	var gap: float = 10.0
 	var per_line: int = maxi(1, int((avail + gap) / (t_ + gap)))
+	if not portrait:   # the biggest tiles the whole shelf fits at
+		for big in [64.0, 54.0, 46.0]:
+			var n: int = maxi(1, int((avail + 14.0) / (big + 14.0)))
+			if ceilf(float(ids.size()) / n) * (big + 16.0) <= 286.0 - y0:
+				t_ = big
+				gap = 14.0
+				per_line = n
+				break
 	for i in range(ids.size()):
 		var id: String = ids[i]
 		var at := Vector2(x0 + (i % per_line) * (t_ + gap), y0 + (i / per_line) * (t_ + 16.0))

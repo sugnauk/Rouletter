@@ -31,6 +31,9 @@ var strength := false  ## `strength`: rank every item by how much it adds to lat
 var stuck := 0          ## runs the bot left stuck in the Cage (a bot bug)
 var snapshots := []     ## late-game runs saved for the strength report (run.to_dict())
 var run_mode := ""     ## `mode=<id>`: every run in this run mode (Content.STARTERS)
+var seed_base := 5000   ## `seed0=5100`: the first seed, so a long sim can be split into batches
+var press := 0.0   ## `press=0.6`: paid tables stay open, and the bot presses while its hit chance is at least this
+var press_n := [0, 0, 0]   ## paid tables with balls left, presses thrown, presses missed
 var playon := false   ## `playon`: keep going past the marker until a table is lost, and report how deep builds get
 
 
@@ -50,6 +53,10 @@ func _initialize() -> void:
 			all = true
 		elif a == "bot=smart":
 			smart = true
+		elif a.begins_with("seed0="):
+			seed_base = int(a.substr(6))
+		elif a.begins_with("press="):
+			press = float(a.substr(6))
 		elif a == "playon":
 			playon = true
 		elif a == "strength":
@@ -236,7 +243,8 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 	var wins := 0
 	for s in range(runs):
 		var run = RunState.new()
-		run.start_run(5000 + s, wheel, unlocks, acts, grade, {"starter": run_mode})
+		run.start_run(seed_base + s, wheel, unlocks, acts, grade, {"starter": run_mode})
+		run.press_offers = press > 0.0
 		var guard := 0
 		var top_table := 0.0
 		while guard < (6000 if playon else 400):
@@ -271,9 +279,20 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 					run.take_table_offer(best)
 				bot_tricks(run)
 				bot_bet(run)
+				if run.is_paid():
+					if hit_chance(run) < press:
+						run.cash_out()
+						cleared[idx] += 1
+						continue
+					press_n[1] += 1
+				var was_paid: bool = run.is_paid()
 				var boss_now: String = run.table.enforcer if run.table.boss else ""
 				var cond_now: String = run.table.get("condition", "")
-				run.spin()
+				var pr: Dictionary = run.spin()
+				if pr.has("press_lost"):
+					press_n[2] += 1
+				elif run.is_paid() and not was_paid:
+					press_n[0] += 1
 				if run.phase != RunState.Phase.TABLE and run.phase != RunState.Phase.GAME_OVER:
 					cleared[idx] += 1
 					if boss_now != "":
@@ -334,6 +353,8 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 		print("  %-12s paid %3.0f%% | nights avg %.1f, best %d (top 10%%: %d) | biggest spin %s, biggest table Take %s" % [wheel, 100.0 * wins / runs,
 			avg / depth.size(), best[0], depth[maxi(0, depth.size() / 10 - 1)][0], _big(spin_top), _big(table_top)])
 		return
+	if press > 0.0:
+		print("  press: %d tables paid early, %d presses, %d missed" % press_n)
 	print(line + "   | win %.0f%%" % (100.0 * wins / runs) + ("   STUCK %d" % stuck if stuck > 0 else ""))
 
 
@@ -788,6 +809,12 @@ func _study_run(wheel: String, bot: String, sd: int, unlocks: Array) -> Dictiona
 	if not tab.is_empty():   # the table it was on when the loop ended
 		rec.tables.append(tab)
 	return rec
+
+
+## The share of pockets that would score with the bets down now.
+func hit_chance(run) -> float:
+	var ps: Array = run.felt.board.pockets
+	return float(ps.filter(func(p): return Resolver.resolve_spin(run.felt, p).take >= maxf(1.0, run.press_need())).size()) / ps.size()
 
 
 func _build_snapshot(run) -> Dictionary:

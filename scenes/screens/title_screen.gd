@@ -334,16 +334,4 @@ func refresh() -> void:
 
 
 func _make_gold(b: Button, on: bool) -> void:
-	b.set("hero", on)
-	b.set("marquee", not on)
-	for st in ["normal", "hover", "pressed"]:
-		if on:
-			b.add_theme_stylebox_override(st, P.box(Color({"normal": "#b8862b", "hover": "#d9a63c", "pressed": "#8a6420"}[st]), P.BLACK, 1))
-		else:
-			b.remove_theme_stylebox_override(st)
-	for col in ["font_color", "font_hover_color", "font_pressed_color"]:
-		if on:
-			b.add_theme_color_override(col, P.K_WOOD_DARK)
-		else:
-			b.remove_theme_color_override(col)
-	b.queue_redraw()
+	P.gold_button(b, on)

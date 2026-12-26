@@ -15,6 +15,7 @@ var body: RichTextLabel
 const SECTIONS := {
 	"table": ["AT THE TABLE", [
 		["Space", "X", "Spin (CONTINUE when the table is over)", "spin"],
+		["E", "R3", "PRESS your luck, on a paid table (Space cashes out)", "press"],
 		["Click a square", "A", "Bet a chip there (Shift: inside, Ctrl: outside)"],
 		["Right-click", "B", "Pick the chips on a square back up"],
 		["Z / Backspace", "LB / LT", "Undo the last bet", "undo"],

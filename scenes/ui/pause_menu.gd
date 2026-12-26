@@ -13,7 +13,19 @@ var fast_btn: Button
 var skip_btn: Button   ## SKIP TUTORIAL, while the guided first night runs
 var confirm := false
 var info: Label
+var box: VBoxContainer
 var panel: Panel
+
+
+## The panel is as tall as what's in it: the buttons, then every line of the run's details.
+func _fit() -> void:
+	var bh: float = box.get_combined_minimum_size().y
+	P.place(box, Vector2((panel.size.x - 160.0) / 2.0, 40), Vector2(160, bh))
+	info.size = Vector2(panel.size.x - 24, 0)
+	var ih: float = info.get_line_count() * (info.get_line_height() + 1.0)
+	P.place(info, Vector2(12, 40 + bh + 10), Vector2(panel.size.x - 24, ih))
+	panel.size.y = 40 + bh + 10 + ih + 8
+	relayout()
 
 
 ## Stay centred in the play area (landscape or portrait).
@@ -33,12 +45,12 @@ func _ready() -> void:
 	add_child(shade)
 	panel = Panel.new()
 	panel.add_theme_stylebox_override("panel", P.box(P.PANEL, P.GOLD, 2))
-	P.place(panel, Vector2(200, 52), Vector2(240, 256))
+	P.place(panel, Vector2(180, 52), Vector2(280, 256))
 	add_child(panel)
 	var t := P.label(panel, "PAUSED", P.FONT_BIG, P.GOLD)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	P.place(t, Vector2(0, 10), Vector2(240, 20))
-	var box := VBoxContainer.new()
+	P.place(t, Vector2(0, 10), Vector2(280, 20))
+	box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	P.place(box, Vector2(50, 40))
 	info = P.label(panel, "", P.FONT_SMALL, P.DIM)
@@ -54,7 +66,8 @@ func _ready() -> void:
 			info.text = "RUN CODE COPIED: %s" % main.run.my_run_code()
 			Sfx.play("click"))
 	panel.add_child(box)
-	P.button(box, "Resume", close, Vector2(140, 22))
+	var resume := P.button(box, "Resume", close, Vector2(140, 26))
+	P.gold_button(resume, true)
 	P.button(box, "Options", func():
 		close()
 		main.open_options(true), Vector2(140, 22))
@@ -102,6 +115,7 @@ func open() -> void:
 	confirm = false
 	abandon_btn.text = "Abandon run"
 	visible = true
+	_fit()
 	Sfx.play("click")
 
 

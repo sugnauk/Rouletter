@@ -4,6 +4,7 @@ extends Control
 ## slams into the meter.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Lang := preload("res://core/lang.gd")
 const Controls := preload("res://core/controls.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Board := preload("res://core/board.gd")
@@ -97,6 +98,8 @@ var rebet_btn: Button   ## lays the last spin's whole layout again (winners stay
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
 var status_lbl: Label
 var meter_rect := Rect2()   ## the Take meter, in the HUD (for effects that start from it)
+var press_btn: Button   ## a paid table with balls left: throw again (SPIN reads CASH OUT)
+var press_test := false ## scripted runs (fast_ui) skip the press offer unless they test it
 var await_continue := false   ## the table is over: SPIN reads CONTINUE until pressed
 var denom_box: HBoxContainer
 var rack_grid: GridContainer
@@ -255,6 +258,10 @@ func setup() -> void:
 	auto_btn.visible = false
 	skip_btn = P.button(self, "SKIP", func(): main.show_night(), Vector2(40, 22), P.FONT_SMALL)
 	skip_btn.visible = false
+	press_btn = P.button(self, "PRESS", _on_press, Vector2(60, 22), P.FONT_SMALL)
+	press_btn.visible = false
+	press_btn.accent = P.DANGER
+	press_btn.mouse_entered.connect(func(): _status(_press_text()))
 	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for: %s %s" % [main.run.skip_text(main.run.skip_reward()), main.run.skip_cost_text()]))
 	auto_btn.mouse_entered.connect(func(): _status("AUTO spin: throws again with the same bets after every count, until you tap it off, run out of chips or the table ends."))
 	# Undo / Clear sit just under the felt, at its right-hand end.
@@ -1268,7 +1275,11 @@ func _run_analysis(budget_usec: int) -> void:
 	if _analysis_stage == 1:
 		var t: Dictionary = run.table
 		take_per_spin = run.expected_value().take
-		chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left, run.upcoming_balls())
+		chance = Odds.hit_chance(run.felt, run.press_need(), 1, run.upcoming_balls()) if run.is_paid() \
+			else Odds.hit_chance(run.felt, t.target - t.take, t.spins_left, run.upcoming_balls())
+		if run.is_paid():
+			_status(_press_text())
+			gauge_view.queue_redraw()
 		_analysis_stage = 2
 		hud.queue_redraw()
 		return
@@ -1293,7 +1304,7 @@ func _mark_clearing() -> void:
 	felt_view.pinned = pinned
 	if spinning or run.phase != RunState.Phase.TABLE or run.table.is_empty():
 		return
-	var need: float = run.table.target - run.table.take
+	var need: float = run.press_need() if run.is_paid() else run.table.target - run.table.take
 	var ps := Preview.clearing_pockets(run.felt, need)
 	if ps.is_empty():
 		return
@@ -1569,6 +1580,8 @@ func refresh() -> void:
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
 	if spin_btn.text == "PLACE CHIPS" and spin_btn.size.x < 100.0:   # SKIP and AUTO share the row
 		spin_btn.text = "PLACE"
+	if run.is_paid():
+		spin_btn.text = "CASH OUT"
 	if await_continue:
 		spin_btn.text = "CONTINUE"
 	_refresh_tokens()
@@ -1857,6 +1870,9 @@ func _draw_hud(c: Control) -> void:
 	# The number that matters most, as big as the bar takes.
 	var ms: int = _meter_size()
 	var mtxt: String = _meter_text(font, shown_take, t.target, mr.size.x - 14.0, ms)
+	var open_paid: bool = run.is_paid() and not spinning
+	if open_paid:   # what a press puts at risk is the number that matters now
+		mtxt = "PAID!  +%s" % P.num_fit(run.press_over(), mr.size.x * 0.4)
 	var mbase: float = Art.baseline_for(font, ms, mr.get_center().y)
 	# Past the payment: the spare Take spills into a little jar at the meter's end.
 	var spare: float = shown_take - t.target
@@ -1868,7 +1884,7 @@ func _draw_hud(c: Control) -> void:
 		c.draw_rect(Rect2(jar.position.x, jar.end.y - jar.size.y * jk, jar.size.x, jar.size.y * jk), Color(P.VIOLET.lightened(0.2), 0.95))
 		c.draw_rect(Rect2(jar.position.x - 1, jar.position.y - 2, jar.size.x + 2, 2), P.GOLD)
 		c.draw_rect(Rect2(jar.position.x + 1, jar.position.y + 1, 1, jar.size.y - 2), Color(1, 1, 1, 0.5))
-		var sp_txt: String = P.num_fit(spare, mr.size.x * 0.3, -1, "+")
+		var sp_txt: String = "" if open_paid else P.num_fit(spare, mr.size.x * 0.3, -1, "+")
 		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size(sp_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, jar.end.y - 1), sp_txt, P.FONT_SMALL, P.VIOLET.lightened(0.4))
 	var mcol: Color = P.K_CREAM if k < 0.55 else P.K_WOOD_DARK
 	if mtxt.begins_with("TAKE "):   # the Take's own mark stands in for the word, like a $ for cash
@@ -2077,7 +2093,8 @@ func _draw_gauges(c: Control) -> void:
 	var pct: String = "%d%%" % int(round(chance * 100))
 	var fits := func(a: String, b: String) -> bool:
 		return font.get_string_size(a + "  " + b, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= bw
-	Art.text(c, font, Vector2(4, b1), "PAY-OFF CHANCE" if fits.call("PAY-OFF CHANCE", pct) else "CHANCE", 8, P.DIM)
+	var what: String = "PRESS WINS" if run.is_paid() else "PAY-OFF CHANCE"
+	Art.text(c, font, Vector2(4, b1), what if fits.call(what, pct) else "CHANCE", 8, P.DIM)
 	var col := P.GOOD if chance >= 0.66 else (P.GOLD if chance >= 0.33 else P.DANGER)
 	c.draw_rect(Rect2(4, b1 + 4, bw, 8), P.BLACK)
 	c.draw_rect(Rect2(5, b1 + 5, floor((bw - 2) * chance), 6), col)
@@ -2569,6 +2586,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		"spin":
 			_on_spin()
 			get_viewport().set_input_as_handled()
+		"press":
+			_on_press()
 		"clear":
 			_on_clear()
 		"rebet":
@@ -2605,6 +2624,66 @@ func _spin_pop(run) -> void:
 			main.fx.ring(gp, P.K_GOLD)
 
 
+## PRESS: throw again on a paid table. A win adds its Take; a miss gives back everything over the
+## payment and ends the table. The payment itself is always safe.
+func _on_press() -> void:
+	if spinning or await_continue or not main.run.is_paid() or main.dialogue.is_open():
+		return
+	_pressing = true
+	_on_spin()
+	_pressing = false
+
+
+var _pressing := false
+
+
+func _press_text() -> String:
+	var over: float = main.run.press_over()
+	var left: int = int(main.run.table.get("spins_left", 0))
+	var balls := "%d ball%s" % [left, "" if left == 1 else "s"]
+	return "PRESS: score %s+ to win (%d%%). A miss loses %s. The payment is safe." % [P.num_short(main.run.press_need()), int(round(chance * 100)),
+		("+%s and %s" % [P.num_short(over), balls]) if over > 0.0 else balls]
+
+
+## CASH OUT: leave a paid table with all of it.
+func _cash_out() -> void:
+	var run = main.run
+	if not run.cash_out():
+		return
+	main.save_run()
+	bet_history.clear()
+	felt_view.queue_redraw()
+	main.fx.stamp("CASHED OUT", P.GOLD, 0.9)
+	main.fx.coin_rain(60)
+	Sfx.play("clear")
+	_spare_saved()
+	count.show_tally()
+	_offer_continue(run)
+
+
+## The table is over: SPIN becomes CONTINUE, and you go on when you're ready.
+func _offer_continue(run) -> void:
+	spinning = false
+	await_continue = true
+	auto_spin = false
+	_layout_auto(run)
+	spin_btn.disabled = false
+	spin_btn.text = "CONTINUE"
+	spin_btn.set("hot_ready", true)
+	spin_btn.call("punch")
+	_status("Table over. Press CONTINUE when you're ready.", true)
+
+
+## The payment's met with balls to spare: PAID, and the choice.
+func _paid_moment(run) -> void:
+	auto_spin = false
+	main.fx.stamp("PAID", P.GOLD, 1.0)
+	main.fx.coin_rain(40)
+	Sfx.play("clear")
+	main.tip("press", true)
+	_layout_auto(run)
+
+
 func _on_spin() -> void:
 	var run = main.run
 	if await_continue:
@@ -2615,6 +2694,10 @@ func _on_spin() -> void:
 		main.route()
 		return
 	if spinning or run.phase != RunState.Phase.TABLE or main.dialogue.is_open():
+		return
+	if run.is_paid() and not _pressing:   # SPIN is CASH OUT here: the safe choice is the easy one
+		_unzoom()
+		_cash_out()
 		return
 	_unzoom()
 	if not run.table_offer.is_empty():
@@ -2645,6 +2728,8 @@ func _on_spin() -> void:
 			rigged = ps[0]
 	main.tutorial_did("spin")
 	run.safety_net = main.tutorial_on() and not main.in_demo()   # the guided night can't be lost
+	run.press_offers = (not main.fast_ui or press_test) and not main.tutorial_on()
+	var was_paid: bool = run.is_paid()
 	spinning = true
 	main.hide_card(true)
 	_spin_pop(run)
@@ -2756,7 +2841,7 @@ func _on_spin() -> void:
 	# until you're done reading it (tap it, or bet).
 	score_hold = 3.5 if score_rows.size() * SCORE_ROW_H <= score_view.size.y - SCORE_LIST_Y - 3.0 else 30.0
 	var cleared: bool = run.phase == RunState.Phase.SHOP or run.phase == RunState.Phase.VICTORY
-	if cleared and ctx.spins_before <= 1:
+	if cleared and ctx.spins_before <= 1 and not was_paid:
 		log_box.append_text("[color=#f2c14e][b]*** PAID ON THE LAST BALL ***[/b][/color]\n")
 		main.pending_lines.append({"speaker": "Dealer", "text": ["Last ball. Paid in full. I've seen grown men faint for less.", "The house hates a finish like that. I love it.", "On the very last ball. Somebody upstairs just spilled his drink."][randi() % 3]})
 	if run.phase == RunState.Phase.GAME_OVER:
@@ -2771,10 +2856,17 @@ func _on_spin() -> void:
 			Sfx.play("bust")
 			Sfx.play("groan")
 		else:
-			main.fx.stamp("PAID", P.GOLD, 1.2)
-			main.fx.coin_rain(90)
-			Sfx.play("clear")
-			_spare_saved()
+			if res.has("press_lost"):
+				main.fx.stamp("PUSHED IT", P.DANGER, 1.2)
+				if res.press_lost > 0.0:
+					main.fx.callout("-%s SPARE TAKE" % P.num_short(res.press_lost), P.DANGER, 8)
+				main.shake(3.0, 0.3)
+				Sfx.play("groan")
+			else:
+				main.fx.stamp("PAID", P.GOLD, 1.2)
+				main.fx.coin_rain(90)
+				Sfx.play("clear")
+				_spare_saved()
 			if not main.fast_ui:
 				await get_tree().create_timer(0.9).timeout
 				count.show_tally()
@@ -2783,18 +2875,16 @@ func _on_spin() -> void:
 			spinning = false
 			main.route()
 			return
-		# The table is over: SPIN becomes CONTINUE, and you go on when you're ready.
 		await get_tree().create_timer(0.6).timeout
-		spinning = false
-		await_continue = true
-		auto_spin = false
-		_layout_auto(run)
-		spin_btn.disabled = false
-		spin_btn.text = "CONTINUE"
-		spin_btn.set("hot_ready", true)
-		spin_btn.call("punch")
-		_status("Table over. Press CONTINUE when you're ready.", true)
+		_offer_continue(run)
 	else:
+		if run.is_paid():
+			if was_paid:
+				main.fx.callout("PRESS %d WON" % int(run.table.get("presses", 0)), P.GOOD, 8)
+			else:
+				_paid_moment(run)
+			if not main.fast_ui:   # a double tap on SPIN mustn't cash you out
+				await get_tree().create_timer(0.5).timeout
 		spinning = false
 		if main.in_demo():   # a demo felt: one spin each, then the guides move on
 			refresh()
@@ -2847,6 +2937,16 @@ func _auto_available(run) -> bool:
 func _layout_auto(run) -> void:
 	if _spin_full.size == Vector2.ZERO:
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
+	press_btn.visible = run.is_paid()
+	if run.is_paid():   # two buttons only: CASH OUT and PRESS
+		auto_btn.visible = false
+		skip_btn.visible = false
+		var pw: float = floor(_spin_full.size.x * 0.4)
+		P.place(spin_btn, _spin_full.position, Vector2(_spin_full.size.x - pw - 4.0, _spin_full.size.y))
+		P.place(press_btn, _spin_full.position + Vector2(_spin_full.size.x - pw, 0), Vector2(pw, _spin_full.size.y))
+		press_btn.disabled = spinning
+		press_btn.text = "%s\n%s+" % [Lang.tr_text("PRESS"), P.num_short(run.press_need())]
+		return
 	var on: bool = _auto_available(run)
 	var skip: bool = run.can_skip() and not spinning and not main.tutorial_on()
 	auto_btn.visible = on

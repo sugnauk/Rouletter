@@ -3199,6 +3199,65 @@ func _tools_plan() -> Array:
 			main.run.tricks = []
 			t.refresh()
 			_busy = false],
+		[2.85, func():   # press your luck: PAID with balls left, a press won, then a miss
+			_busy = true
+			var t = main.screens.table
+			if "tip_press" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tip_press")
+			t.press_test = true
+			main.run.inventory.clear()
+			main.run.clear_bets()
+			main.run.table.take = main.run.table.target - 1.0
+			main.run.place_bet("S17", 2)
+			main.run.place_bet("RED", 2)
+			t.refresh()
+			t.force_pocket = 17
+			t._on_spin()
+			while t.spinning:
+				await get_tree().process_frame
+			for i in 40:
+				await get_tree().process_frame
+			var ok: bool = main.run.is_paid() and t.spin_btn.text == "CASH OUT" and t.press_btn.visible and not t.auto_btn.visible
+			print("SMOKE CHECK PAID OFFERS PRESS: ", "PASS" if ok else "FAIL paid=%s txt=%s" % [main.run.is_paid(), t.spin_btn.text])
+			shot("t18_paid_press")
+			var was: float = main.run.press_over()
+			main.run.clear_bets()
+			main.run.place_bet("S17", 2)
+			t.force_pocket = 17
+			t._on_press()
+			while t.spinning:
+				await get_tree().process_frame
+			print("SMOKE CHECK PRESS WON ADDS: ", "PASS" if main.run.is_paid() and main.run.press_over() > was else "FAIL")
+			for i in 60:
+				await get_tree().process_frame
+			shot("t19_press_won")
+			t._on_spin()
+			for i in 30:
+				await get_tree().process_frame
+			print("SMOKE CHECK CASH OUT CLEARS: ", "PASS" if t.await_continue and t.spin_btn.text == "CONTINUE" and not t.press_btn.visible and main.run.overflow > 0.0 else "FAIL txt=%s over=%s" % [t.spin_btn.text, main.run.overflow])
+			shot("t20_cashed_out")
+			t.await_continue = false
+			main.start_run("european", 1, 0, {"seed": 777})
+			for i in 30:
+				await get_tree().process_frame
+			main.run.skip_table_offer()   # and a press that misses: the spare goes, the payment stays
+			main.run.inventory.clear()
+			main.run.table.take = main.run.table.target + 40.0
+			main.run.table.paid = true
+			var goes_to: float = main.run.table.target
+			main.run.place_bet("S17", 1)
+			t.refresh()
+			t.force_pocket = 3
+			t._on_press()
+			while t.spinning and main.current == "table":
+				await get_tree().process_frame
+			print("SMOKE CHECK PRESS MISSED KEEPS PAYMENT: ", "PASS" if main.run.phase == main.run.Phase.SHOP and main.run.overflow == 0.0 and main.run.total_take == goes_to else "FAIL over=%s total=%s" % [main.run.overflow, main.run.total_take])
+			t.press_test = false
+			main.start_run("european", 1, 0, {"seed": 777})
+			for i in 30:
+				await get_tree().process_frame
+			main.run.skip_table_offer()
+			_busy = false],
 		[2.9, func():   # a Cage on Night 3: the Cashier deals a Trick
 			main.shortcuts.close()
 			var r = main.run

@@ -642,6 +642,23 @@ static func button(parent: Node, text: String, cb: Callable, size: Vector2 = Vec
 	return b
 
 
+## The one gold "go" button on a screen (or back to a plain one).
+static func gold_button(b: Button, on: bool) -> void:
+	b.set("hero", on)
+	b.set("marquee", not on)
+	for st in ["normal", "hover", "pressed"]:
+		if on:
+			b.add_theme_stylebox_override(st, box(Color({"normal": "#b8862b", "hover": "#d9a63c", "pressed": "#8a6420"}[st]), BLACK, 1))
+		else:
+			b.remove_theme_stylebox_override(st)
+	for col in ["font_color", "font_hover_color", "font_pressed_color"]:
+		if on:
+			b.add_theme_color_override(col, K_WOOD_DARK)
+		else:
+			b.remove_theme_color_override(col)
+	b.queue_redraw()
+
+
 ## A text link (the home menu): cream text that turns gold, with a chip and an underline on hover.
 static func link(parent: Node, text: String, cb: Callable, size: Vector2 = Vector2(0, 0), font: int = FONT) -> Button:
 	var b := button(parent, text, cb, size, font)

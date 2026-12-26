@@ -62,6 +62,7 @@ const RELIC_SLOTS := 5
 const REROLL_BASE := 2
 const RELOCATE_PRICE := 2
 const CONVERT_PRICE := 3                ## Cashier trade-in: swap a placed chip for a related one
+const PRESS_STEP := 0.25                ## press your luck: the nth press must score n x this share of the payment
 const EARLY_CLEAR_SPINS := 3            ## clear with this many balls left to pick a bonus
 ## Build directions for the opening pick (one chip or rule from each of three of these).
 const DIRECTIONS := {"numbers": "Numbers", "outside": "Outside bets", "even": "Even money",

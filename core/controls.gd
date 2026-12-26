@@ -11,6 +11,7 @@ extends RefCounted
 ## [id, name, default keys, default pad buttons]
 const ACTIONS := [
 	["spin", "Spin", [KEY_SPACE], ["x"]],
+	["press", "Press your luck", [KEY_E], ["r3"]],
 	["rebet", "Rebet on/off", [KEY_R], ["y"]],
 	["undo", "Undo", [KEY_Z, KEY_BACKSPACE], ["lb", "lt"]],
 	["clear", "Clear bets", [KEY_C], ["rb"]],

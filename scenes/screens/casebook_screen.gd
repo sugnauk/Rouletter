@@ -40,6 +40,7 @@ const GUIDE := [
 	["The Cage", "Between tables you visit the Cage. Each window takes its own money: the Cashier cash, the Pit Boss betting chips off your next table's hands, the Dealer spare Take, the Fence cheap flawed goods. Frames show rarity: blue rare, gold legendary, prismatic mythic (from night 3). SELL hands back half.", ["tut_shop", "rarity", "flaw"]],
 	["Felt upgrades and House Rules", "Felt upgrades sit on a number or a box and change how it pays. Lay the same one again and it levels; lay a different one over it to swap (you get money back). House Rules change how every spin scores; buy one again to level it, and with your slots full you can swap one out.", []],
 	["The Ball Bag", "Your bag holds six balls, plain Ivory to start, thrown left to right (slot 1 first) at every table. In the Cage, drag a ball along the bag to set its turn: Kissed for Luck first, Avalanche last. Short tables never reach the last slots. The Ballmaker sells special balls and enchantments: drag one onto the ball it should replace. Each enchantment has an element its ball wears, animated.", []],
+	["Pressing your luck", "Meet the payment with balls left and you choose. CASH OUT (Space) and keep it all. Or PRESS (E): one more ball, which must score what the button says, a quarter of the payment, then a half, and up. Make it and choose again. Miss, and you lose your balls and all the Take over the payment. The payment itself is always safe: a press can't end your run.", ["press"]],
 	["Nights and skipping", "Each night is a room with three tables: the Floor, the High Roller, then the boss. Before the Floor or High Roller's first ball you can SKIP it for the small reward on its tag. A skip gives up that table's Take, its pay and the Cage after it (skipping the Floor: its free chip too). The boss can't be skipped, but in the Cage before them you can pay to SWAP BOSS (each swap costs double). Mr. Vance can't be swapped.", []],
 	["Free chips, jobs and twists", "Every night, the Cage after the first table offers a free chip: one of three (drag it out of the box to take it), or pass. Tables can carry a side job (an optional goal that pays cash when you clear) and, from night 2, a condition that twists the rules. Both show over the felt.", ["free_chip", "job", "condition"]],
 	["Enforcers and stashes", "The third table each night belongs to an Enforcer, who bends one rule against you. Beat their payment anyway and raid their stash: a trophy House Rule sold nowhere else, or a rare chip.", []],
@@ -125,7 +126,9 @@ func setup() -> void:
 ## Portrait: the tabs under the title, the list on top and the detail panel under it.
 func relayout(tall: bool) -> void:
 	var k: float = P.text_k()
-	list_w = 328.0 if tall else lerpf(LIST_W, 272.0, P.text_k())
+	# How to Play is for reading: a narrow list of pages, the page itself wide.
+	list_w = 328.0 if tall else (lerpf(236.0, 260.0, k) if tab == "guide" else (296.0 if tab == "faces" else lerpf(LIST_W, 272.0, k)))
+	_laid_tab = tab
 	var x := 16.0
 	if not tall:   # right-aligned to the detail panel's edge
 		x = 624.0 + 4.0
@@ -166,9 +169,36 @@ func _read_row(b: Button) -> void:
 	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, [18.0, 24.0, 28.0][P.text_level])
 
 
+## FACES: a big portrait at the top of the page, the words under it.
+func _face(who: String) -> void:
+	if face_pic == null:
+		face_pic = Control.new()
+		face_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face_pic.draw.connect(func():
+			var r := Rect2(Vector2.ZERO, face_pic.size)
+			Portraits.draw(face_pic, _face_who, r)
+			face_pic.draw_rect(r, P.GOLD, false, 1.0))
+		panel.add_child(face_pic)
+	_face_who = who
+	var px: float = 66.0 if P.portrait else 88.0   # whole steps of the portrait's 22px grid
+	P.place(face_pic, Vector2(8, detail_title.position.y + detail_title.size.y + 4), Vector2(px, px))
+	face_pic.visible = true
+	face_pic.queue_redraw()
+	var top: float = face_pic.position.y + px + 8.0
+	P.place(dscroll, Vector2(8, top), Vector2(panel.size.x - 16, panel.size.y - 8 - top))
+
+
+var face_pic: Control = null
+var _face_who := ""
+
+
 func _show(title: String, body: String, action_text: String = "", action: Callable = Callable()) -> void:
 	if mini_felt != null:   # only a run's details show its felt
 		mini_felt.visible = false
+		dscroll.size.y = action_btn.position.y - 4 - dscroll.position.y
+	if face_pic != null and face_pic.visible:
+		face_pic.visible = false
+		dscroll.position.y = detail_title.position.y + detail_title.size.y
 		dscroll.size.y = action_btn.position.y - 4 - dscroll.position.y
 	detail_title.text = title
 	detail.text = P.amount_bbcode(body, P.MONO_TEXT)
@@ -178,7 +208,14 @@ func _show(title: String, body: String, action_text: String = "", action: Callab
 	action_btn.visible = action_text != ""
 
 
+var _laid_tab := ""   ## the tab the columns were last laid out for
+
+
 func refresh() -> void:
+	if _laid_tab != tab:
+		relayout(P.portrait)   # (it refreshes when the screen is up)
+		if visible:
+			return
 	for k in tab_btns:
 		tab_btns[k].accent = P.GOLD if k == tab else P.MONO_LINE.darkened(0.4)
 		tab_btns[k].pulse = k == tab
@@ -465,6 +502,7 @@ func _faces() -> void:
 			cell.mouse_entered.connect(func():
 				if face[3]:
 					_show(face[0].to_upper(), "%s\n\n\"%s\"%s" % [face[1], face[2], lore_text(main.profile.meetings(face[4]), face[4])])
+					_face(face[0])
 				else:
 					_show("? ? ?", "You haven't met them yet."))
 			cell.gui_input.connect(func(ev):
@@ -472,7 +510,8 @@ func _faces() -> void:
 					cell.mouse_entered.emit())
 			flow.add_child(cell)
 	summary_lbl.text = "FACES  %d / %d met. Everyone you meet at the Gilded Ace ends up here." % [met_all, total]
-	_show("FACES", "The people of the Gilded Ace. Hover or tap a face to hear from them.")
+	_show("UNCLE WEI", "%s\n\n\"%s\"%s" % [groups[0][1][0][1], groups[0][1][0][2], lore_text(main.profile.meetings("wei"), "wei")])   # opens on a face, not an empty page
+	_face("Uncle Wei")
 
 
 ## What `who` has told you after `n` meetings, and when the next piece comes.
@@ -674,6 +713,9 @@ func _runs() -> void:
 				_show("SHARE CODE COPIED", "%s\n\nPaste it to a friend; they can compare it in %s mode on the wheel screen." % [r.code, mode_name]), Vector2(list_w - 12, 18), P.FONT_SMALL)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	summary_lbl.text = "RUNS  %d runs played  -  %d won  -  best night %d  -  best Take %s" % [prof.runs, prof.wins, prof.best_night, P.num(prof.best_take)]
+	if not prof.hall.is_empty() and not P.portrait:   # opens on your best run
+		_run_detail(prof.hall[0], 0)
+		return
 	_show("YOUR RUNS", "The HALL OF FAME keeps your %d best runs by Take for good. Under it, your last %d runs, newest first. Hover or click one for its details; PLAY AGAIN deals the same run. SHOW filters the list. Weekly results can be clicked to copy their share code." % [prof.HALL_MAX, prof.HISTORY_MAX])
 
 
@@ -745,7 +787,8 @@ func _show_build(e: Dictionary) -> void:
 		panel.add_child(mini_felt)
 	_build_run = e
 	var w: float = panel.size.x - 16
-	P.place(mini_felt, Vector2(8, action_btn.position.y - 50), Vector2(w, 46))
+	var fh: float = 46.0 if P.portrait else 82.0
+	P.place(mini_felt, Vector2(8, action_btn.position.y - fh - 4), Vector2(w, fh))
 	mini_felt.visible = not e.get("build", []).is_empty()
 	if mini_felt.visible:
 		dscroll.size.y = mini_felt.position.y - 2 - dscroll.position.y
@@ -759,7 +802,7 @@ func _draw_build() -> void:
 	var B = Board.new(e.wheel)
 	var cols: int = B.cols
 	var cw: float = floor((mini_felt.size.x - 40) / cols)
-	var ch: float = 11.0
+	var ch: float = floorf((mini_felt.size.y - 1.0) / 3.0 * 0.75)
 	var on := {}
 	var outside := 0
 	for c in e.get("build", []):

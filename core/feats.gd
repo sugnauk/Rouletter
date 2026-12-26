@@ -24,13 +24,14 @@ const FEATS := {
 	"full_house": {"name": "Full House", "desc": "Own 5 House Rules at once.", "reward": 2, "on": "clear"},
 	"stacked_felt": {"name": "Stacked Felt", "desc": "Have 8 permanent chips on the felt.", "reward": 1, "on": "clear"},
 	"spare_change": {"name": "Spare Change", "desc": "Bank 50 spare Take in one run.", "reward": 1, "on": "clear"},
+	"pressed_luck": {"name": "Pressed Luck", "desc": "On a paid table, press your luck and win 3 times, then clear.", "reward": 2, "on": "clear"},
 	"beat_accountant": {"name": "Balanced Books", "desc": "Beat The Accountant.", "reward": 1, "on": "clear", "enforcer": "accountant"},
 	"beat_oro": {"name": "Off the Green", "desc": "Beat Madame Oro.", "reward": 1, "on": "clear", "enforcer": "oro"},
 	"beat_vic": {"name": "Thawed", "desc": "Beat Vic \"The Rake\".", "reward": 1, "on": "clear", "enforcer": "vic"},
 	"beat_sal": {"name": "Uncalled For", "desc": "Beat Big Sal.", "reward": 1, "on": "clear", "enforcer": "sal"},
 	"last_ball_enforcer": {"name": "Paid in the Nick of Time", "desc": "Pay an Enforcer with your very last ball.", "reward": 2, "on": "clear"},
 	"one_spin_table": {"name": "One and Done", "desc": "Clear a table on its first spin.", "reward": 2, "on": "clear"},
-	"comeback": {"name": "The Comeback", "desc": "With one ball left and under half the payment, clear the table anyway.", "reward": 2, "on": "spin"},
+	"comeback": {"name": "The Comeback", "desc": "Pay over half the payment with the last ball.", "reward": 2, "on": "spin"},
 	"level_five": {"name": "Seasoned", "desc": "Raise a permanent chip to level 5.", "reward": 1, "on": "clear"},
 	"no_outside_win": {"name": "Inside Man", "desc": "Win a run without ever betting on an outside box.", "reward": 3, "on": "end"},
 	"paid_in_full": {"name": "Made It", "desc": "Win a run: reach its Take goal.", "reward": 3, "on": "end"},
@@ -128,9 +129,11 @@ static func _met(id: String, f: Dictionary, ctx: Dictionary) -> bool:
 		"triple_x":
 			return ctx.res.take > 0.0 and ctx.res.events.filter(func(e): return e.kind == "mult").size() >= 2
 		"last_gasp":
-			return ctx.info.spins_left == 0
+			return ctx.info.get("paid_left", ctx.info.spins_left) == 0
+		"pressed_luck":
+			return ctx.info.get("presses", 0) >= 3 and ctx.info.get("press_lost", 0.0) <= 0.0 and not ctx.info.get("press_missed", false)
 		"clean_sweep":
-			return ctx.info.spins_left >= 4
+			return ctx.info.get("paid_left", ctx.info.spins_left) >= 4
 		"full_house":
 			return run.felt.house_rules.size() >= 5
 		"stacked_felt":
@@ -138,9 +141,9 @@ static func _met(id: String, f: Dictionary, ctx: Dictionary) -> bool:
 		"spare_change":
 			return run.overflow >= 50
 		"last_ball_enforcer":
-			return ctx.info.boss and ctx.info.spins_left == 0
+			return ctx.info.boss and ctx.info.get("paid_left", ctx.info.spins_left) == 0
 		"one_spin_table":
-			return ctx.info.get("spins_used", 99) == 1
+			return ctx.info.get("paid_used", ctx.info.get("spins_used", 99)) == 1
 		"comeback":
 			return ctx.get("spins_before", 9) == 1 and ctx.get("before", 0.0) < ctx.target * 0.5 and ctx.get("cleared", false)
 		"level_five":

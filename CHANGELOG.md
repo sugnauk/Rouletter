@@ -3,6 +3,17 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc19
+A new choice at the table, and the menus get the same treatment the table had.
+- **Press your luck.** Meet a payment with balls left and the table no longer ends by itself. **CASH OUT** leaves with everything, as before. **PRESS** throws one more ball, which has to score what the button says: a quarter of the payment, then a half, then three quarters, and up. Make it and the Take is yours, and you choose again. Miss, and you lose everything over the payment, and your balls. The payment itself is always safe, so a press can never end a run.
+  - SPIN becomes CASH OUT, so the easy button is the safe one. PRESS is beside it (E, or R3 on a controller; both can be remapped). PRESS WINS shows the chance with the bets you have down, the gold bar shows what's at risk, and the felt rings the bets that would make it.
+  - Side jobs, Lou's bets and "last ball" Feats are settled by the ball that paid the table, so pressing can't spoil or fake them.
+  - A new Feat, Pressed Luck (win three presses at one table, then clear), and a How to Play page. Wei and Mei explain it the first time. The guided first night, demos and puzzles don't offer it. AUTO stops at a paid table and leaves the choice to you.
+- **The Pawn Shop** gives each chain of unlocks its own band, with bigger pictures and a count of what you own. Style tiles are as big as their shelf allows, and their names are no longer cut off.
+- **The Casebook** opens on something: Faces on Uncle Wei with a big portrait, Runs on your best run with a larger picture of its felt. How to Play gives the page most of the screen instead of the list.
+- **Your run** (Tab) shows each House Rule, chip and ball as a card with a picture twice the size.
+- **The pause menu** fits its text, and RESUME is the gold button.
+
 ## 1.0.0-rc18
 The interface revamp: the same game, easier to read and with nothing covering anything else.
 - **The table's tray** shares itself out by what's in it. House Rules are big cards with their names under them instead of small icons in a corner; an empty rack no longer takes a third of the tray; a chip waiting to be placed is drawn large.
