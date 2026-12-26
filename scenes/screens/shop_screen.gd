@@ -187,10 +187,7 @@ func setup() -> void:
 	undo_btn.disabled = true
 	undo_btn.mouse_entered.connect(func(): _describe("UNDO", "Take back your last buy, sale, move or placement in this visit (Ctrl+Z). A reroll, or anything left to chance, can't be taken back."))
 	P.place(undo_btn, Vector2(530, 6))
-	nb.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
-	nb.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
-	nb.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
-	nb.add_theme_stylebox_override("disabled", P.box(Color("#4a3a1c"), P.BLACK, 1))
+	P.gold_faces(nb)
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		nb.add_theme_color_override(s, P.K_WOOD_DARK)
 	P.place(nb, Vector2(212, 322))

@@ -64,3 +64,6 @@ Findings:
 - Smart-bot win rate by wheel: Mini 12%, European, Twin, Carousel and No Zero 10%, French 5%, American and Crooked 0%. American loses 40% of runs on night 1; Crooked collapses on nights 3–4.
 - Pacing: nights 1–2 are cleared in 1–3 of 6 balls at 1.6–2x the payment (little tension); from night 3 tables run to 4–5 balls and half of deaths reach 65%+ of the payment.
 - Single-theme builds never won (0 of 3,200 runs): the box themes (red, columns, black) clear about 1.3 nights; number themes (straights, areas, zero) die on night 1–2 even when they play safe early.
+
+## Nudges (1.0.0-rc24, rc25)
+With three nudges a table and payments raised to match, smart-bot runs won: American 33%, European 32%, Carousel 30-50% (14 runs, so a rough figure), Twin Ball 25%, French 22%, No Zero 14%, Crooked 13%. The Mini Wheel won 60% at its old payment target of 1.40 and 16% at 2.40; it ships at 2.00 (23% over 31 runs). Spins that score nothing fell from 22% to 6% on the European wheel, and a placed chip now fires on 44% of spins (was 26%).

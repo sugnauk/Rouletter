@@ -218,8 +218,7 @@ func refresh() -> void:
 		if visible:
 			return
 	for k in tab_btns:
-		tab_btns[k].accent = P.GOLD if k == tab else P.MONO_LINE.darkened(0.4)
-		tab_btns[k].pulse = k == tab
+		P.tab(tab_btns[k], k == tab)
 	for c in list.get_children():
 		c.queue_free()
 	scroll.scroll_vertical = 0

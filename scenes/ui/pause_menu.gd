@@ -45,7 +45,7 @@ func _ready() -> void:
 	add_child(shade)
 	panel = Panel.new()
 	panel.add_theme_stylebox_override("panel", P.box(P.PANEL, P.GOLD, 2))
-	P.place(panel, Vector2(180, 52), Vector2(280, 256))
+	P.place(panel, Vector2(180, 44), Vector2(280, 272))
 	add_child(panel)
 	var t := P.label(panel, "PAUSED", P.FONT_BIG, P.GOLD)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -56,7 +56,7 @@ func _ready() -> void:
 	info = P.label(panel, "", P.FONT_SMALL, P.DIM)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_constant_override("line_spacing", -1)
-	P.place(info, Vector2(10, 210), Vector2(220, 44))
+	P.place(info, Vector2(10, 222), Vector2(220, 44))
 	# Click the info to copy the run code (to deal the same run again, or send to a friend).
 	info.mouse_filter = Control.MOUSE_FILTER_STOP
 	info.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -78,6 +78,7 @@ func _ready() -> void:
 		close()
 		main.skip_tutorial(), Vector2(140, 22))
 	abandon_btn = P.button(box, "Abandon run", _abandon, Vector2(140, 22))
+	P.role(abandon_btn, "red")
 	P.button(box, "Quit to title", func():
 		close()
 		main.quit_to_title(), Vector2(140, 22))

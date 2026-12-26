@@ -4983,7 +4983,7 @@ func test_table_decor() -> void:
 
 
 ## Options > Theme: every theme is complete and listed, applying one sets the UI colours (the
-## game's own K_ colours never move), and the profile keeps only known themes (Noir by default).
+## game's own K_ colours never move), and the profile keeps only known themes (Showtime by default).
 func test_ui_amount_colours() -> void:
 	var Pal = load("res://scenes/ui/palette.gd")
 	Pal.apply_theme("noir")
@@ -5005,7 +5005,7 @@ func test_ui_amount_colours() -> void:
 func test_ui_themes() -> void:
 	var Pal = load("res://scenes/ui/palette.gd")
 	var keys: Array = Pal.THEMES["noir"].keys()
-	check(Pal.THEME_ORDER.size() == Pal.THEMES.size() and Pal.THEME_ORDER[0] == Pal.DEFAULT_THEME and Pal.DEFAULT_THEME == "noir", "theme order lists every theme, Noir first")
+	check(Pal.THEME_ORDER.size() == Pal.THEMES.size() and Pal.THEME_ORDER[0] == Pal.DEFAULT_THEME and Pal.DEFAULT_THEME == "showtime", "theme order lists every theme, Showtime first")
 	for id in Pal.THEME_ORDER:
 		var t: Dictionary = Pal.THEMES[id]
 		check(t.keys().size() == keys.size() and keys.all(func(k): return t.has(k)), "theme %s has every key" % id)
@@ -5016,9 +5016,9 @@ func test_ui_themes() -> void:
 		check(absf(Pal.CREAM.get_luminance() - Pal.PANEL.get_luminance()) > 0.5, "theme %s text contrasts with its panels" % id)
 		check(Pal.LIGHT == (Pal.PANEL.get_luminance() > 0.5), "theme %s LIGHT matches its panels" % id)
 	Pal.apply_theme("no_such_theme")
-	check(Pal.theme_id == "noir", "an unknown theme falls back to Noir")
+	check(Pal.theme_id == "showtime", "an unknown theme falls back to Showtime")
 	var pr = Profile.new()
-	check(pr.settings.theme == "noir" and pr.settings.theme_note == false, "new profiles start in Noir with the theme note unseen")
+	check(pr.settings.theme == "showtime" and pr.settings.theme_note == false, "new profiles start in Showtime with the theme note unseen")
 	pr.save_path = "user://test_theme_profile.json"
 	pr.settings.theme = "velvet"
 	pr.save()
@@ -5031,7 +5031,14 @@ func test_ui_themes() -> void:
 	var bad = Profile.new()
 	bad.save_path = pr.save_path
 	bad.load_from()
-	check(bad.settings.theme == "noir", "an unknown saved theme loads as Noir")
+	check(bad.settings.theme == "showtime", "an unknown saved theme loads as Showtime")
+	var moved = preload("res://core/profile.gd").new()   # NOIR was the old default: those saves move to the new look once
+	moved.from_dict({"version": moved.to_dict().get("version", 0), "settings": {"theme": "noir"}})
+	check(moved.settings.theme == "showtime", "a save from when Noir was the default gets the new look")
+	moved.settings.theme = "noir"
+	var kept = preload("res://core/profile.gd").new()
+	kept.from_dict(moved.to_dict())
+	check(kept.settings.theme == "noir", "picking Noir again sticks")
 	SafeFile.remove(pr.save_path)
 	Pal.apply_theme("noir")
 

@@ -183,8 +183,7 @@ func refresh() -> void:
 	for e in Profile.catalogue():
 		catalogue[e.id] = e
 	for k in tab_btns:
-		tab_btns[k].accent = P.GOLD if k == tab else P.LINE.darkened(0.4)
-		tab_btns[k].pulse = k == tab
+		P.tab(tab_btns[k], k == tab)
 	unlocks_view.visible = tab == "unlocks"
 	goals_scroll.visible = tab == "goals"
 	styles_view.visible = tab == "styles"
@@ -426,8 +425,8 @@ func _refresh_styles() -> void:
 		var title: String = SHELF_SHORT.get(kind, kinds[ki][1]) if portrait else kinds[ki][1]
 		var b := P.button(styles_view, "%s %d/%d" % [title, have, table.size()], _shelf.bind(kind), Vector2(0, 16), P.FONT_SMALL)
 		b.clip_text = true
-		b.accent = P.GOLD if kind == style_kind else P.LINE.darkened(0.4)
-		b.pulse = kind == style_kind or can_buy
+		P.tab(b, kind == style_kind)
+		b.pulse = kind != style_kind and can_buy
 		if portrait:   # two rows of shelf buttons over the grid
 			var per: int = 4
 			var col: int = ki % 4

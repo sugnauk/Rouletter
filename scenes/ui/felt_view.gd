@@ -111,7 +111,7 @@ const CORNER_R := 5.0
 func _enter_tree() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the cloth weave tiles
 	if top_layer == null:
-		for spec in [["ClothLayer", "_draw_cloth"], ["TopLayer", "_draw_top"], ["LiveLayer", "_draw_live"]]:
+		for spec in [["ClothLayer", "_draw_cloth"], ["PrintLayer", "_draw_print"], ["TopLayer", "_draw_top"], ["AirLayer", "_draw_air"], ["LiveLayer", "_draw_live"]]:
 			var l := Control.new()
 			l.name = spec[0]
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -466,6 +466,18 @@ func near(key: String) -> void:
 
 func pop(key: String) -> void:
 	pops[key] = 0.25
+	redraw_chips()
+
+
+## The chips changed but the cloth under them didn't: repaint just the chips' layers.
+func redraw_chips() -> void:
+	for l in [top_layer, air_layer, live_layer]:
+		if l != null:
+			l.queue_redraw()
+
+
+func _moving(k: String) -> bool:
+	return falls.has(k) or pops.has(k)
 
 
 ## A chip put down on `key`: it falls onto the felt from above, bounces once and settles.
@@ -473,7 +485,7 @@ func pop(key: String) -> void:
 func drop(key: String, is_bet: bool = false) -> void:
 	falls[key] = FALL if shine else 0.0   # (Room motion OFF: it's just there)
 	fall_bet[key] = is_bet
-	queue_redraw()
+	redraw_chips()
 
 
 ## How high a falling chip is (0 on the felt .. 1 where it's let go), `u` 0..1 through its fall.
@@ -519,8 +531,15 @@ func _chips_at(k: String) -> Array:
 	return run.felt.chips_on(k)
 
 
+var _sets := {}      ## kind -> how many of it are down, counted once per redraw
+
+
 func _build_index() -> void:
 	_index = {}
+	_sets = {}
+	for c in run.felt.chips:
+		if not c.is_bet() and not _sets.has(c.kind):
+			_sets[c.kind] = run.felt.set_size(c.kind)
 	for c in run.felt.chips:
 		if not _index.has(c.bet):
 			_index[c.bet] = []
@@ -596,12 +615,19 @@ func _process(delta: float) -> void:
 			if d[k] <= 0.0:
 				d.erase(k)
 	var dirty := false
-	for d in [pops, falls, nears]:   # a chip falling or popping, and a near-miss shudder move the felt itself
+	for k in nears.keys():   # a near-miss shudder moves the felt itself
+		nears[k] -= delta
+		dirty = true
+		if nears[k] <= 0.0:
+			nears.erase(k)
+	for d in [pops, falls]:   # a chip falling or popping moves on its own layer, then settles with the rest
 		for k in d.keys():
 			d[k] -= delta
-			dirty = true
+			if air_layer != null:
+				air_layer.queue_redraw()
 			if d[k] <= 0.0:
 				d.erase(k)
+				redraw_chips()
 	for f in floaters:
 		f.t -= delta
 		f.pos.y -= delta * 14.0
@@ -662,24 +688,32 @@ func _draw() -> void:
 	_build_index()
 	_glint_spots = []
 	_live_spots = []
-	for l in [cloth_layer, top_layer, live_layer, shine_layer, odds_layer]:
+	for l in [cloth_layer, top_layer, air_layer, live_layer, shine_layer, odds_layer]:
 		if l != null:
 			l.queue_redraw()   # the layers above follow the cloth (the chips may have moved)
 	_drawing = true
 	_ci = self
 	_draw_felt()
 	_drawing = false
+	var sig := _print_key()
+	if sig != _print_sig:
+		_print_sig = sig
+		print_layer.queue_redraw()
 
 
 ## The felt is drawn in layers, so a crowded late-game felt isn't repainted for every glow:
 ##   this node    the rail and each square's cloth (redrawn when the felt changes)
 ##   cloth_layer  the moving cloth of felt upgrades (redrawn about 20 times a second)
-##   top_layer    printed lines, names, badges and the chips (redrawn with the felt)
+##   print_layer  printed lines, numbers, names and badges (redrawn only when they change)
+##   top_layer    the chips (redrawn with the felt)
+##   air_layer    the squares whose chips are falling or popping, until they settle
 ##   live_layer   what pulses: legal spots, fresh chips, gold rings, the winning spot, lit balls,
 ##                flashes, floating numbers and the placing ghost (cheap; redrawn on its own)
 ##   shine_layer  the light sweep and the rare chips' glints
 var cloth_layer: Control
+var print_layer: Control             ## lines, numbers, names and badges: redrawn only when one of them changes
 var top_layer: Control
+var air_layer: Control               ## chips falling or popping: only their squares are redrawn as they move
 var live_layer: Control
 var _ci: CanvasItem = self          ## the layer being drawn right now
 var _cell_r := {}                   ## key -> the square's rect as drawn this frame (a near miss shudders it)
@@ -783,21 +817,18 @@ func _draw_cloth() -> void:
 
 ## Printed lines, names, upgrade badges and the chips: everything that sits on the cloth and
 ## only changes when the felt does.
-func _draw_top() -> void:
+func _draw_print() -> void:
 	if run == null or _cell_r.is_empty():
 		return
-	_ci = top_layer
+	_ci = print_layer
 	_build_index()
 	_drawing = true
 	var B = run.felt.board
 	var font := P.font()
-	var held := not legal.is_empty() or not twins.is_empty()   ## placing something: dim where it can't go
 	var arc: Array = run.felt.arc_pockets()
 	var next_arc: Array = run.felt.arc_pockets(1)
-	_glint_spots = []
-	_live_spots = []
 	for k in _cell_r:   # the printed lines first, all together (see _draw_felt)
-		_cell(_cell_r[k], k, Color(0, 0, 0, 0), Color(trim_col, 0.78))
+		_cell(_cell_r[k], k, Color(0, 0, 0, 0), Color(trim_col, 0.9))
 	for k in _cell_r:
 		var r: Rect2 = _cell_r[k]
 		var text := ""
@@ -840,11 +871,47 @@ func _draw_top() -> void:
 		if not Board.is_straight(k) and _is_strip(r) and not _chips_at(k).is_empty():
 			tx = r.position.x + 3.0  # make room for the chips on the right of a strip
 		if Board.is_straight(k) and r.size.y >= (22.0 if P.label_size() > P.FONT else 30.0) and r.size.x >= 18.0:
-			_digits(text, Vector2(floor(r.get_center().x), r.position.y + 3.0), 2, tcol)   # the wheel's own numerals
+			var z: int = 3 if r.size.y >= 34.0 and r.size.x >= 26.0 else 2
+			_digits(text, Vector2(floor(r.get_center().x), r.position.y + 3.0), z, tcol)   # the wheel's own numerals
 		else:
 			_ci.draw_string(font, Vector2(tx, floor(ty) + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(0, 0, 0, 0.6))
 			_ci.draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
-		_plan_chips(k, r)
+	_paint_digits()
+	_drawing = false
+	_ci = self
+
+
+## What the printed layer shows, as a number: it's repainted only when this changes. Text and
+## badges are the dearest things on the felt, and hardly ever move.
+var _print_sig := 0
+
+
+func _print_key() -> int:
+	var B = run.felt.board
+	var bits: Array = [_cell_r, run.felt.square_upgrades, run.felt.bet_upgrades, marks, P.label_size(), P.font().get_instance_id(),
+		run.felt.arc_pockets(), run.felt.arc_pockets(1), trim_col, B.get_instance_id(), preload("res://core/lang.gd").current()]
+	for k in _cell_r:
+		if Board.is_straight(k):
+			bits.append(run.felt.weight(Board.straight_number(k)))
+		else:   # (a strip's name moves over for its chips, and dims when the box is shut)
+			bits.append([run.can_bet_on(k), _index.has(k)])
+	return bits.hash()
+
+
+## The chips, over the printed cloth.
+func _draw_top() -> void:
+	if run == null or _cell_r.is_empty():
+		return
+	_ci = top_layer
+	_build_index()
+	_drawing = true
+	var font := P.font()
+	_glint_spots = []
+	_live_spots = []
+	var held := not legal.is_empty() or not twins.is_empty()   ## placing something: dim where it can't go
+	for k in _cell_r:
+		if not _moving(k):
+			_plan_chips(k, _cell_r[k])
 	_paint_chips(font)
 	if held:
 		for k in _cell_r:
@@ -857,6 +924,25 @@ func _draw_top() -> void:
 		live_layer.queue_redraw()
 	if shine_layer != null:
 		shine_layer.queue_redraw()
+
+
+## The squares whose chips are in the air or popping.
+func _draw_air() -> void:
+	if run == null or _cell_r.is_empty() or (falls.is_empty() and pops.is_empty()):
+		return
+	_ci = air_layer
+	_build_index()
+	_drawing = true
+	var glints := _glint_spots.duplicate()   # (they glint once they've settled)
+	var spots := _live_spots.duplicate()
+	for k in _cell_r:
+		if _moving(k):
+			_plan_chips(k, _cell_r[k])
+	_paint_chips(P.font())
+	_glint_spots = glints
+	_live_spots = spots
+	_drawing = false
+	_ci = self
 
 
 ## Everything that pulses, on its own thin layer over the chips: redrawing it costs a few dozen
@@ -1087,22 +1173,37 @@ static func _lamp_tex(sz: Vector2) -> Texture2D:
 
 
 ## Numbers in the wheel's own 3x5 pixel numerals, at `z`x, centred on `top`, with a drop shadow.
+## They all come from one little picture and go down together, so a whole felt of them is one draw.
+static var _numerals: Texture2D
+static var _numeral_x := {}
+var _digit_plan: Array = []     ## [character's x in the picture, where, colour]
+
+
 func _digits(s: String, top: Vector2, z: int, col: Color) -> void:
-	var w: int = (s.length() * 4 - 1) * z
-	var x0: float = top.x - floor(w / 2.0)
-	for ci in range(s.length()):
-		var rows: Array = WheelArt.DIGITS.get(s[ci], [0, 0, 0, 0, 0])
-		for ry in range(5):
-			for gx in range(3):
-				if (rows[ry] >> (2 - gx)) & 1 == 1:
-					var at := Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z)
-					_ci.draw_rect(Rect2(at + Vector2(0, z / 2 if z > 1 else 1), Vector2(z, z)), Color(0, 0, 0, 0.55))
-	for ci in range(s.length()):
-		var rows2: Array = WheelArt.DIGITS.get(s[ci], [0, 0, 0, 0, 0])
-		for ry in range(5):
-			for gx in range(3):
-				if (rows2[ry] >> (2 - gx)) & 1 == 1:
-					_ci.draw_rect(Rect2(Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z), Vector2(z, z)), col)
+	if _numerals == null:
+		var keys: Array = WheelArt.DIGITS.keys()
+		var img := Image.create(keys.size() * 4, 5, false, Image.FORMAT_RGBA8)
+		img.fill(Color(1, 1, 1, 0))
+		for i in range(keys.size()):
+			_numeral_x[keys[i]] = i * 4
+			for ry in range(5):
+				for gx in range(3):
+					if (WheelArt.DIGITS[keys[i]][ry] >> (2 - gx)) & 1 == 1:
+						img.set_pixel(i * 4 + gx, ry, Color.WHITE)
+		_numerals = ImageTexture.create_from_image(img)
+	var x0: float = top.x - floor((s.length() * 4 - 1) * z / 2.0)
+	for i in range(s.length()):
+		if _numeral_x.has(s[i]):
+			_digit_plan.append([_numeral_x[s[i]], Rect2(x0 + i * 4 * z, top.y, 3 * z, 5 * z), col])
+
+
+func _paint_digits() -> void:
+	for d in _digit_plan:
+		var h: float = d[1].size.y / 5.0
+		_ci.draw_texture_rect_region(_numerals, Rect2(d[1].position + Vector2(0, maxf(1.0, floorf(h / 2.0))), d[1].size), Rect2(d[0], 0, 3, 5), Color(0, 0, 0, 0.55))
+	for d in _digit_plan:
+		_ci.draw_texture_rect_region(_numerals, d[1], Rect2(d[0], 0, 3, 5), d[2])
+	_digit_plan = []
 
 
 ## Is pixel `px` inside one of `r`'s rounded corners (the cut-away part)?
@@ -1211,13 +1312,13 @@ func _plan_chips(k: String, r: Rect2) -> void:
 	var hidden: int = perms.size() - shown
 	for c in perms.slice(0, shown):
 		entries.append({"col": P.chip_color(c.kind), "kind": c.kind, "value": c.value, "frozen": c.id == run.felt.frozen_id, "mod": c.mod,
-			"fresh": run.fresh.has(str(c.id)), "set": run.felt.set_size(c.kind)})
+			"fresh": run.fresh.has(str(c.id)), "set": _sets.get(c.kind, 0)})
 	if hidden > 0:
 		entries.append({"col": P.BLACK, "kind": "more", "value": hidden, "frozen": false})
 	var is_line := line_rects.has(k)
 	# Chips grow with the squares (a bigger felt shows bigger faces).
 	var side: float = minf(r.size.x, r.size.y)
-	var rad: float = 6.0 if is_line else clampf(floor(side * (0.3 if Board.is_straight(k) else 0.36)), 6.0, 11.0)
+	var rad: float = 6.0 if is_line else clampf(floor(side * (0.30 if Board.is_straight(k) else 0.42)), 6.0, 13.0)
 	var n := entries.size()
 	if n > 1 and not is_line:
 		# Several chips share the square: smaller, so every face stays in view.

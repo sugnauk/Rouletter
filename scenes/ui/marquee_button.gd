@@ -153,18 +153,9 @@ func _draw() -> void:
 			Art.rbox(self, r.grow(-1), Color(BULB_ON, 0.18 * _flash), Color(0, 0, 0, 0), 2)
 		return
 	# Everyday: soft bevel, brass trim warming to gold, a small notch when hovered.
-	var trim2: Color = BULB_OFF if disabled else (accent if hot else P.BRASS)
-	if pulse and not hot and not disabled:
-		trim2 = P.BRASS.lerp(accent, 0.5 + 0.5 * sin(_t * 2.4))
-	Art.rbox(self, r, Color(0, 0, 0, 0), trim2, 3)
-	if not disabled:
-		draw_rect(Rect2(3, 1, size.x - 6, 1), Color(1, 0.9, 0.7, 0.0 if down else (0.14 if hot else 0.07)))
-		draw_rect(Rect2(3, size.y - 2, size.x - 6, 1), P.shade(0.45 if not down else 0.2))
-	if hot and size.x >= 30.0:
-		var cy: float = floor(size.y / 2.0)
-		draw_rect(Rect2(3, cy - 2, 1, 5), accent)
-		draw_rect(Rect2(4, cy - 1, 1, 3), accent)
-		draw_rect(Rect2(5, cy, 1, 1), accent)
+	if (hot or pulse) and not disabled:
+		var lit: float = 1.0 if hot else 0.5 + 0.5 * sin(_t * 2.4)
+		Art.rbox(self, r, Color(0, 0, 0, 0), Color(accent, lit), 4)
 	if _flash > 0.0 and not disabled:
 		Art.rbox(self, r.grow(-1), Color(accent, 0.14 * _flash), Color(0, 0, 0, 0), 2)
 
@@ -190,11 +181,9 @@ func _draw_hero(r: Rect2) -> void:
 				var b: float = minf(x + w, size.x - 2.0)
 				if b > a:
 					draw_rect(Rect2(a, y, b - a, 1), Color(1, 1, 1, 0.22))
-	var rim: Color = BULB_OFF if disabled else (accent.lightened(0.35) if hot else accent)
-	Art.rbox(self, r, Color(0, 0, 0, 0), rim, 3)
-	Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0), Color(rim, 0.5), 3)
-	draw_rect(Rect2(3, size.y, size.x - 6, 2), Color(0, 0, 0, 0.45))   # a drop shadow: it sits proud of the table
-	if size.x >= MIN_BULBS.x and size.y >= MIN_BULBS.y:
+	if hot:
+		Art.rbox(self, r, Color(0, 0, 0, 0), Color(1, 1, 1, 0.8), 6)
+	if hot_ready and size.x >= MIN_BULBS.x and size.y >= MIN_BULBS.y:   # everything set: the bulbs light and chase
 		_draw_bulbs(r, hot)
 	if _punch > 0.0:
 		Art.rbox(self, r.grow(-1), Color(1, 1, 1, 0.55 * _punch), Color(0, 0, 0, 0), 3)

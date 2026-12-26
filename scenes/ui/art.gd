@@ -987,11 +987,13 @@ static var _rbox_cache := {}
 static func card(ci: CanvasItem, r: Rect2, accent: Color, a: float = 1.0, radius: int = 6, pips: bool = true, fill = null) -> void:
 	if fill == null:
 		fill = P.CARD_FILL
-	for g in range(3):
-		rbox(ci, r.grow(5 - g * 2), Color(accent, 0.05 * a), Color(0, 0, 0, 0), radius + 2)
-	rbox(ci, r, Color(fill, fill.a * a), Color(accent, 0.9 * a), radius)
-	rbox(ci, r.grow(-3), Color(0, 0, 0, 0), Color(accent, 0.22 * a), maxi(2, radius - 2))
-	ci.draw_rect(Rect2(r.position.x + radius, r.position.y + 1, r.size.x - radius * 2, 1), Color(1, 1, 1, 0.06 * a))
+	var big: bool = r.size.y > 24.0
+	rbox(ci, Rect2(r.position + Vector2(0, 2), r.size).grow(1), Color(0.03, 0.01, 0.06, 0.55 * a), Color(0, 0, 0, 0), radius + 1)   # its shadow
+	rbox(ci, r, Color(accent, 0.95 * a), Color(0, 0, 0, 0), radius)   # the coloured edge...
+	if big:
+		rbox(ci, Rect2(r.position.x, r.end.y - radius * 2.0, r.size.x, radius * 2.0), Color(accent.darkened(0.35), a), Color(0, 0, 0, 0), radius)
+	rbox(ci, Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 6 if big else 4)), Color(fill, fill.a * a), Color(0, 0, 0, 0), maxi(2, radius - 1))   # ...and the face
+	ci.draw_rect(Rect2(r.position.x + radius, r.position.y + 2, r.size.x - radius * 2, 1), Color(1, 1, 1, 0.10 * a))
 	if pips and r.size.x > 40 and r.size.y > 30 and P.DRESS == "hatch" and fill.a > 0.5:
 		_hatch(ci, r.grow(-4), Color(1, 1, 1, 0.022 * a))   # Noir: the fine diagonal of a card back
 	if pips and r.size.x > 40 and r.size.y > 30 and P.DRESS == "fans":
@@ -1076,16 +1078,10 @@ static func rbox_corners(ci: CanvasItem, r: Rect2, fill: Color, border: Color, r
 	sb.draw(ci.get_canvas_item(), r)
 
 
-## A plaque: dark lacquer with a brass hairline and brass corner studs (`dark` = deeper still).
+## A plaque: a solid block of the panel colour (`dark`: a deeper, sunk tray for meters).
 static func plaque(ci: CanvasItem, r: Rect2, dark: bool = false) -> void:
 	var base: Color = (P.PANEL.darkened(0.25) if dark else P.PANEL) if P.theme_id != "mahogany" else (Color("#100d14") if dark else Color("#1a1520"))
-	var brass := P.BRASS.lerp(P.GOLD, 0.3)
-	rbox(ci, r, P.shade(0.85), Color(0, 0, 0, 0), 4)
-	rbox(ci, r.grow(-1), base, brass, 3)
-	ci.draw_rect(Rect2(r.position + Vector2(4, 2), Vector2(r.size.x - 8, 1)), Color(1, 0.9, 0.7, 0.08))
-	for p in [r.position + Vector2(3, 3), Vector2(r.end.x - 5, r.position.y + 3),
-			Vector2(r.position.x + 3, r.end.y - 5), r.end - Vector2(5, 5)]:
-		ci.draw_rect(Rect2(p, Vector2(2, 2)), P.GOLD.darkened(0.15))
+	P.Chunk.block(ci.get_canvas_item(), r, base, base.darkened(0.4), Color("#120b20"), 0.0 if dark else 2.0, 4)
 
 
 ## Text with a 1px drop shadow.
@@ -1151,6 +1147,29 @@ static func take_mark_w(font: Font, size: int) -> float:
 ## digits: their tops and the baseline sit equally either side of it).
 static func baseline_for(font: Font, size: int, mid_y: float) -> float:
 	return round(mid_y + digit_h(font, size) / 2.0)
+
+
+## The logo: every letter on its own roulette pocket, red and black in turn, with one green zero
+## for the O. `u` scales it (1 = 34 px a letter); `at` gives each tile its own lift (the home
+## screen's slow wave). Keep `u` a multiple of a third so the lettering stays pixel-exact.
+static func logo(ci: CanvasItem, centre: Vector2, u: float = 1.0, lift := Callable()) -> void:
+	var word := "ROULETTER"
+	var pitch: float = roundf(34.0 * u)
+	var tile := Vector2(pitch - maxf(1.0, roundf(u)), roundf(40.0 * u))
+	var x0: float = roundf(centre.x - pitch * word.length() / 2.0)
+	var y0: float = roundf(centre.y - tile.y / 2.0)
+	var font := P.title_font()
+	var size: int = maxi(8, int(roundf(24.0 * u / 8.0)) * 8)
+	var lip: float = maxf(2.0, roundf(4.0 * u))
+	for i in range(word.length()):
+		var face: Color = P.GREEN if i == 1 else (P.RED if i % 2 == 0 else Color("#3a3358"))
+		var r := Rect2(Vector2(x0 + i * pitch, y0 + (float(lift.call(i)) if lift.is_valid() else 0.0)), tile)
+		rbox(ci, Rect2(r.position + Vector2(roundf(2.0 * u), lip), tile), Color(0, 0, 0, 0.4), Color(0, 0, 0, 0), int(maxf(2.0, 5.0 * u)))
+		P.Chunk.block(ci.get_canvas_item(), r, face, face.darkened(0.45), Color("#120b20"), lip, int(maxf(2.0, 5.0 * u)), false, 0.4)
+		var w: float = font.get_string_size(word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var at := Vector2(roundf(r.get_center().x - w / 2.0), baseline_for(font, size, r.get_center().y - lip / 2.0) + roundf(2.0 * u))
+		ci.draw_string(font, at + Vector2(0, maxf(1.0, roundf(2.0 * u))), word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.5))
+		ci.draw_string(font, at, word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#fff3d0"))
 
 
 ## Centred neon lettering in the title font with a soft glow. `on` < 1 dims it (flicker).

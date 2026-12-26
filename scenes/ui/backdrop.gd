@@ -10,6 +10,7 @@ const Ambience := preload("res://scenes/ui/ambience.gd")
 const RoomArt := preload("res://scenes/ui/room_art.gd")
 const Content := preload("res://core/content.gd")
 
+const Swirl := preload("res://scenes/ui/swirl.gdshader")
 const SHADE_PLAY := 0.74   ## how far the painted room is dimmed behind the table and the Cage...
 const SHADE_MENU := 0.78   ## ...and behind the menus (the Ground Floor), so words read over it
 
@@ -38,13 +39,65 @@ func tint(w: float, c: float) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The great wheel of light behind play. It's drawn small, one pixel to each chunky pixel you
+	# see, about 15 times a second, then stretched: a full-size shader would cost every frame.
+	_swirl_port = SubViewport.new()
+	_swirl_port.disable_3d = true
+	_swirl_port.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_swirl_port)
+	_swirl = ColorRect.new()
+	_swirl.material = ShaderMaterial.new()
+	_swirl.material.shader = Swirl
+	_swirl_port.add_child(_swirl)
+	_swirl_view = TextureRect.new()
+	_swirl_view.texture = _swirl_port.get_texture()
+	_swirl_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_swirl_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_swirl_view.stretch_mode = TextureRect.STRETCH_SCALE
+	_swirl_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_swirl_view.show_behind_parent = true
+	_swirl_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_swirl_view)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for i in range(30):
 		motes.append({"p": Vector2(rng.randf(), rng.randf()), "v": rng.randf_range(0.006, 0.02), "ph": rng.randf() * TAU})
 
 
+var _swirl: ColorRect
+var _swirl_port: SubViewport
+var _swirl_view: TextureRect
+var _swirl_wait := 0.0
+const CELL := 2.0         ## canvas units one of its pixels covers
+
+
+## The swirl in tonight's colours: the room's accent, sunk into the theme's own.
+func _paint_swirl() -> void:
+	var m: ShaderMaterial = _swirl.material
+	var hue: Color = Color(room.accent) if not room.is_empty() else Color("#8a5cff")
+	if warm > 0.0:
+		hue = hue.lerp(Color("#ff8a2a"), 0.7 * warm)
+	if cool > 0.0:
+		hue = hue.lerp(Color("#4a7aff"), 0.6 * cool)
+	m.set_shader_parameter("deep", room_top().lerp(hue.darkened(0.82), 0.6))
+	m.set_shader_parameter("mid", room_low().lerp(hue.darkened(0.6), 0.75))
+	m.set_shader_parameter("high", room_low().lerp(hue.darkened(0.35), 0.85))
+	var px := Vector2i((size / CELL).ceil().clamp(Vector2(8, 8), Vector2(1024, 1024)))
+	if _swirl_port.size != px:
+		_swirl_port.size = px
+		_swirl.size = Vector2(px)
+	m.set_shader_parameter("size", Vector2(px))
+	m.set_shader_parameter("cell", 1.0)
+	m.set_shader_parameter("t", t)
+	_swirl_port.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func _process(delta: float) -> void:
+	_swirl_view.visible = not P.LIGHT
+	_swirl_wait -= delta
+	if not P.LIGHT and _swirl_wait <= 0.0:
+		_swirl_wait = 1.0 / 15.0 if level > 0.0 else 0.5   # (Room motion OFF: it holds still, and only follows the colours)
+		_paint_swirl()
 	_tint_hold = maxf(0.0, _tint_hold - delta)
 	if _tint_hold <= 0.0:
 		_warm_to = 0.0
@@ -70,6 +123,11 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var W := size.x
 	var H := size.y
+	if not P.LIGHT:   # (the swirl is the room; motes catch the light)
+		for m in motes:
+			draw_rect(Rect2((m.p * size).round(), Vector2(1, 1)), Color(1, 0.92, 0.75, 0.22))
+		amb.draw_front(self, size, level)
+		return
 	# The night gradient, in bands so it stays pixel-crisp.
 	var bands := 14
 	for i in range(bands):

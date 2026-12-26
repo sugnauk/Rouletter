@@ -55,6 +55,7 @@ func setup() -> void:
 	values_lbl = P.label(self, "", P.FONT, P.CREAM)
 	P.place(values_lbl, Vector2(160, 136))
 	btns.append(P.button(self, "Continue", _continue, Vector2(120, 24)))
+	P.gold_button(btns[0], true)
 	btns.append(P.button(self, "Save image", _save_image, Vector2(100, 24)))
 	# A short summary to share, with the whole run as text under it (for playtest notes).
 	btns.append(P.button(self, "Copy summary", func():
@@ -121,7 +122,7 @@ func relayout(tall: bool) -> void:
 		P.place(build_panel, Vector2(60, 330))
 		for i in range(3):
 			P.place(btns[i], Vector2([16, 142, 250][i], 556))
-		P.place(share_lbl, Vector2(16, 588), Vector2(328, 40))
+		P.place(share_lbl, Vector2(16, 594), Vector2(328, 40))
 	else:
 		P.place(title_lbl, Vector2(22, 14), Vector2(596, 30))
 		P.place(msg_lbl, Vector2(24, 52), Vector2(592, 30))
@@ -254,9 +255,13 @@ func _process(delta: float) -> void:
 ## A won run: a slow gold sunburst from the title, warm light, chasing marquee bulbs round the
 ## edge, and (on a wide screen) the run's goal ticket stamped MADE IT beside the title.
 func _draw_backdrop() -> void:
-	if not won_now:
-		return
 	var c := backdrop
+	if won_now:
+		_draw_rays(c)
+	P.Chunk.block(c.get_canvas_item(), Rect2(8, 112, 344, 212) if tall_now else Rect2(14, 88, 362, 224), P.PANEL, P.PANEL.darkened(0.4), Color("#120b20"), 3.0, 6)
+
+
+func _draw_rays(c: Control) -> void:
 	var w: float = c.size.x
 	var h: float = c.size.y
 	var o := Vector2(w * (0.5 if tall_now else 0.36), 60.0 if not tall_now else 44.0)

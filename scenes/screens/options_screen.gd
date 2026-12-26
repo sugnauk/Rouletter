@@ -12,7 +12,7 @@ const Profile := preload("res://core/profile.gd")
 const SECTIONS := [
 	["DISPLAY", [
 		["lang", "Language", "The language of the menus and buttons. Chip, rule and story text is still in English for now.", ["EN", "FR", "DE", "ES", "IT"], "lang"],
-		["theme", "Theme", "The colours of the menus, panels and buttons. NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
+		["theme", "Theme", "The colours of the menus, panels and buttons. SHOWTIME is bright and bold; NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["SHOWTIME", "NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
 		["text_size", "Text size", "How big the text and buttons are everywhere: labels, prices, your rack and the Cage. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read. On phones nothing goes below a readable size.", ["SMALL", "MEDIUM", "LARGE"]],
 		["orientation", "Orientation", "AUTO turns with your phone. LANDSCAPE or PORTRAIT keeps that layout however you hold it: the game turns to stay upright in your hand.", ["AUTO", "LANDSCAPE", "PORTRAIT"], "touch"],
 		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit", "web"],
@@ -325,13 +325,13 @@ func _current(k: String, s: Dictionary) -> int:
 	return clampi(int(v), 0, 2)
 
 
-## The lit choice: a gold-rimmed face with gold letters; the others sit back.
+## The lit choice: a solid gold face with dark letters; the others sit back.
 func _seg_style(b: Button, on: bool) -> void:
 	if on:
 		for st in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, P.box(P.MONO_PANEL_HI, P.GOLD, 1, 4))
-		b.add_theme_color_override("font_color", P.GOLD)
-		b.add_theme_color_override("font_hover_color", P.GOLD)
+			b.add_theme_stylebox_override(st, P.Chunk.make(Color("#ffb52e"), 2.0, 3))
+		b.add_theme_color_override("font_color", P.K_WOOD_DARK)
+		b.add_theme_color_override("font_hover_color", P.K_WOOD_DARK)
 	else:
 		for st in ["normal", "hover", "pressed"]:
 			b.remove_theme_stylebox_override(st)
@@ -360,7 +360,7 @@ func _choose(key: String, i: int) -> void:
 		if str(cur) != P.THEME_ORDER[i]:
 			main.set_option(key, P.THEME_ORDER[i])
 			if main.options_return in ["table", "shop"]:
-				detail.text = "%s it is. It takes over when you're back at the home screen." % ["Noir", "Green Baize", "Velvet", "Classic", "Ivory"][i]
+				detail.text = "%s it is. It takes over when you're back at the home screen." % ["Showtime", "Noir", "Green Baize", "Velvet", "Classic", "Ivory"][i]
 				refresh()
 		return
 	if key == "lang":

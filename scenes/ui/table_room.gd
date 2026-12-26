@@ -166,7 +166,7 @@ func _person(at: Vector2, h: float, skin: Color, coat: Color, side: float, i: in
 	var sw: float = h * 1.9   # half the shoulders' width
 	var top: float = at.y + h * 0.9
 	var body := PackedVector2Array([Vector2(at.x - sw, top + h * 0.7), Vector2(at.x - sw * 0.7, top), Vector2(at.x + sw * 0.7, top),
-		Vector2(at.x + sw, top + h * 0.7), Vector2(at.x + sw, top + h * 6.0), Vector2(at.x - sw, top + h * 6.0)])
+		Vector2(at.x + sw, top + h * 0.7), Vector2(at.x + sw, top + h * 10.0), Vector2(at.x - sw, top + h * 10.0)])
 	draw_colored_polygon(body, coat)
 	draw_line(Vector2(at.x - sw * 0.7, top), Vector2(at.x + sw * 0.7, top), rim, maxf(1.0, h * 0.12))
 	draw_rect(Rect2(at.x - h * 0.35, at.y + h * 0.5, h * 0.7, h * 0.6), skin)   # the neck

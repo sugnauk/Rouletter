@@ -677,9 +677,8 @@ func _draw() -> void:
 		var bh: float = 2.0 * tsz + 10.0
 		var box := Rect2(P.W - 8.0 - bw, ty - (bh - 2.0) * (1.0 - slide), bw, bh).abs()
 		box.position = box.position.round()
-		draw_rect(box, Color(0.05, 0.03, 0.08, 0.92 * slide))
 		var tc: Color = P.K_VIOLET if x.get("col") == null else x.col
-		draw_rect(box, Color(tc, slide), false, 2.0)
+		P.Chunk.block(get_canvas_item(), box, Color(tc.darkened(0.72), slide), Color(tc.darkened(0.3), slide), Color(0.07, 0.04, 0.12, slide), 2.0, 4, false, 0.3 * slide)
 		draw_string(small, box.position + Vector2(24, tsz + 3), x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_GOLD if x.get("col") == null else tc.lightened(0.45), slide))
 		draw_string(small, box.position + Vector2(24, 2 * tsz + 5), x.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_CREAM, slide))
 		if x.get("col") == null:

@@ -2076,6 +2076,7 @@ func _features_plan() -> Array:
 			main.run.place_bet("RED", 1)
 			t.refresh()
 			_auto_from = int(main.run.table.spins_used)
+			main.profile.settings.speed = 1   # FAST: a slow-motion landing alone can outlast this check
 			print("AUTO SHOWN: ", "OK" if t.auto_btn.visible else "FAIL")
 			t._toggle_auto()],
 		[31.2, func(): shot("f18_autospin")],
@@ -2084,6 +2085,7 @@ func _features_plan() -> Array:
 			var thrown: int = int(main.run.table.spins_used) - _auto_from
 			print("AUTO SPIN: ", "OK (%d spins)" % thrown if thrown >= 2 else "FAIL (%d)" % thrown)
 			t._toggle_auto()
+			main.profile.settings.speed = 0
 			# Table decor: buy three and set them on the home table.
 			var pr = main.profile
 			pr.markers += 20
@@ -2203,7 +2205,7 @@ func _themeswitch_plan() -> Array:
 		[0.6, func():
 			shot("ts1_title_note")
 			main.open_options()],
-		[0.9, func(): main.screens.options._choose("theme", 4)],
+		[0.9, func(): main.screens.options._choose("theme", 5)],
 		[1.6, func():
 			main = get_tree().current_scene
 			var ok: bool = Pal.theme_id == "ivory" and main.current == "options" and main.profile.settings.theme_note
@@ -2216,7 +2218,7 @@ func _themeswitch_plan() -> Array:
 		[2.6, func():
 			_close_dialogue()
 			main.open_options(true)
-			main.screens.options._choose("theme", 2)],
+			main.screens.options._choose("theme", 3)],
 		[2.9, func():
 			print("THEME WAITS MID-RUN: ", "OK" if Pal.theme_id == "ivory" and main.profile.settings.theme == "velvet" else "FAIL %s" % Pal.theme_id)
 			main.close_options()
@@ -3568,6 +3570,9 @@ func _rooms_plan() -> Array:
 			run.skip_table_offer()
 			var t = main.screens.table
 			t.stage_test = true
+			run.felt.house_rules = ["momentum", "sevens", "rainy_day"]
+			for pair in [["magnet", "S17"], ["golden_goose", "S14"], ["perm", "S20"], ["heart_of_gold", "S23"], ["even_stevens", "RED"]]:
+				run.felt.add_chip(pair[0], pair[1], 2)
 			for n in Content.NIGHT_ROOMS.size():
 				if part != "all" and not str(n) in part.split(","):
 					continue

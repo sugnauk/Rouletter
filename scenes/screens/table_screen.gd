@@ -50,6 +50,7 @@ var hud: Control
 var history_view: Control
 var score_view: Control
 var gauge_view: Control
+var side_view: Control     ## the panel under SPIN and the gauges (landscape)
 var balls_view: Control   ## "BALLS 4/6" under the wheel
 var stage                 ## the full-screen spin (scenes/ui/spin_stage.gd): the painted room behind a big wheel
 var stage_test := false    ## the smoke run shows it even in fast mode
@@ -254,10 +255,7 @@ func setup() -> void:
 	spin_btn.add_theme_font_override("font", P.title_font())
 	spin_btn.set("hero", true)
 	spin_btn.set("fit_text", false)
-	spin_btn.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
-	spin_btn.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
-	spin_btn.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
-	spin_btn.add_theme_stylebox_override("disabled", P.box(Color("#4a3a1c"), P.BLACK, 1))
+	P.gold_faces(spin_btn)
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		spin_btn.add_theme_color_override(s, P.K_WOOD_DARK)
 	P.place(spin_btn, Vector2(8, 204))
@@ -277,6 +275,10 @@ func setup() -> void:
 	clear_btn = P.button(self, "CLEAR", _on_clear, Vector2(44, 14), P.FONT_SMALL)
 	rebet_btn = P.button(self, "REBET", _on_rebet, Vector2(44, 14), P.FONT_SMALL)
 	P.place(clear_btn, Vector2(MID_X + 284, 134))
+	side_view = _canvas(Vector2(2, 190), Vector2(180, 166), func(c: Control):   # the panel SPIN and the gauges stand on
+		P.Chunk.block(c.get_canvas_item(), Rect2(Vector2.ZERO, c.size), P.PANEL, P.PANEL.darkened(0.4), Color("#120b20"), 3.0, 6))
+	side_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	move_child(side_view, room.get_index() + 1)   # over the onlookers, under everything else
 	gauge_view = _canvas(Vector2(4, 232), Vector2(176, 124), _draw_gauges)
 	gauge_view.mouse_filter = Control.MOUSE_FILTER_PASS
 	gauge_view.mouse_entered.connect(func(): _status("PAY-OFF CHANCE: how likely you pay this table off if you bet like this every spin left, with your bag's balls in their order. TAKE/SPIN: the average Take of the next throw."))
@@ -461,6 +463,7 @@ func relayout(tall: bool) -> void:
 		var by: float = top0 + ws + 2
 		P.place(balls_view, Vector2(4, by), Vector2(176, 25 + 2 * dy))
 		by += 27 + 2 * dy
+		P.place(side_view, Vector2(1, by - 28 - 2 * dy), Vector2(182, 356 - by + 28 + 2 * dy))
 		P.place(spin_btn, Vector2(8, by), Vector2(168, SPIN_H))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		by += SPIN_H + 7
@@ -520,6 +523,7 @@ func relayout(tall: bool) -> void:
 		P.place(gauge_view, Vector2(148, y), Vector2(208, _gauge_h()))
 		y += _gauge_h() + 1
 		P.place(history_view, Vector2(148, y), Vector2(208, 20 + dy))
+		P.place(side_view, Vector2(145, top0 - 1), Vector2(214, y + 21 + dy - top0))
 		y = maxf(y + 20 + dy, top0 + 142) + 2
 		P.place(boss_panel, Vector2(4, y), Vector2(352, 20 + dy))
 		P.place(job_panel, Vector2(4, y), Vector2(352, 20 + dy))
@@ -572,7 +576,7 @@ func relayout(tall: bool) -> void:
 ## A Trick card is 9 x 12 at scale 1; the holder draws them as big as its room allows.
 const TRICK_MIN_S := 2.0
 const TRICK_MAX_S := 4.5
-const RULE_MAX := 48.0   ## a House Rule slot's biggest size in the tray
+const RULE_MAX := 58.0   ## a House Rule slot's biggest size in the tray
 
 
 func _tricks_shown() -> bool:
@@ -1310,6 +1314,7 @@ func _run_analysis(budget_usec: int) -> void:
 	felt_view.queue_redraw()
 
 
+var _click_frame := -1     ## the frame a click was answered in: it repaints the felt, so the odds wait for the next
 var _odds_job = null       ## the pay-off chance being worked out
 var _analysis_stage := 0   ## 0 pockets, 1 odds, 2 rings
 var _plain_felt = null     ## the felt with a plain ball, while its pockets are worked out
@@ -1487,7 +1492,7 @@ func _process(delta: float) -> void:
 				_jobs = []
 				_on_hover(_jobs_key)
 	# The HUD's odds and rings for a new layout, a few milliseconds a frame.
-	if _analysis_dirty and Preview.frame_left() > 0:
+	if _analysis_dirty and Preview.frame_left() > 0 and Engine.get_process_frames() != _click_frame:
 		var at := Time.get_ticks_usec()
 		_run_analysis(Preview.frame_left())
 		Preview.spend(at)
@@ -1601,9 +1606,10 @@ func refresh() -> void:
 		_analysis_stage = 0
 		_odds_job = null
 		_plain_felt = null
-		if Preview.frame_left() > 0:   # (several refreshes in one frame share its one slice)
+		_click_frame = Engine.get_process_frames()
+		if Preview.frame_left() > 0:   # (a short start only: this frame also repaints for the click)
 			var at := Time.get_ticks_usec()
-			_run_analysis(Preview.frame_left())
+			_run_analysis(mini(2000, Preview.frame_left()))
 			Preview.spend(at)
 	if run.phase == RunState.Phase.TABLE:
 		await_continue = false
@@ -2223,9 +2229,7 @@ func _draw_history(c: Control) -> void:
 func _draw_tray(c: Control) -> void:
 	var r := Rect2(Vector2.ZERO, c.size)
 	# Dark leather with a brass lip along the top.
-	Art.rbox(c, r, P.PANEL.darkened(0.05), P.shade(0.9), 4)
-	c.draw_rect(Rect2(4, 0, r.size.x - 8, 2), P.BRASS.lerp(P.GOLD, 0.35))
-	c.draw_rect(Rect2(4, 2, r.size.x - 8, 1), P.shade(0.6))
+	P.Chunk.block(c.get_canvas_item(), r, P.PANEL, P.PANEL.darkened(0.4), Color("#120b20"), 3.0, 6)
 	# Bays: sunk oxblood baize pockets in the wood (the felt itself stays green).
 	var bays: Array = [Rect2(4, 6, 118, r.size.y - 10)]
 	if _mid_bay.size != Vector2.ZERO:
@@ -2234,12 +2238,19 @@ func _draw_tray(c: Control) -> void:
 	for i in range(bays.size()):
 		var b: Rect2 = bays[i]
 		var lit: bool = i == 1 and bays.size() == 3 and main.run != null and not main.run.inventory.is_empty()
-		Art.rbox(c, b, P.PANEL_HI, Color(0, 0, 0, 0), 3)
-		c.draw_rect(Rect2(b.position + Vector2(3, 0), Vector2(b.size.x - 6, 1)), P.shade(0.6))
-		var edge: Color = P.LINE.darkened(0.55) if not P.LIGHT else P.LINE.lightened(0.35)
+		Art.rbox(c, b, P.PANEL.darkened(0.32) if not P.LIGHT else P.PANEL_HI, Color(0, 0, 0, 0), 5)   # sunk into the tray
+		var edge := Color(0, 0, 0, 0)
 		if lit:   # chips waiting in the rack: the bay glows until they're placed
 			edge = P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0))
 		Art.rbox(c, b, Color(0, 0, 0, 0), edge, 3)
+	if _rule_names:   # each rule you own is a card: its picture above, its name on the card's foot
+		var pitch: float = (rules_names.size.x + 4.0) / rules_flow.columns
+		var o: Vector2 = rules_names.position - tray_view.position
+		var n: int = main.run.felt.wheel_rules.size() + main.run.felt.house_rules.size()
+		for i in range(n + maxi(0, main.run.relic_slots() - main.run.felt.house_rules.size()) + main.run.vouchers.size()):
+			var cr := Rect2(o + Vector2(i * pitch - 1.0, -_rule_px - 5.0), Vector2(pitch - 2.0, _rule_px + 2.0 * P.label_size() + 11.0))
+			if i < n or i >= n + main.run.relic_slots() - main.run.felt.house_rules.size():
+				P.Chunk.block(c.get_canvas_item(), cr, P.LINE.darkened(0.42), P.LINE.darkened(0.7), Color("#120b20"), 2.0, 5)
 
 
 ## As the counter climbs into big numbers: every new digit slams in (a flash, a clack, a shake),

@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc25
+A whole new look.
+- **SHOWTIME is the new theme:** deep violet with slow light swirling behind everything in the colour of the room you're in, brighter reds and greens, and solid chunky buttons that sink when you press them. NOIR and the other themes are still in Options; a game set to NOIR moves to the new look once, and picking NOIR again sticks.
+- **A new logo:** every letter sits on its own roulette pocket. It's on the home screen, the loading card and all the store art.
+- **A clearer table.** Bigger numbers and chips on the felt, House Rules as big cards with their names on, a large gold SPIN, and the pay-off chance, Take per spin and goal in one panel beside it.
+- **One gold button on each screen** is always the way forward: SPIN, NEXT TABLE, DEAL ME IN, CONTINUE.
+- **Smoother with 70 chips down.** The felt's lines and numbers are only redrawn when they change, chips in the air have their own layer, and the odds wait a moment after a click so the chip lands first.
+- The Mini Wheel's payments are higher: with nudges it had become much the easiest wheel.
+- The pause menu's last line no longer touches its buttons.
+
 ## 1.0.0-rc24
 Less luck, more you.
 - **Nudge the ball.** You get 3 nudges at every table. When the ball lands and there's a better pocket within reach, you're shown what each one would score, and each nudge moves the ball one pocket along the wheel. Spend them early to stay alive or save them for the ball that pays the table off. AUTO uses them sensibly for you.

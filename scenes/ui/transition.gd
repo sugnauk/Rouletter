@@ -17,8 +17,8 @@ const Content := preload("res://core/content.gd")
 
 const FADE := 0.18
 const WIPE := 0.34          ## the wheel wipe, each way (scenes/ui/wheel_wipe.gdshader)
-const ROOM_TOP := Color("#0b0e18")
-const ROOM_LOW := Color("#1a0a10")
+const ROOM_TOP := Color("#1a1038")
+const ROOM_LOW := Color("#3a1550")
 const HOLD := 0.75
 const HOLD_ROOM := 1.5     ## the first card of a night: long enough to look round the room
 const HOLD_BOSS := 1.6     ## Enforcer cards linger for the entrance
@@ -218,8 +218,11 @@ func _draw() -> void:
 	# The card: a rounded panel with a gold frame and a soft glow, like a felt-backed plaque.
 	var w := minf(344.0, W - 12.0)
 	var card := Rect2(c.x - w / 2.0, c.y - 58, w, 104)
-	Art.card(self, card, accent, a, 6, true, Color(0.05, 0.03, 0.04, 0.94))   # the loading card stays a dark house card on every theme
-	Art.neon(self, Vector2(c.x, c.y - 26), title, 16, accent, a)
+	Art.card(self, card, accent, a, 6, true, Color(0.13, 0.09, 0.24, 0.97))   # the loading card stays a dark house card on every theme
+	if title == "ROULETTER":
+		Art.logo(self, Vector2(c.x, c.y - 28), 1.0)
+	else:
+		Art.neon(self, Vector2(c.x, c.y - 26), title, 16, accent, a)
 	if subtitle != "":
 		Art.text(self, P.font(), Vector2(c.x, c.y + 4), subtitle.to_upper(), 8, Color(P.K_CREAM, a), true)
 	draw_rect(Rect2(c.x - 60, c.y + 12, 120, 1), Color(accent, 0.35 * a))

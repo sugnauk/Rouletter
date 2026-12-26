@@ -69,7 +69,11 @@ func setup() -> void:
 			["Credits", func(): main.show_screen("credits")], ["Quit", func():
 				main.save_now()
 				get_tree().quit()]]:
-		links.append(P.link(self, b[0].to_upper(), b[1], Vector2(150, 18)))
+		var lb = P.button(self, b[0].to_upper(), b[1], Vector2(150, 26), P.FONT)
+		var paint: String = {"Pawn Shop": "", "Casebook": "blue", "How to Play": "green", "Quit": "red"}.get(b[0], "")
+		if paint != "":
+			P.role(lb, paint)
+		links.append(lb)
 	info_lbl = P.label(self, "", P.FONT_SMALL, P.DIM)
 	# The run you left, as a ticket stub.
 	ticket_view = Control.new()
@@ -133,10 +137,10 @@ func relayout(tall: bool) -> void:
 	portrait = tall
 	P.place(shade, Vector2.ZERO, Vector2(P.base().x, P.base().y))
 	if not tall:
-		P.place(sign_view, Vector2(14, 12), Vector2(260, 64))
+		P.place(sign_view, Vector2(20, 14), Vector2(322, 78))
 		P.place(board_view, Vector2(474, 12), PLAQUE)
 		for i in range(links.size()):
-			P.place(links[i], Vector2(24, 92 + i * 20), Vector2(150, 18))
+			P.place(links[i], Vector2(24 + (i % 2) * 158, 110 + (i / 2) * 32), Vector2(152, 27))
 		P.place(info_lbl, Vector2(28, 218), Vector2(300, 10))
 		P.place(ticket_view, Vector2(24, 244), TICKET)
 		P.place(continue_info, Vector2(30, 5), Vector2(TICKET.x - 34, 36))
@@ -149,10 +153,10 @@ func relayout(tall: bool) -> void:
 		P.place(screen_lbl, Vector2(8, 290), Vector2(624, 56))
 		P.place(theme_note, Vector2(474, 48), Vector2(156, 30))
 	else:
-		P.place(sign_view, Vector2(50, 10), Vector2(260, 64))
-		P.place(board_view, Vector2(102, 76), PLAQUE)
+		P.place(sign_view, Vector2(19, 10), Vector2(322, 64))
+		P.place(board_view, Vector2(102, 80), PLAQUE)
 		for i in range(links.size()):
-			P.place(links[i], Vector2(24 + (i % 2) * 166, 380 + (i / 2) * 22), Vector2(150, 18))
+			P.place(links[i], Vector2(20 + (i % 2) * 162, 366 + (i / 2) * 26), Vector2(158, 23))
 		P.place(info_lbl, Vector2(28, 448), Vector2(310, 10))
 		P.place(new_btn, Vector2(20, 466))
 		P.place(continue_btn, Vector2(20, 514))
@@ -234,13 +238,13 @@ func _draw_shade() -> void:
 			c.draw_rect(Rect2(0, i * 26.0, P.base().x, 26), Color(P.BG, 0.4 - i * 0.1))
 
 
-## The ROULETTER neon, floating free (it still flickers now and then, like an old tube).
+## The logo, bobbing in a slow wave (Room motion OFF: still), with the casino's neon under it.
 func _draw_sign() -> void:
 	var c := sign_view
-	var w: float = c.size.x
+	var still: bool = int(main.profile.settings.get("motion", 0)) == 2 if main != null else false
+	Art.logo(c, Vector2(c.size.x / 2.0, 25), 1.0, func(i: int): return 0.0 if still else roundf(sin(_t * 1.8 - i * 0.55) * 2.0))
 	var lit: float = 0.25 if _flicker > 0.0 and int(_t * 30.0) % 2 == 0 else 1.0
-	Art.neon(c, Vector2(w / 2.0, 22), "ROULETTER", 24, P.GOLD, 1.0, lit)
-	Art.neon(c, Vector2(w / 2.0, 50), "THE GILDED ACE", 8, P.DANGER, 1.0, 1.0 if int(_t * 1.5) % 6 != 0 else 0.6)
+	Art.neon(c, Vector2(c.size.x / 2.0, 58 if portrait else 62), "THE GILDED ACE", 8, P.DANGER, 1.0, lit)
 
 
 ## The Markers plaque: brass on lacquer, a thin progress bar to the next unlock.
@@ -271,7 +275,7 @@ func _draw_theme_note() -> void:
 	var hot: bool = c.is_hovered()
 	var pulse: float = 0.5 + 0.5 * sin(_t * 3.0)
 	Art.rbox(c, r, Color(P.PANEL, 0.94), P.GOLD if hot else P.GOLD.lerp(P.BRASS, 0.6 * (1.0 - pulse)), 3)
-	Art.text(c, P.font(), Vector2(8, 12), "NEW: COLOUR THEMES", 8, P.GOLD)
+	Art.text(c, P.font(), Vector2(8, 12), "NEW LOOK, NEW THEMES", 8, P.GOLD)
 	Art.text(c, P.font(), Vector2(8, 23), "PICK ONE IN OPTIONS  >", 8, P.CREAM if hot else P.DIM)
 
 

@@ -115,6 +115,7 @@ func setup() -> void:
 	stat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	P.place(stat_lbl, Vector2(8, 160), Vector2(264, 100))
 	go_btn = P.button(self, "DEAL ME IN", _deal, Vector2(120, 24))
+	P.gold_button(go_btn, true)
 	go_btn.pulse = true
 	act_btn = P.button(self, "", _toggle_act, Vector2(166, 24))
 	P.place(act_btn, Vector2(334, 322))

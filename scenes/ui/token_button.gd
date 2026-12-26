@@ -81,8 +81,9 @@ func _draw() -> void:
 		var hc: Color = P.GOLD if rarity == "legendary" else P.mythic()
 		Art.rbox(self, r.grow(3), Color(hc, 0.10 + 0.10 * hp), Color(0, 0, 0, 0), 5)
 		Art.rbox(self, r.grow(1.5), Color(hc, 0.12 + 0.12 * hp), Color(0, 0, 0, 0), 4)
-	Art.rbox(self, r, bg, border, 3)
-	draw_rect(Rect2(3, 1, size.x - 6, 1), bg.lightened(0.2))
+	P.Chunk.block(get_canvas_item(), r, bg, bg.darkened(0.45), Color("#120b20") if not P.LIGHT else bg.darkened(0.6), 2.0, 3)
+	if selected or hot:
+		Art.rbox(self, r, Color(0, 0, 0, 0), border, 4)
 	if rarity == "rare":   # a faint cyan wash behind the icon
 		Art.rbox(self, r.grow(-2), Color(P.CYAN, 0.10), Color(0, 0, 0, 0), 2)
 	elif rarity == "legendary" or rarity == "mythic":   # slowly turning light rays behind the icon
