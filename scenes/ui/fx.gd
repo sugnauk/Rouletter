@@ -33,7 +33,7 @@ var _call_end := -1.0      ## once set: seconds the stack holds after the last w
 var _call_fade := 0.0      ## 0..1 as the whole stack fades out
 var _call_life := 0.0      ## since the last word was added (a safety: it never hangs about)
 const CALL_Y := 100.0      ## where the top word sits (in 360-high screen units)
-const CALL_KEEP := 6       ## words visible in the stack (a title climb stacks a tower)
+const CALL_KEEP := 4       ## words visible in the stack: the newest big, the ones it beat small beneath it
 var stamps: Array = []    ## {text, col, t, dur}
 var flyers: Array = []    ## {from, to, mid, col, t, dur, size} chips arcing into a target
 var texts: Array = []     ## {text, pos, col, t, dur} small floating labels anywhere
@@ -48,12 +48,15 @@ var rings: Array = []     ## {p, col, t, dur} a ring of sparks (level-ups)
 var rolls: Array = []     ## {from, to, kind, t, dur} a ball rolling somewhere (into the bag)
 var edge_a := 0.0         ## a pulse round the screen edge (the last ball)
 var edge_col := Color(0.9, 0.2, 0.2)
+var finale                ## how a table ends: PAID and BUSTED, full screen (scenes/ui/finale.gd)
 var corner_k := 0.0       ## someone watching from the bottom-left corner (0 hidden .. 1 shown)
 var corner_who := "Uncle Wei"
 var corner_text := "Fingers crossed."
 
 
 func _ready() -> void:
+	finale = preload("res://scenes/ui/finale.gd").new()
+	add_child(finale)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_parts_mm = _batch(_square_mesh(), null)
@@ -230,37 +233,45 @@ func _step_callouts(delta: float) -> void:
 					clear_callouts()
 
 
-## The callout stack: oldest drawn first, so the newest is always on top.
+## The callout stack: the newest word is big and lands hard; the ones before it drop beneath as
+## small lines, each clear of the next, so the climb reads as a ladder and never as a pile.
 func _draw_callouts(font: Font) -> void:
 	var n := callouts.size()
 	var base_y: float = CALL_Y * P.H / 360.0
+	# Each word's line, from the newest down, by how deep it's shown.
 	for i in range(n):
 		var c: Dictionary = callouts[i]
 		var d: float = c.vd
 		if d > CALL_KEEP - 0.5:
 			continue
-		var a: float = clampf(1.0 - 0.16 * d, 0.0, 1.0) * (1.0 - _call_fade)
-		var sc: float = pow(0.84, d)
-		if i == n - 1 and c.t < 0.14:   # the slam: in big, settling with a little overshoot
-			var k: float = c.t / 0.14
-			sc *= lerpf(1.7, 1.0, 1.0 - pow(1.0 - k, 3.0)) - 0.06 * sin(k * PI)
-		var size: int = _fit({"text": c.text, "size": c.size})
-		var y: float = base_y + d * (size * 0.52 + 5.0)
-		var w: float = font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		var cx: float = P.W / 2.0
-		draw_set_transform(Vector2(cx, y - size * 0.4), 0.0, Vector2(sc, sc))
-		var pos := Vector2(-w / 2.0, size * 0.4)
-		if c.style != "" and d < 0.5:   # the top title keeps its wave / legendary dress
+		var a: float = clampf(1.0 - 0.2 * d, 0.0, 1.0) * (1.0 - _call_fade)
+		var big: int = _fit({"text": c.text, "size": c.size})
+		var step: float = clampf(d, 0.0, 1.0)
+		var y: float = base_y + (d * 13.0 + 3.0 * step if d >= 1.0 else 16.0 * step)
+		var top: bool = i == n - 1
+		if c.style != "" and top:   # the top title keeps its wave / legendary dress
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_draw_fancy({"text": c.text, "col": c.col, "size": c.size, "style": c.style, "y": y * 360.0 / P.H,
 				"t": minf(c.t, 0.5) if _call_fade <= 0.0 else 0.8 + 0.2 * _call_fade, "dur": 100.0 if _call_fade <= 0.0 else 1.0}, font)
 			continue
-		var plate := Rect2(pos + Vector2(-8, -size - 4), Vector2(w + 16, size + 12))
-		draw_rect(plate, Color(0, 0, 0, 0.62 * a))
-		draw_rect(Rect2(plate.position, Vector2(plate.size.x, 1)), Color(c.col, 0.6 * a))
-		draw_string(font, pos + Vector2(2, 2), c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
+		var size: int = big if top else 8
+		var sc := 1.0
+		if top and c.t < 0.18:   # the slam: in big, squashing as it lands
+			var k: float = c.t / 0.18
+			sc = lerpf(2.0, 1.0, 1.0 - pow(1.0 - k, 3.0)) - 0.08 * sin(k * PI)
+		elif not top:   # beaten: it shrinks into its line
+			sc = lerpf(maxf(1.0, big / 8.0), 1.0, step)
+		var w: float = font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		draw_set_transform(Vector2(P.W / 2.0, y - size * 0.4), 0.0, Vector2(sc, sc))
+		var pos := Vector2(-w / 2.0, size * 0.4)
+		var plate := Rect2(pos + Vector2(-8, -size - 4), Vector2(w + 16, size + 12)) if top else Rect2(pos + Vector2(-6, -size - 1), Vector2(w + 12, size + 4))
+		draw_rect(plate, Color(0, 0, 0, 0.7 * a))
+		if top:
+			draw_rect(Rect2(plate.position, Vector2(plate.size.x, 1)), Color(c.col, 0.6 * a))
+			draw_rect(Rect2(plate.position + Vector2(0, plate.size.y - 1), Vector2(plate.size.x, 1)), Color(c.col, 0.6 * a))
+		draw_string(font, pos + Vector2(2, 2) * (1.0 if top else 0.5), c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
 		var col: Color = c.col
-		if i == n - 1 and c.t < 0.06:
+		if top and c.t < 0.06:
 			col = Color.WHITE   # a flash on the letters as it lands
 		draw_string(font, pos, c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(col, a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -465,7 +476,7 @@ var _was_busy := true
 
 
 func busy_any() -> bool:
-	return not (banners.is_empty() and callouts.is_empty() and callq.is_empty() and stamps.is_empty() and flyers.is_empty() and texts.is_empty() and tally.is_empty()
+	return finale.kind != "" or not (banners.is_empty() and callouts.is_empty() and callq.is_empty() and stamps.is_empty() and flyers.is_empty() and texts.is_empty() and tally.is_empty()
 		and toasts.is_empty() and quips.is_empty() and beams.is_empty() and drops.is_empty() and rakes.is_empty()
 		and rings.is_empty() and rolls.is_empty()) or flash_a > 0.0 or edge_a > 0.0 or corner_k > 0.01
 

@@ -51,6 +51,9 @@ var flashes: Dictionary = {}     ## key -> seconds left
 var held_bets: Array = []        ## copies of the bets on the felt as the ball was thrown, shown through the count
 var win_glow: Dictionary = {}    ## key -> seconds left: the winning spot keeps glowing after the spin
 var pops: Dictionary = {}        ## key -> seconds left (chip placed)
+var falls: Dictionary = {}       ## key -> seconds left (a chip dropped here, still falling)
+const FALL := 0.36
+var fall_bet: Dictionary = {}    ## key -> true: the falling chip is a bet
 var nears: Dictionary = {}       ## key -> seconds left (near miss shudder)
 var floaters: Array = []         ## {text, pos, t, col}
 var _ambient_t := 0.0
@@ -464,6 +467,25 @@ func pop(key: String) -> void:
 	pops[key] = 0.25
 
 
+## A chip put down on `key`: it falls onto the felt from above, bounces once and settles.
+## Only what was put down moves: the bet chips (`is_bet`), or the items.
+func drop(key: String, is_bet: bool = false) -> void:
+	falls[key] = FALL if shine else 0.0   # (Room motion OFF: it's just there)
+	fall_bet[key] = is_bet
+	queue_redraw()
+
+
+## How high a falling chip is (0 on the felt .. 1 where it's let go), `u` 0..1 through its fall.
+static func fall_height(u: float) -> float:
+	if u < 0.45:
+		return 1.0 - pow(u / 0.45, 2.0)
+	if u < 0.8:   # the bounce
+		var b: float = (u - 0.45) / 0.35
+		return 0.28 * 4.0 * b * (1.0 - b)
+	var c: float = clampf((u - 0.8) / 0.2, 0.0, 1.0)
+	return 0.06 * 4.0 * c * (1.0 - c)
+
+
 ## Light the pockets a multi-ball throw scored ({pocket, share} each, landing pocket first).
 func show_lit(list: Array, secs: float = 4.0) -> void:
 	lit = {}
@@ -570,7 +592,7 @@ func _process(delta: float) -> void:
 			if d[k] <= 0.0:
 				d.erase(k)
 	var dirty := false
-	for d in [pops, nears]:   # a chip popping in and a near-miss shudder move the felt itself
+	for d in [pops, falls, nears]:   # a chip falling or popping, and a near-miss shudder move the felt itself
 		for k in d.keys():
 			d[k] -= delta
 			dirty = true
@@ -1174,7 +1196,9 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 	if n > 1 and not is_line:
 		# Several chips share the square: smaller, so every face stays in view.
 		rad = maxf(5.0, minf(floor((r.size.x + 4.0 - 3.0 * (n - 1)) / (n + 1.0)), rad - 1.0))
-	var scale: float = 1.0 + (pops.get(k, 0.0) * 1.6)
+	var air: float = fall_height(1.0 - falls[k] / FALL) if falls.has(k) else 0.0   # the newest chip's height
+	var fell_bet: bool = fall_bet.get(k, false)
+	var pop_k: float = 1.0 + pops.get(k, 0.0) * 1.6
 	# Each chip overlaps the one before it by no more than its rim, so every face is visible.
 	var spacing := rad + 3.0 if n > 1 else 0.0
 	if is_line:
@@ -1195,13 +1219,17 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 		_ci.draw_circle(fp + Vector2(rad - 1.5, -rad - 5), 1.8, P.RED, true, -1.0, false)
 	# Soft shadows first (down and to the right, away from the lamp), so no shadow falls on a chip.
 	for i in range(n):
+		var h0: float = air if (entries[i].kind == "bet") == fell_bet else 0.0
 		var sp0 := (first + Vector2(i * spacing, 0)).floor()
-		var sr: float = rad * scale
+		var sr: float = rad * (pop_k - 0.1 * h0)
+		sp0 += Vector2(4.0, 6.0) * h0   # in the air, its shadow slides away from under it
 		_ci.draw_circle(sp0 + Vector2(1.0, 1.5), sr + 0.5, Color(0, 0, 0, 0.22), true, -1.0, false)
 		_ci.draw_circle(sp0 + Vector2(1.5, 2.5), sr, Color(0, 0, 0, 0.18), true, -1.0, false)
 	for i in range(n):
 		var e: Dictionary = entries[i]
-		var p := (first + Vector2(i * spacing, 0)).floor()
+		var h1: float = air if (e.kind == "bet") == fell_bet else 0.0
+		var scale: float = pop_k + 0.45 * h1
+		var p := (first + Vector2(i * spacing, 0) + Vector2(-3.0, -13.0) * h1).floor()
 		if e.kind == "more":   # more chips than fit: hover the square for all of them
 			_ci.draw_circle(p, rad, Color("#120c0a"), true, -1.0, false)
 			_ci.draw_arc(p, rad, 0, TAU, 16, P.K_GOLD, 1.0, false)
@@ -1235,7 +1263,9 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 	# Second pass, so no chip covers another's number.
 	for i in range(n):
 		var e: Dictionary = entries[i]
-		var p := (first + Vector2(i * spacing, 0)).floor()
+		var h1: float = air if (e.kind == "bet") == fell_bet else 0.0
+		var scale: float = pop_k + 0.45 * h1
+		var p := (first + Vector2(i * spacing, 0) + Vector2(-3.0, -13.0) * h1).floor()
 		var v: int = e.value
 		if e.kind == "more":
 			continue

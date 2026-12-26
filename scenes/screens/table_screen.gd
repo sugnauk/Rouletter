@@ -1775,7 +1775,7 @@ func _place_selected(key: String) -> void:
 	if run.place_chip(selected_item, key):
 		main.tutorial_did("place", key)
 		selected_item = 0 if not run.inventory.is_empty() else -1
-		felt_view.pop(key)
+		felt_view.drop(key)
 		main.fx.burst(main.fx.local(felt_view.key_global(key)), 8, [P.GOLD, P.CREAM], 60.0)
 		main.fx.clatter(main.fx.local(felt_view.key_global(key)), P.GOLD, 10)
 		main.fx.glint(main.fx.local(felt_view.key_global(key)), 6)
@@ -2568,7 +2568,7 @@ func _on_bet_clicked(key: String, button: int) -> void:
 		main.tutorial_did("bet", key)
 		bet_history.append({"key": key, "amount": amt})
 		undo_btn.disabled = false   # placing the bet refreshed the screen before it was in the history
-		felt_view.pop(key)
+		felt_view.drop(key, true)
 		main.fx.fly(stack_at(), main.fx.local(felt_view.key_global(key)), HAND_COL[run.bet_type(key)], 1)
 		# Each chip on a pile clinks a little higher.
 		Sfx.play("chip_place", 1.0 + 0.06 * mini(10, run.felt.bet_value_on(key) / maxi(1, amt) - 1))
@@ -2659,12 +2659,29 @@ func _cash_out() -> void:
 	main.save_run()
 	bet_history.clear()
 	felt_view.queue_redraw()
-	main.fx.stamp("CASHED OUT", P.GOLD, 0.9)
+	_finale("paid", "CASHED OUT", 1.0)
 	main.fx.coin_rain(60)
 	Sfx.play("clear")
 	_spare_saved()
-	count.show_tally()
 	_offer_continue(run)
+	if main.fx.finale.kind != "":
+		await get_tree().create_timer(main.fx.finale.clear_after()).timeout
+	if await_continue and main.current == "table":   # (they may have pressed on already)
+		count.show_tally()
+
+
+## How a table ends (scenes/ui/finale.gd): the big one, or with Big moments REDUCED (or Room motion
+## OFF) the plain stamp. A beaten Enforcer takes it badly, in person.
+func _finale(kind: String, word: String, power: float = 1.0) -> void:
+	if not main.big_fx() or int(main.profile.settings.get("motion", 0)) == 2 or (main.fast_ui and not stage_test):
+		main.fx.stamp(word, P.GOLD if kind == "paid" else P.DANGER, 1.2)
+		return
+	var tb: Dictionary = main.run.table
+	var who := ""
+	if kind == "paid" and tb.get("boss", false) and Content.ENFORCERS.has(tb.get("enforcer", "")):
+		who = Content.ENFORCERS[tb.enforcer].name
+	main.fx.callouts_done(0.0)   # the win's words make way
+	main.fx.finale.play(kind, word, power, who, Color(str(main.run.room().get("lamp", "#ffd27a"))))
 
 
 ## The table is over: SPIN becomes CONTINUE, and you go on when you're ready.
@@ -2683,7 +2700,7 @@ func _offer_continue(run) -> void:
 ## The payment's met with balls to spare: PAID, and the choice.
 func _paid_moment(run) -> void:
 	auto_spin = false
-	main.fx.stamp("PAID", P.GOLD, 1.0)
+	_finale("paid", "PAID", clampf(_land_ratio, 0.2, 2.0))
 	main.fx.coin_rain(40)
 	Sfx.play("clear")
 	main.tip("press", true)
@@ -2805,7 +2822,8 @@ func _on_spin() -> void:
 	Sfx.wheel("ball_drop")
 	if staged:
 		var B0 = run.felt.board
-		stage.landed(B0.label(pocket), B0.colour_name(pocket), P.pocket_of(B0, pocket), ("angry" if run.table.boss else "surprised") if decisive else "smile")
+		stage.landed(B0.label(pocket), B0.colour_name(pocket), P.pocket_of(B0, pocket), ("angry" if run.table.boss else "surprised") if decisive else "smile",
+			2 if _land_ratio >= 0.5 or decisive else (1 if float(_hop_takes.get(pocket, 0.0)) > 0.0 else 0))
 	_call_pocket(pocket)
 	if held:   # the band lets go of its held chord: a hit on a winner, a fall on a miss
 		Sfx.duck(1.0, 0.0)
@@ -2866,32 +2884,32 @@ func _on_spin() -> void:
 		main.pending_lines.append({"speaker": "Uncle Wei", "text": Tutorial.SPOT_LINE, "mood": "wink"})
 	if run.phase != RunState.Phase.TABLE:
 		if run.phase == RunState.Phase.GAME_OVER:
-			main.fx.stamp("BUSTED", P.DANGER, 1.6)
+			_finale("bust", "BUSTED")
 			main.shake(5.0, 0.5)
 			room.bust()
 			Sfx.play("bust")
 			Sfx.play("groan")
 		else:
 			if res.has("press_lost"):
-				main.fx.stamp("PUSHED IT", P.DANGER, 1.2)
+				_finale("bust", "PUSHED IT")
 				if res.press_lost > 0.0:
 					main.fx.callout("-%s SPARE TAKE" % P.num_short(res.press_lost), P.DANGER, 8)
 				main.shake(3.0, 0.3)
 				Sfx.play("groan")
 			else:
-				main.fx.stamp("PAID", P.GOLD, 1.2)
+				_finale("paid", "PAID", clampf(_land_ratio, 0.2, 2.0))
 				main.fx.coin_rain(90)
 				Sfx.play("clear")
 				_spare_saved()
 			if not main.fast_ui:
-				await get_tree().create_timer(0.9).timeout
+				await get_tree().create_timer(main.fx.finale.clear_after() if main.fx.finale.kind != "" else 0.9).timeout
 				count.show_tally()
 		if main.fast_ui:   # test runs: straight on
 			await get_tree().create_timer(1.5).timeout
 			spinning = false
 			main.route()
 			return
-		await get_tree().create_timer(0.6).timeout
+		await get_tree().create_timer(0.3).timeout
 		_offer_continue(run)
 	else:
 		if run.is_paid():

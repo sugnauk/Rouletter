@@ -16,6 +16,7 @@ const Guides := preload("res://scenes/ui/guides.gd")
 const Content := preload("res://core/content.gd")
 
 const FADE := 0.18
+const WIPE := 0.34          ## the wheel wipe, each way (scenes/ui/wheel_wipe.gdshader)
 const ROOM_TOP := Color("#0b0e18")
 const ROOM_LOW := Color("#1a0a10")
 const HOLD := 0.75
@@ -46,6 +47,8 @@ var stage := 0          ## 0 idle, 1 fading in, 2 holding, 3 fading out
 var mid: Callable
 var tip_i := 0
 var elapsed := 0.0      ## since the card started (drives the Enforcer entrance)
+var plain := false      ## just fade (Options > Room motion OFF)
+var _wipe: ShaderMaterial
 var amb = Ambience.new(11, 26, 0.05, 0.9)
 var room: Dictionary = {}   ## the painted room behind the card ({}: the lights, out of focus)
 var arriving := false       ## the first look at a new room
@@ -56,6 +59,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tip_i = randi() % TIPS.size()
+	_wipe = ShaderMaterial.new()
+	_wipe.shader = preload("res://scenes/ui/wheel_wipe.gdshader")
+	material = _wipe
 
 
 ## The game opening: start fully covered (no fade in) and lift onto the screen already shown.
@@ -74,6 +80,7 @@ func cover_then_reveal(title_in: String, subtitle_in: String) -> void:
 	elapsed = 0.0
 	alpha = 1.0
 	self_modulate = Color.WHITE
+	_wipe.set_shader_parameter("cover", 1.0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	queue_redraw()
 
@@ -128,13 +135,14 @@ func play(title_in: String, subtitle_in: String, swap: Callable, accent_in: Colo
 func _process(delta: float) -> void:
 	if stage == 0:
 		return
+	var fade: float = FADE if plain else WIPE
 	t += delta
 	elapsed += delta
 	amb.update(delta, 1.0)
 	match stage:
 		1:
-			alpha = clampf(t / FADE, 0.0, 1.0)
-			if t >= FADE:
+			alpha = clampf(t / fade, 0.0, 1.0)
+			if t >= fade:
 				if mid.is_valid():
 					mid.call()
 				mid = Callable()
@@ -145,12 +153,15 @@ func _process(delta: float) -> void:
 			if t >= (HOLD_BOSS if who != "" else (HOLD_ROOM if arriving else HOLD)):
 				_out()
 		3:
-			alpha = 1.0 - clampf(t / FADE, 0.0, 1.0)
-			if t >= FADE:
+			alpha = 1.0 - clampf(t / fade, 0.0, 1.0)
+			if t >= fade:
 				stage = 0
 				alpha = 0.0
 				mouse_filter = Control.MOUSE_FILTER_IGNORE
-	self_modulate = Color(1, 1, 1, alpha)
+	self_modulate = Color(1, 1, 1, alpha if plain else (1.0 if alpha > 0.0 else 0.0))
+	_wipe.set_shader_parameter("cover", 1.0 if plain or stage == 2 else smoothstep(0.0, 1.0, alpha))
+	_wipe.set_shader_parameter("dir", -1.0 if stage == 3 else 1.0)
+	_wipe.set_shader_parameter("window", size)
 	queue_redraw()
 
 

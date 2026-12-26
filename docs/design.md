@@ -149,6 +149,7 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
 ## Depth pass (v0.0.27-0.0.32)
 - **Onboarding:** new players get one system per night (`RunState.ONBOARD_NIGHT`), each explained once by Rosa (`Story.TIPS`).
 - **Rooms:** each `Content.NIGHT_ROOMS` entry has a painting (`assets/rooms`, made by `python3 tools/paint_rooms.py [room]`) and its moving parts (`scenes/ui/room_art.gd`). The middle third must carry the room: an upright phone crops to it. The full-screen spin is `scenes/ui/spin_stage.gd`; the table screen lifts the real wheel over it, so every wheel moment works there unchanged. Check them with the UI smoke's `rooms` mode (`part=0,3` or `part=cage` for a slice).
+- **Motion:** people are drawn in two pieces, head and body (`Guides.draw`), so every figure in the game breathes, nods and reacts; `Guides.react(canvas, who, act)` plays a reaction and a change of mood plays its own (`MOOD_ACT`). Tables end in `scenes/ui/finale.gd`, worked out from the time alone. Screens change through `scenes/ui/wheel_wipe.gdshader`. New movement must have a still version (Options > Room motion OFF). Check it as strips of frames with the UI smoke's `motion` mode (`part=paid`, `bust`, `boss`, `rig`, `chips`, `wipe` or `spin`).
 - **Touch:** a long press opens the bet menu. Previews are cached by felt signature.
 - **Builds:**
   - Scaling rules (Crowd Pleaser, Purist, High Stakes).

@@ -21,6 +21,7 @@ const PadCursor := preload("res://scenes/ui/pad_cursor.gd")
 const CoachPointer := preload("res://scenes/ui/coach_pointer.gd")
 const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
+const Guides := preload("res://scenes/ui/guides.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
 const Shortcuts := preload("res://scenes/ui/shortcuts.gd")
 const Controls := preload("res://core/controls.gd")
@@ -453,6 +454,8 @@ func _on_run_changed() -> void:
 
 
 func show_screen(n: String) -> void:
+	if fx != null and fx.finale != null:
+		fx.finale.stop()
 	if not (n in ["table", "shop", "end"]) and fx != null:
 		fx.quips.clear()   # table talk stays at the table
 	if n == "title" and P.theme_id != str(profile.settings.get("theme", P.DEFAULT_THEME)) and is_inside_tree():
@@ -1680,6 +1683,9 @@ func _apply_motion() -> void:
 		backdrop.level = lvl
 	if home_scene != null:
 		home_scene.level = 0.0 if m == 2 else (0.5 if m == 1 else 1.0)
+	Guides.lively = m != 2
+	if transition != null:
+		transition.plain = m == 2
 	for sn in ["table", "shop"]:   # the felt's sweeping shine holds still with the room
 		if screens.has(sn) and screens[sn].get("felt_view") != null:
 			screens[sn].felt_view.shine = m != 2

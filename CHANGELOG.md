@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc21
+Everything moves better: the people, the chips, the endings and the way screens change.
+- **People move.** Heads ride on their shoulders, nod along as they talk and turn to look, and a change of mood shows: a start, a shake of the head, a nod. That goes for the guides, the Dealer and every Enforcer.
+- **The spin has a camera and an audience.** The room drifts and creeps closer through the throw, the Dealer's head follows the ball, and the house lights go down as it drops. A front row watches from the bottom of the screen: hands up when you win, heads down when you miss.
+- **Tables end properly.** PAID: spotlights cross, towers of chips climb both sides (taller for a bigger spin) and the word lands a letter at a time. Beat an Enforcer and they're there to shake their head and sink out of the light. BUSTED: the lamps go out one by one, and the last letter hangs by a nail, then drops.
+- **Win words no longer pile up.** The newest is big; the ones it beat drop into small lines underneath.
+- **Chips fall onto the felt,** bounce once and settle, with their shadow catching up.
+- **Screens change like a wheel:** twelve pockets sweep shut over the old screen and open on the new one.
+- Options > Room motion OFF keeps people still, chips flat and screens fading as before; Big moments REDUCED keeps the plain PAID and BUSTED stamps.
+
 ## 1.0.0-rc20
 The Gilded Ace becomes a place. Until now the casino was a dark blur behind the boxes.
 - **Eight painted rooms,** one for each night: the Ground Floor's slot machines, a singer on stage in the Velvet Lounge, the Sapphire Room's aquarium, the open vault of the Gold Room, the Mezzanine over the great hall, the Penthouse Bar above the city, the Smoke Room's fire, and the Owner's Office under his own portrait. Things move in all of them. A new night opens on its room; it stays behind the table, the Cage and the night map, dimmed so the game reads over it.

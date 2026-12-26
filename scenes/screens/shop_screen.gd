@@ -1065,7 +1065,7 @@ func _on_stock_dropped(i: int, key: String) -> void:
 	Sfx.play("buy")
 	if got == "placed" and key != "":
 		var at: Vector2 = main.fx.local(felt_view.key_global(key))
-		felt_view.pop(key)
+		felt_view.drop(key)
 		main.fx.burst(at, 24, [P.GOLD, P.CREAM, P.chip_color(item.id)], 120.0)
 		main.fx.pop_text(at - Vector2(0, 12), "SOLD!", P.GOLD)
 		Sfx.play("chip_place")
@@ -2552,7 +2552,7 @@ func _place_selected(key: String) -> void:
 	var kind: String = run.inventory[selected_item].kind
 	if run.place_chip(selected_item, key):
 		selected_item = 0 if not run.inventory.is_empty() else -1
-		felt_view.pop(key)
+		felt_view.drop(key)
 		main.fx.burst(main.fx.local(felt_view.key_global(key)), 10, [P.GOLD, P.CREAM], 60.0)
 		Sfx.play("chip_place")
 		main.buzz("place")
@@ -2627,7 +2627,7 @@ func _on_felt(key: String, button: int) -> void:
 		var old: String = Content.CHIPS[mine[0].kind].name
 		var nk: String = run.convert_chip(mine[0].id)
 		if nk != "":
-			felt_view.pop(key)
+			felt_view.drop(key)
 			main.fx.burst(main.fx.local(felt_view.key_global(key)), 16, [P.CYAN, P.GOLD, P.CREAM])
 			Sfx.play("buy")
 			main.profile.note_used(nk)

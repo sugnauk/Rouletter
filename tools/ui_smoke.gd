@@ -3,6 +3,7 @@
 const Content := preload("res://core/content.gd")
 const P := preload("res://scenes/ui/palette.gd")
 const Pal := P
+const Guides := preload("res://scenes/ui/guides.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
@@ -78,6 +79,9 @@ func _process(delta: float) -> void:
 		return
 	if "rooms" in OS.get_cmdline_user_args():   # `-- rooms`: every painted room, the full-screen spin, the vendors' counters
 		_run_plan(_rooms_plan())
+		return
+	if "motion" in OS.get_cmdline_user_args():   # `-- motion`: the endings, reactions, falling chips and the wipe, in frames
+		_run_plan(_motion_plan())
 		return
 	if "tools" in OS.get_cmdline_user_args():   # `-- tools`: hot/cold, odds, layouts, shortcuts, mastery
 		_run_plan(_tools_plan())
@@ -3131,6 +3135,128 @@ func _hold_frames(n: int) -> void:
 ## Seconds of real time, however the game's own clock runs.
 func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
+
+
+## The animations, as strips of frames: `-- motion part=paid|bust|boss|rig|chips|wipe|spin`.
+func _motion_plan() -> Array:
+	return [[0.6, func():
+		_busy = true
+		if "tutorial_done" not in main.profile.seen_beats:
+			main.profile.seen_beats.append("tutorial_done")
+		main.profile.settings.speed = 0
+		var part := "all"
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("part="):
+				part = arg.substr(5)
+			elif arg == "still":   # Options > Room motion OFF: the same tour, holding still
+				main.profile.settings.motion = 2
+				main._apply_motion()
+		main.start_run("european", 1, 0, {"seed": 777})
+		await _hold_frames(20)
+		_close_dialogue()
+		main.run.skip_table_offer()
+		main.run.inventory.clear()
+		var tb = main.screens.table
+		tb.stage_test = true
+		tb.refresh()
+		var fin = main.fx.finale
+		var fin_ok := true
+		for spec in [["paid", "PAID", 0.6, ""], ["bust", "BUSTED", 1.0, ""], ["boss", "PAID", 1.6, "Big Sal"]]:
+			if part in ["all", spec[0]]:
+				fin.play("bust" if spec[0] == "bust" else "paid", spec[1], spec[2], spec[3])
+				for i in 8:
+					while fin.kind != "" and fin.t < 0.1 + 0.25 * i:
+						await get_tree().process_frame
+					shot("m_%s_%d" % [spec[0], i])
+				for i in 40:   # (a slow machine's clock runs behind)
+					if fin.kind != "":
+						await _wait(0.1)
+				fin_ok = fin_ok and fin.kind == "" and not fin.visible
+				print("SMOKE CHECK FINALE CLEARS (%s): " % spec[0], "PASS" if fin_ok else "FAIL")
+		if part in ["all", "chips"]:
+			tb.felt_view.falls.clear()
+			main.run.place_bet("S17", 1)
+			main.run.place_bet("DOZ2", 1)
+			for i in 6:
+				tb.felt_view.falls["S17"] = tb.felt_view.FALL * (1.0 - i * 0.17)
+				tb.felt_view.fall_bet["S17"] = true
+				tb.felt_view.queue_redraw()
+				await _hold_frames(1)
+				shot("m_chips_%d" % i)
+			await _wait(0.6)
+			print("SMOKE CHECK CHIPS SETTLE: ", "PASS" if tb.felt_view.falls.is_empty() else "FAIL")
+			var fx = main.fx
+			fx.clear_callouts()
+			for w in [["GOOD!", P.GOOD, 16], ["GREAT!", P.GOLD, 16], ["HOT!", P.DANGER, 24], ["x4  (PRISM)", P.VIOLET, 16], ["ON FIRE!!", P.GOLD, 32]]:
+				fx.callout(w[0], w[1], w[2])
+			await _wait(0.75)
+			shot("m_words_0")
+			await _wait(0.5)
+			shot("m_words_1")
+		if part in ["all", "wipe"]:
+			main.transition.play("NIGHT 2", "Floor table  -  Pay 28", func(): pass, Color("#e05252"), "", Content.NIGHT_ROOMS[1], true)
+			for i in 5:
+				while main.transition.stage == 1 and main.transition.alpha < 0.15 + 0.2 * i:
+					await get_tree().process_frame
+				shot("m_wipe_%d" % i)
+				await get_tree().process_frame
+			while main.transition.stage == 2:
+				await get_tree().process_frame
+			for i in 4:
+				while main.transition.stage == 3 and main.transition.alpha > 0.8 - 0.2 * i:
+					await get_tree().process_frame
+				shot("m_wipe_out_%d" % i)
+				await get_tree().process_frame
+			while main.transition.busy():
+				await get_tree().process_frame
+			print("SMOKE CHECK WIPE ENDS CLEAR: ", "PASS" if main.transition.self_modulate.a == 0.0 else "FAIL")
+		if part in ["all", "rig"]:   # every reaction, at its height, on five of the cast
+			var board := Control.new()
+			board.set_anchors_preset(Control.PRESET_FULL_RECT)
+			main.fx.add_child(board)
+			board.draw.connect(func():
+				board.draw_rect(Rect2(0, 0, 640, 360), Color("#33363f"))
+				var acts := ["", "jolt", "shake", "nod", "lean", "slump", "cheer"]
+				for r in 3:
+					for a in acts.size():
+						var who: String = [["Uncle Wei", "Auntie Mei", "Dealer"], ["Big Sal", "Madame Oro", "The Twins"]][a % 2][r]
+						var ps: Dictionary = Guides.pose(acts[a], 0.22)
+						Guides._figure(board, Guides.texture(who, "smile", false, false), Vector2(50 + a * 90, 118 + r * 118), 1.55, a % 2 == 1, ps.head, ps.body, ps.squash))
+			board.queue_redraw()
+			await _hold_frames(3)
+			shot("m_rig")
+			board.queue_free()
+		if part in ["all", "spin"]:
+			for pk in [3, 14]:   # a miss, then one that pays the table
+				main.run.table.take = 0.0
+				main.run.table.target = 30.0
+				main.run.table.spins_left = 5
+				main.run.clear_bets()
+				main.run.place_bet("S14", 2)
+				tb.refresh()
+				tb.force_pocket = pk
+				tb._on_spin()
+				for i in 5:
+					await _wait(0.45)
+					shot("m_spin%02d_%d" % [pk, i])
+				while tb.wheel_view.animating:
+					await get_tree().process_frame
+				for i in 3:
+					await _wait(0.14)
+					shot("m_spin%02d_z%d" % [pk, i])
+				var fi := 0
+				while tb.spinning and fi < 400:
+					await _hold_frames(3)
+					if main.fx.finale.kind != "" and fi < 12:
+						shot("m_spin%02d_zz%02d" % [pk, fi])
+						fi += 1
+				await _wait(0.6)
+				shot("m_spin%02d_zzz" % pk)
+				_close_dialogue()
+				if main.run.phase != RunState.Phase.TABLE:
+					break
+		_busy = false],
+		[0.9, func(): get_tree().quit()]]
 
 
 ## Every painted room: arriving in it, the full-screen spin in it (and the wheel safely home
