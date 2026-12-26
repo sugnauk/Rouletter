@@ -4918,6 +4918,16 @@ func test_motion() -> void:
 	for mood in Guides.MOOD_ACT:
 		check(Guides.pose(Guides.MOOD_ACT[mood], 0.2) != Guides.pose("", 0.2), "motion: mood %s has a reaction" % mood)
 	check(is_equal_approx(Felt.fall_height(0.0), 1.0) and is_zero_approx(Felt.fall_height(1.0)) and is_zero_approx(Felt.fall_height(0.45)), "motion: a chip falls onto the felt and settles")
+	var Play = load("res://scenes/ui/cage_play.gd")
+	check(is_zero_approx(Play.settle(0.0)) and is_equal_approx(Play.settle(1.0), 1.0), "motion: goods slide from the vendor's hands to their place")
+	for counts in [[1], [3, 3, 2], [0, 5], [6, 4, 3, 2]]:
+		var tm: Array = Play.push_times(counts)
+		for w in counts.size():
+			check(tm[w].size() == counts[w], "motion: every item on the counter gets a turn")
+			for i in range(1, counts[w]):
+				check(tm[w][i] < tm[w][i - 1], "motion: the far end of the counter is laid first")
+			if counts[w] > 0:
+				check(tm[w][0] + Play.PUSH < 1.3, "motion: the counter is laid in under 1.3 seconds")
 	check(is_zero_approx(Fin._bounce(0.0)) and is_equal_approx(Fin._bounce(1.0), 1.0), "motion: the ending's letters land")
 
 

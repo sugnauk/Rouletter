@@ -33,6 +33,8 @@ var lifted := false           ## being dragged: an empty slot shows where it cam
 var bounce := 0.0             ## a squash-and-settle when it lands back in its slot
 var wobble := false           ## a gentle bob (Cage stock you can afford: "buy me")
 var art: Callable             ## optional: draws the token's picture instead of an icon (art.call(self, centre))
+var stamp_at := -1.0          ## a sold item: when its SOLD stamp came down (-1: long ago)
+var stamp_clock: Callable     ## ...on this clock (scenes/ui/cage_play.gd)
 var _hold := -1.0
 
 
@@ -116,7 +118,7 @@ func _draw() -> void:
 			var bc := Vector2(size.x / 2.0 - 6.0, size.y - 5.5)
 			Art.ball(self, bc, 3.0, "ivory")
 			Art.text(self, P.font(), Vector2(bc.x + 5.0, size.y - 3), "-1", P.FONT_SMALL, P.DANGER if not dim else P.DIM)
-		else:
+		elif price != "SOLD":   # (sold: the stamp says so)
 			Art.text(self, P.font(), Vector2(size.x / 2.0, size.y - 3), price, P.FONT_SMALL, P.GOLD if not dim else P.DIM, true)
 	var rib: String = ribbon if ribbon != "" else ("" if no_ribbon else ribbon_text(rarity))   # a custom ribbon (BACK ROOM) takes the rarity's place
 	if level > 1:
@@ -139,7 +141,29 @@ func _draw() -> void:
 		draw_string(font, tr.position + Vector2(3, 7), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#0c2a1c") if not best else Color("#2a1a04"))
 	if disabled or dim:
 		Art.rbox(self, r.grow(-1), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 2)
+	if price == "SOLD":
+		_draw_sold()
 
+
+## Seconds since the stamp came down (a long time, for one that's been there all along).
+func _stamp_age() -> float:
+	return stamp_clock.call() - stamp_at if stamp_at >= 0.0 and stamp_clock.is_valid() else 99.0
+
+
+## A red rubber stamp across a sold item, a little crooked. A new one comes down hard.
+func _draw_sold() -> void:
+	var word: String = preload("res://core/lang.gd").tr_text("SOLD")
+	var font := P.font()
+	var fs: int = 8
+	var w: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var k: float = clampf(_stamp_age() / 0.14, 0.0, 1.0)
+	var sc: float = minf(1.3, (size.x - 2.0) / (w + 8.0)) * lerpf(2.6, 1.0, k * k)
+	draw_set_transform(Vector2(size.x / 2.0, size.y * 0.46), -0.22, Vector2(sc, sc))
+	var b := Rect2(-w / 2.0 - 4.0, -7.0, w + 8.0, 13.0)
+	draw_rect(b, Color(0.08, 0.02, 0.02, 0.8 * k))
+	draw_rect(b, Color(P.RED.lightened(0.15), k), false, 1.5)
+	draw_string(font, Vector2(-w / 2.0, 3.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(P.RED.lightened(0.3), k))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## The word on a token's rarity ribbon ("" for plain ones).
 static func ribbon_text(r: String) -> String:
@@ -284,7 +308,7 @@ func _process(delta: float) -> void:
 	if bounce > 0.0:
 		bounce = maxf(0.0, bounce - delta * 2.2)
 		queue_redraw()
-	if lifted:
+	if lifted or _stamp_age() < 0.3:
 		queue_redraw()
 	if _hold >= 0.0:
 		_hold += delta

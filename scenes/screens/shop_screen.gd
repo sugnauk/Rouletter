@@ -21,6 +21,7 @@ const Portraits := preload("res://scenes/ui/portraits.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Placing := preload("res://scenes/ui/placing.gd")
 const Balls := preload("res://core/balls.gd")
+const CagePlay := preload("res://scenes/ui/cage_play.gd")
 const DragGhost := preload("res://scenes/ui/drag_ghost.gd")
 const RulesRow := preload("res://scenes/ui/rules_row.gd")
 
@@ -39,6 +40,7 @@ var main
 var fluid := true   ## fills the whole (possibly longer) frame: see main._fit_screens
 var cage_view: Control
 var counter: Control          ## holds one token row per vendor window
+var play                      ## the Cage in motion, over the counter (scenes/ui/cage_play.gd)
 var windows: Array = []       ## [{rect, vendor}] for drawing
 var cage_scroll := 0.0        ## portrait: how far a counter too wide for the screen is scrolled
 var cage_overflow := 0.0      ## ...and how far it can go
@@ -100,6 +102,10 @@ func setup() -> void:
 	counter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	P.place(counter, Vector2.ZERO, Vector2(640, 360))
 	add_child(counter)
+	play = CagePlay.new()   # the shutters, the goods sliding out, the reroll's cards, what you buy on its way
+	play.shop = self
+	P.place(play, Vector2.ZERO, Vector2(640, 360))
+	add_child(play)
 	service_box = HBoxContainer.new()
 	service_box.add_theme_constant_override("separation", 6)
 	P.place(service_box, Vector2(8, 184))
@@ -1108,6 +1114,7 @@ func _check_spree(run) -> void:
 		if stock[i].get("sold", false) and not _spree_sold.has(i):
 			_spree_sold[i] = true
 			if not fresh:
+				play.sold(i)
 				_rang_up(stock[i])
 
 
@@ -1119,6 +1126,7 @@ func _rang_up(item: Dictionary) -> void:
 		if win.vendor == v and is_instance_valid(counter):
 			at = main.fx.local(counter.get_global_transform() * win.rect.get_center())
 	_glad[v] = t + 1.4
+	play.act(v, "cheer" if spree >= 3 else "nod")
 	if main.fast_ui:
 		return
 	Sfx.play("cash", 1.0 + 0.09 * mini(spree - 1, 8))   # the till rings higher with every buy
@@ -1185,7 +1193,7 @@ func _draw_cage() -> void:
 	var pw: float = _plaque_w()
 	Art.plaque(c, Rect2(P.MARGIN, mid - 10.0 - dy / 2.0, pw, 20 + dy))
 	Art.text(c, font, Vector2(P.MARGIN + pw / 2.0, Art.baseline_for(font, P.label_size(), mid)), "THE CAGE", 8, P.CREAM, true)
-	var cash_s: String = "$%d" % run.cash
+	var cash_s: String = "$%d" % int(round(play.cash_shown if play.cash_shown >= 0.0 else float(run.cash)))   # (it counts down as you spend)
 	var cx: float = _cash_x()
 	Art.text(c, font, Vector2(cx, Art.baseline_for(font, 16, mid)), cash_s, 16, P.GOLD)
 	if run.overflow > 0 or "dealer" in run.shop.get("vendors", []):
@@ -1282,10 +1290,21 @@ func _draw_vendor(c: Control, al: Rect2, vendor: String, accent: Color) -> void:
 	var now: float = Time.get_ticks_msec() / 1000.0
 	var tex: Texture2D = Guides.texture(who, "smile", Portraits.blinking(who, now), glad and fmod(t * 7.0, 1.0) < 0.5)
 	var rw: float = 36.0 if tall else 26.0
-	var src := Rect2((Guides.W - rw) / 2.0, 1.0 if tall else 4.0, rw, rw * inn.size.y / inn.size.x)
-	var bob: float = sin(now * 2.2 + hash(vendor) % 7) * 0.5 + (absf(sin(t * 9.0)) * 1.5 if glad else 0.0)
-	src.position.y = maxf(0.0, src.position.y + bob)
-	c.draw_texture_rect_region(tex, inn, src)
+	var px: float = inn.size.x / rw   # one of the figure's pixels, on screen
+	var src := Rect2((Guides.W - rw) / 2.0, 1.0 if tall else 4.0, rw, inn.size.y / px)
+	# Head and body move apart, as everywhere (Guides.draw), but cropped to the alcove: so each
+	# part's window stays put and the picture slides behind it.
+	var win_r := al
+	for w2 in windows:
+		if w2.vendor == vendor:
+			win_r = w2.rect
+	var ps: Dictionary = play.vendor_pose(vendor, win_r, Vector2(al.get_center().x, inn.position.y + 20.0 * px))
+	var neck: float = clampf(Guides.NECK - 2.0 - src.position.y, 0.0, src.size.y)
+	var body := Rect2(src.position + Vector2(0, neck) - ps.body, Vector2(rw, src.size.y - neck))
+	c.draw_texture_rect_region(tex, Rect2(inn.position.x, inn.position.y + neck * px, inn.size.x, inn.size.y - neck * px), body)
+	var head := Rect2(src.position - ps.head - ps.body, Vector2(rw, neck))
+	var top: float = maxf(0.0, -head.position.y)   # (don't read above the picture)
+	c.draw_texture_rect_region(tex, Rect2(inn.position.x, inn.position.y + top * px, inn.size.x, (neck - top) * px), Rect2(head.position + Vector2(0, top), Vector2(rw, neck - top)))
 	if tall:   # the ledge they lean on
 		c.draw_rect(Rect2(inn.position.x, inn.end.y - 7, inn.size.x, 7), P.K_WOOD.darkened(0.2))
 		c.draw_rect(Rect2(inn.position.x, inn.end.y - 7, inn.size.x, 1), P.K_GOLD.darkened(0.15))
@@ -1403,6 +1422,7 @@ func _next() -> void:
 ## short beat later the table loads (no beat when the UI runs fast).
 func _leave_pop() -> void:
 	_leaving = true
+	play.close()
 	nb.disabled = true
 	nb.punch()
 	main.fx.hero_pop(nb.get_global_rect())
@@ -1559,7 +1579,14 @@ func refresh() -> void:
 	rr.dim = run.cash < run.shop.reroll and free == 0
 	rr.hover_target = func(_s): _describe("Reroll  " + ("FREE (%d left)" % free if free > 0 else "$%d" % run.shop.reroll), "New stock on the counter. Gets $1 pricier each time. Right-click (or long-press) an item first to hold it through the reroll.")
 	rr.pressed.connect(func():
-		if run.reroll():
+		play.remember()
+		_spree_sold = {}   # (a free one doesn't change the price, so say so: this is new stock)
+		if not run.reroll():
+			play.forget()
+			refresh()
+		else:
+			for v in run.shop.vendors:
+				play.act(v, "nod")
 			for it in run.shop.stock:
 				main.profile.note_seen(it.id)
 			Sfx.play("buy")
@@ -2298,8 +2325,9 @@ func _build_windows(run) -> void:
 			if tok.rarity in ["rare", "legendary", "mythic"] and not item.sold:
 				arrivals.append([tok, tok.rarity, "%s:%s" % [i, item.id]])
 
-
+	play.built(run)
 	_greet_arrivals(arrivals)
+
 
 ## A rare or legendary item new on the counter gets a sparkle (and a legendary a chime). The same
 ## counter redrawn (a hover, a purchase elsewhere) doesn't greet it again.
@@ -2310,26 +2338,34 @@ func _greet_arrivals(arrivals: Array) -> void:
 	var sig: String = ",".join(arrivals.map(func(a): return a[2])) + "|%d|%d|%d" % [main.run.night, main.run.table_idx, main.run.shop.get("reroll", 0)]
 	if arrivals.is_empty() or sig == _greeted:
 		_greeted = sig
+		if play.pending.is_valid() and not arrivals.is_empty():   # still on their way out: greet the new buttons
+			play.pending = _sparkle.bind(arrivals)
 		return
 	_greeted = sig
+	if play.mode != "":   # once they're on the counter
+		play.pending = _sparkle.bind(arrivals)
+	else:
+		get_tree().create_timer(0.25).timeout.connect(_sparkle.bind(arrivals))
+
+
+func _sparkle(arrivals: Array) -> void:
 	var legend: bool = arrivals.any(func(a): return a[1] == "legendary")
 	var myth: bool = arrivals.any(func(a): return a[1] == "mythic")
-	get_tree().create_timer(0.25).timeout.connect(func():
-		for a in arrivals:
-			if not is_instance_valid(a[0]):   # the counter was rebuilt meanwhile
-				continue
-			var tok: Control = a[0]
-			if not tok.is_visible_in_tree():
-				continue
-			var at: Vector2 = main.fx.local(tok.get_global_transform() * (tok.size / 2.0))
-			if a[1] == "mythic":   # the whole spectrum, twice over
-				main.fx.burst(at, 60, [Color("#ff6b6b"), Color("#ffd93d"), Color("#6bcB77"), Color("#4d96ff"), Color("#c77dff"), P.CREAM], 180.0)
-				main.fx.flash(0.25)
-			elif a[1] == "legendary":
-				main.fx.burst(at, 34, [P.GOLD, Color("#fff1b0"), P.CREAM], 140.0)
-			else:
-				main.fx.burst(at, 16, [P.CYAN, P.CREAM], 90.0)
-		Sfx.play("mythic" if myth else ("legendary" if legend else "rare")))
+	for a in arrivals:
+		if not is_instance_valid(a[0]):   # the counter was rebuilt meanwhile
+			continue
+		var tok: Control = a[0]
+		if not tok.is_visible_in_tree():
+			continue
+		var at: Vector2 = main.fx.local(tok.get_global_transform() * (tok.size / 2.0))
+		if a[1] == "mythic":   # the whole spectrum, twice over
+			main.fx.burst(at, 60, [Color("#ff6b6b"), Color("#ffd93d"), Color("#6bcB77"), Color("#4d96ff"), Color("#c77dff"), P.CREAM], 180.0)
+			main.fx.flash(0.25)
+		elif a[1] == "legendary":
+			main.fx.burst(at, 34, [P.GOLD, Color("#fff1b0"), P.CREAM], 140.0)
+		else:
+			main.fx.burst(at, 16, [P.CYAN, P.CREAM], 90.0)
+	Sfx.play("mythic" if myth else ("legendary" if legend else "rare"))
 
 
 ## The description panel for stock item `i`: what it is, what it does with your build, its price.
@@ -2409,13 +2445,9 @@ func _update_buy_btn() -> void:
 
 ## Where a stock token sits on screen (for purchase sparkles).
 func _token_pos(i: int) -> Vector2:
-	var n := 0
-	for row in counter.get_children():
-		for tok in row.get_children():
-			if tok is Button:
-				if n == i:
-					return main.fx.local(tok.get_global_transform() * (tok.size / 2.0))
-				n += 1
+	for e in stock_toks:
+		if e[0] == i and is_instance_valid(e[1]):
+			return main.fx.local(e[1].get_global_transform() * (e[1].size / 2.0))
 	return CAGE.get_center()
 
 
@@ -2492,6 +2524,8 @@ func _buy(i: int) -> void:
 		status_lbl.text = "Tap the ball you'll give up for %s. It's gone for good: every table throws one fewer." % Content.HOUSE_RULES[item.id].name
 		return
 	var owned_twin: bool = item.type == "chip" and run.felt.perm_chips().any(func(c): return c.kind == item.id and c.flaw == item.get("flaw", ""))
+	if item.type != "ball":   # (a ball rolls: see below)
+		play.hand_over(i, item)   # before the counter is rebuilt
 	if run.buy(i):
 		picked = -1
 		main.profile.note_used(item.id)
@@ -2511,8 +2545,10 @@ func _buy(i: int) -> void:
 			dest = main.fx.local(felt_view.get_global_transform() * (felt_view.size / 2.0))
 		if item.type == "ball":
 			main.fx.roll(tp, dest, item.id, 0.7)
-		else:
+		elif not play.on():
 			main.fx.fly(tp, dest, P.chip_color(item.id), 3)
+		if play.on() and item.get("currency", "cash") == "cash":   # your money goes the other way
+			main.fx.fly(main.fx.local(cage_view.get_global_transform() * Vector2(_cash_x() + 10.0, 16.0)), tp, P.GOLD, 3)
 		if item.type == "chip":
 			selected_item = run.inventory.size() - 1
 			mode = "place"
@@ -2520,6 +2556,9 @@ func _buy(i: int) -> void:
 			main.fx.banner(Content.HOUSE_RULES[item.id].name.to_upper(), P.GOLD, 1.0, 120, 8)
 		refresh()
 	else:
+		if item.type != "ball" and play.on():
+			play.take_back()
+		play.act(item.vendor, "shake")
 		if item.type == "loan":
 			_describe("Already borrowed", "Each loan once per visit.")
 		elif item.get("currency", "cash") == "take":

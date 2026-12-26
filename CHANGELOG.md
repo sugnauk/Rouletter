@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc22
+The Cage comes to life.
+- **The Cage opens up.** Each vendor's shutter rolls up and they push their goods out across the counter, one at a time; a vendor standing full height reaches out to do it. The shutters come down again when you leave.
+- **A reroll turns the counter over like cards:** the old goods, a crimson back, then the new ones.
+- **What you buy is handed to you.** It's held up, then flies to where it belongs (the rack, a House Rule slot, the felt) while your coins go the other way and your cash counts down. A red SOLD stamp comes down on the empty space.
+- **Vendors pay attention.** They glance at what you point at, nod at a sale or a reroll, cheer a spree, and shake their head when you can't afford something.
+- None of it makes you wait: everything can be clicked or dragged from the first moment. Options > Room motion OFF, and the FASTEST speed, lay the counter out at once.
+
 ## 1.0.0-rc21
 Everything moves better: the people, the chips, the endings and the way screens change.
 - **People move.** Heads ride on their shoulders, nod along as they talk and turn to look, and a change of mood shows: a start, a shake of the head, a nod. That goes for the guides, the Dealer and every Enforcer.

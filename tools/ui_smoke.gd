@@ -3226,6 +3226,67 @@ func _motion_plan() -> Array:
 			await _hold_frames(3)
 			shot("m_rig")
 			board.queue_free()
+		if part in ["all", "cage"]:   # opening up, a purchase, one you can't afford, a reroll, closing
+			var shop = main.screens.shop
+			shop.play.test = true
+			main.run.night = 1
+			main.run.cash = 60
+			_finish_table()
+			main.run.shop.vendors = ["cashier", "pit_boss", "tailor"]
+			main.run.shop.offer = []
+			main.run._restock()
+			shop.play._visit = ""
+			shop.refresh()
+			if shop.free_box != null:
+				shop._close_free_pick()
+			_close_dialogue()
+			for i in 7:
+				while shop.play.mode == "open" and shop.play.clock < 0.06 + 0.13 * i:
+					await get_tree().process_frame
+				shot("m_cage_a%d" % i)
+			while shop.play.mode != "":
+				await get_tree().process_frame
+			await _hold_frames(3)
+			shot("m_cage_a9")
+			var rest := true
+			for e in shop.stock_toks:
+				rest = rest and not e[1].offset_transform_enabled and e[1].modulate.a == 1.0
+			print("SMOKE CHECK COUNTER LAID AND STILL: ", "PASS" if rest else "FAIL")
+			var had: int = main.run.inventory.size()
+			for i in main.run.shop.stock.size():
+				if main.run.shop.stock[i].type == "chip" and main.run.shop.stock[i].vendor == "cashier" and main.run.buy_block(i) == "":
+					shop._buy(i)
+					break
+			for i in 6:
+				while not shop.play.hands.is_empty() and shop.play.hands[0].t < 0.06 + 0.1 * i:
+					await get_tree().process_frame
+				shot("m_cage_b%d" % i)
+			await _wait(0.5)
+			var landed: bool = main.run.inventory.size() == had + 1 and shop.play.hands.is_empty() and shop.rack.get_children().all(func(c): return c.modulate.a == 1.0)
+			print("SMOKE CHECK BOUGHT AND IN THE RACK: ", "PASS" if landed else "FAIL")
+			_close_dialogue()
+			main.run.shop.free_rerolls = 1
+			shop.refresh()
+			await _hold_frames(3)
+			shop.reroll_tok.pressed.emit()
+			for i in 6:
+				while shop.play.mode == "flip" and shop.play.clock < 0.08 + 0.1 * i:
+					await get_tree().process_frame
+				shot("m_cage_c%d" % i)
+			while shop.play.mode != "":
+				await get_tree().process_frame
+			await _hold_frames(3)
+			shot("m_cage_c9")
+			print("SMOKE CHECK CARDS TURNED: ", "PASS" if shop.play.old_faces.is_empty() and shop.stock_toks.all(func(e): return not e[1].offset_transform_enabled and e[1].modulate.a == 1.0) else "FAIL")
+			shop.play.close()
+			for i in 3:
+				while shop.play.mode == "close" and shop.play.clock < 0.1 + 0.12 * i:
+					await get_tree().process_frame
+				shot("m_cage_d%d" % i)
+			shop.refresh()
+			while shop.play.mode != "":
+				await get_tree().process_frame
+			print("SMOKE CHECK SHUTTERS UP AGAIN: ", "PASS" if shop.play.clock > 0.0 or not shop.play.on() else "FAIL")
 		if part in ["all", "spin"]:
 			for pk in [3, 14]:   # a miss, then one that pays the table
 				main.run.table.take = 0.0
