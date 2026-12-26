@@ -127,14 +127,14 @@ const SKIP_SPARE := 0.25        ## Spare Take: this share of the skipped table's
 ## Each night is a room of the Gilded Ace with its own light (the backdrop, the night map, the
 ## table banner). Act I is the four rooms downstairs; upstairs has four more; endless cycles.
 const NIGHT_ROOMS := [
-	{"name": "The Ground Floor", "top": "#0c1a14", "low": "#1c2a12", "lamp": "#ffd27a", "accent": "#7fd08a"},
-	{"name": "The Velvet Lounge", "top": "#1a0a14", "low": "#3a0e1c", "lamp": "#ff9a8a", "accent": "#ff7a90"},
-	{"name": "The Sapphire Room", "top": "#08122a", "low": "#14203e", "lamp": "#9ac8ff", "accent": "#7ab4ff"},
-	{"name": "The Gold Room", "top": "#14100a", "low": "#2a1e08", "lamp": "#ffcc55", "accent": "#ffd24a"},
-	{"name": "The Mezzanine", "top": "#101424", "low": "#2a1838", "lamp": "#e0b0ff", "accent": "#c79cff"},
-	{"name": "The Penthouse Bar", "top": "#0a1418", "low": "#0e2a2c", "lamp": "#8affe8", "accent": "#5fe0d0"},
-	{"name": "The Smoke Room", "top": "#141414", "low": "#2a2420", "lamp": "#ffb070", "accent": "#e8a060"},
-	{"name": "The Owner's Office", "top": "#180808", "low": "#2a0a0a", "lamp": "#ff6a4a", "accent": "#ff5a4a"},
+	{"name": "The Ground Floor", "art": "ground_floor", "top": "#0c1a14", "low": "#1c2a12", "lamp": "#ffd27a", "accent": "#7fd08a"},
+	{"name": "The Velvet Lounge", "art": "velvet_lounge", "top": "#1a0a14", "low": "#3a0e1c", "lamp": "#ff9a8a", "accent": "#ff7a90"},
+	{"name": "The Sapphire Room", "art": "sapphire_room", "top": "#08122a", "low": "#14203e", "lamp": "#9ac8ff", "accent": "#7ab4ff"},
+	{"name": "The Gold Room", "art": "gold_room", "top": "#14100a", "low": "#2a1e08", "lamp": "#ffcc55", "accent": "#ffd24a"},
+	{"name": "The Mezzanine", "art": "mezzanine", "top": "#101424", "low": "#2a1838", "lamp": "#e0b0ff", "accent": "#c79cff"},
+	{"name": "The Penthouse Bar", "art": "penthouse_bar", "top": "#0a1418", "low": "#0e2a2c", "lamp": "#8affe8", "accent": "#5fe0d0"},
+	{"name": "The Smoke Room", "art": "smoke_room", "top": "#141414", "low": "#2a2420", "lamp": "#ffb070", "accent": "#e8a060"},
+	{"name": "The Owner's Office", "art": "owners_office", "top": "#180808", "low": "#2a0a0a", "lamp": "#ff6a4a", "accent": "#ff5a4a"},
 ]
 
 

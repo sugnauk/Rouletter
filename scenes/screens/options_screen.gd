@@ -33,6 +33,7 @@ const SECTIONS := [
 	]],
 	["EFFECTS", [
 		["big_fx", "Big moments", "FULL: a spin worth half the table's payment slows the wheel; one worth the whole payment leans in (the wheel grows, the room dims, a heartbeat), and chips rain. REDUCED keeps the count and the sounds, without the lean, the dimming or the slow motion.", ["FULL", "REDUCED"]],
+		["spin_stage", "Spin view", "ROOM: every throw fills the screen with tonight's room and a big wheel, your scoring numbers ticked in gold. TABLE keeps the wheel beside the felt. FASTEST and INSTANT counts always stay at the table.", ["ROOM", "TABLE"]],
 		["shake", "Screen shake", "Shake on big wins and busts.", ["ON", "OFF"]],
 		["particles", "Particles", "How many coins, sparks and chips fly on a win. AUTO is MEDIUM on phones and the web, HIGH elsewhere. Drop it to LOW if a big spin stutters.", ["AUTO", "LOW", "MED", "HIGH"]],
 		["motion", "Room motion", "The casino around you: drifting lights, people passing. ON keeps it lively on the home screen and calm behind play; CALM keeps it calm everywhere; OFF holds it still.", ["ON", "CALM", "OFF"]],

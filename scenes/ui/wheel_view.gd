@@ -22,6 +22,7 @@ var weights: Dictionary = {}      ## Crooked Wheel: pocket -> width (wider wedge
 var arc: Array = []               ## Carousel: pockets in the hot arc (gold rim)...
 var next_arc: Array = []          ## ...and where it goes after this spin (faint)
 var highlight: Array = []         ## pockets lit in cyan
+var marks: Dictionary = {}        ## pocket -> 1 (it scores this spin) or 2 (it pays the table off): gold ticks by the plates
 var twin := false                 ## Twin Ball: a second ball
 var result2: int = -99
 var ball2_angle: float = PI / 2.0
@@ -564,6 +565,9 @@ func _draw_fg() -> void:
 			_wedge_on(ci, c, r * 0.80, r * 0.86, a0, a0 + seg, Color(P.K_GOLD, glow))
 		elif p in next_arc:
 			_wedge_on(ci, c, r * 0.82, r * 0.85, a0, a0 + seg, Color(P.K_GOLD, 0.3))
+		if marks.has(p):
+			var best: bool = marks[p] >= 2
+			_wedge_on(ci, c, r * 0.862, r * (0.895 if best else 0.882), a0 + seg * 0.12, a0 + seg * 0.88, Color("#fff2b0") if best else P.K_GOLD)
 		if p in highlight:
 			_wedge_on(ci, c, r * 0.57, r * 0.86, a0, a0 + seg, Color(P.K_CYAN, 0.35))
 		if _w(p) > 1.0:   # a crooked pocket: a gold band across its wide wedge

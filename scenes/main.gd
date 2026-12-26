@@ -608,7 +608,9 @@ func go(n: String, title: String = "", subtitle: String = "", accent: Color = P.
 		return
 	transition.play(title, subtitle, func():
 		show_screen(n)
-		_flush_lines.call_deferred(), accent, who)
+		_flush_lines.call_deferred(), accent, who,
+		run.room() if n in ["table", "shop"] and run != null else {},
+		n == "table" and who == "" and run != null and run.table_idx == 0 and int(run.table.get("spins_used", 0)) == 0)
 
 
 func _flush_lines() -> void:

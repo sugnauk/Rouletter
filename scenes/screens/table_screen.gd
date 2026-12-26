@@ -14,6 +14,7 @@ const Resolver := preload("res://core/resolver.gd")
 const Odds := preload("res://core/odds.gd")
 const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
+const SpinStage := preload("res://scenes/ui/spin_stage.gd")
 const WheelView := preload("res://scenes/ui/wheel_view.gd")
 const TableRoom := preload("res://scenes/ui/table_room.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
@@ -49,6 +50,8 @@ var history_view: Control
 var score_view: Control
 var gauge_view: Control
 var balls_view: Control   ## "BALLS 4/6" under the wheel
+var stage                 ## the full-screen spin (scenes/ui/spin_stage.gd): the painted room behind a big wheel
+var stage_test := false    ## the smoke run shows it even in fast mode
 var lean_dim: ColorRect   ## the room dims while a decisive throw leans in
 var lean_active := false  ## a decisive throw is leaning in right now (the smoke run checks it)
 var spot_cone: Control    ## the spotlight moment: a cone of light down onto the wheel
@@ -204,6 +207,9 @@ func setup() -> void:
 	wheel_view.bounce.connect(_on_bounce)
 	wheel_view.hop.connect(_on_hop)
 	wheel_view.dropped.connect(func(): Sfx.play("whoosh", 0.75))
+	stage = SpinStage.new()
+	stage.wheel = wheel_view
+	add_child(stage)
 	lean_dim = ColorRect.new()
 	lean_dim.color = Color(0.02, 0.01, 0.03, 0.0)
 	lean_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2771,10 +2777,14 @@ func _on_spin() -> void:
 	if dur >= 1.5:
 		Sfx.voice("no_more_bets")
 	# On a phone the wheel is small in its corner: while the ball runs it comes out big over the felt.
-	if portrait:
+	# With Options > Spin view on ROOM the whole screen becomes tonight's room, on any screen.
+	var staged: bool = _stage_on()
+	if staged:
+		_stage_in(run)
+	if portrait or staged:
 		_phone_zoom_in()
 	# Every throw, the wheel leans in a little (bigger, above the felt) so you can follow the ball.
-	if main.profile.settings.shake:
+	if main.profile.settings.shake and not (staged and not portrait):
 		wheel_view.z_index = 6
 		create_tween().tween_property(wheel_view, "zoom", SPIN_ZOOM, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	# Staging by what this one spin is worth: the whole target or more leans in with a heartbeat;
@@ -2790,8 +2800,12 @@ func _on_spin() -> void:
 	var held := _held
 	_held = false
 	_lean_out()
-	_spin_zoom_out()
+	if not staged:
+		_spin_zoom_out()
 	Sfx.wheel("ball_drop")
+	if staged:
+		var B0 = run.felt.board
+		stage.landed(B0.label(pocket), B0.colour_name(pocket), P.pocket_of(B0, pocket), ("angry" if run.table.boss else "surprised") if decisive else "smile")
 	_call_pocket(pocket)
 	if held:   # the band lets go of its held chord: a hit on a winner, a fall on a miss
 		Sfx.duck(1.0, 0.0)
@@ -2799,6 +2813,8 @@ func _on_spin() -> void:
 	main.buzz("place")
 	main.shake(1.2, 0.1)
 	_land_punch(pocket)
+	if staged:   # the number has been seen: back to the felt for the count
+		await _stage_out()
 	main.fx.beam(main.fx.local(wheel_view.pocket_global(pocket)), main.fx.local(felt_view.key_global(Board.straight_key(pocket))))
 	var ctx := {"before": run.table.take, "target": run.table.target, "spins_before": run.table.spins_left,
 		"stakes": run.felt.bet_stakes(), "layout": run.felt.chips.filter(func(c): return c.is_bet()).map(func(c): return [c.bet, c.value])}
@@ -3129,7 +3145,9 @@ func _moment_at(kind: String, after: float) -> void:
 			main.fx.edge_pulse(P.DANGER if kind == "spotlight_red" else P.GOLD, 0.7)
 		"cutin":
 			# The felt joins the wheel above the dimmed room; the squares that would pay it all off pulse.
-			felt_view.z_index = 6
+			# (On the full-screen spin the wheel's gold ticks say it instead: the felt stays away.)
+			if stage.k <= 0.0:
+				felt_view.z_index = 6
 			tw.tween_property(lean_dim, "color:a", 0.5, 0.35)
 			tw.tween_property(wheel_view, "zoom", 1.06, 0.4)
 			var winners: Array = main.run.felt.board.pockets.filter(func(p): return main.run.would_clear(p))
@@ -3201,7 +3219,7 @@ var phone_dim: ColorRect
 ## positions (global transform) stay true.
 func _phone_zoom_in() -> void:
 	if _phone_zoomed:
-		return
+		_phone_zoom_reset(false)   # still on its way home from the last ball
 	_phone_zoomed = true
 	_phone_home = Rect2(wheel_view.position, wheel_view.size)
 	if phone_dim == null:
@@ -3214,6 +3232,13 @@ func _phone_zoom_in() -> void:
 	var k: float = minf(PHONE_SPIN_SCALE, 344.0 / maxf(1.0, wheel_view.size.x))
 	var half: Vector2 = wheel_view.size / 2.0
 	var at := Vector2(180.0, maxf(half.y * k + 40.0, 300.0 + _ey() * 0.5))
+	var staged: bool = stage.k > 0.0
+	if not portrait:   # twice the pixels on a 720p screen: the wheel's art stays crisp
+		k = STAGE_SCALE
+		at = Vector2(P.W / 2.0, P.H - half.y * k - 14.0)
+	if staged:
+		stage.wheel_at = at
+		stage.wheel_r = half.x * k
 	wheel_view.pivot_offset = half
 	wheel_view.z_index = 6
 	var t: float = 0.2 if fast() else 0.35
@@ -3222,18 +3247,19 @@ func _phone_zoom_in() -> void:
 	_phone_tw = create_tween().set_parallel(true)
 	_phone_tw.tween_property(wheel_view, "scale", Vector2(k, k), t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_phone_tw.tween_property(wheel_view, "position", at - half, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_phone_tw.tween_property(phone_dim, "color:a", 0.6, t)
+	if not staged:
+		_phone_tw.tween_property(phone_dim, "color:a", 0.6, t)
 
 
 ## Back to its corner once the landing has been seen.
-func _phone_zoom_out() -> void:
+func _phone_zoom_out(hold: float = -1.0) -> void:
 	if not _phone_zoomed:
 		return
 	var t: float = 0.2 if fast() else 0.35
 	if _phone_tw != null:
 		_phone_tw.kill()
 	_phone_tw = create_tween()
-	_phone_tw.tween_interval(0.3 if fast() else 0.8)
+	_phone_tw.tween_interval(hold if hold >= 0.0 else (0.3 if fast() else 0.8))
 	_phone_tw.tween_property(wheel_view, "scale", Vector2.ONE, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_phone_tw.parallel().tween_property(wheel_view, "position", _phone_home.position, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_phone_tw.parallel().tween_property(phone_dim, "color:a", 0.0, t)
@@ -3244,7 +3270,12 @@ func _phone_zoom_out() -> void:
 
 
 ## Snap the phone zoom off at once (a relayout, leaving the table).
-func _phone_zoom_reset() -> void:
+func _phone_zoom_reset(stage_too: bool = true) -> void:
+	if stage_too and stage != null:
+		if _stage_tw != null:
+			_stage_tw.kill()
+		stage.k = 0.0
+		wheel_view.marks = {}
 	if _phone_tw != null:
 		_phone_tw.kill()
 	if _phone_zoomed:
@@ -3253,6 +3284,49 @@ func _phone_zoom_reset() -> void:
 	_phone_zoomed = false
 	if phone_dim != null:
 		phone_dim.color.a = 0.0
+
+
+## Options > Spin view: ROOM (the default) gives every throw the whole screen. The quick speeds
+## and INSTANT counts stay at the table.
+func _stage_on() -> bool:
+	return bool(main.profile.settings.get("spin_stage", true)) and not fast() and (not main.fast_ui or stage_test)
+
+
+const STAGE_SCALE := 1.5   ## how big the wheel comes out on a wide screen
+var _stage_tw: Tween
+
+
+func _stage_in(run) -> void:
+	var boss: bool = run.table.boss
+	var who: String = Content.ENFORCERS[run.table.enforcer].name if boss and Content.ENFORCERS.has(run.table.get("enforcer", "")) else "Dealer"
+	var left: float = maxf(0.0, ceil(run.table.target - run.table.take))
+	if run.is_paid():
+		stage.open(run.room(), who, boss, P.num(run.press_need()), "TO WIN THE PRESS")
+	else:
+		stage.open(run.room(), who, boss, P.num(left))
+	stage.level = 0.0 if int(main.profile.settings.get("motion", 0)) == 2 else 1.0
+	# The pockets that score are ticked in gold; the ones that would pay the table off shine.
+	var marks := {}
+	for q in _hop_takes:
+		if _hop_takes[q] > 0.0:
+			marks[q] = 2 if run.would_clear(q) else 1
+	wheel_view.marks = marks
+	if _stage_tw != null:
+		_stage_tw.kill()
+	stage.k = 0.01
+	_stage_tw = create_tween()
+	_stage_tw.tween_property(stage, "k", 1.0, 0.28).set_trans(Tween.TRANS_SINE)
+
+
+func _stage_out() -> void:
+	await get_tree().create_timer(0.7).timeout
+	_phone_zoom_out(0.0)
+	if _stage_tw != null:
+		_stage_tw.kill()
+	_stage_tw = create_tween()
+	_stage_tw.tween_property(stage, "k", 0.0, 0.3).set_trans(Tween.TRANS_SINE)
+	_stage_tw.tween_callback(func(): wheel_view.marks = {})
+	await get_tree().create_timer(0.36).timeout
 
 
 func _lean_out() -> void:

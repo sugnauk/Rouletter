@@ -3,6 +3,13 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc20
+The Gilded Ace becomes a place. Until now the casino was a dark blur behind the boxes.
+- **Eight painted rooms,** one for each night: the Ground Floor's slot machines, a singer on stage in the Velvet Lounge, the Sapphire Room's aquarium, the open vault of the Gold Room, the Mezzanine over the great hall, the Penthouse Bar above the city, the Smoke Room's fire, and the Owner's Office under his own portrait. Things move in all of them. A new night opens on its room; it stays behind the table, the Cage and the night map, dimmed so the game reads over it.
+- **The spin fills the screen.** Throw the ball and the felt gives way to tonight's room, with a big wheel sunk in its table and the Dealer (or the Enforcer, in red light) standing behind it. Your scoring numbers are ticked in gold round the wheel, the brightest being the ones that pay the table off. One plaque shows what's still to pay; the other slams in with the number. Then it's back to the felt for the count. It adds about a second to a throw: Options > Spin view > TABLE keeps the wheel where it was, and the FASTEST speed and INSTANT counts always do.
+- **The Cage's vendors stand at their counters,** as many of them full height as fit, blinking, breathing and pleased when you buy.
+- **Enforcers arrive in person,** standing in the room under a hard light instead of in a small frame.
+
 ## 1.0.0-rc19
 A new choice at the table, and the menus get the same treatment the table had.
 - **Press your luck.** Meet a payment with balls left and the table no longer ends by itself. **CASH OUT** leaves with everything, as before. **PRESS** throws one more ball, which has to score what the button says: a quarter of the payment, then a half, then three quarters, and up. Make it and the Take is yours, and you choose again. Miss, and you lose everything over the payment, and your balls. The payment itself is always safe, so a press can never end a run.

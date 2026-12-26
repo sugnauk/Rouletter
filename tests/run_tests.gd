@@ -4910,6 +4910,11 @@ func test_night_rooms() -> void:
 		for key in ["top", "low", "lamp", "accent"]:
 			check(Color.html_is_valid(rm[key]), "%s has a %s colour" % [rm.name, key])
 		names[rm.name] = true
+		var tex: Texture2D = load("res://scenes/ui/room_art.gd").texture(rm)
+		check(tex != null and tex.get_size() == Vector2(640, 360), "%s has its painting, at the game's own size" % rm.name)
+	for sz in [Vector2(640, 360), Vector2(853, 360), Vector2(360, 640), Vector2(360, 780), Vector2(640, 400)]:
+		var f: Array = load("res://scenes/ui/room_art.gd").fit(sz)
+		check(Rect2(f[0], Vector2(640, 360) * f[1]).grow(1.0).encloses(Rect2(Vector2.ZERO, sz)), "a room covers a %s window with no gaps" % sz)
 	check(names.size() == Content.NIGHT_ROOMS.size(), "every room has its own name")
 	var run = new_run()
 	check(run.room().name == Content.NIGHT_ROOMS[0].name, "night 1 is the first room")

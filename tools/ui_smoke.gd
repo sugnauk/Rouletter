@@ -64,6 +64,8 @@ func _process(delta: float) -> void:
 		if "nomusic" in OS.get_cmdline_user_args():   # trailer clips: sound effects only, music is laid under later
 			main.profile.settings.music = 0.0
 			Sfx.set_volumes(0.0, main.profile.settings.sfx)
+	if "stage" in OS.get_cmdline_user_args():   # any tour with the full-screen spin on (fast UI skips it)
+		main.screens.table.stage_test = true
 	var run = main.run
 	if "themeswitch" in OS.get_cmdline_user_args():
 		_run_plan(_themeswitch_plan())
@@ -73,6 +75,9 @@ func _process(delta: float) -> void:
 		return
 	if "nights" in OS.get_cmdline_user_args():   # `-- nights`: the night map, a skip and its reward
 		_run_plan(_nights_plan())
+		return
+	if "rooms" in OS.get_cmdline_user_args():   # `-- rooms`: every painted room, the full-screen spin, the vendors' counters
+		_run_plan(_rooms_plan())
 		return
 	if "tools" in OS.get_cmdline_user_args():   # `-- tools`: hot/cold, odds, layouts, shortcuts, mastery
 		_run_plan(_tools_plan())
@@ -3116,6 +3121,131 @@ func _gallery() -> void:
 	for kind in ["magnet", "keystone", "echo", "compounding"]:
 		r.felt.add_chip(kind, "S5", 2)
 	main.screens.table.refresh()
+
+
+func _hold_frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+## Seconds of real time, however the game's own clock runs.
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec, true, false, true).timeout
+
+
+## Every painted room: arriving in it, the full-screen spin in it (and the wheel safely home
+## after), an Enforcer's entrance, the night map, and the vendors behind their counters.
+func _rooms_plan() -> Array:
+	return [
+		[0.6, func():
+			_busy = true
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			main.profile.settings.speed = 0
+			var part := "all"   # `-- rooms part=0,3` or `part=cage`: so the parts can run side by side
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("part="):
+					part = arg.substr(5)
+				elif arg.begins_with("theme="):   # the same tour in another colour theme
+					main.profile.settings.theme = arg.substr(6)
+					main.rebuild_ui("")   # (the whole interface is made again)
+					await _hold_frames(20)
+					main = get_tree().current_scene
+					main.profile.settings.speed = 0
+			main.start_run("european", 1, 0, {"seed": 777})
+			await _hold_frames(20)
+			_close_dialogue()
+			var run = main.run
+			run.skip_table_offer()
+			var t = main.screens.table
+			t.stage_test = true
+			for n in Content.NIGHT_ROOMS.size():
+				if part != "all" and not str(n) in part.split(","):
+					continue
+				run.night = n
+				main.show_screen("table")
+				var rm: Dictionary = run.room()
+				main.transition.play("NIGHT %d" % (n + 1), "Floor table  -  Pay 28", func(): pass, Color(str(rm.accent)), "", rm, true)
+				await _wait(1.0)
+				shot("r%d_a_arrive" % (n + 1))
+				while main.transition.busy():
+					await get_tree().process_frame
+				run.inventory.clear()
+				t.refresh()
+				await _hold_frames(10)
+				shot("r%d_b_table" % (n + 1))
+				run.table.take = 0.0
+				run.table.target = 30.0
+				run.table.spins_left = 5
+				run.clear_bets()
+				run.place_bet("S17", 2)
+				run.place_bet("DOZ2", 1)
+				if n == 7:
+					run.table.boss = true
+					run.table.enforcer = "vance" if Content.ENFORCERS.has("vance") else Content.ENFORCERS.keys()[0]
+				t.refresh()
+				await _wait(0.4)
+				t.force_pocket = 17 if n == 7 else 14
+				var home := Rect2(t.wheel_view.position, t.wheel_view.size)
+				t._on_spin()
+				await _wait(1.1)
+				shot("r%d_c_spin" % (n + 1))
+				while t.wheel_view.animating:
+					await get_tree().process_frame
+				await _wait(0.35)
+				shot("r%d_d_landed" % (n + 1))
+				while t.spinning:
+					await get_tree().process_frame
+				await _wait(0.5)
+				var back: bool = t.wheel_view.position.is_equal_approx(home.position) and t.wheel_view.scale == Vector2.ONE and not t.stage.visible and t.wheel_view.marks.is_empty()
+				print("SMOKE CHECK WHEEL HOME AFTER THE STAGE %d: " % (n + 1), "PASS" if back else "FAIL at %s want %s scale %s k %s" % [t.wheel_view.position, home.position, t.wheel_view.scale, t.stage.k])
+				_close_dialogue()
+				if run.phase != RunState.Phase.TABLE:
+					break
+			if part != "all" and part != "cage":
+				_busy = false
+				return
+			main.transition.play("NIGHT 3", "Big Sal  -  Every 3rd spin is called.", func(): pass, Color("#e05252"), "Big Sal", Content.NIGHT_ROOMS[2])
+			await _wait(1.0)
+			shot("r9_enforcer")
+			await _wait(1.6)
+			main.start_run("european", 1, 0, {"seed": 778})
+			await _hold_frames(20)
+			_close_dialogue()
+			main.run.skip_table_offer()
+			main.run.cash = 60
+			main.run.night = 1
+			main.night_card.open()
+			await _wait(0.8)
+			shot("r9_night_map")
+			main.night_card.close()
+			_finish_table()
+			await _hold_frames(20)
+			_close_dialogue()
+			var shop = main.screens.shop
+			for vs in [["cashier", "ballmaker", "tailor"], ["cashier", "pit_boss", "tailor"], ["cashier", "fence", "tailor"], ["cashier", "dealer", "tailor"], ["cashier"]]:
+				main.run.shop.vendors = vs
+				main.run.shop.offer = []
+				main.run._restock()
+				shop.refresh()
+				await _wait(0.3)
+				if shop.free_box != null:
+					shop._close_free_pick()
+				await _wait(0.2)
+				var ok := true
+				for st in shop.stock_toks:
+					if is_instance_valid(st[1]):
+						var tr: Rect2 = st[1].get_global_rect()
+						var inside := false
+						for w in shop.windows:
+							if (shop.cage_view.get_global_transform() * shop._counter_rect(w.rect)).grow(2.0).encloses(tr):
+								inside = true
+						ok = ok and inside
+				print("SMOKE CHECK STOCK ON ITS COUNTER (%s): " % ", ".join(vs), "PASS" if ok else "FAIL")
+				shot("r9_cage_%s" % "_".join(vs))
+			_busy = false],
+		[0.7, func(): get_tree().quit()],
+	]
 
 
 ## rc12 table tools: hot/cold strip, odds pills, a saved layout, the shortcuts card, mastery stars.

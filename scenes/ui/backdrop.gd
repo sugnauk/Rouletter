@@ -7,6 +7,11 @@ extends Control
 
 const P := preload("res://scenes/ui/palette.gd")
 const Ambience := preload("res://scenes/ui/ambience.gd")
+const RoomArt := preload("res://scenes/ui/room_art.gd")
+const Content := preload("res://core/content.gd")
+
+const SHADE_PLAY := 0.74   ## how far the painted room is dimmed behind the table and the Cage...
+const SHADE_MENU := 0.78   ## ...and behind the menus (the Ground Floor), so words read over it
 
 
 var t := 0.0
@@ -70,6 +75,11 @@ func _draw() -> void:
 	for i in range(bands):
 		var col: Color = room_top().lerp(room_low(), float(i) / (bands - 1))
 		draw_rect(Rect2(0, floor(H * i / bands), W, ceil(H / bands) + 1), col)
+	# Tonight's painted room (the Ground Floor behind the menus), dimmed so the game reads over it.
+	var rm: Dictionary = room if RoomArt.has(room) else Content.NIGHT_ROOMS[0]
+	RoomArt.draw(self, rm, size, t, 1.0, level)
+	var shade: float = SHADE_MENU if room.is_empty() else SHADE_PLAY
+	draw_rect(Rect2(Vector2.ZERO, size), Color(room_top().darkened(0.0 if P.LIGHT else 0.55), 0.93 if P.LIGHT else shade))
 	# Lamp glows overhead, breathing slowly.
 	for li in range(lamps.size()):
 		var l: Vector2 = lamps[li] * size
@@ -77,7 +87,7 @@ func _draw() -> void:
 		for i in range(5):
 			draw_circle(l, 170.0 - i * 30.0, Color(lamp(), (0.014 + i * 0.006) * breathe * (2.0 if P.LIGHT else 1.0)), true, -1.0, false)
 	# The room: drifting lights, people passing, far tables flaring (scenes/ui/ambience.gd).
-	amb.draw_back(self, size, level)
+	amb.draw_people(self, size, level)
 	# Smoke motes, brighter where the lamps catch them.
 	for m in motes:
 		var mp: Vector2 = m.p * size

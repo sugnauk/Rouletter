@@ -1118,6 +1118,7 @@ func _rang_up(item: Dictionary) -> void:
 	for win in windows:
 		if win.vendor == v and is_instance_valid(counter):
 			at = main.fx.local(counter.get_global_transform() * win.rect.get_center())
+	_glad[v] = t + 1.4
 	if main.fast_ui:
 		return
 	Sfx.play("cash", 1.0 + 0.09 * mini(spree - 1, 8))   # the till rings higher with every buy
@@ -1176,7 +1177,7 @@ func _draw_cage() -> void:
 	for win in windows:
 		_draw_window(c, win.rect, win.vendor)
 	if not portrait and not windows.is_empty() and main.fx.quips.is_empty():   # on duty, minding the counter
-		Guides.draw(c, Content.VENDORS[windows[0].vendor].name, main.fx.corner_foot(), 1.15, "smile", Time.get_ticks_msec() / 1000.0)
+		Guides.draw(c, "Uncle Wei", main.fx.corner_foot(), 1.15, "smile", Time.get_ticks_msec() / 1000.0)
 	var font := P.title_font()
 	# The top bar: plaque, cash, Spare Take and the night track all centred on one line.
 	var dy: float = _dy()
@@ -1221,11 +1222,15 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 	elif vendor == "tailor":   # felt work: felt green
 		accent = Color("#5fbf7a")
 	Art.card(c, w, accent)
-	for i in range(4):
-		c.draw_circle(Vector2(w.get_center().x, w.position.y + 4), 46.0 - i * 11.0, Color(1, 0.85, 0.5, 0.02 + i * 0.008), true, -1.0, false)
 	var wdy: float = _dy()
-	Art.text(c, P.title_font(), Vector2(w.get_center().x, w.position.y + 14 + wdy * 0.5), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
-	Art.text(c, P.font(), Vector2(w.get_center().x, w.position.y + 25 + wdy), {"cash": "CASH", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, ""), 8, Color(accent, 0.65), true)
+	var al := _alcove(w)
+	_draw_vendor(c, al, vendor, accent)
+	var hx: float = (al.end.x + w.end.x - 4.0) / 2.0   # the name over the counter, beside whoever's behind it
+	Art.text(c, P.title_font(), Vector2(hx, w.position.y + 14 + wdy * 0.5), Content.VENDORS[vendor].name.to_upper(), 8, accent, true)
+	var pays: String = {"cash": "CASH", "loan": "PAY LATER", "take": "PAY IN SPARE TAKE"}.get(Content.VENDORS[vendor].currency, "")
+	if P.font().get_string_size(pays, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > w.end.x - al.end.x - 8.0:
+		pays = "TAKE" if portrait else "SPARE TAKE"
+	Art.text(c, P.font(), Vector2(hx, w.position.y + 25 + wdy), pays, 8, Color(accent, 0.65), true)
 	# The counter: an oxblood baize inset the stock sits on (warm, like the rest of the room).
 	var counter_r := _counter_rect(w)
 	Art.rbox(c, counter_r, P.PANEL_HI, Color(accent, 0.3), 4)
@@ -1237,7 +1242,53 @@ func _draw_window(c: Control, w: Rect2, vendor: String) -> void:
 ## A vendor window's counter: the inset the stock sits on (drawing and token placement share it).
 func _counter_rect(w: Rect2) -> Rect2:
 	var top: float = 31.0 + _dy()
-	return Rect2(w.position.x + 5, w.position.y + top, w.size.x - 10, w.size.y - top - 5.0)
+	var al := _alcove(w)
+	var x: float = al.end.x + 4.0 if al.size.y > top else w.position.x + 5.0
+	return Rect2(x, w.position.y + top, w.end.x - 5.0 - x, w.size.y - top - 5.0)
+
+
+const ALCOVE_W := 56.0   ## a vendor standing full height beside their counter
+var _roomy := {}         ## vendor window x -> its stock leaves the alcove room
+
+
+## Where the vendor stands: tall beside the counter when their stock leaves room, else a head
+## and shoulders looking over it from the window's top corner.
+func _alcove(w: Rect2) -> Rect2:
+	if _roomy.get(int(w.position.x), false):
+		return Rect2(w.position + Vector2(5, 5), Vector2(ALCOVE_W, w.size.y - 10.0))
+	return Rect2(w.position + Vector2(5, 4), Vector2(30, 27.0 + _dy()))
+
+
+var _glad := {}   ## vendor -> until when (Cage time) they're pleased with a sale
+
+
+## The vendor behind the counter: their own little lit room, blinking and breathing, with a word
+## and a grin when you buy.
+func _draw_vendor(c: Control, al: Rect2, vendor: String, accent: Color) -> void:
+	var who: String = Content.VENDORS[vendor].name
+	var tall: bool = al.size.y > 50.0
+	var glad: bool = float(_glad.get(vendor, -1.0)) > t
+	Art.rbox(c, al, Color("#120b0d"), Color(accent, 0.45), 4)
+	var inn := al.grow(-1)
+	for i in 5:   # lamplight from overhead
+		c.draw_circle(Vector2(al.get_center().x, inn.position.y + inn.size.y * 0.36), inn.size.x * (0.5 - i * 0.08), Color(accent.lerp(Color("#ffd9a0"), 0.6), 0.07), true, -1.0, false)
+	if tall:   # shelves behind, their wares in shadow
+		for s in 3:
+			var sy: float = inn.position.y + 22.0 + s * 20.0
+			c.draw_rect(Rect2(inn.position.x + 2, sy, inn.size.x - 4, 2), Color(P.K_WOOD, 0.8))
+			for i in 8:
+				var bh: float = 5.0 + float((i * 5 + s * 3) % 7)
+				c.draw_rect(Rect2(inn.position.x + 4 + i * 6, sy - bh, 4, bh), Color(accent.darkened(0.45 + 0.1 * ((i + s) % 3)), 0.9))
+	var now: float = Time.get_ticks_msec() / 1000.0
+	var tex: Texture2D = Guides.texture(who, "smile", Portraits.blinking(who, now), glad and fmod(t * 7.0, 1.0) < 0.5)
+	var rw: float = 36.0 if tall else 26.0
+	var src := Rect2((Guides.W - rw) / 2.0, 1.0 if tall else 4.0, rw, rw * inn.size.y / inn.size.x)
+	var bob: float = sin(now * 2.2 + hash(vendor) % 7) * 0.5 + (absf(sin(t * 9.0)) * 1.5 if glad else 0.0)
+	src.position.y = maxf(0.0, src.position.y + bob)
+	c.draw_texture_rect_region(tex, inn, src)
+	if tall:   # the ledge they lean on
+		c.draw_rect(Rect2(inn.position.x, inn.end.y - 7, inn.size.x, 7), P.K_WOOD.darkened(0.2))
+		c.draw_rect(Rect2(inn.position.x, inn.end.y - 7, inn.size.x, 1), P.K_GOLD.darkened(0.15))
 
 
 ## The window an item is being dragged out of builds with it: the border brightens and thickens,
@@ -2124,6 +2175,7 @@ func _build_windows(run) -> void:
 	for ch in counter.get_children():
 		ch.queue_free()
 	windows = []
+	_roomy = {}
 	stock_toks = []
 	var arrivals := []   # rare and legendary stock, to greet when the counter is new
 	var groups := {}
@@ -2142,6 +2194,16 @@ func _build_windows(run) -> void:
 	var nv: int = run.shop.vendors.size()
 	var SEP := 6.0 if n_tok <= 5 else 4.0
 	var tw: float = floor((CAGE.size.x - (n_tok - nv) * SEP - 16.0 * nv - GAP * (nv - 1)) / n_tok)
+	# As many vendors as fit stand full height beside their counters (tonight's visitor first).
+	var tall_v := {}
+	if not portrait:
+		for v in ([run.shop.vendors[1]] if nv > 1 else []) + run.shop.vendors:
+			if tall_v.has(v):
+				continue
+			var tw2: float = floor((CAGE.size.x - (tall_v.size() + 1) * (ALCOVE_W + 4.0) - (n_tok - nv) * SEP - 16.0 * nv - GAP * (nv - 1)) / n_tok)
+			if tw2 >= 38.0:
+				tall_v[v] = true
+				tw = tw2
 	var tk: float = P.ui_k() if portrait else 1.0   # bigger on an upright phone (the counter scrolls)
 	tw = clampf(tw, 36.0 * tk, 46.0 * tk)
 	var counter_h: float = CAGE.size.y - 36.0 - _dy()   # (the counter inset: see _counter_rect)
@@ -2150,7 +2212,7 @@ func _build_windows(run) -> void:
 	var total := 0.0
 	for v in run.shop.vendors:
 		var n: int = maxi(1, groups[v].size())
-		var wv: float = n * TOK.x + (n - 1) * SEP + 16.0
+		var wv: float = maxf(n * TOK.x + (n - 1) * SEP + 16.0, 96.0 if portrait else 0.0) + (ALCOVE_W + 4.0 if tall_v.has(v) else 0.0)
 		widths.append(wv)
 		total += wv
 	var extra: float = maxf(0.0, (CAGE.size.x - total - GAP * (widths.size() - 1)) / widths.size())
@@ -2162,13 +2224,14 @@ func _build_windows(run) -> void:
 	for wi in range(run.shop.vendors.size()):
 		var v: String = run.shop.vendors[wi]
 		var r := Rect2(x, CAGE.position.y, floor(widths[wi] + extra), CAGE.size.y)
+		_roomy[int(r.position.x)] = tall_v.has(v)
 		windows.append({"rect": r, "vendor": v})
 		x = r.end.x + GAP
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", int(SEP))
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		var cr: Rect2 = _counter_rect(r)   # the cards sit centred on the counter inset, inside it
-		P.place(row, Vector2(r.position.x, round(cr.position.y + (cr.size.y - TOK.y) / 2.0)), Vector2(r.size.x, TOK.y))
+		P.place(row, Vector2(cr.position.x, round(cr.position.y + (cr.size.y - TOK.y) / 2.0)), Vector2(cr.size.x, TOK.y))
 		counter.add_child(row)
 		if groups[v].is_empty():
 			P.label(row, "SOLD OUT", P.FONT_SMALL, P.DIM)
