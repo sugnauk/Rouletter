@@ -12,12 +12,13 @@ const Profile := preload("res://core/profile.gd")
 const SECTIONS := [
 	["DISPLAY", [
 		["lang", "Language", "The language of the menus and buttons. Chip, rule and story text is still in English for now.", ["EN", "FR", "DE", "ES", "IT"], "lang"],
-		["theme", "Theme", "The colours of the menus, panels and buttons. NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
+		["theme", "Theme", "The colours of the menus, panels and buttons. SHOWTIME is bright and bold; NOIR is black and ivory with a touch of gold; BAIZE is club green; VELVET is oxblood and brass; CLASSIC is the old mahogany; IVORY is light. Picked at home it changes straight away; mid-run it switches once you're back home.", ["SHOWTIME", "NOIR", "BAIZE", "VELVET", "CLASSIC", "IVORY"]],
 		["text_size", "Text size", "How big the text and buttons are everywhere: labels, prices, your rack and the Cage. MEDIUM is the default; SMALL fits the most, LARGE is easiest to read. On phones nothing goes below a readable size.", ["SMALL", "MEDIUM", "LARGE"]],
 		["orientation", "Orientation", "AUTO turns with your phone. LANDSCAPE or PORTRAIT keeps that layout however you hold it: the game turns to stay upright in your hand.", ["AUTO", "LANDSCAPE", "PORTRAIT"], "touch"],
 		["fit", "Screen fit", "Shrinks the game and pins it to the top of the screen. Use it if a phone browser cuts off the bottom (try 90%). On iPhone, Share > Add to Home Screen plays full screen.", "fit", "web"],
 		["fullscreen", "Full screen", "ON fills the screen; OFF plays in a window you can resize. F11 or Alt+Enter switches it anywhere.", ["ON", "OFF"], "desktop"],
 		["crt", "CRT filter", "Scanlines and a soft vignette over the whole screen (F2 toggles it anywhere).", ["ON", "OFF"]],
+		["readable_font", "Readable font", "Swaps the pixel lettering of menus, labels and card text for Atkinson Hyperlegible, a typeface drawn so letters that look alike (b d p q, I l 1, O 0) stay apart. Easier for dyslexia and low vision. Titles and scores keep their pixel style.", ["ON", "OFF"]],
 		["cb_marks", "Colour-blind aid", "A small cross on every red square of the felt, so red and black don't rely on colour alone.", ["ON", "OFF"]],
 	]],
 	["GAMEPLAY", [
@@ -26,24 +27,32 @@ const SECTIONS := [
 		["tutorial", "Tutorial", "Uncle Wei and Auntie Mei point out each part of the game the first time you meet it. Turning it back ON replays every lesson from the start.", ["ON", "OFF"]],
 		["instant_count", "Count", "ANIMATED counts a spin line by line. INSTANT shows the whole count at once and moves straight on (the tutorial still takes its time).", ["INSTANT", "ANIMATED"]],
 		["cash_warn", "Cash warning", "Warns once a visit if you leave the Cage holding cash above the comps cap ($25) while something on the counter is affordable.", ["ON", "OFF"]],
+		["comics", "Enforcer intros", "The first time you meet each Enforcer, a three-panel comic introduces them. Click or press any key to turn the page, or SKIP.", ["ON", "OFF"]],
+		["hot_cold", "Hot & cold", "Marks the numbers that have landed most (HOT) and gone longest unseen (COLD) next to LAST NUMBERS. For show, like the boards in a real casino: every spin is independent, so it predicts nothing.", ["ON", "OFF"]],
 		["zoom_felt", "Tap-to-zoom", "Clicking the felt first zooms it in, so splits and corners are easy to hit. Always on for touch screens.", ["ON", "OFF"]],
 	]],
 	["EFFECTS", [
 		["big_fx", "Big moments", "FULL: a spin worth half the table's payment slows the wheel; one worth the whole payment leans in (the wheel grows, the room dims, a heartbeat), and chips rain. REDUCED keeps the count and the sounds, without the lean, the dimming or the slow motion.", ["FULL", "REDUCED"]],
+		["spin_stage", "Spin view", "ROOM: every throw fills the screen with tonight's room and a big wheel, your scoring numbers ticked in gold. TABLE keeps the wheel beside the felt. FASTEST and INSTANT counts always stay at the table.", ["ROOM", "TABLE"]],
 		["shake", "Screen shake", "Shake on big wins and busts.", ["ON", "OFF"]],
 		["particles", "Particles", "How many coins, sparks and chips fly on a win. AUTO is MEDIUM on phones and the web, HIGH elsewhere. Drop it to LOW if a big spin stutters.", ["AUTO", "LOW", "MED", "HIGH"]],
 		["motion", "Room motion", "The casino around you: drifting lights, people passing. ON keeps it lively on the home screen and calm behind play; CALM keeps it calm everywhere; OFF holds it still.", ["ON", "CALM", "OFF"]],
+		["crowd", "Crowd", "A few onlookers stand behind the table: they lean in while a big spin is counted and jump when it pays the table. OFF clears them away.", ["ON", "OFF"]],
 		["seasonal", "Seasonal", "Dresses the casino for the time of year: festive lights and snow in December, autumn leaves around Halloween, pink lights for Valentine's week.", ["ON", "OFF"]],
 		["cards", "Loading cards", "The themed cards between screens. OFF switches screens instantly.", ["ON", "OFF"]],
 		["vibrate", "Vibration", "A little buzz on hits, big wins and placing chips: Android vibrates; iPhones (iOS 18+) give a light haptic tick instead.", ["ON", "OFF"], "touch"],
 	]],
 	["SOUND", [
 		["music", "Music", "The lounge band (and its darker cousin at Enforcer tables).", "vol"],
+		["music_builds", "Music builds", "ON: at the table the band comes in layer by layer as your Take nears the payment (drums, then bass, then the tune), and drops back to the chords after a miss. OFF: the whole band plays all the time.", ["ON", "OFF"]],
 		["sfx", "Sound", "Chips, the wheel, coins and fanfares.", "vol"],
 		["voice", "Dealer voice", "The dealer calls the bets and the numbers, where the recorded lines are installed.", ["ON", "OFF"]],
 	]],
 ]
-const KEYS_TEXT := "F11 full screen. F9 saves a picture. At the table: Z undo, R rebet on/off, C clear, Space spin.\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, START menu."
+const ControlsPage := preload("res://scenes/ui/controls_page.gd")
+const Controls := preload("res://core/controls.gd")
+## The default keys (the label under Gameplay shows what's bound now: keys_text()).
+const KEYS_TEXT := "F11 full screen. F9 saves a picture. ? or F1 lists every key. At the table: Z undo, R rebet on/off, C clear, Space spin, O odds, 1-3 lay a saved layout (Ctrl+1-3 saves).\nController: stick moves the cursor, A click (hold to drag), B take back, X spin, Y rebet on/off, LB undo, RB clear, LT undo, RT speed, right stick scroll, L3 shortcuts, START menu."
 
 var main
 var show_touch := false   ## the touch-only rows (orientation, vibration); the smoke run can force them
@@ -56,6 +65,8 @@ var list_b: VBoxContainer
 var detail: Label
 var panel: Panel
 var keys_lbl: Label
+var controls_btn: Button
+var controls_page
 var reset_btn: Button
 var reset_confirm := false
 var back_btn
@@ -88,6 +99,8 @@ func setup() -> void:
 		if sec[0] == "GAMEPLAY":
 			keys_lbl = P.label(v, KEYS_TEXT, P.FONT_SMALL, P.MONO_DIM)
 			keys_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			controls_btn = P.button(v, "Remap controls", open_controls, Vector2(0, 20), P.FONT_SMALL)
+			controls_btn.mouse_entered.connect(func(): _explain("Change the key or pad button for each action: spin, undo, clear, rebet, odds, the menu and more."))
 		cards.append(card)
 	panel = Panel.new()
 	panel.add_theme_stylebox_override("panel", P.box(P.MONO_PANEL, P.MONO_LINE, 1, 3))
@@ -103,7 +116,22 @@ func setup() -> void:
 	feedback_btn = P.button(self, "Feedback", func(): OS.shell_open(FEEDBACK_URL), Vector2(88, 22))
 	feedback_btn.visible = FEEDBACK_URL != ""
 	reset_btn = P.button(self, "Reset progress", _reset, Vector2(140, 22))
+	controls_page = ControlsPage.new()
+	controls_page.main = main
+	controls_page.z_index = 5
+	add_child(controls_page)
+	controls_page.setup()
 	relayout(P.portrait)
+
+
+## Options > Controls: rebind each action for the keyboard and the pad.
+func open_controls() -> void:
+	Sfx.play("click")
+	controls_page.main = main
+	controls_page.open()
+
+
+
 
 
 func _column() -> ScrollContainer:
@@ -229,6 +257,8 @@ func relayout(tall: bool) -> void:
 	var ds: ScrollContainer = panel.get_node("dscroll")
 	P.place(ds, Vector2(6, 4), panel.custom_minimum_size - Vector2(12, 8))
 	detail.custom_minimum_size = Vector2(panel.custom_minimum_size.x - 24, 0)
+	if controls_page != null:
+		controls_page.relayout(tall)
 	if main != null and visible:
 		refresh()
 
@@ -237,6 +267,9 @@ func refresh() -> void:
 	reset_confirm = false
 	reset_btn.text = "Reset progress"
 	reset_btn.visible = main.options_return == "" or main.options_return == "title"
+	keys_lbl.text = Controls.keys_text(KEYS_TEXT)
+	if controls_page.visible:
+		controls_page.refresh()
 	var s: Dictionary = main.profile.settings
 	for k in rows:
 		var r: Dictionary = rows[k]
@@ -292,13 +325,13 @@ func _current(k: String, s: Dictionary) -> int:
 	return clampi(int(v), 0, 2)
 
 
-## The lit choice: a gold-rimmed face with gold letters; the others sit back.
+## The lit choice: a solid gold face with dark letters; the others sit back.
 func _seg_style(b: Button, on: bool) -> void:
 	if on:
 		for st in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, P.box(P.MONO_PANEL_HI, P.GOLD, 1, 4))
-		b.add_theme_color_override("font_color", P.GOLD)
-		b.add_theme_color_override("font_hover_color", P.GOLD)
+			b.add_theme_stylebox_override(st, P.Chunk.make(Color("#ffb52e"), 2.0, 3))
+		b.add_theme_color_override("font_color", P.K_WOOD_DARK)
+		b.add_theme_color_override("font_hover_color", P.K_WOOD_DARK)
 	else:
 		for st in ["normal", "hover", "pressed"]:
 			b.remove_theme_stylebox_override(st)
@@ -327,7 +360,7 @@ func _choose(key: String, i: int) -> void:
 		if str(cur) != P.THEME_ORDER[i]:
 			main.set_option(key, P.THEME_ORDER[i])
 			if main.options_return in ["table", "shop"]:
-				detail.text = "%s it is. It takes over when you're back at the home screen." % ["Noir", "Green Baize", "Velvet", "Classic", "Ivory"][i]
+				detail.text = "%s it is. It takes over when you're back at the home screen." % ["Showtime", "Noir", "Green Baize", "Velvet", "Classic", "Ivory"][i]
 				refresh()
 		return
 	if key == "lang":

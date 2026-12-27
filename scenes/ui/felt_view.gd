@@ -11,6 +11,7 @@ signal stock_dropped(index: int, key: String)  ## a Cage counter item was dragge
 const P := preload("res://scenes/ui/palette.gd")
 const Board := preload("res://core/board.gd")
 const Placing := preload("res://scenes/ui/placing.gd")
+const Preview := preload("res://core/preview.gd")
 const Content := preload("res://core/content.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const WheelArt := preload("res://scenes/ui/wheel_art.gd")
@@ -51,6 +52,9 @@ var flashes: Dictionary = {}     ## key -> seconds left
 var held_bets: Array = []        ## copies of the bets on the felt as the ball was thrown, shown through the count
 var win_glow: Dictionary = {}    ## key -> seconds left: the winning spot keeps glowing after the spin
 var pops: Dictionary = {}        ## key -> seconds left (chip placed)
+var falls: Dictionary = {}       ## key -> seconds left (a chip dropped here, still falling)
+const FALL := 0.36
+var fall_bet: Dictionary = {}    ## key -> true: the falling chip is a bet
 var nears: Dictionary = {}       ## key -> seconds left (near miss shudder)
 var floaters: Array = []         ## {text, pos, t, col}
 var _ambient_t := 0.0
@@ -77,6 +81,8 @@ var shine := true                ## off: no sweep, glints or aura (main turns it
 var shine_t := randf() * SHINE_EVERY
 var flare := 0.0                 ## 1 right after a big win, fading over its sweep: bigger, brighter glints
 var shine_layer: Control
+var odds_layer: Control
+var odds_on := false             ## the odds view: chance and payout tags on every bet (see set_odds)
 var _shine_s := -INF             ## where the band's centre line is this frame (x + y, felt pixels); -INF when idle
 var _shine_env := 0.0            ## the band's fade in and out over its sweep
 var _glint_spots: Array = []     ## shown rare and legendary chips: {p, rad, leg, ph}, refreshed on each felt redraw
@@ -105,7 +111,7 @@ const CORNER_R := 5.0
 func _enter_tree() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED   # the cloth weave tiles
 	if top_layer == null:
-		for spec in [["ClothLayer", "_draw_cloth"], ["TopLayer", "_draw_top"], ["LiveLayer", "_draw_live"]]:
+		for spec in [["ClothLayer", "_draw_cloth"], ["PrintLayer", "_draw_print"], ["TopLayer", "_draw_top"], ["AirLayer", "_draw_air"], ["LiveLayer", "_draw_live"]]:
 			var l := Control.new()
 			l.name = spec[0]
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,6 +126,123 @@ func _enter_tree() -> void:
 		shine_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 		shine_layer.draw.connect(_draw_shine)
 		add_child(shine_layer)
+	if odds_layer == null:
+		odds_layer = Control.new()
+		odds_layer.name = "OddsLayer"
+		odds_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		odds_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		odds_layer.draw.connect(_draw_odds)
+		odds_layer.visible = odds_on or not tell.is_empty() or hot != ""
+		add_child(odds_layer)
+
+
+## The odds view (the table's % button, or O): every bet on the felt gets a tag with its chance
+## of hitting this spin and what it pays. With no bets down, the outside boxes show theirs.
+func set_odds(on: bool) -> void:
+	odds_on = on
+	if odds_layer != null:
+		odds_layer.visible = on or not tell.is_empty() or hot != ""
+		odds_layer.queue_redraw()
+
+
+## A bet's chance of winning on one throw: its numbers' share of the wheel (crooked pockets weigh more).
+func bet_chance(key: String) -> float:
+	var B = run.felt.board
+	if not B.has_bet(key):
+		return 0.0
+	var q := 0.0
+	for n in B.bet(key).numbers:
+		q += run.felt.pocket_chance(n)
+	return q
+
+
+## "2.7%", "18%": one decimal under 10%.
+static func pct_text(q: float) -> String:
+	var v: float = q * 100.0
+	return ("%.1f%%" % v) if v < 9.95 else ("%d%%" % int(round(v)))
+
+
+## "35:1", "1.5:1".
+static func pay_text(x: float) -> String:
+	return ("%d:1" % int(round(x))) if absf(x - round(x)) < 0.05 else ("%.1f:1" % x)
+
+
+## The Tell's lit numbers (cyan frames): the ball lands in one of them.
+var tell: Array = []:
+	set(v):
+		if v != tell:
+			tell = v
+			if odds_layer != null:
+				odds_layer.visible = odds_on or not tell.is_empty() or hot != ""
+				odds_layer.queue_redraw()
+
+
+## Hot Square (a Trick): the spot paying x3 this spin, framed in flame orange.
+var hot: String = "":
+	set(v):
+		if v != hot:
+			hot = v
+			if odds_layer != null:
+				odds_layer.visible = odds_on or not tell.is_empty() or hot != ""
+				odds_layer.queue_redraw()
+
+
+func _draw_odds() -> void:
+	if run == null or rects.is_empty():
+		return
+	var l := odds_layer
+	for p in tell:
+		var tr: Rect2 = rects.get("S%d" % int(p), Rect2())
+		if tr.size != Vector2.ZERO:
+			l.draw_rect(tr.grow(-1), Color(P.K_CYAN, 0.22))
+			l.draw_rect(tr.grow(-1), P.K_CYAN, false, 2.0)
+	if hot != "":
+		var hr: Rect2 = rects.get(hot, line_rects.get(hot, Rect2()))
+		if hr.size != Vector2.ZERO:
+			var flame := Color("#ff7a2e")
+			l.draw_rect(hr.grow(-1), Color(flame, 0.25))
+			l.draw_rect(hr.grow(-1), flame, false, 2.0)
+			# Tag in the bottom-right corner, clear of the number and the chip.
+			# Drawn after the Tell frames so a heated Tell number still reads as hot.
+			var label := "x%d" % int(Content.HOT_SQUARE_MULT)
+			var tw: float = ceilf(P.title_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+			var tag := Rect2(hr.end - Vector2(tw + 4, 10), Vector2(tw + 3, 9))
+			l.draw_rect(tag, flame)
+			Art.text8(l, P.title_font(), tag.position + Vector2(1.5, 7), label, 8, Color("#1a0d06"))
+	if not odds_on:
+		return
+	var font := P.font()
+	var fs: int = P.FONT_SMALL
+	var keys: Array = []
+	for c in run.felt.chips:
+		if c.is_bet() and c.bet not in keys:
+			keys.append(c.bet)
+	if keys.is_empty():
+		for k in rects:
+			if not Board.is_straight(k) and run.felt.board.has_bet(k):
+				keys.append(k)
+	for k in keys:
+		var r: Rect2 = rects.get(k, line_rects.get(k, Rect2()))
+		if r.size == Vector2.ZERO:
+			continue
+		var t := "%s %s" % [pct_text(bet_chance(k)), pay_text(run.felt.payout_of(k))]
+		var tw: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var h: float = float(fs) + 2.0
+		# Under the chip on a number; on the bottom edge of an outside box (clear of its label);
+		# centred on a line zone (a split or corner is tiny).
+		var cy: float = r.get_center().y
+		if line_rects.has(k) and not rects.has(k):
+			pass
+		elif Board.is_straight(k):
+			cy = r.end.y - h / 2.0 - 1.0
+		elif r.size.y > r.size.x:   # a tall (portrait) box: its label sits at the bottom
+			cy = r.position.y + h / 2.0 + 2.0
+		else:
+			cy = r.end.y
+		var pr := Rect2(Vector2(round(r.get_center().x - tw / 2.0 - 2.0), round(cy - h / 2.0)), Vector2(ceil(tw) + 4.0, h))
+		l.draw_rect(pr, Color(0, 0, 0, 0.78))
+		l.draw_rect(Rect2(pr.position, Vector2(pr.size.x, 1)), Color(P.K_GOLD, 0.6))
+		l.draw_string(font, Vector2(pr.position.x + 2.0, pr.end.y - 2.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, P.K_CREAM)
 
 
 ## A big win: a sweep right now, with flaring glints (and the timer starts over from it).
@@ -257,7 +380,7 @@ func _cell(r: Rect2, k: String, fill: Color, border: Color = Color(0, 0, 0, 0), 
 	if fill.a > 0.0:
 		_ci.draw_rect(r, fill)
 	if border.a > 0.0:
-		_ci.draw_rect(r, border, false, float(width))
+		Art.outline(_ci, r, border, float(width))
 
 
 ## Turn the landscape layout on its side: landscape x runs down the screen, and the rows read
@@ -343,6 +466,37 @@ func near(key: String) -> void:
 
 func pop(key: String) -> void:
 	pops[key] = 0.25
+	redraw_chips()
+
+
+## The chips changed but the cloth under them didn't: repaint just the chips' layers.
+func redraw_chips() -> void:
+	for l in [top_layer, air_layer, live_layer]:
+		if l != null:
+			l.queue_redraw()
+
+
+func _moving(k: String) -> bool:
+	return falls.has(k) or pops.has(k)
+
+
+## A chip put down on `key`: it falls onto the felt from above, bounces once and settles.
+## Only what was put down moves: the bet chips (`is_bet`), or the items.
+func drop(key: String, is_bet: bool = false) -> void:
+	falls[key] = FALL if shine else 0.0   # (Room motion OFF: it's just there)
+	fall_bet[key] = is_bet
+	redraw_chips()
+
+
+## How high a falling chip is (0 on the felt .. 1 where it's let go), `u` 0..1 through its fall.
+static func fall_height(u: float) -> float:
+	if u < 0.45:
+		return 1.0 - pow(u / 0.45, 2.0)
+	if u < 0.8:   # the bounce
+		var b: float = (u - 0.45) / 0.35
+		return 0.28 * 4.0 * b * (1.0 - b)
+	var c: float = clampf((u - 0.8) / 0.2, 0.0, 1.0)
+	return 0.06 * 4.0 * c * (1.0 - c)
 
 
 ## Light the pockets a multi-ball throw scored ({pocket, share} each, landing pocket first).
@@ -377,8 +531,15 @@ func _chips_at(k: String) -> Array:
 	return run.felt.chips_on(k)
 
 
+var _sets := {}      ## kind -> how many of it are down, counted once per redraw
+
+
 func _build_index() -> void:
 	_index = {}
+	_sets = {}
+	for c in run.felt.chips:
+		if not c.is_bet() and not _sets.has(c.kind):
+			_sets[c.kind] = run.felt.set_size(c.kind)
 	for c in run.felt.chips:
 		if not _index.has(c.bet):
 			_index[c.bet] = []
@@ -396,8 +557,11 @@ var _has_upgrade_art := false   ## an upgrade's cloth is on show (it moves: keep
 
 
 func _process(delta: float) -> void:
-	if not best_job.is_empty() and not best_job.has("done"):
-		if Placing.step_best(best_job, 3000):
+	if not best_job.is_empty() and not best_job.has("done") and Preview.frame_left() > 0:
+		var bt := Time.get_ticks_usec()
+		var found: bool = Placing.step_best(best_job, Preview.frame_left())
+		Preview.spend(bt)
+		if found:
 			best_key = str(best_job.done) if legal.has(str(best_job.done)) else ""
 			if live_layer != null:
 				live_layer.queue_redraw()
@@ -451,12 +615,19 @@ func _process(delta: float) -> void:
 			if d[k] <= 0.0:
 				d.erase(k)
 	var dirty := false
-	for d in [pops, nears]:   # a chip popping in and a near-miss shudder move the felt itself
+	for k in nears.keys():   # a near-miss shudder moves the felt itself
+		nears[k] -= delta
+		dirty = true
+		if nears[k] <= 0.0:
+			nears.erase(k)
+	for d in [pops, falls]:   # a chip falling or popping moves on its own layer, then settles with the rest
 		for k in d.keys():
 			d[k] -= delta
-			dirty = true
+			if air_layer != null:
+				air_layer.queue_redraw()
 			if d[k] <= 0.0:
 				d.erase(k)
+				redraw_chips()
 	for f in floaters:
 		f.t -= delta
 		f.pos.y -= delta * 14.0
@@ -517,24 +688,32 @@ func _draw() -> void:
 	_build_index()
 	_glint_spots = []
 	_live_spots = []
-	for l in [cloth_layer, top_layer, live_layer, shine_layer]:
+	for l in [cloth_layer, top_layer, air_layer, live_layer, shine_layer, odds_layer]:
 		if l != null:
 			l.queue_redraw()   # the layers above follow the cloth (the chips may have moved)
 	_drawing = true
 	_ci = self
 	_draw_felt()
 	_drawing = false
+	var sig := _print_key()
+	if sig != _print_sig:
+		_print_sig = sig
+		print_layer.queue_redraw()
 
 
 ## The felt is drawn in layers, so a crowded late-game felt isn't repainted for every glow:
 ##   this node    the rail and each square's cloth (redrawn when the felt changes)
 ##   cloth_layer  the moving cloth of felt upgrades (redrawn about 20 times a second)
-##   top_layer    printed lines, names, badges and the chips (redrawn with the felt)
+##   print_layer  printed lines, numbers, names and badges (redrawn only when they change)
+##   top_layer    the chips (redrawn with the felt)
+##   air_layer    the squares whose chips are falling or popping, until they settle
 ##   live_layer   what pulses: legal spots, fresh chips, gold rings, the winning spot, lit balls,
 ##                flashes, floating numbers and the placing ghost (cheap; redrawn on its own)
 ##   shine_layer  the light sweep and the rare chips' glints
 var cloth_layer: Control
+var print_layer: Control             ## lines, numbers, names and badges: redrawn only when one of them changes
 var top_layer: Control
+var air_layer: Control               ## chips falling or popping: only their squares are redrawn as they move
 var live_layer: Control
 var _ci: CanvasItem = self          ## the layer being drawn right now
 var _cell_r := {}                   ## key -> the square's rect as drawn this frame (a near miss shudders it)
@@ -575,18 +754,26 @@ func _draw_felt() -> void:
 			r.position.x += round(sin(nears[k] * 60.0) * 1.5)
 		_cell_r[k] = r
 		_cell_bg[k] = bg
-		var inner := r.grow(-1.0)
-		var rc: Vector4 = round_corners.get(k, Vector4.ZERO)
 		# Clean cloth: one flat colour, a faint sheen along the top edge and a soft shade along the
 		# bottom, then the felt's printed lines in gold. The colour fills the whole square, right
 		# under its line, so no seam shows through at a browser's fractional scale.
 		_cell(r, k, bg)
-		# Rich cloth: a fine pixel nap, and the lamp's pool of light over the middle of the table.
-		var cr := inner.grow(-1.0)
-		if cr.size.x > 2 and cr.size.y > 2:
-			draw_texture_rect(_nap_tile(), cr, true)
-			var lamp := _lamp_tex(bounds.size)
-			draw_texture_rect_region(lamp, cr, Rect2(cr.position - bounds.position, cr.size))
+	# Each kind of paint goes over the whole felt before the next: the same picture many times in a
+	# row costs the graphics card one draw call, taking turns costs one each.
+	var lamp := _lamp_tex(bounds.size)
+	var nap := _nap_tile()
+	for k in _cell_r:   # rich cloth: a fine pixel nap...
+		var cn: Rect2 = _cell_r[k].grow(-2.0)
+		if cn.size.x > 2 and cn.size.y > 2:
+			draw_texture_rect(nap, cn, true)
+	for k in _cell_r:   # ...and the lamp's pool of light over the middle of the table
+		var cl: Rect2 = _cell_r[k].grow(-2.0)
+		if cl.size.x > 2 and cl.size.y > 2:
+			draw_texture_rect_region(lamp, cl, Rect2(cl.position - bounds.position, cl.size))
+	for k in _cell_r:
+		var bg: Color = _cell_bg[k]
+		var inner: Rect2 = _cell_r[k].grow(-1.0)
+		var rc: Vector4 = round_corners.get(k, Vector4.ZERO)
 		# Engraved: the printed line casts a 1px groove on its lit side, and the square's own
 		# bevel shades its far edges.
 		draw_rect(Rect2(inner.position + Vector2(rc.x, 0), Vector2(inner.size.x - rc.x - rc.y, 1)), bg.darkened(0.35))
@@ -594,6 +781,9 @@ func _draw_felt() -> void:
 		draw_rect(Rect2(inner.position + Vector2(rc.x + 1, 1), Vector2(inner.size.x - rc.x - rc.y - 2, 1)), bg.lightened(0.12))
 		draw_rect(Rect2(inner.position.x + rc.w, inner.end.y - 1, inner.size.x - rc.w - rc.z, 1), bg.darkened(0.18))
 		draw_rect(Rect2(inner.end.x - 1, inner.position.y + rc.y + 1, 1, inner.size.y - rc.y - rc.z - 2), bg.darkened(0.14))
+	for k in _cell_r:
+		var bg: Color = _cell_bg[k]
+		var inner: Rect2 = _cell_r[k].grow(-1.0)
 		if weave != "plain" and (not Board.is_straight(k) or Board.straight_number(k) <= 0):
 			var m: float = 2.0 + (CORNER_R if round_corners.has(k) else 0.0)
 			var wr := inner.grow(-m)
@@ -627,19 +817,18 @@ func _draw_cloth() -> void:
 
 ## Printed lines, names, upgrade badges and the chips: everything that sits on the cloth and
 ## only changes when the felt does.
-func _draw_top() -> void:
+func _draw_print() -> void:
 	if run == null or _cell_r.is_empty():
 		return
-	_ci = top_layer
+	_ci = print_layer
 	_build_index()
 	_drawing = true
 	var B = run.felt.board
 	var font := P.font()
-	var held := not legal.is_empty() or not twins.is_empty()   ## placing something: dim where it can't go
 	var arc: Array = run.felt.arc_pockets()
 	var next_arc: Array = run.felt.arc_pockets(1)
-	_glint_spots = []
-	_live_spots = []
+	for k in _cell_r:   # the printed lines first, all together (see _draw_felt)
+		_cell(_cell_r[k], k, Color(0, 0, 0, 0), Color(trim_col, 0.9))
 	for k in _cell_r:
 		var r: Rect2 = _cell_r[k]
 		var text := ""
@@ -650,7 +839,6 @@ func _draw_top() -> void:
 		else:
 			text = _outside_name(k)
 		var up := _upgrade_of(k)
-		_cell(r, k, Color(0, 0, 0, 0), Color(trim_col, 0.78))
 		if marks and Board.is_straight(k) and B.is_red(Board.straight_number(k)):
 			var m := (r.position + Vector2(3, r.size.y - 4)).floor()
 			_ci.draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 3)), P.K_CREAM)
@@ -683,13 +871,52 @@ func _draw_top() -> void:
 		if not Board.is_straight(k) and _is_strip(r) and not _chips_at(k).is_empty():
 			tx = r.position.x + 3.0  # make room for the chips on the right of a strip
 		if Board.is_straight(k) and r.size.y >= (22.0 if P.label_size() > P.FONT else 30.0) and r.size.x >= 18.0:
-			_digits(text, Vector2(floor(r.get_center().x), r.position.y + 3.0), 2, tcol)   # the wheel's own numerals
+			var z: int = 3 if r.size.y >= 34.0 and r.size.x >= 26.0 else 2
+			_digits(text, Vector2(floor(r.get_center().x), r.position.y + 3.0), z, tcol)   # the wheel's own numerals
 		else:
 			_ci.draw_string(font, Vector2(tx, floor(ty) + 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(0, 0, 0, 0.6))
 			_ci.draw_string(font, Vector2(tx, floor(ty)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
-		_draw_chips(k, r, font)
-		if held and not legal.has(k) and not twins.has(k):
-			_cell(r, k, Color(0, 0, 0, 0.55))
+	_paint_digits()
+	_drawing = false
+	_ci = self
+
+
+## What the printed layer shows, as a number: it's repainted only when this changes. Text and
+## badges are the dearest things on the felt, and hardly ever move.
+var _print_sig := 0
+
+
+func _print_key() -> int:
+	var B = run.felt.board
+	var bits: Array = [_cell_r, run.felt.square_upgrades, run.felt.bet_upgrades, marks, P.label_size(), P.font().get_instance_id(),
+		run.felt.arc_pockets(), run.felt.arc_pockets(1), trim_col, B.get_instance_id(), preload("res://core/lang.gd").current()]
+	for k in _cell_r:
+		if Board.is_straight(k):
+			bits.append(run.felt.weight(Board.straight_number(k)))
+		else:   # (a strip's name moves over for its chips, and dims when the box is shut)
+			bits.append([run.can_bet_on(k), _index.has(k)])
+	return bits.hash()
+
+
+## The chips, over the printed cloth.
+func _draw_top() -> void:
+	if run == null or _cell_r.is_empty():
+		return
+	_ci = top_layer
+	_build_index()
+	_drawing = true
+	var font := P.font()
+	_glint_spots = []
+	_live_spots = []
+	var held := not legal.is_empty() or not twins.is_empty()   ## placing something: dim where it can't go
+	for k in _cell_r:
+		if not _moving(k):
+			_plan_chips(k, _cell_r[k])
+	_paint_chips(font)
+	if held:
+		for k in _cell_r:
+			if not legal.has(k) and not twins.has(k):
+				_cell(_cell_r[k], k, Color(0, 0, 0, 0.55))
 	_draw_line_zones(font)
 	_drawing = false
 	_ci = self
@@ -697,6 +924,25 @@ func _draw_top() -> void:
 		live_layer.queue_redraw()
 	if shine_layer != null:
 		shine_layer.queue_redraw()
+
+
+## The squares whose chips are in the air or popping.
+func _draw_air() -> void:
+	if run == null or _cell_r.is_empty() or (falls.is_empty() and pops.is_empty()):
+		return
+	_ci = air_layer
+	_build_index()
+	_drawing = true
+	var glints := _glint_spots.duplicate()   # (they glint once they've settled)
+	var spots := _live_spots.duplicate()
+	for k in _cell_r:
+		if _moving(k):
+			_plan_chips(k, _cell_r[k])
+	_paint_chips(P.font())
+	_glint_spots = glints
+	_live_spots = spots
+	_drawing = false
+	_ci = self
 
 
 ## Everything that pulses, on its own thin layer over the chips: redrawing it costs a few dozen
@@ -927,22 +1173,37 @@ static func _lamp_tex(sz: Vector2) -> Texture2D:
 
 
 ## Numbers in the wheel's own 3x5 pixel numerals, at `z`x, centred on `top`, with a drop shadow.
+## They all come from one little picture and go down together, so a whole felt of them is one draw.
+static var _numerals: Texture2D
+static var _numeral_x := {}
+var _digit_plan: Array = []     ## [character's x in the picture, where, colour]
+
+
 func _digits(s: String, top: Vector2, z: int, col: Color) -> void:
-	var w: int = (s.length() * 4 - 1) * z
-	var x0: float = top.x - floor(w / 2.0)
-	for ci in range(s.length()):
-		var rows: Array = WheelArt.DIGITS.get(s[ci], [0, 0, 0, 0, 0])
-		for ry in range(5):
-			for gx in range(3):
-				if (rows[ry] >> (2 - gx)) & 1 == 1:
-					var at := Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z)
-					_ci.draw_rect(Rect2(at + Vector2(0, z / 2 if z > 1 else 1), Vector2(z, z)), Color(0, 0, 0, 0.55))
-	for ci in range(s.length()):
-		var rows2: Array = WheelArt.DIGITS.get(s[ci], [0, 0, 0, 0, 0])
-		for ry in range(5):
-			for gx in range(3):
-				if (rows2[ry] >> (2 - gx)) & 1 == 1:
-					_ci.draw_rect(Rect2(Vector2(x0 + (ci * 4 + gx) * z, top.y + ry * z), Vector2(z, z)), col)
+	if _numerals == null:
+		var keys: Array = WheelArt.DIGITS.keys()
+		var img := Image.create(keys.size() * 4, 5, false, Image.FORMAT_RGBA8)
+		img.fill(Color(1, 1, 1, 0))
+		for i in range(keys.size()):
+			_numeral_x[keys[i]] = i * 4
+			for ry in range(5):
+				for gx in range(3):
+					if (WheelArt.DIGITS[keys[i]][ry] >> (2 - gx)) & 1 == 1:
+						img.set_pixel(i * 4 + gx, ry, Color.WHITE)
+		_numerals = ImageTexture.create_from_image(img)
+	var x0: float = top.x - floor((s.length() * 4 - 1) * z / 2.0)
+	for i in range(s.length()):
+		if _numeral_x.has(s[i]):
+			_digit_plan.append([_numeral_x[s[i]], Rect2(x0 + i * 4 * z, top.y, 3 * z, 5 * z), col])
+
+
+func _paint_digits() -> void:
+	for d in _digit_plan:
+		var h: float = d[1].size.y / 5.0
+		_ci.draw_texture_rect_region(_numerals, Rect2(d[1].position + Vector2(0, maxf(1.0, floorf(h / 2.0))), d[1].size), Rect2(d[0], 0, 3, 5), Color(0, 0, 0, 0.55))
+	for d in _digit_plan:
+		_ci.draw_texture_rect_region(_numerals, d[1], Rect2(d[0], 0, 3, 5), d[2])
+	_digit_plan = []
 
 
 ## Is pixel `px` inside one of `r`'s rounded corners (the cut-away part)?
@@ -1004,7 +1265,8 @@ func _draw_line_zones(font: Font) -> void:
 		elif preview.has(k):
 			_ci.draw_rect(r, Color(preview[k], 0.85))
 	for k in line_rects:
-		_draw_chips(k, line_rects[k], font)
+		_plan_chips(k, line_rects[k])
+	_paint_chips(font)
 
 
 ## A bet's chip colour, the same as the hand's chips in the tray: red for inside bets, blue for
@@ -1023,7 +1285,13 @@ func _bet_col(k: String) -> Color:
 
 ## Chips on a bet area: a bet stack (count printed on the chip) and up to two permanent chips,
 ## fanned out so counts never fight the square's own label.
-func _draw_chips(k: String, r: Rect2, font: Font) -> void:
+## Planned here, square by square, then painted together by _paint_chips: every shadow, every face,
+## every mark, every number (alike things in a row cost the graphics card far less than in turns).
+var _plan_shadows: Array = []   ## [centre, radius, alpha]
+var _plan_faces: Array = []     ## {e, p, rad, line, k}
+
+
+func _plan_chips(k: String, r: Rect2) -> void:
 	var chips: Array = _chips_at(k)
 	if chips.is_empty():
 		return
@@ -1044,18 +1312,20 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 	var hidden: int = perms.size() - shown
 	for c in perms.slice(0, shown):
 		entries.append({"col": P.chip_color(c.kind), "kind": c.kind, "value": c.value, "frozen": c.id == run.felt.frozen_id, "mod": c.mod,
-			"fresh": run.fresh.has(str(c.id)), "set": run.felt.set_size(c.kind)})
+			"fresh": run.fresh.has(str(c.id)), "set": _sets.get(c.kind, 0)})
 	if hidden > 0:
 		entries.append({"col": P.BLACK, "kind": "more", "value": hidden, "frozen": false})
 	var is_line := line_rects.has(k)
 	# Chips grow with the squares (a bigger felt shows bigger faces).
 	var side: float = minf(r.size.x, r.size.y)
-	var rad: float = 6.0 if is_line else clampf(floor(side * (0.3 if Board.is_straight(k) else 0.36)), 6.0, 11.0)
+	var rad: float = 6.0 if is_line else clampf(floor(side * (0.30 if Board.is_straight(k) else 0.42)), 6.0, 13.0)
 	var n := entries.size()
 	if n > 1 and not is_line:
 		# Several chips share the square: smaller, so every face stays in view.
 		rad = maxf(5.0, minf(floor((r.size.x + 4.0 - 3.0 * (n - 1)) / (n + 1.0)), rad - 1.0))
-	var scale: float = 1.0 + (pops.get(k, 0.0) * 1.6)
+	var air: float = fall_height(1.0 - falls[k] / FALL) if falls.has(k) else 0.0   # the newest chip's height
+	var fell_bet: bool = fall_bet.get(k, false)
+	var pop_k: float = 1.0 + pops.get(k, 0.0) * 1.6
 	# Each chip overlaps the one before it by no more than its rim, so every face is visible.
 	var spacing := rad + 3.0 if n > 1 else 0.0
 	if is_line:
@@ -1076,25 +1346,45 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 		_ci.draw_circle(fp + Vector2(rad - 1.5, -rad - 5), 1.8, P.RED, true, -1.0, false)
 	# Soft shadows first (down and to the right, away from the lamp), so no shadow falls on a chip.
 	for i in range(n):
+		var h0: float = air if (entries[i].kind == "bet") == fell_bet else 0.0
 		var sp0 := (first + Vector2(i * spacing, 0)).floor()
-		var sr: float = rad * scale
-		_ci.draw_circle(sp0 + Vector2(1.0, 1.5), sr + 0.5, Color(0, 0, 0, 0.22), true, -1.0, false)
-		_ci.draw_circle(sp0 + Vector2(1.5, 2.5), sr, Color(0, 0, 0, 0.18), true, -1.0, false)
+		var sr: float = rad * (pop_k - 0.1 * h0)
+		sp0 += Vector2(4.0, 6.0) * h0   # in the air, its shadow slides away from under it
+		_plan_shadows.append([sp0 + Vector2(1.0, 1.5), sr + 0.5, 0.22])
+		_plan_shadows.append([sp0 + Vector2(1.5, 2.5), sr, 0.18])
 	for i in range(n):
 		var e: Dictionary = entries[i]
-		var p := (first + Vector2(i * spacing, 0)).floor()
-		if e.kind == "more":   # more chips than fit: hover the square for all of them
-			_ci.draw_circle(p, rad, Color("#120c0a"), true, -1.0, false)
-			_ci.draw_arc(p, rad, 0, TAU, 16, P.K_GOLD, 1.0, false)
-			var mt := "+%d" % e.value
-			_ci.draw_string(font, p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
-			continue
-		if e.kind == "bet":
-			Art.bet_chip(_ci, p, rad * scale, e.col, e.value, 0.66 if is_line else 0.6)
-		else:
-			Art.chip(_ci, p, rad * scale, e.col, e.kind, 0, e.frozen)
+		var h1: float = air if (e.kind == "bet") == fell_bet else 0.0
+		var scale: float = pop_k + 0.45 * h1
+		var p := (first + Vector2(i * spacing, 0) + Vector2(-3.0, -13.0) * h1).floor()
+		_plan_faces.append({"e": e, "p": p, "rad": rad, "big": rad * scale, "line": is_line, "k": k})
+		if e.kind not in ["bet", "more"]:
+			_plan_shadows.append([p.round() + Vector2(0, 1), rad * scale, 0.45])
 		if e.get("fresh", false):
 			spot.fresh.append(p)   # its dashed cyan ring turns on the live layer
+	if spot.ring or not spot.fresh.is_empty():
+		_live_spots.append(spot)
+
+
+func _paint_chips(font: Font) -> void:
+	# Soft shadows first, so no shadow falls on a chip.
+	for sh in _plan_shadows:
+		Art.disc(_ci, sh[0], sh[1], Color(0, 0, 0, sh[2]))
+	for f in _plan_faces:
+		var e: Dictionary = f.e
+		if e.kind == "more":   # more chips than fit: hover the square for all of them
+			Art.disc(_ci, f.p, f.rad, Color("#120c0a"))
+			_ci.draw_arc(f.p, f.rad, 0, TAU, 16, P.K_GOLD, 1.0, false)
+		elif e.kind == "bet":
+			Art.bet_chip(_ci, f.p, f.big, e.col, e.value, 0.66 if f.line else 0.6)
+		else:
+			Art.chip(_ci, f.p, f.big, e.col, e.kind, e.value, e.frozen, false)   # its level shows on its rim
+	for f in _plan_faces:   # small marks
+		var e: Dictionary = f.e
+		if e.kind in ["bet", "more"]:
+			continue
+		var p: Vector2 = f.p
+		var rad: float = f.rad
 		if e.get("mod", "") != "":
 			# A refined chip: a small diamond on its rim (cyan Focused, green Steady).
 			var mc: Color = P.K_CYAN if e.mod == "focused" else P.K_GOOD
@@ -1105,29 +1395,25 @@ func _draw_chips(k: String, r: Rect2, font: Font) -> void:
 			for si in range(mini(3, e.set)):
 				_ci.draw_rect(Rect2(p + Vector2(-rad + si * 3.0, rad - 1.0), Vector2(2, 2)), P.K_GOOD)
 		# Shine (not on a bet: its count sits there), and a slow gold halo on legendary chips.
-		if e.kind != "bet":
-			_ci.draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))
-		if e.kind != "bet":   # rare and legendary chips glimmer on the shine overlay
-			var rar := Content.rarity_of(e.kind)
-			if rar in ["rare", "legendary", "mythic"]:
-				_glint_spots.append({"p": p, "rad": rad * scale, "leg": rar != "rare", "myth": rar == "mythic", "ph": float(hash(k + e.kind) % 1000) / 1000.0})
-	if spot.ring or not spot.fresh.is_empty():
-		_live_spots.append(spot)
-	# Second pass, so no chip covers another's number.
-	for i in range(n):
-		var e: Dictionary = entries[i]
-		var p := (first + Vector2(i * spacing, 0)).floor()
+		_ci.draw_rect(Rect2(p + Vector2(-rad * 0.5, -rad * 0.6), Vector2(2, 1)), Color(1, 1, 1, 0.55))
+		var rar := Content.rarity_of(e.kind)   # rare and legendary chips glimmer on the shine overlay
+		if rar in ["rare", "legendary", "mythic"]:
+			_glint_spots.append({"p": p, "rad": f.big, "leg": rar != "rare", "myth": rar == "mythic", "ph": float(hash(f.k + e.kind) % 1000) / 1000.0})
+	for f in _plan_faces:   # numbers last, so no chip covers another's
+		var e: Dictionary = f.e
 		var v: int = e.value
 		if e.kind == "more":
-			continue
-		if v > 1 and e.kind != "bet":
-			# An item's level sits on its rim, so the picture on its face stays clear.
-			_tiny(font, p + Vector2(rad - 3, rad + 2), str(v) if v < 100 else "99+")
+			var mt := "+%d" % v
+			_ci.draw_string(font, f.p + Vector2(-floor(font.get_string_size(mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x / 2.0), 3), mt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.FONT_SMALL, P.K_GOLD)
 		elif e.kind == "bet":
-			var txt := str(v) if v < 100 else "99+"
 			# The count sits on the chip's cream centre, in the chip's own colour, darkened.
-			var inl: float = Art.bet_inlay(rad * scale, 0.66 if is_line else 0.6)
-			Art.chip_label(_ci, font, p, txt, 2.0 * inl, Color(e.col).darkened(0.45))
+			var inl: float = Art.bet_inlay(f.big, 0.66 if f.line else 0.6)
+			Art.chip_label(_ci, font, f.p, str(v) if v < 100 else "99+", 2.0 * inl, Color(e.col).darkened(0.45))
+		elif v > 1:
+			# An item's level sits on its rim, so the picture on its face stays clear.
+			_tiny(font, f.p + Vector2(f.rad - 3, f.rad + 2), str(v) if v < 100 else "99+")
+	_plan_shadows = []
+	_plan_faces = []
 
 
 ## The shine overlay: the faint band on the cloth, then each rare or legendary chip's glimmer

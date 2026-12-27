@@ -28,6 +28,24 @@ static func frame_budget() -> int:
 	return 1500 if OS.has_feature("web") or DisplayServer.is_touchscreen_available() else 4000
 
 
+## What's left of this frame's slice. Everything that works in the background (the HUD's odds, a
+## held chip's pockets, its best spot) draws on the one slice: spend() what you used.
+static var _slice_frame := -1
+static var _slice_used := 0
+
+
+static func frame_left() -> int:
+	if Engine.get_process_frames() != _slice_frame:
+		_slice_frame = Engine.get_process_frames()
+		_slice_used = 0
+	return maxi(0, frame_budget() - _slice_used)
+
+
+static func spend(since_usec: int) -> void:
+	frame_left()   # (a new frame starts a new slice)
+	_slice_used += Time.get_ticks_usec() - since_usec
+
+
 ## Forget everything (a new table, a Cage visit, a new run: old layouts never come back).
 static func clear() -> void:
 	_cache.clear()
@@ -63,7 +81,7 @@ static func signature(felt) -> String:
 	var all := [felt.board.wheel_id, ",".join(parts), ",".join(felt.house_rules), ",".join(felt.wheel_rules),
 		felt.square_upgrades, felt.bet_upgrades, felt.boss_rule, felt.condition, felt.frozen_id,
 		felt.red_streak, felt.hit_streak, felt.last_pocket, felt.spin_no, felt.final_spin,
-		felt.weights, felt.arc_start, felt.extra_ball, felt.second_wind_used, felt.ovation_used, felt.ball]
+		felt.weights, felt.arc_start, felt.extra_ball, felt.second_wind_used, felt.ovation_used, felt.ball, felt.nudged, felt.nudges_left]
 	return "|".join(all.map(func(x): return str(x)))
 
 
@@ -297,7 +315,7 @@ static func rep_key(felt, kind: String) -> String:
 ## Triggers whose pockets don't depend on where the chip sits (safe to preview from the Cage).
 static func absolute_trigger(kind: String) -> bool:
 	var t: Dictionary = Content.CHIPS.get(kind, {}).get("trigger", {})
-	return not t.is_empty() and t.on in ["odd", "even", "low", "high", "set", "zero"]
+	return not t.is_empty() and t.on in ["odd", "even", "low", "high", "set", "zero", "by_zero"]
 
 
 ## Average extra Take per spin from adding a House Rule to your felt as it stands.

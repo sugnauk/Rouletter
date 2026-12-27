@@ -14,6 +14,7 @@ const P := preload("res://scenes/ui/palette.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Board := preload("res://core/board.gd")
 const Ambience := preload("res://scenes/ui/ambience.gd")
+const Lounge := preload("res://scenes/ui/lounge.gd")
 
 const LOOP := 9.0
 const WHEEL_C := Vector3(0.0, 0.05, 9.3)
@@ -91,6 +92,7 @@ func fill(px: Vector2, frame: Rect2, scale: float, tall: bool) -> void:
 	var rs: float = 1.0 / maxf(0.1, scale)
 	var r := Vector2i(maxi(64, int(ceil(px.x * rs))), maxi(64, int(ceil(px.y * rs))))
 	var fr := Rect2(frame.position * rs, frame.size * rs)   # the play area, in scene pixels
+	_fr = fr
 	res = r
 	vp.size = r
 	canvas.size = Vector2(r)
@@ -280,6 +282,7 @@ func _draw_scene() -> void:
 	_cam = Vector3(0.3 * sway * sin(t * 0.13), 2.25 + 0.08 * sin(t * 0.21), -0.6 + 0.25 * sway * sin(t * 0.09))
 	var ph: float = fmod(t, LOOP)
 	_draw_room(W, H)
+	_draw_lounge()
 	_draw_table(ph)
 	_draw_lamps()
 	_draw_wheel(ph)
@@ -287,6 +290,25 @@ func _draw_scene() -> void:
 	_draw_rake(ph)
 	_draw_decor()
 	_draw_front(W, H)
+
+
+## The lounge from the Pawn Shop (P.lounge): pieces furnishing the back of the room, a little out
+## of focus, behind the table (scenes/ui/lounge.gd draws them).
+var _fr := Rect2(0, 0, 320, 180)
+
+
+func _draw_lounge() -> void:
+	if P.lounge.is_empty():
+		return
+	var u: float = maxf(1.0, round(k * 0.9))
+	var idx: int = 1 if tall else 0
+	for id in P.lounge:
+		if not Lounge.SPOTS.has(id):
+			continue
+		var at: Vector2 = _fr.position + Lounge.SPOTS[id][idx] * _fr.size
+		Lounge.draw(canvas, id, at.round(), u, t, 0.25)
+		if id == "palms":
+			Lounge.draw(canvas, id, (_fr.position + Lounge.PALM_2[idx] * _fr.size).round(), u, t + 1.7, 0.3)
 
 
 ## The room behind: warm dark wall bands and out-of-focus lights (the logo names the place).

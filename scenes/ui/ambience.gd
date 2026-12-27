@@ -151,7 +151,12 @@ func draw_back(ci: CanvasItem, size: Vector2, level: float, s: float = 1.0) -> v
 		ci.draw_circle(c, r, Color(b.c, a * 0.6), true, -1.0, false)
 		ci.draw_circle(c, r * 0.72, Color(b.c, a), true, -1.0, false)
 		ci.draw_circle(c, r * 0.4, Color(b.c.lightened(0.2), a * 0.8), true, -1.0, false)
-	# Silhouettes walk in front of the lights (out of focus: soft layered edges).
+	draw_people(ci, size, level, s)
+
+
+## Silhouettes walk in front of the lights (out of focus: soft layered edges).
+func draw_people(ci: CanvasItem, size: Vector2, level: float, s: float = 1.0) -> void:
+	var a_mul: float = 0.55 + 0.45 * clampf(level, 0.0, 1.0)
 	for p in passers:
 		if p.on:
 			_passer(ci, size, p, a_mul, s)

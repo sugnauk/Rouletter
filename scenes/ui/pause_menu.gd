@@ -4,6 +4,7 @@ extends Control
 ## visit, so quitting to the title keeps it for "Continue Run".
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Content := preload("res://core/content.gd")
 
 var main
@@ -12,7 +13,19 @@ var fast_btn: Button
 var skip_btn: Button   ## SKIP TUTORIAL, while the guided first night runs
 var confirm := false
 var info: Label
+var box: VBoxContainer
 var panel: Panel
+
+
+## The panel is as tall as what's in it: the buttons, then every line of the run's details.
+func _fit() -> void:
+	var bh: float = box.get_combined_minimum_size().y
+	P.place(box, Vector2((panel.size.x - 160.0) / 2.0, 40), Vector2(160, bh))
+	info.size = Vector2(panel.size.x - 24, 0)
+	var ih: float = info.get_line_count() * (info.get_line_height() + 1.0)
+	P.place(info, Vector2(12, 40 + bh + 10), Vector2(panel.size.x - 24, ih))
+	panel.size.y = 40 + bh + 10 + ih + 8
+	relayout()
 
 
 ## Stay centred in the play area (landscape or portrait).
@@ -32,18 +45,18 @@ func _ready() -> void:
 	add_child(shade)
 	panel = Panel.new()
 	panel.add_theme_stylebox_override("panel", P.box(P.PANEL, P.GOLD, 2))
-	P.place(panel, Vector2(200, 52), Vector2(240, 256))
+	P.place(panel, Vector2(180, 44), Vector2(280, 272))
 	add_child(panel)
 	var t := P.label(panel, "PAUSED", P.FONT_BIG, P.GOLD)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	P.place(t, Vector2(0, 10), Vector2(240, 20))
-	var box := VBoxContainer.new()
+	P.place(t, Vector2(0, 10), Vector2(280, 20))
+	box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	P.place(box, Vector2(50, 40))
 	info = P.label(panel, "", P.FONT_SMALL, P.DIM)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_constant_override("line_spacing", -1)
-	P.place(info, Vector2(10, 210), Vector2(220, 44))
+	P.place(info, Vector2(10, 222), Vector2(220, 44))
 	# Click the info to copy the run code (to deal the same run again, or send to a friend).
 	info.mouse_filter = Control.MOUSE_FILTER_STOP
 	info.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -53,7 +66,8 @@ func _ready() -> void:
 			info.text = "RUN CODE COPIED: %s" % main.run.my_run_code()
 			Sfx.play("click"))
 	panel.add_child(box)
-	P.button(box, "Resume", close, Vector2(140, 22))
+	var resume := P.button(box, "Resume", close, Vector2(140, 26))
+	P.gold_button(resume, true)
 	P.button(box, "Options", func():
 		close()
 		main.open_options(true), Vector2(140, 22))
@@ -64,6 +78,7 @@ func _ready() -> void:
 		close()
 		main.skip_tutorial(), Vector2(140, 22))
 	abandon_btn = P.button(box, "Abandon run", _abandon, Vector2(140, 22))
+	P.role(abandon_btn, "red")
 	P.button(box, "Quit to title", func():
 		close()
 		main.quit_to_title(), Vector2(140, 22))
@@ -78,9 +93,9 @@ func open() -> void:
 	_label_fast()
 	skip_btn.visible = main.tutorial_on()
 	var r = main.run
-	var lines := ["SEED %d   -   v%s" % [r.run_seed, preload("res://core/version.gd").VERSION]]
+	var lines := ["SEED %d" % r.run_seed]
 	if r.challenge == "" and r.weekly == "":
-		lines = ["RUN CODE %s (click to copy)   -   v%s" % [r.my_run_code(), preload("res://core/version.gd").VERSION]]
+		lines = ["RUN CODE %s (click to copy)" % r.my_run_code()]
 	if r.challenge != "":
 		lines[0] += "  -  " + Content.CHALLENGES[r.challenge].name.to_upper()
 	elif r.weekly != "":
@@ -96,10 +111,12 @@ func open() -> void:
 		for x in src.slice(0, 3):
 			bits.append("%s $%d" % [x[0], x[1]])
 		lines.append("MONEY: " + ", ".join(bits))
+	lines.append("v%s" % preload("res://core/version.gd").VERSION)
 	info.text = "\n".join(lines)
 	confirm = false
 	abandon_btn.text = "Abandon run"
 	visible = true
+	_fit()
 	Sfx.play("click")
 
 
@@ -118,6 +135,6 @@ func _abandon() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if visible and ((event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) or Controls.action_of(event) == "pause"):
 		close()
 		get_viewport().set_input_as_handled()

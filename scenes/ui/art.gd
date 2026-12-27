@@ -8,10 +8,10 @@ const Content := preload("res://core/content.gd")
 
 
 ## A casino chip: rim with edge spots, inner inlay, optional icon or value.
-static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String = "", value: int = 0, frozen: bool = false) -> void:
+static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String = "", value: int = 0, frozen: bool = false, shadow: bool = true) -> void:
 	c = c.round()
 	if kind != "" and kind != "bet" and rad >= 4.5 and SPRITES.has(kind) and SPRITES[kind].size() == 12 and col.a >= 0.99:
-		_item_chip(ci, c, rad, col, kind, frozen)
+		_item_chip(ci, c, rad, col, kind, frozen, value, shadow)
 		return
 	ci.draw_circle(c + Vector2(0, 1), rad, col.darkened(0.55), true, -1.0, false)
 	ci.draw_circle(c, rad, col, true, -1.0, false)
@@ -37,6 +37,23 @@ static func chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: Strin
 		ci.draw_line(c + Vector2(-rad, rad), c + Vector2(rad, -rad), P.K_CYAN, 1.0, false)
 
 
+## A plain filled circle, from one shared picture: any number of them in a row is a single draw
+## call, where draw_circle is one each (a crowded felt has hundreds).
+static var _disc: Texture2D
+
+
+static func disc(ci: CanvasItem, c: Vector2, rad: float, col: Color) -> void:
+	if _disc == null:
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		img.fill(Color(1, 1, 1, 0))
+		for y in range(128):
+			var half: float = sqrt(64.0 * 64.0 - pow(y + 0.5 - 64.0, 2.0))
+			var x0: int = int(round(64.0 - half))
+			img.fill_rect(Rect2i(x0, y, 128 - 2 * x0, 1), Color.WHITE)
+		_disc = ImageTexture.create_from_image(img)
+	ci.draw_texture_rect(_disc, Rect2(c - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false, col)
+
+
 ## A betting chip from the hand (inside red, outside blue, wild gold), drawn like a real casino
 ## chip: a dark outline so it stands off any square (red on red too), a little stack under it for
 ## bigger bets, the chip colour with six thick cream edge stripes, and a cream centre for the count.
@@ -45,11 +62,11 @@ static func bet_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, stack: 
 	var under: int = clampi(stack - 1, 0, 2)
 	for i in range(under, 0, -1):   # the chips below peek out underneath, a pixel each
 		var q := c + Vector2(0, 2 * i)
-		ci.draw_circle(q, rad + 1.0, Color(0, 0, 0, 0.75), true, -1.0, false)
-		ci.draw_circle(q, rad, col.darkened(0.35), true, -1.0, false)
-	ci.draw_circle(c + Vector2(0, 2 * under + 1), rad + 1.0, Color(0, 0, 0, 0.45), true, -1.0, false)
-	ci.draw_circle(c, rad + 1.0, Color("#0d0a0c"), true, -1.0, false)   # outline
-	ci.draw_circle(c, rad, col, true, -1.0, false)
+		disc(ci, q, rad + 1.0, Color(0, 0, 0, 0.75))
+		disc(ci, q, rad, col.darkened(0.35))
+	disc(ci, c + Vector2(0, 2 * under + 1), rad + 1.0, Color(0, 0, 0, 0.45))
+	disc(ci, c, rad + 1.0, Color("#0d0a0c"))   # outline
+	disc(ci, c, rad, col)
 	# Edge stripes: six short cream bars set into the rim.
 	var stripes := 6 if rad >= 6.0 else 4
 	var sw: float = maxf(1.0, round(rad * 0.28))
@@ -58,8 +75,8 @@ static func bet_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, stack: 
 		var d := Vector2(cos(a), sin(a))
 		ci.draw_line(c + d * (rad * 0.68), c + d * (rad - 0.5), P.K_CREAM, sw, false)
 	var inlay: float = bet_inlay(rad, centre)
-	ci.draw_circle(c, inlay + 1.0, col.darkened(0.3), true, -1.0, false)
-	ci.draw_circle(c, inlay, P.K_CREAM, true, -1.0, false)
+	disc(ci, c, inlay + 1.0, col.darkened(0.3))
+	disc(ci, c, inlay, P.K_CREAM)
 
 
 ## The radius of a betting chip's cream centre.
@@ -83,12 +100,13 @@ static func chip_label(ci: CanvasItem, font: Font, c: Vector2, s: String, max_w:
 
 ## An item chip: its own painted texture (scenes/ui/chip_art.gd), a shadow under it, and the
 ## live bits on top (a mythic's colour-cycling rim, the frozen cross).
-static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String, frozen: bool) -> void:
+static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind: String, frozen: bool, level: int = 1, shadow: bool = true) -> void:
 	# Painted at whole-pixel sizes up to 12 (a chip popping bigger just stretches the 12).
 	var tr: float = clampf(round(rad), 5.0, 12.0)
 	var sd: float = ChipArt.side(tr) * rad / tr
-	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, hd_texture(kind))
-	ci.draw_circle(c + Vector2(0, 1), rad, Color(0, 0, 0, 0.45), true, -1.0, false)
+	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, hd_texture(kind), level)
+	if shadow:
+		disc(ci, c + Vector2(0, 1), rad, Color(0, 0, 0, 0.45))
 	ci.draw_texture_rect(tex, Rect2(c - Vector2(sd, sd) / 2.0, Vector2(sd, sd)), false)
 	if Content.rarity_of(kind) == "mythic":
 		var segs := 12
@@ -221,6 +239,7 @@ const SPRITES := {
 	"philosophers_stone": ["............", "....rrrr....", "...rpwrrr...", "..rprrrrrr..", "..rrrrrrrr..", "..rrrrrrrr..", "...rrrrrr...", "....rrrr....", ".....rr.....", "..gggggggg..", "..gyyyyyyg..", "............"],
 	"hall_of_mirrors": ["gggg....gggg", "gccg....gccg", "gwcg....gcwg", "gcwg....gwcg", "gccg....gccg", "gccg.yy.gccg", "gccg....gccg", "gccg....gccg", "gccg....gccg", "gggg....gggg", ".g........g.", "gggg....gggg"],
 	"doppelganger": ["..ww....dd..", ".wwww..dddd.", ".wwww..dddd.", "..ww....dd..", ".wwww..dddd.", "wwwwwwdddddd", "wwwwwwdddddd", "wwwwwwdddddd", ".ww.ww.dd.dd", ".ww.ww.dd.dd", ".ww.ww.dd.dd", "............"],
+	"grand_collection": ["kkkkkkkkkkkk", "kbbbbbbbbbbk", "kblllllllllk", "kbyYkrRkcCbk", "kblllllllllk", "kbbbbbbbbbbk", "kblllllllllk", "kbvVkyYkGGbk", "kblllllllllk", "kbbbbbbbbbbk", "kOOOOOOOOOOk", "kk........kk"],
 	"open_house": [".....rr.....", "....rrrr....", "...rrrrrr...", "..rrrrrrrr..", ".rrrrrrrrrr.", "..bbbbbbbb..", "..bwwbbyyb..", "..bwwbbyyb..", "..bbbbbyyb..", "..bbbbbyyb..", "..bbbbbyyb..", "yyyyyyyyyyyy"],
 	"ivory_tower": [".....ww.....", "....wwww....", "....wkkw....", "....wwww....", "...wwwwww...", "...wwkkww...", "...wwwwww...", "...wwkkww...", "..wwwwwwww..", "..wwwkkwww..", "..wwwwwwww..", "dddddddddddd"],
 	"standing_ovation": ["............", ".y...y...y..", "yyy.yyy.yyy.", ".y...y...y..", "............", "..pp.pp.pp..", ".pppppppppp.", ".pppppppppp.", "..pppppppp..", "..pp.pp.pp..", "..pp.pp.pp..", "............"],
@@ -275,6 +294,9 @@ const SPRITES := {
 	"double_down": ["..rrrrrrrr..", ".rrwrrrrwrr.", ".rrrwwwwrrr.", "..rrrrrrrr..", "..wwwwwwww..", "..rrrrrrrr..", ".rrwrrrrwrr.", ".rrrwwwwrrr.", "..rrrrrrrr..", "..wwwwwwww..", "............", "............"],
 	"corner_office": ["GGGGG.GGGGG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GGGGGyGGGGG.", ".....yy.....", "GGGGGyGGGGG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GGGGG.GGGGG.", "............"],
 	"big_spender": ["....bbbb....", ".....bb.....", "....bbbb....", "...bbbbbb...", "..bbbyybbb..", ".bbbyybbbbb.", ".bbbbyybbbb.", ".bbbbbyybbb.", ".bbbbyybbbb.", "..bbbbbbbb..", "...bbbbbb...", "............"],
+	"soft_touch": ["....kk......", "...kWwk.....", "...kWwk.....", "...kWwk.....", "...kWwkkk...", "...kWwkwwkk.", ".kkkWwkwwkwk", "kwwkWwwwwwwk", "kwwwwwwwwwwk", ".kwwwwwwwwk.", "..kyyyyyyk..", "..kkkkkkkk.."],
+	"thumb_on_the_rail": ["............", "....kkk.....", "...koook....", "...koOok....", "...koookkk..", "..kooooooOk.", "..kooooooOk.", "..kkoooookk.", "kkkkkkkkkkkk", "kyyyyyyyyyyk", "kgggggggggk.", "kkkkkkkkkkkk"],
+	"cool_head": ["...kkkkkk...", "..kcccccck..", ".kkkkkkkkkk.", "..kwwwwwwk..", "..kkkwkkkk..", "..kckwkckk..", "..kwwwwwwk..", "..kwwwwwwk..", "..kwwkkwwk..", "...kwwwwk...", "....kkkk....", ".c..c...c..c"],
 	"patron": ["..kkkkkkkk..", "..knnnnnnk..", "..knNnnnnk..", "..knNnnnnk..", "..knnnnnnk..", "..kyyyyyyk..", "kkkkkkkkkkkk", "knnnnnnnnnnk", "kkkkkkkkkkkk", "....kcck....", "...kcCkck...", "....kkk....."],
 	"late_bloomer": ["....pppp....", "...pppppp...", "..ppyyyypp..", "..ppyyyypp..", "...pppppp...", "....pppp....", ".....GG.....", "..GG.GG.....", "...GGGG.....", ".....GG.....", ".....GG.....", "....bbbb...."],
 	"veterans": ["..rr....rr..", "...rr..rr...", "....rrrr....", ".....rr.....", "....gggg....", "...gyyyyg...", "..gyyyyyyg..", "..gyywwyyg..", "..gyyyyyyg..", "...gyyyyg...", "....gggg....", "............"],
@@ -304,6 +326,7 @@ const MINI := {
 	"hall_of_mirrors": ["gg.gg", "cw.wc", "cc.cc", "cc.cc", "gg.gg"],
 	"doppelganger": [".w.d.", "wwddd", "wwddd", "w.d.d", "....."],
 	"open_house": ["..r..", ".rrr.", "rrrrr", ".bby.", ".bby."],
+	"grand_collection": ["bbbbb", "bylrb", "bbbbb", "bcyvb", "bbbbb"],
 	"perm": ["..y..", "..y..", "yyyyy", "..y..", "..y.."],
 	"tower": [".rrr.", ".www.", ".BBB.", ".rrr.", ".www."],
 	"block_captain": ["o.o.o", ".ooo.", "ooyoo", ".ooo.", "o.o.o"],
@@ -439,6 +462,9 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 		return
 	if id.begins_with("eng:"):
 		ball(ci, c, 4.5 * s, "ivory", id.substr(4))
+		return
+	if id.begins_with("trick:"):   # Tricks are cards, not chips
+		trick_card(ci, id.substr(6), c, s)
 		return
 	if tiny:
 		_tiny(ci, id, c)
@@ -896,12 +922,22 @@ static func _tiny(ci: CanvasItem, id: String, c: Vector2) -> void:
 	face(ci, id, c)
 
 
+## A rectangle's border from four filled strips, which draw together with other fills in one call
+## (an unfilled draw_rect is a call of its own).
+static func outline(ci: CanvasItem, r: Rect2, col: Color, width: float = 1.0) -> void:
+	var o: Rect2 = r.grow(width / 2.0)
+	ci.draw_rect(Rect2(o.position, Vector2(o.size.x, width)), col)
+	ci.draw_rect(Rect2(o.position.x, o.end.y - width, o.size.x, width), col)
+	ci.draw_rect(Rect2(o.position.x, o.position.y + width, width, o.size.y - 2.0 * width), col)
+	ci.draw_rect(Rect2(o.end.x - width, o.position.y + width, width, o.size.y - 2.0 * width), col)
+
+
 ## A felt upgrade's badge: its HD picture (12x12 on the canvas) on a dark tile with a coloured
 ## frame, its top left at `pos`. Falls back to the 5x5 face where there's no picture.
 static func badge(ci: CanvasItem, id: String, pos: Vector2, frame: Color) -> void:
 	pos = pos.floor()
 	ci.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(14, 14)), Color(P.BLACK, 0.85))
-	ci.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(14, 14)), frame, false, 1.0)
+	outline(ci, Rect2(pos - Vector2(1, 1), Vector2(14, 14)), frame)
 	var hd: Texture2D = hd_texture(id)
 	if hd != null:
 		ci.draw_texture_rect(hd, Rect2(pos, Vector2(12, 12)), false)
@@ -951,11 +987,13 @@ static var _rbox_cache := {}
 static func card(ci: CanvasItem, r: Rect2, accent: Color, a: float = 1.0, radius: int = 6, pips: bool = true, fill = null) -> void:
 	if fill == null:
 		fill = P.CARD_FILL
-	for g in range(3):
-		rbox(ci, r.grow(5 - g * 2), Color(accent, 0.05 * a), Color(0, 0, 0, 0), radius + 2)
-	rbox(ci, r, Color(fill, fill.a * a), Color(accent, 0.9 * a), radius)
-	rbox(ci, r.grow(-3), Color(0, 0, 0, 0), Color(accent, 0.22 * a), maxi(2, radius - 2))
-	ci.draw_rect(Rect2(r.position.x + radius, r.position.y + 1, r.size.x - radius * 2, 1), Color(1, 1, 1, 0.06 * a))
+	var big: bool = r.size.y > 24.0
+	rbox(ci, Rect2(r.position + Vector2(0, 2), r.size).grow(1), Color(0.03, 0.01, 0.06, 0.55 * a), Color(0, 0, 0, 0), radius + 1)   # its shadow
+	rbox(ci, r, Color(accent, 0.95 * a), Color(0, 0, 0, 0), radius)   # the coloured edge...
+	if big:
+		rbox(ci, Rect2(r.position.x, r.end.y - radius * 2.0, r.size.x, radius * 2.0), Color(accent.darkened(0.35), a), Color(0, 0, 0, 0), radius)
+	rbox(ci, Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 6 if big else 4)), Color(fill, fill.a * a), Color(0, 0, 0, 0), maxi(2, radius - 1))   # ...and the face
+	ci.draw_rect(Rect2(r.position.x + radius, r.position.y + 2, r.size.x - radius * 2, 1), Color(1, 1, 1, 0.10 * a))
 	if pips and r.size.x > 40 and r.size.y > 30 and P.DRESS == "hatch" and fill.a > 0.5:
 		_hatch(ci, r.grow(-4), Color(1, 1, 1, 0.022 * a))   # Noir: the fine diagonal of a card back
 	if pips and r.size.x > 40 and r.size.y > 30 and P.DRESS == "fans":
@@ -1040,16 +1078,10 @@ static func rbox_corners(ci: CanvasItem, r: Rect2, fill: Color, border: Color, r
 	sb.draw(ci.get_canvas_item(), r)
 
 
-## A plaque: dark lacquer with a brass hairline and brass corner studs (`dark` = deeper still).
+## A plaque: a solid block of the panel colour (`dark`: a deeper, sunk tray for meters).
 static func plaque(ci: CanvasItem, r: Rect2, dark: bool = false) -> void:
 	var base: Color = (P.PANEL.darkened(0.25) if dark else P.PANEL) if P.theme_id != "mahogany" else (Color("#100d14") if dark else Color("#1a1520"))
-	var brass := P.BRASS.lerp(P.GOLD, 0.3)
-	rbox(ci, r, P.shade(0.85), Color(0, 0, 0, 0), 4)
-	rbox(ci, r.grow(-1), base, brass, 3)
-	ci.draw_rect(Rect2(r.position + Vector2(4, 2), Vector2(r.size.x - 8, 1)), Color(1, 0.9, 0.7, 0.08))
-	for p in [r.position + Vector2(3, 3), Vector2(r.end.x - 5, r.position.y + 3),
-			Vector2(r.position.x + 3, r.end.y - 5), r.end - Vector2(5, 5)]:
-		ci.draw_rect(Rect2(p, Vector2(2, 2)), P.GOLD.darkened(0.15))
+	P.Chunk.block(ci.get_canvas_item(), r, base, base.darkened(0.4), Color("#120b20"), 0.0 if dark else 2.0, 4)
 
 
 ## Text with a 1px drop shadow.
@@ -1092,13 +1124,52 @@ static func take_mark(ci: CanvasItem, pos: Vector2, h: float, col: Color = P.VIO
 static func take_amount(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int, col: Color = P.VIOLET, centered: bool = false, mark_col: Color = Color(0, 0, 0, 0)) -> float:
 	if size == P.FONT:   # the label size follows the Text size option, as Art.text does
 		size = P.label_size()
-	var h: float = round(clampf(font.get_ascent(size) * 0.8, size * 0.6, size * 1.4))   # the digits' height in this font
-	var mw: float = maxf(1.0, round(h / 8.0)) * 8.0 + 1.0
+	var h: float = digit_h(font, size)
+	var mw: float = take_mark_w(font, size)
 	var tw: float = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x: float = pos.x - (mw + tw) / 2.0 if centered else pos.x
 	take_mark(ci, Vector2(x, pos.y - h), h, col if mark_col.a <= 0.0 else mark_col)
 	text8(ci, font, Vector2(x + mw, pos.y), s, size, col)
 	return mw + tw
+
+
+## How tall a capital or digit stands in `font` at `size` (what reads as the line's height).
+static func digit_h(font: Font, size: int) -> float:
+	return round(clampf(font.get_ascent(size) * 0.8, size * 0.6, size * 1.4))
+
+
+## How wide the Take jar beside an amount at `size` is (its gap included).
+static func take_mark_w(font: Font, size: int) -> float:
+	return maxf(1.0, round(digit_h(font, size) / 8.0)) * 8.0 + 1.0
+
+
+## The baseline that sets a line of `font` at `size` visually centred on `mid_y` (capitals and
+## digits: their tops and the baseline sit equally either side of it).
+static func baseline_for(font: Font, size: int, mid_y: float) -> float:
+	return round(mid_y + digit_h(font, size) / 2.0)
+
+
+## The logo: every letter on its own roulette pocket, red and black in turn, with one green zero
+## for the O. `u` scales it (1 = 34 px a letter); `at` gives each tile its own lift (the home
+## screen's slow wave). Keep `u` a multiple of a third so the lettering stays pixel-exact.
+static func logo(ci: CanvasItem, centre: Vector2, u: float = 1.0, lift := Callable()) -> void:
+	var word := "ROULETTER"
+	var pitch: float = roundf(34.0 * u)
+	var tile := Vector2(pitch - maxf(1.0, roundf(u)), roundf(40.0 * u))
+	var x0: float = roundf(centre.x - pitch * word.length() / 2.0)
+	var y0: float = roundf(centre.y - tile.y / 2.0)
+	var font := P.title_font()
+	var size: int = maxi(8, int(roundf(24.0 * u / 8.0)) * 8)
+	var lip: float = maxf(2.0, roundf(4.0 * u))
+	for i in range(word.length()):
+		var face: Color = P.GREEN if i == 1 else (P.RED if i % 2 == 0 else Color("#3a3358"))
+		var r := Rect2(Vector2(x0 + i * pitch, y0 + (float(lift.call(i)) if lift.is_valid() else 0.0)), tile)
+		rbox(ci, Rect2(r.position + Vector2(roundf(2.0 * u), lip), tile), Color(0, 0, 0, 0.4), Color(0, 0, 0, 0), int(maxf(2.0, 5.0 * u)))
+		P.Chunk.block(ci.get_canvas_item(), r, face, face.darkened(0.45), Color("#120b20"), lip, int(maxf(2.0, 5.0 * u)), false, 0.4)
+		var w: float = font.get_string_size(word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var at := Vector2(roundf(r.get_center().x - w / 2.0), baseline_for(font, size, r.get_center().y - lip / 2.0) + roundf(2.0 * u))
+		ci.draw_string(font, at + Vector2(0, maxf(1.0, roundf(2.0 * u))), word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.5))
+		ci.draw_string(font, at, word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#fff3d0"))
 
 
 ## Centred neon lettering in the title font with a soft glow. `on` < 1 dims it (flicker).
@@ -1206,3 +1277,47 @@ static func decor(ci: CanvasItem, id: String, c: Vector2, s: float, t: float = 0
 		for p in ([[0, 0], [1, 0], [0, 1], [1, 1], [-1 if right else 2, 0], [-1 if right else 2, 1]]):
 			var col: Color = Color("#ff8c2a") if p[0] in [0, 1] else Color("#ffb347")
 			ci.draw_rect(Rect2(o + Vector2((fx + p[0]) * s, (fy + p[1]) * s), Vector2(px, px)), col)
+
+
+## A Trick: a small playing card (cream face, violet border, a corner pip) with its glyph.
+static func trick_card(ci: CanvasItem, id: String, c: Vector2, s: float = 1.0) -> void:
+	var w: float = 9.0 * s
+	var h: float = 12.0 * s
+	var r := Rect2(c - Vector2(w, h) / 2.0, Vector2(w, h))
+	ci.draw_rect(Rect2(r.position + Vector2(s, s), r.size), Color(0, 0, 0, 0.45))
+	ci.draw_rect(r, Color("#a061e8"))
+	var face := r.grow(-maxf(1.0, s))
+	ci.draw_rect(face, Color("#f4ead5"))
+	var ink := Color("#5a2a8a")
+	var red := Color("#b8262d")
+	ci.draw_rect(Rect2(face.position + Vector2(s * 0.5, s * 0.5), Vector2(s, s)), red)   # the corner pip
+	var g := face.get_center() + Vector2(0, s * 0.5)
+	var u: float = s
+	match id:
+		"tell":   # an eye
+			var pts := PackedVector2Array()
+			for i in range(16):
+				var a: float = TAU * i / 16.0
+				pts.append(g + Vector2(cos(a) * 3.2 * u, sin(a) * 1.8 * u))
+			ci.draw_colored_polygon(pts, ink)
+			ci.draw_circle(g, 1.2 * u, Color("#f4ead5"))
+			ci.draw_circle(g, 0.7 * u, red)
+		"sleeve":   # two wild chips
+			ci.draw_circle(g + Vector2(-1.3, 0.8) * u, 1.8 * u, ink)
+			ci.draw_circle(g + Vector2(1.3, -0.8) * u, 1.8 * u, red)
+			ci.draw_circle(g + Vector2(1.3, -0.8) * u, 0.7 * u, Color("#f4ead5"))
+		"hot":   # a flame over a square
+			ci.draw_rect(Rect2(g + Vector2(-3.0, 0.5) * u, Vector2(6.0, 3.0) * u), ink)
+			var fl := PackedVector2Array([g + Vector2(-2.2, 0.5) * u, g + Vector2(-1.6, -2.2) * u, g + Vector2(-0.6, -1.0) * u,
+				g + Vector2(0.2, -3.6) * u, g + Vector2(1.2, -1.2) * u, g + Vector2(1.8, -2.4) * u, g + Vector2(2.2, 0.5) * u])
+			ci.draw_colored_polygon(fl, Color("#ff7a2e"))
+			ci.draw_circle(g + Vector2(0.0, -0.2) * u, 0.9 * u, Color("#ffd166"))
+		"double":   # two stacked pips: x2
+			ci.draw_rect(Rect2(g + Vector2(-2.5, -3.0) * u, Vector2(3.0, 3.0) * u), red)
+			ci.draw_rect(Rect2(g + Vector2(-0.5, 0.0) * u, Vector2(3.0, 3.0) * u), ink)
+		"second":   # a ball and its echo
+			ci.draw_circle(g + Vector2(-1.2, 0.6) * u, 1.6 * u, Color(ink, 0.45))
+			ci.draw_circle(g + Vector2(1.0, -0.6) * u, 1.6 * u, ink)
+			ci.draw_circle(g + Vector2(0.6, -1.0) * u, 0.5 * u, Color("#f4ead5"))
+		_:
+			ci.draw_circle(g, 1.5 * u, ink)

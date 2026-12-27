@@ -65,33 +65,108 @@ static func recipe(who: String) -> Dictionary:
 	return pt.CAST.get(who, pt._fallback(who))
 
 
-## Draw `who` with the bottom of the grid at `foot`, centred on x.
-static func draw(ci: CanvasItem, who: String, foot: Vector2, u: float, mood: String = "smile", t: float = 0.0, talking: bool = false, flip: bool = false) -> void:
+## Off with Options > Room motion OFF: figures blink and talk but hold still.
+static var lively := true
+const NECK := 40          ## the row the head ends at: it moves on its own above this
+const REACT := 0.75       ## how long a reaction lasts (s)
+## A change of mood plays a reaction: a start, a shake of the head, a nod.
+const MOOD_ACT := {"surprised": "jolt", "angry": "shake", "sad": "slump", "wink": "nod", "point": "lean"}
+static var _seen := {}    ## who, on which canvas -> {mood, act, at (s), t}
+
+
+## Play `act` now for `who`, wherever `ci` draws them: "jolt", "shake", "nod", "lean", "slump" or "cheer".
+static func react(ci: CanvasItem, who: String, act: String) -> void:
+	var k := "%s|%d" % [who, ci.get_instance_id()]
+	var m: Dictionary = _seen.get(k, {"mood": ""})
+	_seen[k] = {"mood": m.mood, "act": act, "at": Time.get_ticks_msec() / 1000.0}
+
+
+## Where the head and the body are for a moment of a reaction, in the figure's own pixels:
+## {head: Vector2, body: Vector2, squash (1 = none)}. `k` runs 0..1 and ends at rest.
+static func pose(act: String, k: float) -> Dictionary:
+	var out := {"head": Vector2.ZERO, "body": Vector2.ZERO, "squash": 1.0}
+	if k < 0.0 or k >= 1.0:
+		return out
+	var fade: float = 1.0 - k
+	match act:
+		"jolt":   # up off their heels, the head a beat ahead
+			var up: float = sin(minf(1.0, k * 2.2) * PI)
+			out.body = Vector2(0, -3.0 * up)
+			out.head = Vector2(0, -2.0 * up)
+			out.squash = 1.0 + 0.05 * up
+		"shake":
+			out.head = Vector2(2.4 * sin(k * TAU * 2.5) * fade, 1.0 * fade)
+		"nod":
+			out.head = Vector2(0, 2.4 * absf(sin(k * TAU)) * fade)
+		"lean":
+			var l: float = sin(k * PI)
+			out.body = Vector2(2.0 * l, 0)
+			out.head = Vector2(1.6 * l, 1.0 * l)
+		"slump":
+			var d: float = sin(k * PI)
+			out.head = Vector2(0, 3.2 * d)
+			out.squash = 1.0 - 0.05 * d
+		"cheer":   # two hops, landing with a squash
+			var h: float = absf(sin(k * TAU)) * (1.0 - 0.5 * k)
+			out.body = Vector2(0, -6.0 * h)
+			out.head = Vector2(0, -1.5 * h)
+			out.squash = 0.94 + 0.1 * h
+	return out
+
+
+## Draw `who` with the bottom of the grid at `foot`, centred on x. The head rides on the body: it
+## trails the breathing, nods along with speech, turns towards `look` (-1..1 each way) and reacts
+## when the mood changes.
+static func draw(ci: CanvasItem, who: String, foot: Vector2, u: float, mood: String = "smile", t: float = 0.0, talking: bool = false, flip: bool = false, look: Vector2 = Vector2.ZERO) -> void:
 	var s: float = u * 52.0 / H   # the same height the old 40x52 figures stood
 	var phase: float = 1.7 if who == MEI else float(hash(who) % 37) / 10.0
 	var blink: bool = fmod(t + phase, 3.7) < 0.12
 	var open: bool = talking and fmod(t * 9.0, 2.0) < 1.0
+	var now: float = Time.get_ticks_msec() / 1000.0
+	var key := "%s|%d" % [who, ci.get_instance_id()]
+	var m: Dictionary = _seen.get(key, {})
+	if m.is_empty() or m.mood != mood:
+		if _seen.size() > 200:   # (canvases come and go)
+			_seen.clear()
+		m = {"mood": mood, "act": str(MOOD_ACT.get(mood, "nod")) if m.get("mood", "") != "" else "", "at": now}
+		_seen[key] = m
+	var ps: Dictionary = pose(m.act, (now - m.at) / REACT if m.act != "" else -1.0) if lively else pose("", -1.0)
+	var breath: float = sin(t * 2.2 + phase * 0.8)
+	var head: Vector2 = ps.head
+	var body: Vector2 = ps.body
+	var squash: float = ps.squash
+	if lively:
+		squash += 0.008 * breath
+		head += Vector2(0.9 * sin(t * 0.53 + phase * 2.0), 0.5 * sin(t * 2.2 + phase * 0.8 - 0.9))   # an idle drift; the head trails the breath
+		head += Vector2(2.6 * look.x, 1.4 * look.y)
+		body.x += 0.8 * look.x
+		if talking:   # they talk with their whole head
+			head += Vector2(0.7 * sin(t * 3.1 + phase), -1.1 * absf(sin(t * 5.2 + phase)))
 	if not is_guide(who) and "twins" in recipe(who).get("extras", []):   # The Twins: her sister stands just behind
 		var tb: Texture2D = texture(who, mood, fmod(t + 2.1, 3.7) < 0.12, false, 1)
-		var s2: float = s * 0.94
-		var sz2 := Vector2(W, H) * s2
-		var p2 := (foot - Vector2(sz2.x / 2.0, sz2.y) + Vector2((-14.0 if not flip else 14.0) * s, -2.0 * s)).round()
-		if flip:
-			ci.draw_set_transform(p2 + Vector2(sz2.x, 0), 0.0, Vector2(-1, 1))
-			ci.draw_texture_rect(tb, Rect2(Vector2.ZERO, sz2), false)
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		else:
-			ci.draw_texture_rect(tb, Rect2(p2, sz2), false)
-	var tex: Texture2D = texture(who, mood, blink, open)
-	var bob: float = round(sin(t * 2.2 + phase * 0.8) * 0.6)   # breathing
-	var size := Vector2(W, H) * s
-	var pos := (foot - Vector2(size.x / 2.0, size.y) + Vector2(0, bob * s)).round()
-	if flip:   # mirrored (callers draw guides untransformed, so the transform resets after)
-		ci.draw_set_transform(pos + Vector2(size.x, 0), 0.0, Vector2(-1, 1))
-		ci.draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
-		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else:
-		ci.draw_texture_rect(tex, Rect2(pos, size), false)
+		_figure(ci, tb, foot + Vector2((-14.0 if not flip else 14.0) * s, -2.0 * s), s * 0.94, flip, Vector2(-head.x * 0.6, head.y), body * 0.7, squash)
+	_figure(ci, texture(who, mood, blink, open), foot, s, flip, head, body, squash)
+
+
+## A painted figure in two pieces: the body (stretched from the feet by `squash`), then the head
+## over it, moved by `head`. The neck is in both, so no gap opens between them.
+static func _figure(ci: CanvasItem, tex: Texture2D, foot: Vector2, s: float, flip: bool, head: Vector2, body: Vector2, squash: float) -> void:
+	var w: float = W * s
+	if flip:
+		head.x = -head.x
+		body.x = -body.x
+	var at: Vector2 = (foot + body * s).round()
+	var x: float = round(at.x - w / 2.0)
+	var top: float = NECK - 4.0   # the body starts up inside the neck
+	var bh: float = (H - top) * s * squash
+	var neck_y: float = at.y - (H - NECK) * s * squash
+	var hs: Vector2 = (head * s).round()
+	var fx: float = -1.0 if flip else 1.0
+	ci.draw_set_transform(Vector2(x + (w if flip else 0.0), at.y), 0.0, Vector2(fx, 1.0))
+	ci.draw_texture_rect_region(tex, Rect2(0, -bh, w, bh), Rect2(0, top, W, H - top))
+	ci.draw_set_transform(Vector2(x + (w if flip else 0.0) + hs.x, round(neck_y) + hs.y), 0.0, Vector2(fx, 1.0))
+	ci.draw_texture_rect_region(tex, Rect2(0, -NECK * s, w, NECK * s), Rect2(0, 0, W, NECK))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## One pose, painted once and kept.

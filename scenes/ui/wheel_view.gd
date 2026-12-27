@@ -22,6 +22,7 @@ var weights: Dictionary = {}      ## Crooked Wheel: pocket -> width (wider wedge
 var arc: Array = []               ## Carousel: pockets in the hot arc (gold rim)...
 var next_arc: Array = []          ## ...and where it goes after this spin (faint)
 var highlight: Array = []         ## pockets lit in cyan
+var marks: Dictionary = {}        ## pocket -> 1 (it scores this spin) or 2 (it pays the table off): gold ticks by the plates
 var twin := false                 ## Twin Ball: a second ball
 var result2: int = -99
 var ball2_angle: float = PI / 2.0
@@ -297,6 +298,33 @@ func _ball_at(b: Dictionary, t: float) -> Array:
 	return [rot + b.t_rel + hops[hops.size() - 1] * b.seg, 0.6]
 
 
+## The nudge: the settled ball hops `d` pockets along the wheel (minus is anticlockwise), one
+## fret at a time. With `still` (Room motion off, or a fast game) it's just there.
+func nudge_to(d: int, still: bool = false) -> void:
+	var n: int = board.order.size()
+	var at: int = board.order.find(result)
+	if at < 0 or d == 0:
+		return
+	var tw := create_tween()
+	for i in absi(d):
+		var i0: int = posmod(at + signi(d) * i, n)
+		var i1: int = posmod(at + signi(d) * (i + 1), n)
+		var a0: float = pocket_angle(i0)
+		var a1: float = a0 + signi(d) * (_seg(i0) + _seg(i1)) / 2.0
+		tw.tween_method(func(v: float):
+			ball_angle = lerpf(a0, a1, v)
+			ball_radius_k = 0.6 + 0.09 * sin(v * PI)
+			queue_redraw(), 0.0, 1.0, 0.01 if still else 0.2)
+		tw.tween_callback(func(): bounce.emit(i + 1))
+	tw.tween_callback(func():
+		result = board.order[posmod(at + d, n)]
+		ball_angle = pocket_angle(board.order.find(result))
+		ball_radius_k = 0.6
+		land = 0.0 if still else 1.0
+		queue_redraw())
+	await tw.finished
+
+
 ## Advance the throw; when it's over, play the finish (if any) and report the landing.
 func _sim_step(delta: float) -> void:
 	if _sim.is_empty():
@@ -564,6 +592,9 @@ func _draw_fg() -> void:
 			_wedge_on(ci, c, r * 0.80, r * 0.86, a0, a0 + seg, Color(P.K_GOLD, glow))
 		elif p in next_arc:
 			_wedge_on(ci, c, r * 0.82, r * 0.85, a0, a0 + seg, Color(P.K_GOLD, 0.3))
+		if marks.has(p):
+			var best: bool = marks[p] >= 2
+			_wedge_on(ci, c, r * 0.862, r * (0.895 if best else 0.882), a0 + seg * 0.12, a0 + seg * 0.88, Color("#fff2b0") if best else P.K_GOLD)
 		if p in highlight:
 			_wedge_on(ci, c, r * 0.57, r * 0.86, a0, a0 + seg, Color(P.K_CYAN, 0.35))
 		if _w(p) > 1.0:   # a crooked pocket: a gold band across its wide wedge

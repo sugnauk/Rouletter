@@ -27,10 +27,14 @@ const Preview := preload("res://core/preview.gd")
 
 var smart := false
 var backroom: bool = not ("backroom=0" in OS.get_cmdline_user_args())   ## `backroom=0`: the bot never sells a ball
+var nudges: bool = not ("nonudge" in OS.get_cmdline_user_args())   ## `nonudge`: the bot never moves the ball
 var strength := false  ## `strength`: rank every item by how much it adds to late-game builds
 var stuck := 0          ## runs the bot left stuck in the Cage (a bot bug)
 var snapshots := []     ## late-game runs saved for the strength report (run.to_dict())
 var run_mode := ""     ## `mode=<id>`: every run in this run mode (Content.STARTERS)
+var seed_base := 5000   ## `seed0=5100`: the first seed, so a long sim can be split into batches
+var press := 0.0   ## `press=0.6`: paid tables stay open, and the bot presses while its hit chance is at least this
+var press_n := [0, 0, 0]   ## paid tables with balls left, presses thrown, presses missed
 var playon := false   ## `playon`: keep going past the marker until a table is lost, and report how deep builds get
 
 
@@ -50,6 +54,10 @@ func _initialize() -> void:
 			all = true
 		elif a == "bot=smart":
 			smart = true
+		elif a.begins_with("seed0="):
+			seed_base = int(a.substr(6))
+		elif a.begins_with("press="):
+			press = float(a.substr(6))
 		elif a == "playon":
 			playon = true
 		elif a == "strength":
@@ -236,7 +244,8 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 	var wins := 0
 	for s in range(runs):
 		var run = RunState.new()
-		run.start_run(5000 + s, wheel, unlocks, acts, grade, {"starter": run_mode})
+		run.start_run(seed_base + s, wheel, unlocks, acts, grade, {"starter": run_mode})
+		run.press_offers = press > 0.0
 		var guard := 0
 		var top_table := 0.0
 		while guard < (6000 if playon else 400):
@@ -269,10 +278,23 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 							if synergy_score(run, run.table_offer[i].id) > synergy_score(run, run.table_offer[best].id):
 								best = i
 					run.take_table_offer(best)
+				bot_tricks(run)
 				bot_bet(run)
+				if run.is_paid():
+					if hit_chance(run) < press:
+						run.cash_out()
+						cleared[idx] += 1
+						continue
+					press_n[1] += 1
+				var was_paid: bool = run.is_paid()
 				var boss_now: String = run.table.enforcer if run.table.boss else ""
 				var cond_now: String = run.table.get("condition", "")
-				run.spin()
+				bot_nudge(run)
+				var pr: Dictionary = run.spin()
+				if pr.has("press_lost"):
+					press_n[2] += 1
+				elif run.is_paid() and not was_paid:
+					press_n[0] += 1
 				if run.phase != RunState.Phase.TABLE and run.phase != RunState.Phase.GAME_OVER:
 					cleared[idx] += 1
 					if boss_now != "":
@@ -333,6 +355,8 @@ func sim_wheel(wheel: String, runs: int, unlocks: Array, acts: int = 1, grade: i
 		print("  %-12s paid %3.0f%% | nights avg %.1f, best %d (top 10%%: %d) | biggest spin %s, biggest table Take %s" % [wheel, 100.0 * wins / runs,
 			avg / depth.size(), best[0], depth[maxi(0, depth.size() / 10 - 1)][0], _big(spin_top), _big(table_top)])
 		return
+	if press > 0.0:
+		print("  press: %d tables paid early, %d presses, %d missed" % press_n)
 	print(line + "   | win %.0f%%" % (100.0 * wins / runs) + ("   STUCK %d" % stuck if stuck > 0 else ""))
 
 
@@ -542,6 +566,13 @@ func synergy_score(run, id: String) -> int:
 
 ## The bot sets its throw order: Kissed for Luck first, then the fanciest balls (so a short
 ## table still throws them), Avalanche and Ivory last.
+func bot_nudge(run) -> void:
+	if nudges and run.nudges_left() > 0:
+		var d: int = run.best_nudge(run.nudge_options())
+		if d != 0:
+			run.nudge(d)
+
+
 func bot_order_bag(run) -> void:
 	var Balls = load("res://core/balls.gd")
 	var rank := func(b: Dictionary) -> int:
@@ -577,12 +608,31 @@ func bot_bag_slot(run) -> int:
 	return best if best >= 0 else 0
 
 
+## Tricks: the bot saves them for a table's last ball (or plays one when the holder is full).
+func bot_tricks(run) -> void:
+	if run.tricks.is_empty():
+		return
+	if run.table.spins_left > 1 and run.tricks.size() < Content.TRICK_SLOTS:
+		return
+	for i in range(run.tricks.size() - 1, -1, -1):
+		if run.tricks[i] == "hot":   # Hot Square: the spot with the most riding on it
+			var best := ""
+			var most := 0
+			for c in run.felt.chips:
+				if c.is_bet() and run.felt.bet_value_on(c.bet) > most:
+					most = run.felt.bet_value_on(c.bet)
+					best = c.bet
+			run.play_trick(i, best)
+		else:
+			run.play_trick(i)
+
+
 ## Cash items first (chips, upgrades), Dealer perks with spare Take, then House Rules only if
 ## the Pit Boss's price leaves a healthy stack; never borrow.
 func bot_shop(run) -> void:
 	_take_free_chip(run)
 	var order := []
-	for t in ["chip", "upgrade", "ball", "engraving", "voucher", "favour", "rule"]:
+	for t in ["chip", "upgrade", "ball", "engraving", "voucher", "favour", "rule", "trick"]:
 		for i in range(run.shop.stock.size()):
 			if run.shop.stock[i].type == t:
 				order.append(i)
@@ -719,10 +769,12 @@ func _study_run(wheel: String, bot: String, sd: int, unlocks: Array) -> Dictiona
 					"target": float(run.table.target), "avail": int(run.table.spins_left), "used": 0, "take": 0.0, "best": 0.0, "cleared": false}
 			if not run.table_offer.is_empty():
 				run.take_table_offer(_pick_offer(run))
+			bot_tricks(run)
 			if bot in BUILDS:
 				_build_bet(run)
 			else:
 				bot_bet(run)
+			bot_nudge(run)
 			var res: Dictionary = run.spin()
 			var tk: float = float(res.get("take", 0.0))
 			tab.used += 1
@@ -767,6 +819,12 @@ func _study_run(wheel: String, bot: String, sd: int, unlocks: Array) -> Dictiona
 	if not tab.is_empty():   # the table it was on when the loop ended
 		rec.tables.append(tab)
 	return rec
+
+
+## The share of pockets that would score with the bets down now.
+func hit_chance(run) -> float:
+	var ps: Array = run.felt.board.pockets
+	return float(ps.filter(func(p): return Resolver.resolve_spin(run.felt, p).take >= maxf(1.0, run.press_need())).size()) / ps.size()
 
 
 func _build_snapshot(run) -> Dictionary:

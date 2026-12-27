@@ -3,6 +3,136 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc25
+A whole new look.
+- **SHOWTIME is the new theme:** deep violet with slow light swirling behind everything in the colour of the room you're in, brighter reds and greens, and solid chunky buttons that sink when you press them. NOIR and the other themes are still in Options; a game set to NOIR moves to the new look once, and picking NOIR again sticks.
+- **A new logo:** every letter sits on its own roulette pocket. It's on the home screen, the loading card and all the store art.
+- **A clearer table.** Bigger numbers and chips on the felt, House Rules as big cards with their names on, a large gold SPIN, and the pay-off chance, Take per spin and goal in one panel beside it.
+- **One gold button on each screen** is always the way forward: SPIN, NEXT TABLE, DEAL ME IN, CONTINUE.
+- **Smoother with 70 chips down.** The felt's lines and numbers are only redrawn when they change, chips in the air have their own layer, and the odds wait a moment after a click so the chip lands first.
+- The Mini Wheel's payments are higher: with nudges it had become much the easiest wheel.
+- PAID no longer lands on top of the LEGENDARY sign, and long totals no longer run into the line count beside them.
+- The pause menu's last line no longer touches its buttons.
+
+## 1.0.0-rc24
+Less luck, more you.
+- **Nudge the ball.** You get 3 nudges at every table. When the ball lands and there's a better pocket within reach, you're shown what each one would score, and each nudge moves the ball one pocket along the wheel. Spend them early to stay alive or save them for the ball that pays the table off. AUTO uses them sensibly for you.
+- **Chips that hardly ever did anything now work often.** Nineteen chips (Croupier, Penny, Snowball, Landslide, Ledger, Landlord, Kingmaker, Keystone, Echo, Fractal and more) used to need the ball on their exact number. Now a ball on a number touching them works too. Far Side takes the pockets either side of the opposite one, and Wind-Up gains a level for every nudge.
+- **Three House Rules to build around nudges:** Soft Touch (one more a table), Thumb on the Rail (nudged spins score more) and Cool Head (nudges you keep raise every spin).
+- **Payments ask for a build, not a lucky ball.** They're higher, because most spins now score.
+- **PAY-OFF CHANCE counts your nudges.**
+- **Fixed: The Tell was usually wrong.** The ball it showed you wasn't the ball that was thrown. The same fault meant a puzzle night's balls didn't land where the dealer called them. Both now do what they say.
+- How to Play has a page on nudging.
+
+## 1.0.0-rc23
+A crowded felt no longer drags the game down.
+- **Smooth with 40 chips and more down.** Holding a chip over a full felt was the worst of it: the search for its BEST spot could stall the game for up to a fifth of a second at a time. It now works in small slices, and all the sums done in the background share one time limit per frame.
+- **Betting, hovering and REBET are quicker:** a spin's sums take less time to work out, with exactly the same scores, and laying several bets at once refreshes the table once instead of once per bet.
+- **Less work for the graphics card:** a felt with 40 chips takes about half the drawing it did.
+- On a felt with more than 12 permanent chips, the BEST tag now tries every spot quickly and only the 12 most promising in full. It nearly always lands on the same spot, or one almost as good.
+
+## 1.0.0-rc22
+The Cage comes to life.
+- **The Cage opens up.** Each vendor's shutter rolls up and they push their goods out across the counter, one at a time; a vendor standing full height reaches out to do it. The shutters come down again when you leave.
+- **A reroll turns the counter over like cards:** the old goods, a crimson back, then the new ones.
+- **What you buy is handed to you.** It's held up, then flies to where it belongs (the rack, a House Rule slot, the felt) while your coins go the other way and your cash counts down. A red SOLD stamp comes down on the empty space.
+- **Vendors pay attention.** They glance at what you point at, nod at a sale or a reroll, cheer a spree, and shake their head when you can't afford something.
+- None of it makes you wait: everything can be clicked or dragged from the first moment. Options > Room motion OFF, and the FASTEST speed, lay the counter out at once.
+
+## 1.0.0-rc21
+Everything moves better: the people, the chips, the endings and the way screens change.
+- **People move.** Heads ride on their shoulders, nod along as they talk and turn to look, and a change of mood shows: a start, a shake of the head, a nod. That goes for the guides, the Dealer and every Enforcer.
+- **The spin has a camera and an audience.** The room drifts and creeps closer through the throw, the Dealer's head follows the ball, and the house lights go down as it drops. A front row watches from the bottom of the screen: hands up when you win, heads down when you miss.
+- **Tables end properly.** PAID: spotlights cross, towers of chips climb both sides (taller for a bigger spin) and the word lands a letter at a time. Beat an Enforcer and they're there to shake their head and sink out of the light. BUSTED: the lamps go out one by one, and the last letter hangs by a nail, then drops.
+- **Win words no longer pile up.** The newest is big; the ones it beat drop into small lines underneath.
+- **Chips fall onto the felt,** bounce once and settle, with their shadow catching up.
+- **Screens change like a wheel:** twelve pockets sweep shut over the old screen and open on the new one.
+- Options > Room motion OFF keeps people still, chips flat and screens fading as before; Big moments REDUCED keeps the plain PAID and BUSTED stamps.
+
+## 1.0.0-rc20
+The Gilded Ace becomes a place. Until now the casino was a dark blur behind the boxes.
+- **Eight painted rooms,** one for each night: the Ground Floor's slot machines, a singer on stage in the Velvet Lounge, the Sapphire Room's aquarium, the open vault of the Gold Room, the Mezzanine over the great hall, the Penthouse Bar above the city, the Smoke Room's fire, and the Owner's Office under his own portrait. Things move in all of them. A new night opens on its room; it stays behind the table, the Cage and the night map, dimmed so the game reads over it.
+- **The spin fills the screen.** Throw the ball and the felt gives way to tonight's room, with a big wheel sunk in its table and the Dealer (or the Enforcer, in red light) standing behind it. Your scoring numbers are ticked in gold round the wheel, the brightest being the ones that pay the table off. One plaque shows what's still to pay; the other slams in with the number. Then it's back to the felt for the count. It adds about a second to a throw: Options > Spin view > TABLE keeps the wheel where it was, and the FASTEST speed and INSTANT counts always do.
+- **The Cage's vendors stand at their counters,** as many of them full height as fit, blinking, breathing and pleased when you buy.
+- **Enforcers arrive in person,** standing in the room under a hard light instead of in a small frame.
+
+## 1.0.0-rc19
+A new choice at the table, and the menus get the same treatment the table had.
+- **Press your luck.** Meet a payment with balls left and the table no longer ends by itself. **CASH OUT** leaves with everything, as before. **PRESS** throws one more ball, which has to score what the button says: a quarter of the payment, then a half, then three quarters, and up. Make it and the Take is yours, and you choose again. Miss, and you lose everything over the payment, and your balls. The payment itself is always safe, so a press can never end a run.
+  - SPIN becomes CASH OUT, so the easy button is the safe one. PRESS is beside it (E, or R3 on a controller; both can be remapped). PRESS WINS shows the chance with the bets you have down, the gold bar shows what's at risk, and the felt rings the bets that would make it.
+  - Side jobs, Lou's bets and "last ball" Feats are settled by the ball that paid the table, so pressing can't spoil or fake them.
+  - A new Feat, Pressed Luck (win three presses at one table, then clear), and a How to Play page. Wei and Mei explain it the first time. The guided first night, demos and puzzles don't offer it. AUTO stops at a paid table and leaves the choice to you.
+- **The Pawn Shop** gives each chain of unlocks its own band, with bigger pictures and a count of what you own. Style tiles are as big as their shelf allows, and their names are no longer cut off.
+- **The Casebook** opens on something: Faces on Uncle Wei with a big portrait, Runs on your best run with a larger picture of its felt. How to Play gives the page most of the screen instead of the list.
+- **Your run** (Tab) shows each House Rule, chip and ball as a card with a picture twice the size.
+- **The pause menu** fits its text, and RESUME is the gold button.
+
+## 1.0.0-rc18
+The interface revamp: the same game, easier to read and with nothing covering anything else.
+- **The table's tray** shares itself out by what's in it. House Rules are big cards with their names under them instead of small icons in a corner; an empty rack no longer takes a third of the tray; a chip waiting to be placed is drawn large.
+- **The payment bar** is bigger and so are its numbers. Late-night room names stay inside their plaque.
+- **The felt** moves up when there's no Enforcer or side-job strip, and the hint line shows in the space under it.
+- **The strip over the felt** shows an Enforcer's whole twist. A table with both a condition and a side job names the two; the card has the details.
+- **The Cage** has whoever's on duty standing in the corner. What characters say sits along the hint line, clear of PLACE, MOVE and SELL (and, at the table, clear of the betting buttons). The next payment is never cut off.
+- **The spin's TAKE and MULT boxes** have room for their labels. SPIN reads PLACE when SKIP and AUTO share its row, instead of being cut short.
+- **The title screen** has one gold button: CONTINUE when a run is waiting, NEW RUN otherwise.
+- **The results screen** and the wheel screen's difficulty card fit all their lines.
+
+## 1.0.0-rc17
+- **Hot Square replaces Safety Pin.** Winners already stay on the felt and every spin deals a fresh hand, so keeping losing bets did little. Hot Square ($4) is aimed instead: play the card, click any spot (a number, a split, an outside box) and everything on it pays x3 this spin, your betting chips and felt chips alike. The spot glows orange with an x3 tag. Right-click or Esc cancels before you pick. A save holding a Safety Pin gets a Hot Square instead.
+- **Remap your controls.** Options > Gameplay > Remap controls lists every action (spin, rebet, undo, clear, odds view, the spin log, game speed, run info, the menu, the shortcuts card, pinning a card, saving a picture, the CRT filter) with its key and its controller button. Click a box and press the new key or button; one that was already in use swaps over. Esc or B cancels; RESET TO DEFAULTS puts everything back. Changes are saved with your options and apply at once.
+  - On a controller, A (click) and B (back), the sticks and the D-pad stay as they are; every other button and both triggers can be rebound.
+  - On the keyboard, Esc always opens the menu (a new key for it works as well), and 1-3, Enter and F11 stay fixed.
+  - The shortcuts card (? or F1) and the keys line in Options show your bindings, not the defaults.
+- **Readable font.** Options > Display > Readable font swaps the pixel lettering of menus, labels, buttons and card text for Atkinson Hyperlegible, a typeface from the Braille Institute drawn so letters that look alike (b d p q, I l 1, O 0) stay distinct. It helps with dyslexia and low vision. Titles, scores and the wheel's numbers keep their pixel style. Its licence (SIL Open Font Licence) is in Credits > Licences.
+- **Bigger Tricks.** The Tricks holder moves out of the House Rules bay into the rack's bay. At the table every chip has to be placed, so the rack is usually empty: the RACK heading steps aside and the two cards fill the bay at more than twice their old size. Chips still waiting to be placed keep their row at the top, with the cards under it.
+
+## 1.0.0-rc16
+- **The band builds.** At the table the lounge band plays in layers: just the chords to start, then the drums come in at a fifth of the payment, the bass at half and the tune at 80%. A spin that misses everything drops the band back to the chords until your next win. Each layer fades in and out over a second or so. Off the table the whole band plays. Options > Music builds turns it off.
+- **Wheel sounds by material.** The ball's clicks over the frets and its drop into a pocket now sound like the wheel it's on: the house and walnut, rosewood and cherry wheels are wood, ebony is harder and brighter, bone is dull and dry, jade rings like stone, and the gilded and chrome wheels ring like metal.
+- **The lamp.** A pool of lamplight sits behind the wheel, with a sheen across it. A spin worth half the payment sets the lamp swinging, harder the bigger the win. A busted table dims the lamp and the wheel, with a flicker, until the next table. Options > Room motion OFF keeps it still.
+- **The crowd.** A handful of onlookers stand behind the wheel (six on a wide screen, four on a phone). They lean in while a big spin is counted, jump when one spin pays the whole table, and sag at a bust. Options > Crowd turns them off.
+- **Chips that grow.** A levelled chip on the felt shows its level on its rim: a pip per level from level 2 (a full ring at 8), and from level 6 an engraved edge, in gold from level 10. Each look is painted once and cached, so a late, levelled felt costs nothing extra to draw.
+- Several collection rewards earned at once (an older save's first load) now arrive as one toast instead of a pile.
+
+## 1.0.0-rc15
+- **Run graph.** The run recap gains a third page (BUILD > MONEY > GRAPH): a bar for every table you played, showing its Take against a tick for its payment, on a log scale, split by night. A table you lost shows in red.
+- **Polaroid.** Your final felt now sits in the recap as a tilted photo, captioned with the wheel, WON or LOST and the Take. Click it to save it as a picture (a download on the web).
+- **Hall of fame.** The Casebook's RUNS page opens with your five best runs by Take, kept for good, even after they drop out of the last 30. Each shows its build, date and grade, with PLAY AGAIN. Practice and puzzle runs stay out. A run that makes it says so: HALL OF FAME #n. Older saves fill the hall from their history.
+- **Collection rewards.** See every item in a Casebook family and you earn that family's own set of betting chips (26 sets, not for sale; wear them from Pawn Shop > STYLES > BETTING CHIPS). Complete every family and a new Mythic chip, the **Grand Collection**, joins your Cage: on a scoring spin, Take +10% for each different kind of chip on the felt, per level.
+- **The lounge.** A new Pawn Shop shelf furnishes the title screen's room for Markers: a crystal chandelier, a back bar, a lounge pianist (who plays), potted palms and a LUCKY neon sign (one letter flickers). Put out as many as you own; click again to take one away.
+- **Casebook search and filters.** The collection has a search box (it only finds things you've seen), plus RARITY, FAMILY and MY BUILD buttons. MY BUILD shows what works with the chips of your run in progress, or your last run.
+
+## 1.0.0-rc14
+- **Lore by meetings.** Everyone at the Gilded Ace keeps count of how often you've met: Uncle Wei and Auntie Mei every run, the Cage's vendors every visit, each Enforcer at their table. Each of them has four pieces of lore, unlocked on the 1st, 5th, 15th and 30th meeting. A toast says when a new piece is in; the Casebook's FACES page shows four pips on each face and, on hover, everything you've learned and when the next piece comes. Saves from before this count everyone you'd already met as met once.
+- **Vendors remember you.** From your 5th visit, a vendor sometimes greets you with your history instead of their usual line: how many times you've been in, your best Take, the wheel you play most, your best night. No discounts, just recognition.
+- **Enforcer intros.** The first time you sit at each Enforcer's table, a three-panel comic introduces them: their opening line, THE TWIST (what their table does), and a word of advice from Wei or Mei. Click or press a key to turn each panel, or SKIP. Options > Enforcer intros turns it off.
+- **Endings.** A won run closes with two lines from Wei and Mei: one about how you won (your build: Column Tower, All Reds, Green Zero and the rest, or "a bit of everything") and one about where (each wheel has its own).
+
+## 1.0.0-rc13
+- **Tricks.** A new kind of item: single-use cards, not chips. From Night 3 the Cashier deals one Trick a visit; you hold two at most, in the TRICKS holder at the bottom of the table's House Rules bay, and play one by clicking it (tap twice on a phone) before a spin.
+  - **The Tell** ($4): the nine numbers around where the next ball will land light up on the felt.
+  - **Ace Up the Sleeve** ($3): +2 wild chips in your hand, this spin.
+  - **Hot Square** ($4): play it, then click a spot on the felt; everything on that spot pays x3 this spin.
+  - **Double Down** ($5): this spin's Take x2.
+  - **Second Chance** ($4): if this spin's ball would miss every bet, it's thrown again.
+- Tricks are saved with the run, listed in the Cage beside your perks, and on the shortcuts card. The guides explain them the first time one turns up.
+- **Balance check.** The sim bot buys Tricks with spare cash and plays them on a table's last ball. Over 200 runs a wheel, the average win rate went from 14.0% to 13.5%, within noise: Tricks are a choice, not a power jump.
+
+## 1.0.0-rc12
+- **Hot and cold numbers.** The LAST NUMBERS strip names the two hottest numbers (seen most in the last 37 spins) and, after 12 spins, the two coldest. Its tooltip says what's true: every spin is independent and it's only for show. Options > Hot & cold turns it off.
+- **Odds view.** The new % button by the cash (or O) shows each bet's chance of hitting this spin and what it pays, in a tag on the felt. With no bets down, every outside box shows its odds.
+- **Auto-spin from night 1.** AUTO is there from the first night once the guided night is done (it was night 8). It still stops for anything that needs you.
+- **Saved layouts.** The 1 2 3 buttons on the BET heading save the bets on the felt (right-click, hold, or Ctrl+1-3) and lay them again on any spin of that wheel (click, or 1-3). Bets your hand can't cover are laid as far as they go, with a note.
+- **Shortcuts card.** ? or F1 (L3 on a controller) lists every key for the screen you're on, and the controller's buttons when you're playing with one.
+- **Wheel mastery.** The wheel screen shows a star for each grade you've won on that wheel, and the wheel dots ring the wheels you've beaten.
+
+## 1.0.0-rc11
+- **The Cage, lined up.** The top bar's plaque, cash, Spare Take, night track and NEXT line share one centre line; UNDO, speed and MENU are one height, evenly spaced and inside the margin. The NEXT line is one line (your hand and the table's extras are in its tooltip). Counter chips and prices sit inside the counter, the reroll/IN/OUT buttons, bag and rack share the counter's edges, and the rack's chips and label are centred in it. SWAP BOSS sits under NEXT TABLE instead of over the House Rules.
+- **The table's top bar, lined up.** The i, speed and MENU buttons match the plaque's height and sit on the right margin, the cash sits just before them, and the Take meter fills the rest. Rack chips no longer cover the RACK heading.
+- **Other screens.** The wheel screen's seed field no longer overlaps the mode button, and the grade name no longer runs under the grade arrows. The Pawn Shop's and Casebook's tabs end on the panels' right edge. Casebook tiles show rarity by their frame, without tags overlapping their neighbours. The pause menu's version has its own line. On phones, the Cage's plaque is snug so the cash and Spare Take fit before the buttons.
+- **Layout check.** A new `-- layout` smoke takes shots of every screen and checks the Cage's edges, insets and button row.
+
 ## 1.0.0-rc10
 - **American wheel, fixed.** The Zero Wheel's payments are lower (target 0.65 → 0.40), and its bot win rate goes from 7% to 22%, in line with the other wheels (20-33%). rc9 was wrong about the cause: a smaller run goal changed nothing, because American runs were losing tables on nights 1 to 3. The goal factor stays in `core/wheels.gd` but no wheel uses it.
 - **Balance report rewritten** (`docs/balance_report.md`): current win rates for all eight wheels, the American retune, and what to watch in playtests.

@@ -68,7 +68,7 @@ Every entry has an originality `note` in `core/content.gd`.
 - **Title card** (`scenes/screens/card_screen.gd`): the Gilded Ace's neon sign stutters on, "Mr. Vance presents ROULETTER". Click or any key skips.
 - **Loading cards** (`scenes/ui/transition.gd`): `main.go(screen, title, subtitle)` fades to a themed card (night and table, the Enforcer, the Cage) with a rotating tip, swaps the screen, and fades back. Click/Space skips. Smoke runs skip all cards.
 - **Fitting phones (web).** The page script in `html/head_include` reports the full screen height to Godot (Safari can report it short) and offers `window.rlView()`: the visible part of the canvas plus the safe areas (status bar, home indicator), as fractions. A Home Screen app (`navigator.standalone` / display-mode standalone) counts the whole canvas as visible. `main._measure_view()` polls it and `_recenter()` centres the play area in the visible, safe part; only Screen fit below 100% pins it to the top. Tapping the version on the home screen shows the raw numbers (`window.rlInfo()`).
-- **One loading screen everywhere.** `assets/splash.png` is the ROULETTER loading card on its own: a transparent 640x360 image at one pixel per game unit, baked from the game's own `Transition` card (`bare`) by `godot --path . -- splash profile=user://smoke_profile.json`. Godot's boot screen (every platform) fits it to the window over the room colour, which is exactly the game's scale, so the game's opening card ("Shuffling the deck...") takes over without moving. The web export restyles Godot's loader through `html/head_include`: the same room gradient, the same image placed by the same rule, plus a gold pixel progress bar and rotating loading lines under the little wheel (Silkscreen font copied next to `index.html` by CI). UI themes (Options > Theme): `scenes/ui/palette.gd` THEMES holds Noir (default), Green Baize, Velvet, Classic and Ivory; `P.apply_theme` sets the interface colours (PANEL, LINE, CREAM as text, DIM, GOLD, BTN, MONO_*, the room) and the screens bake them in when built, so main rebuilds the scene on a change (`rebuild_ui`). Game-world drawing (felt, wheel, chips, portraits, fx, loading cards) uses the fixed `K_` colours. Fonts: **Silkscreen** (body, 8px, a pixel tighter than stock) and **Jersey 10** (titles, scores and multipliers, 8/16/24px; `fonts/Jersey10Rouletter-Regular.ttf` is re-gridded so a font pixel is a screen pixel at multiples of 8), both SIL Open Font License from google/fonts, with their licences in `fonts/`. Keep font sizes at multiples of 8 so they stay pixel-exact. Audio cues are stubbed in `scenes/ui/sfx.gd`; drop a file at `audio/<cue>.wav` and it plays.
+- **One loading screen everywhere.** `assets/splash.png` is the ROULETTER loading card on its own: a transparent 640x360 image at one pixel per game unit, baked from the game's own `Transition` card (`bare`) by `godot --path . -- splash profile=user://smoke_profile.json`. Godot's boot screen (every platform) fits it to the window over the room colour (violet, `ROOM_TOP`/`ROOM_LOW`), which is exactly the game's scale, so the game's opening card ("Shuffling the deck...") takes over without moving. The web export restyles Godot's loader through `html/head_include`: the same room gradient, the same image placed by the same rule, plus a gold pixel progress bar and rotating loading lines under the little wheel (Silkscreen font copied next to `index.html` by CI). UI themes (Options > Theme): `scenes/ui/palette.gd` THEMES holds Showtime (default: violet, solid `Chunk` blocks from `chunk_box.gd`, the `swirl.gdshader` light drawn small and stretched by `backdrop.gd` in the room's accent colour), Noir, Green Baize, Velvet, Classic and Ivory; `P.apply_theme` sets the interface colours (PANEL, LINE, CREAM as text, DIM, GOLD, BTN, MONO_*, the room) and the screens bake them in when built, so main rebuilds the scene on a change (`rebuild_ui`). Game-world drawing (felt, wheel, chips, portraits, fx, loading cards) uses the fixed `K_` colours. Fonts: **Silkscreen** (body, 8px, a pixel tighter than stock) and **Jersey 10** (titles, scores and multipliers, 8/16/24px; `fonts/Jersey10Rouletter-Regular.ttf` is re-gridded so a font pixel is a screen pixel at multiples of 8), both SIL Open Font License from google/fonts, with their licences in `fonts/`. Keep font sizes at multiples of 8 so they stay pixel-exact. Audio cues are stubbed in `scenes/ui/sfx.gd`; drop a file at `audio/<cue>.wav` and it plays.
 
 ## Code map
 - **`core/`**, scene-independent:
@@ -104,6 +104,8 @@ Full-run win rate: French 14%, European 18%, American 7%, Mini 17%, Triple Zero 
 4. Done: Act II (nights 5-8 upstairs, the Owner), three new Enforcers, Sunrise and Cheater's wheels, Act II story beats and interludes, `tools/sim.gd -- act=2`.
 5. Vouchers, Dealer favours, run saves, endless mode, onboarding and accessibility.
 
+Lag check: `godot --headless --path . -- smoke=<dir> lag chips=40 profile=user://lag.json` fills the felt and prints frame times (`LAG` lines) for idling, hovering, betting, holding a chip and the count; run it windowed for draw calls too. Rules that keep a crowded felt smooth: background sums draw on one slice per frame (`Preview.frame_left()` / `spend()`); lay several bets with `_put_bet` and emit `changed` once; draw alike things together (`Art.disc`, `Art.outline`, `felt_view._paint_chips`).
+
 CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots on every non-main push and PR (screenshots are the run's artifact); `deploy-web.yml` publishes `main` to Pages.
 
 ## Marker grades (difficulty)
@@ -127,6 +129,7 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
   - Each wheel has a named starter plan (`style`/`kit`/`house` in `core/wheels.gd`).
   - A free pick-1-of-3 from different build directions after the first table.
   - Clearing with 3+ balls left offers a bonus pick (the balls-left cash, a favour, or a reroll).
+  - Press your luck: a table paid with balls left stays open. Cash out, or press: the nth press must score n x 25% of the payment (`Content.PRESS_STEP`). A miss gives back everything over the payment and the balls, never the payment. Rules in `core/run_table.gd` (`is_paid`, `press_need`, `cash_out`); the UI turns it on with `press_offers`.
   - Hold one item through a reroll.
   - Cashier services: Trade ($3, a related chip) and Refine ($6: Focused or Steady, `Chip.mod`).
   - Four bridge House Rules.
@@ -147,6 +150,8 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
 
 ## Depth pass (v0.0.27-0.0.32)
 - **Onboarding:** new players get one system per night (`RunState.ONBOARD_NIGHT`), each explained once by Rosa (`Story.TIPS`).
+- **Rooms:** each `Content.NIGHT_ROOMS` entry has a painting (`assets/rooms`, made by `python3 tools/paint_rooms.py [room]`) and its moving parts (`scenes/ui/room_art.gd`). The middle third must carry the room: an upright phone crops to it. The full-screen spin is `scenes/ui/spin_stage.gd`; the table screen lifts the real wheel over it, so every wheel moment works there unchanged. Check them with the UI smoke's `rooms` mode (`part=0,3` or `part=cage` for a slice).
+- **Motion:** people are drawn in two pieces, head and body (`Guides.draw`), so every figure in the game breathes, nods and reacts; `Guides.react(canvas, who, act)` plays a reaction and a change of mood plays its own (`MOOD_ACT`). Tables end in `scenes/ui/finale.gd`, worked out from the time alone. Screens change through `scenes/ui/wheel_wipe.gdshader`. New movement must have a still version (Options > Room motion OFF). Check it as strips of frames with the UI smoke's `motion` mode (`part=paid`, `bust`, `boss`, `rig`, `chips`, `wipe`, `spin` or `cage`). The Cage's own show (shutters, goods pushed out, reroll cards, purchases in flight) is `scenes/ui/cage_play.gd`: it moves pictures only, never the buttons, and keeps its own clock because the counter is rebuilt on every refresh.
 - **Touch:** a long press opens the bet menu. Previews are cached by felt signature.
 - **Builds:**
   - Scaling rules (Crowd Pleaser, Purist, High Stakes).
@@ -171,6 +176,13 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
 - **Per-wheel goal**: `"goal"` in `wheels.gd` scales the run's Take goal for wheels whose Take runs thin.
 - **Dealer voice**: recorded lines only (`audio/voice/`, `docs/voice_lines.md`).
 - **Seasons**: `Ambience.season_for(date)` dresses the room (December, Halloween week, Valentine's week).
+
+## Nudges (1.0.0-rc24)
+- The run's answer to Balatro's discards. `Content.NUDGES` (3) a table; one moves the landed ball a pocket along the wheel.
+- A throw is `draw_ball()` (stored in `table.drawn`; The Tell and puzzle nights are honoured here), then `nudge(d)` as often as wanted, then `spin()`. `nudge_options()` scores every pocket in reach with the real spin (`_resolve_throw`), so what's shown is what's paid.
+- The screen asks (`scenes/ui/nudge_bar.gd`) only when a pocket in reach scores more (`nudge_worth`). Auto-spin and the sim bot use `best_nudge`.
+- None at puzzle nights, demo felts and the guided night. PAY-OFF CHANCE is `Odds.Nudged`: exact, with every nudge used as well as it can be (Twin Ball leaves nudges out).
+- "Near" chips (`Content.NEAR` and the `near` / `by_zero` triggers) act with the ball on their number or one touching it.
 
 ## Known gaps and next steps
 - Late-game scaling is mostly additive. It needs more multiplicative synergies (Balatro-style) so builds can explode.

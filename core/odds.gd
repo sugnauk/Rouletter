@@ -75,6 +75,16 @@ static func throw_distribution(felt, ball: Dictionary = {}) -> Dictionary:
 
 
 static func _throw_distribution(felt, ball: Dictionary) -> Dictionary:
+	var vals := throw_values(felt, ball)
+	var dist := {}
+	for p in felt.board.pockets:
+		var v: float = maxf(0.0, vals[p])
+		dist[v] = dist.get(v, 0.0) + felt.pocket_chance(p)
+	return dist
+
+
+## What a throw is worth in every pocket: {pocket: Take} (`ball` as in throw_distribution).
+static func throw_values(felt, ball: Dictionary = {}) -> Dictionary:
 	var fb: Dictionary = felt.ball
 	var own_plain: bool = fb.is_empty() or Balls.is_plain(fb)
 	var plain_sp: Dictionary = Preview.spins(felt) if own_plain else Preview.spins(Balls._plain(felt))
@@ -85,11 +95,7 @@ static func _throw_distribution(felt, ball: Dictionary) -> Dictionary:
 		vals = Balls.pocket_values(felt, plain_sp, plain_sp, Balls.ivory())
 	else:
 		vals = Balls.pocket_values(felt, plain_sp, plain_sp, ball)
-	var dist := {}
-	for p in felt.board.pockets:
-		var v: float = maxf(0.0, vals[p])
-		dist[v] = dist.get(v, 0.0) + felt.pocket_chance(p)
-	return dist
+	return vals
 
 
 ## Chance of making `need` more Take in `spins` throws, betting as the felt stands every throw.
@@ -128,19 +134,25 @@ static func _hit_chance(felt, need: float, spins: int, balls: Array = []) -> flo
 		if not steps.has(key):
 			steps[key] = _bin(throw_distribution(felt, b), scale, goal)
 		per_spin.append(steps[key])
-	# Cap sums at the goal: everything at or above it counts as a hit.
-	var cur := {0: 1.0}
-	for step in per_spin:
-		var nxt := {}
-		for a in cur:
-			if a >= goal:
-				nxt[a] = nxt.get(a, 0.0) + cur[a]
+	# Cap sums at the goal: everything at or above it counts as a hit. (Flat arrays: a big bag on a
+	# crowded felt is tens of thousands of sums.)
+	var cur := PackedFloat64Array()
+	cur.resize(goal + 1)
+	cur[0] = 1.0
+	for step: Dictionary in per_spin:
+		var nxt := PackedFloat64Array()
+		nxt.resize(goal + 1)
+		nxt[goal] = cur[goal]
+		var ds := PackedInt32Array(step.keys())
+		var qs := PackedFloat64Array(step.values())
+		for a in range(goal):
+			var ca: float = cur[a]
+			if ca == 0.0:
 				continue
-			for d in step:
-				var s := mini(a + d, goal)
-				nxt[s] = nxt.get(s, 0.0) + cur[a] * step[d]
+			for i in range(ds.size()):
+				nxt[mini(a + ds[i], goal)] += ca * qs[i]
 		cur = nxt
-	return clampf(cur.get(goal, 0.0), 0.0, 1.0)
+	return clampf(cur[goal], 0.0, 1.0)
 
 
 static func _bin(dist: Dictionary, scale: float, goal: int) -> Dictionary:
@@ -162,3 +174,119 @@ static func _bin(dist: Dictionary, scale: float, goal: int) -> Dictionary:
 			var hi: int = mini(lo + 1, goal)
 			step[hi] = step.get(hi, 0.0) + q * fr
 	return step
+
+
+## hit_chance with nudges in hand: the chance if every nudge is used as well as it can be. Worked
+## back from the last throw: for each Take so far and each number of nudges left, every pocket is
+## worth the best that can be reached from it. It takes longer than a plain estimate, so it runs a
+## little at a time: `begin`, then `step(budget)` until it's true, then read `result`.
+class Nudged:
+	const Odds := preload("res://core/odds.gd")
+	const STEPS := 64   ## Take steps between 0 and the target (exact for small ones)
+	var result := 0.0
+	var key := ""
+	var _q: Array = []       # per throw, first to last: [[chance, best Take for 0, 1, 2.. nudges], ...], in steps
+	var _goal := 1
+	var _n := 0              # nudges in hand
+	var _v: Array = []       # chance from here: [nudges left][Take steps so far]
+	var _i := -1             # the throw being worked out
+	var _nxt: Array = []
+	var _a := 0
+
+	func begin(felt, need: float, spins: int, balls: Array, nudges: int) -> void:
+		var target: float = maxf(1.0, ceil(need))
+		var scale: float = maxf(1.0, target / STEPS)
+		_goal = int(ceil(target / scale))
+		var order: Array = felt.board.order
+		_n = mini(nudges, (order.size() - 1) / 2)
+		var made := {}
+		for i in spins:
+			var b: Dictionary = balls[i] if i > 0 and i < balls.size() else {}
+			var bk := str(b)
+			if not made.has(bk):
+				made[bk] = _groups(felt, Odds.throw_values(felt, b), order, scale)
+			_q.append(made[bk])
+		for n in _n + 1:
+			var last := PackedFloat64Array()
+			last.resize(_goal + 1)
+			last[_goal] = 1.0
+			_v.append(last)
+		_i = spins - 1
+		_fresh()
+
+	## Pockets that offer the same choices are worked out once.
+	func _groups(felt, vals: Dictionary, order: Array, scale: float) -> Array:
+		var by := {}
+		for at in order.size():
+			var row := PackedFloat64Array()
+			var top := 0.0
+			for c in _n + 1:
+				for d in [c, -c]:
+					top = maxf(top, float(vals[order[posmod(at + d, order.size())]]))
+				row.append(minf(float(_goal), top / scale if scale > 1.0 else floor(top)))
+			by[row] = by.get(row, 0.0) + felt.pocket_chance(order[at])
+		return by.keys().map(func(r): return [by[r], r])
+
+	func _fresh() -> void:
+		_nxt = []
+		for n in _n + 1:
+			var e := PackedFloat64Array()
+			e.resize(_goal + 1)
+			e[_goal] = 1.0
+			_nxt.append(e)
+		_a = 0
+
+	func step(budget_usec: int) -> bool:
+		var t0 := Time.get_ticks_usec()
+		while _i >= 0:
+			# (the first throw starts from nothing: only that one sum is needed)
+			while _a < (_goal if _i > 0 else 1):
+				_sum(_a)
+				_a += 1
+				if Time.get_ticks_usec() - t0 > budget_usec:
+					return false
+			_v = _nxt
+			_i -= 1
+			_fresh()
+		result = clampf(_v[_n][0], 0.0, 1.0)
+		return true
+
+	func _sum(a: int) -> void:
+		var groups: Array = _q[_i]
+		for n in range(0 if _i > 0 else _n, _n + 1):
+			var s := 0.0
+			for g: Array in groups:
+				var row: PackedFloat64Array = g[1]
+				var best := 0.0
+				var was := -1.0
+				for c in n + 1:
+					var w: float = row[c]
+					if w == was:   # no better for one more nudge
+						continue
+					was = w
+					var x: float = a + w
+					var v: PackedFloat64Array = _v[n - c]
+					var y := 1.0
+					if x < _goal:
+						var lo := int(x)
+						var fr: float = x - lo
+						y = v[lo] + (v[lo + 1] - v[lo]) * fr if fr > 0.0 else v[lo]
+					if y > best:
+						best = y
+				s += g[0] * best
+			_nxt[n][a] = s
+
+
+## Nudges change the chance of paying off (hit_chance ignores them). The whole answer at once.
+static func nudged_chance(felt, need: float, spins: int, balls: Array, nudges: int) -> float:
+	if need <= 0.0:
+		return 1.0
+	if spins <= 0:
+		return 0.0
+	if nudges <= 0 or felt.board.def.get("twin", false):
+		return hit_chance(felt, need, spins, balls)
+	var job := Nudged.new()
+	job.begin(felt, need, spins, balls, nudges)
+	while not job.step(1000000):
+		pass
+	return job.result

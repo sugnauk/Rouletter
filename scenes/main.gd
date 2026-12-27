@@ -21,12 +21,17 @@ const PadCursor := preload("res://scenes/ui/pad_cursor.gd")
 const CoachPointer := preload("res://scenes/ui/coach_pointer.gd")
 const Lessons := preload("res://core/lessons.gd")
 const Transition := preload("res://scenes/ui/transition.gd")
+const Guides := preload("res://scenes/ui/guides.gd")
 const PauseMenu := preload("res://scenes/ui/pause_menu.gd")
+const Shortcuts := preload("res://scenes/ui/shortcuts.gd")
+const Controls := preload("res://core/controls.gd")
+const Comic := preload("res://scenes/ui/comic.gd")
 const RunInfo := preload("res://scenes/ui/run_info.gd")
 const NightCard := preload("res://scenes/ui/night_card.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Story := preload("res://core/story.gd")
 const Content := preload("res://core/content.gd")
+const Lore := preload("res://core/lore.gd")
 const Preview := preload("res://core/preview.gd")
 const RunState := preload("res://core/run_state.gd")
 const Showcase := preload("res://core/showcase.gd")
@@ -68,6 +73,8 @@ var pad                  ## the controller cursor (scenes/ui/pad_cursor.gd)
 var pointer              ## the guided run's pulsing frame on the thing to touch (scenes/ui/coach_pointer.gd)
 var veil: ColorRect    ## the warm dip between screens (show_screen)
 var pause
+var shortcuts              ## the ? / F1 card: every key for this screen
+var comic                  ## the Enforcer comic, the first time you meet each one (scenes/ui/comic.gd)
 var night_card   ## tonight's three tables (scenes/ui/night_card.gd)
 var info_panel   ## the run at a glance: rules, felt chips, bag (scenes/ui/run_info.gd)
 var card   ## the pop-up info card for chips, rules and vouchers (scenes/ui/info_card.gd)
@@ -94,6 +101,8 @@ func _ready() -> void:
 		run = RunState.new()
 		profile = Profile.new()
 	P.apply_theme(str(profile.settings.get("theme", P.DEFAULT_THEME)))
+	P.set_readable(bool(profile.settings.get("readable_font", false)))
+	Controls.load_from(profile.settings.get("controls", {}))
 	theme = P.make_theme()
 	P.text_level = int(profile.settings.get("text_size", 1))
 	P.touch = DisplayServer.is_touchscreen_available() or "touch" in OS.get_cmdline_user_args()
@@ -143,6 +152,14 @@ func _ready() -> void:
 	fx = FxLayer.new()
 	fx.z_index = 50   # above everything on the screens (the wheel and the spotlight raise their own z)
 	frame.add_child(fx)
+	fx.quip_fit = func() -> Dictionary:   # landscape: bubbles keep off the table's and the Cage's buttons
+		if P.portrait:   # upright, the Cage's bottom bar is NEXT TABLE: speak from above it
+			return {"lift": 60.0} if screens.has("shop") and screens.shop.visible else {}
+		if screens.has("table") and screens.table.visible:
+			return {"w": 108.0}
+		if screens.has("shop") and screens.shop.visible:
+			return {"w": 270.0, "inline": true}
+		return {}
 	apply_particles()
 	card = InfoCard.new()
 	card.z_index = 60
@@ -166,6 +183,14 @@ func _ready() -> void:
 	pause.main = self
 	pause.z_index = 70
 	frame.add_child(pause)
+	shortcuts = Shortcuts.new()
+	shortcuts.main = self
+	shortcuts.z_index = 75
+	frame.add_child(shortcuts)
+	comic = Comic.new()
+	comic.main = self
+	comic.z_index = 72
+	frame.add_child(comic)
 	crt = CanvasLayer.new()
 	crt.layer = 10
 	var rect := ColorRect.new()
@@ -365,7 +390,7 @@ func _set_portrait(on: bool, long_side: float = 640.0) -> void:
 	for k in screens:
 		if screens[k].has_method("relayout"):
 			screens[k].relayout(on)
-	for o in [dialogue, pause, info_panel]:
+	for o in [dialogue, pause, info_panel, shortcuts, comic]:
 		if o != null:
 			o.relayout()
 	if info_panel != null and info_panel.visible:
@@ -429,6 +454,10 @@ func _on_run_changed() -> void:
 
 
 func show_screen(n: String) -> void:
+	if fx != null and fx.finale != null:
+		fx.finale.stop()
+	if not (n in ["table", "shop", "end"]) and fx != null:
+		fx.quips.clear()   # table talk stays at the table
 	if n == "title" and P.theme_id != str(profile.settings.get("theme", P.DEFAULT_THEME)) and is_inside_tree():
 		rebuild_ui("")   # a theme picked mid-run takes over once you're home
 		return
@@ -464,6 +493,7 @@ func show_screen(n: String) -> void:
 		Platform.set_presence(Platform.presence_text(n, run if n in ["table", "shop"] else null))
 	if n != "table":
 		Sfx.set_tension(0.0)
+		Sfx.set_build(3)   # the whole band, away from the table
 
 
 # --- Run saves: the run in progress is kept next to the profile ---------------------------
@@ -581,7 +611,9 @@ func go(n: String, title: String = "", subtitle: String = "", accent: Color = P.
 		return
 	transition.play(title, subtitle, func():
 		show_screen(n)
-		_flush_lines.call_deferred(), accent, who)
+		_flush_lines.call_deferred(), accent, who,
+		run.room() if n in ["table", "shop"] and run != null else {},
+		n == "table" and who == "" and run != null and run.table_idx == 0 and int(run.table.get("spins_used", 0)) == 0)
 
 
 func _flush_lines() -> void:
@@ -653,6 +685,8 @@ func route() -> void:
 				tip("spare")
 			if run.shop.stock.any(func(it): return it.get("flaw", "") != ""):
 				tip("flaw")
+			if run.shop.stock.any(func(it): return it.type == "trick"):
+				tip("trick")
 			if run.shop.stock.any(func(it): return it.type in ["chip", "upgrade", "rule"] and Content.rarity_of(it.id) != "common"):
 				tip("rarity")
 			if run.just_reached:   # the goal's reached: stamp it, then the house lets you play on
@@ -716,6 +750,9 @@ func start_run(wheel: String, acts: int = 1, grade: int = 0, opts: Dictionary = 
 	# A brand-new player's first run on the European wheel is guided, one step at a time.
 	tutorial = null
 	_tut_said = -1
+	if opts.get("puzzle", "") == "":   # Wei and Mei sit down with you
+		meet("wei")
+		meet("mei")
 	if opts.get("puzzle", "") != "":
 		pass   # a puzzle explains itself
 	elif opts.get("guided", false) or (Tutorial.DONE_ID not in profile.seen_beats and tutorial_enabled() and wheel == "french" and opts.get("challenge", "") == "" \
@@ -759,6 +796,8 @@ func _on_table_cleared(info: Dictionary) -> void:
 	if info.get("goal_reached", false):   # bank the win now: the run plays on, but the wheel is beaten
 		if not run.wheel_id in profile.wheels_won:
 			profile.wheels_won.append(run.wheel_id)
+		if not run.is_practice():
+			profile.note_wheel_win(run.wheel_id, run.grade)
 		save_profile()
 	check_feats("clear", {"info": info})
 	if info.boss:
@@ -778,6 +817,8 @@ func quip(who: String, text: String, delay: float = 0.0) -> void:
 
 ## Entering the Cage: a vendor you haven't met says hello; after that, now and then, one chats.
 func _vendor_quip(vendors: Array) -> void:
+	for v in vendors:
+		meet(v)
 	var pick := ""
 	for v in vendors:
 		if Content.VENDOR_QUIPS.has(v) and "met_" + v not in profile.seen_beats:
@@ -791,7 +832,53 @@ func _vendor_quip(vendors: Array) -> void:
 			pick = known[randi() % known.size()]
 	if pick != "":
 		var lines: Array = Content.VENDOR_QUIPS[pick]
-		quip(Content.VENDORS[pick].name, lines[randi() % lines.size()], 1.0)
+		var line: String = lines[randi() % lines.size()]
+		var mem := memory_line(pick)
+		if mem != "" and randf() < 0.5:
+			line = mem
+		quip(Content.VENDORS[pick].name, line, 1.0)
+
+
+## Someone who knows you: a vendor's line about your history with them (no discounts, just
+## memory), once you've met them five times. "" before that.
+func memory_line(v: String) -> String:
+	var n: int = profile.meetings(v)
+	if n < 5 or not Content.VENDOR_MEMORY.has(v):
+		return ""
+	var fav := ""
+	var counts := {}
+	for h in profile.history:
+		var w: String = str(h.get("wheel", ""))
+		counts[w] = int(counts.get(w, 0)) + 1
+	for w in counts:
+		if fav == "" or counts[w] > counts[fav]:
+			fav = w
+	var wname: String = str(preload("res://core/wheels.gd").get_def(fav).get("name", "that wheel")) if fav != "" else "that wheel"
+	var opts: Array = Content.VENDOR_MEMORY[v]
+	var line: String = opts[randi() % opts.size()]
+	return line.format({"visits": n, "runs": profile.runs, "wins": profile.wins, "best": P.num(profile.best_take), "wheel": wname,
+		"night": profile.best_night})
+
+
+## Show the Enforcer comic for `who`? Their first meeting, the Options switch on, a real run (not a
+## demo or a puzzle), and not in headless/fast smokes unless a smoke asks for it.
+var force_comic := false
+func wants_comic(who: String) -> bool:
+	if in_demo() or run == null or run.puzzle != "":
+		return false
+	if fast_ui and not force_comic:
+		return false
+	return Comic.wanted(profile, who)
+
+
+## One more meeting with `who` (core/lore.gd). Lore past the first piece gets a toast.
+func meet(who: String) -> void:
+	if in_demo():
+		return
+	var piece: int = profile.note_meeting(who)
+	if piece >= 2 and Lore.PEOPLE.has(who):
+		fx.toast("NEW LORE: %s" % str(Lore.PEOPLE[who].name).to_upper(), "Piece %d of %d, in the Casebook's FACES." % [piece, Lore.MEETINGS.size()], P.VIOLET)
+	save_profile()
 
 
 ## Queue a one-time tip (Story.TIPS) if it hasn't been shown before and the tutorial option is on.
@@ -856,17 +943,25 @@ func _on_run_ended(won_in: bool) -> void:
 			Platform.submit_score(run.weekly, run.nights_cleared, run.total_take, won)
 	if won and not practice and not run.wheel_id in profile.wheels_won:
 		profile.wheels_won.append(run.wheel_id)
+	if won and not practice:
+		profile.note_wheel_win(run.wheel_id, run.grade)
 	var paid: int = int(minf(run.goal_progress(), 9.0e18))
-	profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
+	var found: Array = Builds.found_in(run.kind_list())
+	var rank: int = profile.add_history({"wheel": run.wheel_id, "acts": run.acts, "nights": run.nights_cleared,
 		"take": run.total_take, "best_spin": run.best_spin, "won": won, "grade": run.grade,
 		"seed": run.run_seed, "challenge": run.challenge, "weekly": run.weekly, "kit": _kit_summary(), "mode": run.starter,
+		"practice": practice, "puzzle": run.puzzle, "date": Time.get_date_string_from_system(),
+		"build_name": Builds.name_of(found[0]) if not found.is_empty() else "",
 		"build": run.felt.perm_chips().map(func(c): return [c.bet, c.kind, c.value])})   # the final felt, for the Casebook
+	if rank >= 0 and profile.history.size() > 1:
+		fx.toast("HALL OF FAME: #%d" % (rank + 1), "Your %s best run by Take. It's in the Casebook under RUNS." % ["", "2nd", "3rd", "4th", "5th"][rank] if rank > 0 else "Your best run ever. It's in the Casebook under RUNS.", P.GOLD)
 	var res: Dictionary = {"paid": paid, "markers": 0, "wheels": []}
 	if not practice:
 		res = profile.record_run(run.nights_cleared, run.total_take, won, run.acts, paid, run.grade)
 	last_summary = {"won": won, "take": run.total_take, "nights": run.nights_cleared,
 		"paid": run.goal_progress(), "marker": run.goal_total(), "markers": res.markers, "feats": run_feats.duplicate(),
-		"best_spin": run.best_spin, "beaten": run.beaten.duplicate(), "mode": run.starter}
+		"best_spin": run.best_spin, "beaten": run.beaten.duplicate(), "mode": run.starter,
+		"ending": Lore.ending(Builds.found_in(run.kind_list()), run.wheel_id) if won and run.puzzle == "" else []}
 	if not practice:
 		for b in profile.note_builds(Builds.found_in(run.kind_list()), run.total_take, run.wheel_id):
 			fx.toast("BUILD FOUND: %s" % Builds.name_of(b).to_upper(), "It's in the Casebook under BUILDS.")
@@ -1359,6 +1454,23 @@ func shake(amount: float, t: float = 0.3) -> void:
 
 func save_profile() -> void:
 	profile.save()
+	announce_rewards()
+
+
+## Collection rewards earned since the last save: a toast for each (skins, then Grand Collection).
+func announce_rewards() -> void:
+	if profile.rewards_pending.is_empty() or fx == null or in_demo():
+		return
+	var skins: Array = profile.rewards_pending.filter(func(id): return Content.COLLECTION_SKINS.has(id))
+	if skins.size() > 2:   # many at once (an older save's first load): one toast, not a pile
+		fx.toast("%d FAMILIES COMPLETE" % skins.size(), "%d new sets of betting chips are yours: wear them from Pawn Shop > STYLES." % skins.size(), P.GOLD)
+	for id in profile.rewards_pending:
+		if Content.COLLECTION_SKINS.has(id) and skins.size() <= 2:
+			var sk: Dictionary = Content.COLLECTION_SKINS[id]
+			fx.toast("FAMILY COMPLETE: %s" % str(sk.family), "%s are yours: wear them from Pawn Shop > STYLES." % sk.name, P.GOLD)
+		elif id == "grand_collection":
+			fx.toast("THE GRAND COLLECTION", "Every family complete. A new Mythic chip, Grand Collection, now turns up in the Cage.", P.VIOLET)
+	profile.rewards_pending = []
 
 
 func _process(delta: float) -> void:
@@ -1375,26 +1487,42 @@ func _process(delta: float) -> void:
 		stage.position = Vector2.ZERO
 
 
+## The keys and pad buttons that work anywhere (Options > Controls remaps them; see core/controls.gd).
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE and in_run() and not pause.visible and not dialogue.is_open():
-			open_pause()
+	var a := Controls.action_of(event)
+	var key: bool = event is InputEventKey and event.pressed and not event.echo
+	if key and (event.keycode == KEY_QUESTION or (event.keycode == KEY_SLASH and event.shift_pressed)):
+		a = "shortcuts"
+	elif key and event.keycode == KEY_ESCAPE:
+		a = "pause"   # Esc always opens the menu, whatever else it's given
+	if a == "shortcuts":
+		if not dialogue.is_open():
+			open_shortcuts()
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_TAB and in_run() and not dialogue.is_open() and not pause.visible:
-			open_info()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_F and in_run() and not dialogue.is_open():
-			cycle_speed()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_P and not dialogue.is_open():
-			toggle_pin()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_F2:
-			set_option("crt", not profile.settings.crt)
-		elif event.keycode == KEY_F9:
-			save_picture()
-		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
-			toggle_fullscreen()
+	elif a == "pause" and in_run() and not pause.visible and not dialogue.is_open():
+		open_pause()
+		get_viewport().set_input_as_handled()
+	elif a == "run_info" and in_run() and not dialogue.is_open() and not pause.visible:
+		open_info()
+		get_viewport().set_input_as_handled()
+	elif a == "speed" and in_run() and not dialogue.is_open():
+		cycle_speed()
+		get_viewport().set_input_as_handled()
+	elif a == "pin" and not dialogue.is_open():
+		toggle_pin()
+		get_viewport().set_input_as_handled()
+	elif a == "crt":
+		set_option("crt", not profile.settings.crt)
+	elif a == "picture":
+		save_picture()
+	elif key and (event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed)):
+		toggle_fullscreen()
+
+
+## ? / F1 (L3 on a pad): the shortcuts card for the screen you're on.
+func open_shortcuts() -> void:
+	var where := "shop" if current == "shop" else ("table" if current == "table" else "")
+	shortcuts.open(where, pad != null and pad.active)
 
 
 ## F9: save what's on screen as a PNG in the game's Pictures folder (a best spin, a build to show off).
@@ -1555,6 +1683,9 @@ func _apply_motion() -> void:
 		backdrop.level = lvl
 	if home_scene != null:
 		home_scene.level = 0.0 if m == 2 else (0.5 if m == 1 else 1.0)
+	Guides.lively = m != 2
+	if transition != null:
+		transition.plain = m == 2
 	for sn in ["table", "shop"]:   # the felt's sweeping shine holds still with the room
 		if screens.has(sn) and screens[sn].get("felt_view") != null:
 			screens[sn].felt_view.shine = m != 2
@@ -1564,11 +1695,13 @@ func _apply_motion() -> void:
 func apply_styles() -> void:
 	P.cloth = Content.CLOTHS.get(str(profile.settings.get("cloth", "")), {})
 	P.finish = Content.FINISHES.get(str(profile.settings.get("finish", "")), {})
-	P.chip_skin = Content.CHIP_SKINS.get(str(profile.settings.get("chip_skin", "")), {})
+	Sfx.material = Content.wheel_material(str(profile.settings.get("finish", "")))
+	P.chip_skin = Content.style_table("chip_skin").get(str(profile.settings.get("chip_skin", "")), {})
 	P.trail = Content.TRAILS.get(str(profile.settings.get("trail", "")), {})
 	P.lamp = Content.LAMPS.get(str(profile.settings.get("lamp", "")), {})
 	P.ball_skin = Content.BALL_SKINS.get(str(profile.settings.get("ball_skin", "")), {})
 	P.decor = profile.decor()
+	P.lounge = profile.lounge()
 
 
 ## The particle budget (Options > Particles): AUTO is MEDIUM on phones and the web.
@@ -1603,6 +1736,10 @@ func set_option(key: String, value) -> void:
 		dialogue.relayout()
 	if key == "orientation":
 		lock_screen()
+	if key == "readable_font":
+		P.set_readable(bool(value))
+	if key == "controls":
+		Controls.load_from(value)
 	if key == "fullscreen":
 		_apply_window(bool(value))
 	if key == "theme":

@@ -4,6 +4,8 @@ extends Control
 ## slams into the meter.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Lang := preload("res://core/lang.gd")
+const Controls := preload("res://core/controls.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
@@ -12,7 +14,10 @@ const Resolver := preload("res://core/resolver.gd")
 const Odds := preload("res://core/odds.gd")
 const RunState := preload("res://core/run_state.gd")
 const FeltView := preload("res://scenes/ui/felt_view.gd")
+const NudgeBar := preload("res://scenes/ui/nudge_bar.gd")
+const SpinStage := preload("res://scenes/ui/spin_stage.gd")
 const WheelView := preload("res://scenes/ui/wheel_view.gd")
+const TableRoom := preload("res://scenes/ui/table_room.gd")
 const Token := preload("res://scenes/ui/token_button.gd")
 const Tutorial := preload("res://core/tutorial.gd")
 const TableCount := preload("res://scenes/screens/table_count.gd")
@@ -45,10 +50,14 @@ var hud: Control
 var history_view: Control
 var score_view: Control
 var gauge_view: Control
+var side_view: Control     ## the panel under SPIN and the gauges (landscape)
 var balls_view: Control   ## "BALLS 4/6" under the wheel
+var stage                 ## the full-screen spin (scenes/ui/spin_stage.gd): the painted room behind a big wheel
+var stage_test := false    ## the smoke run shows it even in fast mode
 var lean_dim: ColorRect   ## the room dims while a decisive throw leans in
 var lean_active := false  ## a decisive throw is leaning in right now (the smoke run checks it)
 var spot_cone: Control    ## the spotlight moment: a cone of light down onto the wheel
+var room: TableRoom       ## the lamp over the wheel and the onlookers behind it (scenes/ui/table_room.gd)
 var spot_col: Color = Color(1.0, 0.9, 0.6)
 var moment := ""          ## which staged moment the current decisive throw is playing
 var last_moment := ""
@@ -70,6 +79,16 @@ var rack_lbl: Label
 var rules_lbl: Label
 var menu_btn
 var info_btn   ## opens the run at a glance: rules, felt, bag
+var odds_btn   ## % : the odds view (each bet's chance and payout on the felt)
+var trick_view: Control       ## the Trick holder (the rack's bay, under any chips waiting there): two cards, tap to play
+var _mid_bay := Rect2()       ## the tray's middle bay (rack + Tricks), in screen coordinates; empty when it isn't needed
+var _rules_bay := Rect2()     ## the House Rules bay: everything the other two leave
+var _rule_px := 24.0          ## a House Rule slot's size, as big as its bay allows (_fit_bays)
+var _rule_names := false      ## one row with room to spare: each rule's name goes under it
+var rules_names: Control      ## draws those names
+var _trick_tapped := -1       ## touch: the slot tapped once (its card shows); a second tap plays it
+var _aim_trick := -1          ## Hot Square: the slot waiting for a spot on the felt (right-click / Esc cancels)
+var layout_btns: Array = []   ## the BET bay's 1 2 3: saved bet layouts (click: lay it; right-click or hold: save)
 var zoom_lbl: Label
 var stack_view: Control   ## your betting-chip stack, lying under the felt
 var spin_btn: Button
@@ -84,6 +103,8 @@ var rebet_btn: Button   ## lays the last spin's whole layout again (winners stay
 var bet_history: Array = []   ## [{key, amount}] of bets placed since the last spin, for Undo
 var status_lbl: Label
 var meter_rect := Rect2()   ## the Take meter, in the HUD (for effects that start from it)
+var press_btn: Button   ## a paid table with balls left: throw again (SPIN reads CASH OUT)
+var press_test := false ## scripted runs (fast_ui) skip the press offer unless they test it
 var await_continue := false   ## the table is over: SPIN reads CONTINUE until pressed
 var denom_box: HBoxContainer
 var rack_grid: GridContainer
@@ -188,6 +209,9 @@ func setup() -> void:
 	wheel_view.bounce.connect(_on_bounce)
 	wheel_view.hop.connect(_on_hop)
 	wheel_view.dropped.connect(func(): Sfx.play("whoosh", 0.75))
+	stage = SpinStage.new()
+	stage.wheel = wheel_view
+	add_child(stage)
 	lean_dim = ColorRect.new()
 	lean_dim.color = Color(0.02, 0.01, 0.03, 0.0)
 	lean_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -213,15 +237,25 @@ func setup() -> void:
 			if i != _ball_hover or not e is InputEventMouseMotion:
 				_ball_hover = i
 				main.card_near(balls_view, _bag_card(i)))
+	room = TableRoom.new()
+	room.wheel = wheel_view
+	P.place(room, Vector2(-400, -400), Vector2(1600, 1400))
+	add_child(room)
+	move_child(room, 0)   # behind everything on the table screen
 	add_child(wheel_view)
+	room.front = Control.new()   # the lamp's sheen across the wheel
+	room.front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	room.front.material = add_mat
+	P.place(room.front, Vector2(-400, -400), Vector2(1600, 1400))
+	room.front.draw.connect(func(): room.draw_front(room.front))
+	add_child(room.front)
 	spin_btn = P.button(self, "SPIN", _on_spin, Vector2(168, 22), P.FONT)
 	spin_btn.add_theme_font_override("font", P.title_font())
 	spin_btn.set("hero", true)
 	spin_btn.set("fit_text", false)
-	spin_btn.add_theme_stylebox_override("normal", P.box(Color("#b8862b"), P.BLACK, 1))
-	spin_btn.add_theme_stylebox_override("hover", P.box(Color("#d9a63c"), P.CREAM, 1))
-	spin_btn.add_theme_stylebox_override("pressed", P.box(Color("#8a6420"), P.BLACK, 1))
-	spin_btn.add_theme_stylebox_override("disabled", P.box(Color("#4a3a1c"), P.BLACK, 1))
+	P.gold_faces(spin_btn)
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
 		spin_btn.add_theme_color_override(s, P.K_WOOD_DARK)
 	P.place(spin_btn, Vector2(8, 204))
@@ -229,6 +263,10 @@ func setup() -> void:
 	auto_btn.visible = false
 	skip_btn = P.button(self, "SKIP", func(): main.show_night(), Vector2(40, 22), P.FONT_SMALL)
 	skip_btn.visible = false
+	press_btn = P.button(self, "PRESS", _on_press, Vector2(60, 22), P.FONT_SMALL)
+	press_btn.visible = false
+	press_btn.accent = P.DANGER
+	press_btn.mouse_entered.connect(func(): _status(_press_text()))
 	skip_btn.mouse_entered.connect(func(): _status("SKIP this table for: %s %s" % [main.run.skip_text(main.run.skip_reward()), main.run.skip_cost_text()]))
 	auto_btn.mouse_entered.connect(func(): _status("AUTO spin: throws again with the same bets after every count, until you tap it off, run out of chips or the table ends."))
 	# Undo / Clear sit just under the felt, at its right-hand end.
@@ -237,6 +275,10 @@ func setup() -> void:
 	clear_btn = P.button(self, "CLEAR", _on_clear, Vector2(44, 14), P.FONT_SMALL)
 	rebet_btn = P.button(self, "REBET", _on_rebet, Vector2(44, 14), P.FONT_SMALL)
 	P.place(clear_btn, Vector2(MID_X + 284, 134))
+	side_view = _canvas(Vector2(2, 190), Vector2(180, 166), func(c: Control):   # the panel SPIN and the gauges stand on
+		P.Chunk.block(c.get_canvas_item(), Rect2(Vector2.ZERO, c.size), P.PANEL, P.PANEL.darkened(0.4), Color("#120b20"), 3.0, 6))
+	side_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	move_child(side_view, room.get_index() + 1)   # over the onlookers, under everything else
 	gauge_view = _canvas(Vector2(4, 232), Vector2(176, 124), _draw_gauges)
 	gauge_view.mouse_filter = Control.MOUSE_FILTER_PASS
 	gauge_view.mouse_entered.connect(func(): _status("PAY-OFF CHANCE: how likely you pay this table off if you bet like this every spin left, with your bag's balls in their order. TAKE/SPIN: the average Take of the next throw."))
@@ -257,6 +299,8 @@ func setup() -> void:
 	status_lbl.clip_text = true
 	P.place(status_lbl, Vector2(MID_X, 150), Vector2(330, 10))
 	history_view = _canvas(Vector2(MID_X, 162), Vector2(330, 18), _draw_history)
+	history_view.mouse_filter = Control.MOUSE_FILTER_PASS
+	history_view.tooltip_text = "LAST: where the balls landed, newest first. HOT: landed most lately. COLD: gone longest unseen.\nFor show only, like a casino's board: every spin is independent. (Options > Hot & cold)"
 	score_view = _canvas(Vector2(MID_X, 184), Vector2(330, 170), _draw_score)
 	score_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	score_view.clip_contents = true
@@ -272,11 +316,24 @@ func setup() -> void:
 	add_child(log_box)
 
 	bet_lbl = P.label(self, "BET", P.FONT_SMALL, P.DIM)
+	for i in range(3):
+		var lb = P.button(self, str(i + 1), _layout_slot.bind(i, false), Vector2(14, 10), P.FONT_SMALL)
+		lb.gui_input.connect(_layout_input.bind(i))
+		for st in ["normal", "hover", "pressed", "disabled"]:   # tight: they share the BET heading row
+			var sb = lb.get_theme_stylebox(st)
+			if sb != null:
+				sb = sb.duplicate()
+				sb.set_content_margin_all(0)
+				lb.add_theme_stylebox_override(st, sb)
+		lb.mouse_entered.connect(_layout_hint.bind(i))
+		layout_btns.append(lb)
 	P.place(bet_lbl, Vector2(RIGHT_X, 26))
 	menu_btn = P.button(self, "MENU", func(): main.open_pause(), Vector2(40, 12), P.FONT_SMALL)
 	P.place(menu_btn, Vector2(RIGHT_X + 72, 6))
 	info_btn = P.button(self, "i", func(): main.open_info(), Vector2(18, 12), P.FONT_SMALL)
 	info_btn.mouse_entered.connect(func(): _status("Your run: House Rules, every chip on the felt and your bag of balls (Tab)."))
+	odds_btn = P.button(self, "%", _toggle_odds, Vector2(20, 12), P.FONT_SMALL)
+	odds_btn.mouse_entered.connect(func(): _status("Odds view (O): every bet on the felt shows its chance of hitting this spin and what it pays."))
 	# Fast-forward: Normal > Fast >> Fastest >>> (F on the keyboard).
 	speed_btn = P.button(self, ">", func():
 		main.cycle_speed()
@@ -313,12 +370,22 @@ func setup() -> void:
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
 			main.open_info("rules"))
 	P.place(rules_lbl, Vector2(RIGHT_X, 146))
+	trick_view = Control.new()
+	trick_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	trick_view.draw.connect(_draw_tricks)
+	trick_view.gui_input.connect(_trick_input)
+	trick_view.mouse_exited.connect(func():
+		main.hide_card()
+		trick_view.set_meta("hover", -1)
+		trick_view.queue_redraw())
+	add_child(trick_view)
 	rules_flow = GridContainer.new()
 	rules_flow.columns = 6
 	rules_flow.add_theme_constant_override("h_separation", 4)
 	rules_flow.add_theme_constant_override("v_separation", 4)
 	P.place(rules_flow, Vector2(RIGHT_X, 156))
 	add_child(rules_flow)
+	rules_names = _canvas(Vector2(RIGHT_X, 200), Vector2(150, 24), _draw_rule_names)
 	# The strip over the felt: the Enforcer (portrait, name, twist) or the table's condition and
 	# side job. One line each; hover (or tap) it for the full text.
 	boss_panel = Panel.new()
@@ -391,11 +458,12 @@ func relayout(tall: bool) -> void:
 	if not tall:
 		var top0: float = 26.0 + dy
 		var ws: float = 164.0 - 7.0 * dy
-		P.place(hud, Vector2.ZERO, Vector2(P.W, 6 + bh))
+		P.place(hud, Vector2.ZERO, Vector2(P.W, 8 + bh))
 		P.place(wheel_view, Vector2(floor(4 + (176 - ws) / 2.0), top0), Vector2(ws, ws))
 		var by: float = top0 + ws + 2
 		P.place(balls_view, Vector2(4, by), Vector2(176, 25 + 2 * dy))
 		by += 27 + 2 * dy
+		P.place(side_view, Vector2(1, by - 28 - 2 * dy), Vector2(182, 356 - by + 28 + 2 * dy))
 		P.place(spin_btn, Vector2(8, by), Vector2(168, SPIN_H))
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
 		by += SPIN_H + 7
@@ -407,13 +475,16 @@ func relayout(tall: bool) -> void:
 		P.place(boss_lbl, Vector2(146 + ex, 5), Vector2(300, 10 + dy))
 		P.place(job_lbl, Vector2(6, 5), Vector2(438 + ex, 10 + dy))
 		# The tray: bet chips, then the stack and the buttons under them.
-		var ty0: float = 14 + dy                      # chips start under the bay headings
-		var sy: float = ty0 + tok.y + 10              # the stack readout
+		var ty0: float = 20 + dy                      # chips start under the bay headings
+		var sy: float = ty0 + tok.y + 5               # the stack readout
 		var bty: float = sy + 14 + dy + 6             # UNDO / REBET / CLEAR
-		var th: float = maxf(108.0, bty + _btn_rows_h(18.0) + 18)
+		var th: float = maxf(108.0, bty + _btn_rows_h(18.0) + 10)
 		var tr := Rect2(186, 356 - th, 450 + ex, th)
-		var felt_top: float = 50.0 + 2.0 * dy
-		felt_view.fit = Vector2(450 + ex, 194 - (felt_top - 50.0) - (th - 108.0) - 2.0 * dy)
+		# With no Enforcer or side-job strip the felt slides up into its room, and the hint line
+		# gets the space that opens under it.
+		_panel_room = boss_panel.visible or job_panel.visible
+		var felt_top: float = (50.0 + 2.0 * dy) if _panel_room else 35.0 + dy
+		felt_view.fit = Vector2(450 + ex, 194 - 4.0 * dy - (th - 108.0))   # the same size with or without the strip
 		if felt_view.run != null:
 			felt_view.layout()
 		var fs: Vector2 = felt_view.size
@@ -431,20 +502,13 @@ func relayout(tall: bool) -> void:
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
-		P.place(bet_lbl, Vector2(194, tr.position.y + 4))
+		P.place(bet_lbl, Vector2(196, tr.position.y + 7))
 		P.place(denom_box, Vector2(192, tr.position.y + ty0))
 		P.place(stack_view, Vector2(192, tr.position.y + sy), Vector2(112, 14 + dy))
 		_place_tray_btns(Vector2(192, tr.position.y + bty), 112.0, 18.0)
-		P.place(rack_lbl, Vector2(316, tr.position.y + 4))
-		P.place(rack_grid, Vector2(314, tr.position.y + ty0))
-		rack_grid.columns = maxi(2, int((158.0 + floor(ex / 2.0)) / (_rack_ts() + 4.0)))   # half the extra room to the rack, half to the rules
-		var rx: float = 478 + floor(ex / 2.0)
-		P.place(rules_lbl, Vector2(rx + 2, tr.position.y + 4))
-		P.place(rules_flow, Vector2(rx, tr.position.y + ty0))
-		rules_flow.columns = maxi(2, int((150.0 + ex - floor(ex / 2.0)) / (_rule_ts() + 4.0)))
-		P.place(menu_btn, Vector2(RIGHT_X + ex + 76, 6), Vector2(40, 12))
-		P.place(speed_btn, Vector2(RIGHT_X + ex + 52, 6), Vector2(22, 12))
-		P.place(info_btn, Vector2(RIGHT_X + ex + 32, 6), Vector2(18, 12))
+		_place_layout_btns(Vector2(304, tr.position.y + 8))
+		_fit_bays()
+		_place_hud_btns()
 	else:
 		var top0: float = 8.0 + 2.0 * bh
 		P.place(hud, Vector2.ZERO, Vector2(360, top0))
@@ -459,6 +523,7 @@ func relayout(tall: bool) -> void:
 		P.place(gauge_view, Vector2(148, y), Vector2(208, _gauge_h()))
 		y += _gauge_h() + 1
 		P.place(history_view, Vector2(148, y), Vector2(208, 20 + dy))
+		P.place(side_view, Vector2(145, top0 - 1), Vector2(214, y + 21 + dy - top0))
 		y = maxf(y + 20 + dy, top0 + 142) + 2
 		P.place(boss_panel, Vector2(4, y), Vector2(352, 20 + dy))
 		P.place(job_panel, Vector2(4, y), Vector2(352, 20 + dy))
@@ -467,8 +532,8 @@ func relayout(tall: bool) -> void:
 		_panel_room = dy <= 0.0 or boss_panel.visible or job_panel.visible
 		var felt_top: float = y + (24 + dy if _panel_room else 2.0)
 		# The tray grows to fit bigger chips: two rows of rack chips, or the bet chips, stack and buttons.
-		var ty0: float = 14 + dy
-		var sy: float = ty0 + tok.y + 10
+		var ty0: float = 18 + dy
+		var sy: float = ty0 + tok.y + 6
 		var bty: float = sy + 14 + dy + 6
 		var th: float = maxf(maxf(134.0, bty + _btn_rows_h(20.0) + 10), ty0 + 2.0 * (_rack_ts() + 4.0) + 8.0)
 		var tr := Rect2(0, 640 + ey - th, 360, th)
@@ -487,19 +552,14 @@ func relayout(tall: bool) -> void:
 		P.place(tray_view, tr.position, tr.size)
 		P.place(score_view, tr.position, tr.size)
 		P.place(log_box, tr.position, tr.size)
-		P.place(bet_lbl, Vector2(8, tr.position.y + 4))
+		P.place(bet_lbl, Vector2(10, tr.position.y + 8))
 		P.place(denom_box, Vector2(6, tr.position.y + ty0))
 		P.place(stack_view, Vector2(6, tr.position.y + sy), Vector2(112, 14 + dy))
 		_place_tray_btns(Vector2(6, tr.position.y + bty), 112.0, 20.0)
-		P.place(rack_lbl, Vector2(128, tr.position.y + 4))
-		P.place(rack_grid, Vector2(126, tr.position.y + ty0))
-		rack_grid.columns = maxi(2, int(116.0 / (_rack_ts() + 4.0)))
-		P.place(rules_lbl, Vector2(252, tr.position.y + 4))
-		P.place(rules_flow, Vector2(250, tr.position.y + ty0))
-		rules_flow.columns = maxi(2, int(106.0 / (_rule_ts() + 4.0)))
-		P.place(menu_btn, Vector2(316, 4))
-		P.place(speed_btn, Vector2(286, 4))
-		P.place(info_btn, Vector2(258, 4), Vector2(24, 12))
+		_place_layout_btns(Vector2(118, tr.position.y + 8))
+		_fit_bays()
+		_place_hud_btns()
+	_fit_strip()
 	_tray_top = tray_view.position.y
 	if not zoomed:
 		felt_view.position = felt_home
@@ -509,6 +569,293 @@ func relayout(tall: bool) -> void:
 	queue_redraw()
 	for c in [hud, balls_view, stack_view, gauge_view, history_view, score_view, tray_view]:
 		c.queue_redraw()
+
+
+## --- Tricks -----------------------------------------------------------------------------------
+
+## A Trick card is 9 x 12 at scale 1; the holder draws them as big as its room allows.
+const TRICK_MIN_S := 2.0
+const TRICK_MAX_S := 4.5
+const RULE_MAX := 58.0   ## a House Rule slot's biggest size in the tray
+
+
+func _tricks_shown() -> bool:
+	var run = main.run
+	if run == null or main.in_demo() or main.tutorial_on() or run.puzzle != "":
+		return false
+	return not run.tricks.is_empty() or run.night >= Content.TRICKS_FROM_NIGHT or not run.table.get("armed", []).is_empty()
+
+
+## Share the tray out. The BET bay is fixed; the rack and Tricks get a middle bay only while there
+## is something to put in it; House Rules take all the rest, drawn as big as they fit, with their
+## names under them when one row leaves the room.
+func _fit_bays() -> void:
+	if tray_view == null or rules_flow == null:
+		return
+	var tr := Rect2(tray_view.position, tray_view.size)
+	if tr.size == Vector2.ZERO:
+		return
+	var run = main.run
+	var top: float = tr.position.y + 6.0
+	var bh: float = tr.size.y - 10.0
+	var row: float = tr.position.y + (18.0 if portrait else 22.0) + _dy()   # where every bay's contents start
+	var x: float = tr.position.x + 126.0
+	var right: float = tr.end.x - 4.0
+	var waiting: bool = run != null and not run.inventory.is_empty()
+	if waiting or _tricks_shown():
+		_mid_bay = Rect2(x, top, 120.0 if portrait else 162.0 + floorf(_ex() / 2.0), bh)
+		x = _mid_bay.end.x + 4.0
+	else:
+		_mid_bay = Rect2()
+	_rules_bay = Rect2(x, top, right - x, bh)
+	P.place(rack_lbl, Vector2(_mid_bay.position.x + 6, top + 1))
+	P.place(rack_grid, Vector2(_mid_bay.position.x + 5, row))
+	rack_grid.columns = maxi(2, int((_mid_bay.size.x - 6.0) / (_rack_ts() + 4.0)))
+	P.place(rules_lbl, Vector2(_rules_bay.position.x + 6, top + 1))
+	# The biggest slot that fits every rule, voucher and empty place, in as many rows as that takes.
+	var n: int = 5
+	if run != null:
+		n = maxi(run.relic_slots(), run.felt.house_rules.size()) + run.felt.wheel_rules.size() + run.vouchers.size()
+	n = maxi(1, n)
+	var w: float = _rules_bay.size.x - 12.0
+	var h: float = _rules_bay.end.y - row - 4.0
+	var best := 0.0
+	var cols := n
+	for rows in range(1, 5):
+		var c: int = ceili(n / float(rows))
+		var px: float = floorf(minf(minf((w + 4.0) / c, (h + 4.0) / rows) - 4.0, RULE_MAX))
+		if px > best + 1.0:   # fewer rows win a tie
+			best = px
+			cols = c
+	_rule_px = maxf(best, 18.0)
+	var pitch: float = (w + 4.0) / cols
+	_rule_names = cols >= n and pitch >= 54.0 and h - _rule_px >= 2.0 * P.label_size() + 4.0
+	rules_flow.columns = cols
+	rules_flow.add_theme_constant_override("h_separation", int(pitch - _rule_px) if _rule_names else 4)
+	var inset: float = floorf((pitch - _rule_px) / 2.0) if _rule_names else 0.0
+	P.place(rules_flow, Vector2(_rules_bay.position.x + 6 + inset, row))
+	for c in rules_flow.get_children():
+		c.custom_minimum_size = Vector2(_rule_px, _rule_px)
+	P.place(rules_names, Vector2(_rules_bay.position.x + 6, row + _rule_px + 2), Vector2(w, 2.0 * P.label_size() + 4.0))
+	rules_names.visible = _rule_names
+	rules_names.queue_redraw()
+	tray_view.queue_redraw()
+	_fit_tricks()
+
+
+## Each House Rule's name, centred under its slot, on up to two lines.
+func _draw_rule_names(c: Control) -> void:
+	var run = main.run
+	if run == null or not _rule_names:
+		return
+	var names: Array = (run.felt.wheel_rules + run.felt.house_rules).map(func(id): return Content.HOUSE_RULES[id].name)
+	for _i in range(maxi(0, run.relic_slots() - run.felt.house_rules.size())):
+		names.append("")
+	names += run.vouchers.map(func(v): return Content.VOUCHERS[v].name)
+	var pitch: float = (c.size.x + 4.0) / rules_flow.columns
+	var font := P.font()
+	var fs: int = P.label_size()
+	for i in range(names.size()):
+		var lines: Array = [""]
+		for word in preload("res://core/lang.gd").tr_text(str(names[i])).to_upper().split(" ", false):
+			var joined: String = (lines[-1] + " " + word).strip_edges()
+			if lines[-1] == "" or lines.size() == 2 or font.get_string_size(joined, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= pitch - 4.0:
+				lines[-1] = joined
+			else:
+				lines.append(word)
+		for k in range(lines.size()):
+			Art.text(c, font, Vector2((i + 0.5) * pitch - 2.0, fs + k * (fs + 1)), _fit(font, lines[k], pitch - 3.0), P.FONT, P.CREAM, true)
+
+
+## The rack's bay holds the Tricks. At the table every chip has to be placed, so the rack is
+## usually empty: then the cards take the whole bay. Chips waiting to be placed keep their row at
+## the top and the cards sit under it, smaller.
+func _fit_tricks() -> void:
+	if trick_view == null:
+		return
+	var run = main.run
+	var shown: bool = _tricks_shown() and _mid_bay.size != Vector2.ZERO
+	var waiting: bool = run != null and not run.inventory.is_empty()
+	rack_lbl.visible = waiting
+	rack_grid.visible = waiting
+	var top: float = _mid_bay.position.y + 2.0
+	if waiting and shown:
+		top = rack_grid.position.y + _rack_ts() + 4.0
+	P.place(trick_view, Vector2(_mid_bay.position.x + 4, top), Vector2(_mid_bay.size.x - 8, _mid_bay.end.y - top - 2))
+	trick_view.visible = shown
+	trick_view.queue_redraw()
+
+
+## How big the cards draw: two side by side under the heading, filling the holder.
+func _trick_s() -> float:
+	var sz: Vector2 = trick_view.size
+	var fs: float = P.label_size()
+	var by_h: float = (sz.y - fs - 6.0) / 12.0
+	var by_w: float = (sz.x * (0.62 if not portrait else 0.9) / Content.TRICK_SLOTS - 6.0) / 9.0
+	return clampf(floorf(minf(by_h, by_w) * 2.0) / 2.0, TRICK_MIN_S, TRICK_MAX_S)
+
+
+func _trick_slot_rect(i: int) -> Rect2:
+	var s: float = _trick_s()
+	var card := Vector2(9.0, 12.0) * s
+	return Rect2(Vector2(2 + i * (card.x + 6), P.label_size() + 4), card)
+
+
+func _draw_tricks() -> void:
+	var run = main.run
+	if run == null:
+		return
+	var v := trick_view
+	var fs: int = P.label_size()
+	Art.text(v, P.font(), Vector2(2, fs), "TRICKS %d/%d" % [run.tricks.size(), Content.TRICK_SLOTS], fs, P.DIM)
+	var hover: int = int(v.get_meta("hover", -1))
+	for i in range(Content.TRICK_SLOTS):
+		var r := _trick_slot_rect(i)
+		if i < run.tricks.size():
+			var ok: bool = run.trick_block(i) == "" and not spinning
+			if i == hover or i == _trick_tapped or i == _aim_trick:
+				v.draw_rect(r.grow(1), Color(P.GOLD, 0.8), false, 1.0)
+			Art.trick_card(v, run.tricks[i], r.get_center(), _trick_s())
+			if not ok:
+				v.draw_rect(r, Color(0, 0, 0, 0.45))
+		else:
+			Art.rbox(v, r, Color(P.PANEL, 0.6), Color(P.LINE, 0.25), 2, 1)
+	# What's waiting on this spin, beside the cards.
+	var armed: Array = run.table.get("armed", [])
+	var short := {"double": "TAKE x2", "second": "2ND CHANCE"}
+	var bits: Array = armed.map(func(a): return short.get(a, Content.TRICKS[a].name.to_upper()))
+	if run.hot_square() != "":
+		bits.push_front("HOT %s x%d" % [_bet_name(run.hot_square()), int(Content.HOT_SQUARE_MULT)])
+	if not run.tell_pockets().is_empty():
+		bits.push_front("TELL %d" % int(run.table.peek))
+	if not bits.is_empty():   # beside the cards if there's room, else under them
+		var last := _trick_slot_rect(Content.TRICK_SLOTS - 1)
+		var x0: float = last.end.x + 6
+		var y0: float = last.position.y
+		if v.size.x - x0 < 56.0:
+			x0 = 2.0
+			y0 = last.end.y + 2.0
+		for k in range(bits.size()):
+			Art.text(v, P.font(), Vector2(x0, y0 + (k + 1) * (fs + 1)), bits[k], fs, P.GOLD)
+
+
+func _trick_at(at: Vector2) -> int:
+	for i in range(mini(main.run.tricks.size(), Content.TRICK_SLOTS)):
+		if _trick_slot_rect(i).grow(1).has_point(at):
+			return i
+	return -1
+
+
+func _trick_input(e: InputEvent) -> void:
+	var run = main.run
+	if e is InputEventMouseMotion:
+		var i := _trick_at(e.position)
+		if i != int(trick_view.get_meta("hover", -1)):
+			trick_view.set_meta("hover", i)
+			trick_view.queue_redraw()
+			if i >= 0:
+				main.card_near(trick_view, InfoCard.for_trick(run.tricks[i]))
+				var why: String = run.trick_block(i)
+				_status("Click to play %s. %s" % [Content.TRICKS[run.tricks[i]].name, why] if why != "" else "Click to play %s: %s" % [Content.TRICKS[run.tricks[i]].name, Content.TRICKS[run.tricks[i]].desc])
+			else:
+				main.hide_card()
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		var i := _trick_at(e.position)
+		if i < 0:
+			return
+		if main.touch_mode and _trick_tapped != i:   # touch: the first tap shows its card
+			_trick_tapped = i
+			main.card_near(trick_view, InfoCard.for_trick(run.tricks[i]))
+			_status("Tap again to play %s." % Content.TRICKS[run.tricks[i]].name, true)
+			trick_view.queue_redraw()
+			return
+		play_trick(i)
+		accept_event()
+
+
+## Stop waiting for Hot Square's spot (the card stays in its slot).
+func _cancel_aim() -> void:
+	if _aim_trick < 0:
+		return
+	_aim_trick = -1
+	_status("Hot Square put away.", true)
+	trick_view.queue_redraw()
+
+
+## Play trick slot `i` (a click, a second tap, or the smoke test). Hot Square first waits for a
+## spot: the next click on the felt (`key`) heats it.
+func play_trick(i: int, key: String = "") -> bool:
+	var run = main.run
+	_trick_tapped = -1
+	if spinning:
+		return false
+	var why: String = run.trick_block(i)
+	if why != "":
+		_status(why, true)
+		Sfx.play("deny")
+		return false
+	var id: String = run.tricks[i]
+	if Content.TRICKS[id].get("aim", false):
+		if key == "":
+			_aim_trick = i
+			Sfx.play("click")
+			_status("%s: click a spot on the felt (right-click or Esc to cancel)." % Content.TRICKS[id].name, true)
+			trick_view.queue_redraw()
+			return false
+		if not run.hot_ok(key):
+			_refuse(key, "Not a spot you can bet on.")
+			return false
+		_aim_trick = -1
+	var at: Vector2 = main.fx.local(trick_view.get_global_transform() * _trick_slot_rect(i).get_center())
+	if not run.play_trick(i, key):
+		return false
+	main.hide_card(true)
+	Sfx.play("buy")
+	main.fx.burst(at, 16, [P.VIOLET, P.GOLD, P.CREAM])
+	main.fx.pop_text(at - Vector2(0, 34), Content.TRICKS[id].name.to_upper(), P.VIOLET.lightened(0.35), 1.4)
+	var msg: String = {"tell": "The Tell: the ball will land in one of the lit numbers.",
+		"sleeve": "+2 wild chips in your hand, this spin.",
+		"hot": "Hot Square: everything on %s pays x%d this spin." % [_bet_name(key), int(Content.HOT_SQUARE_MULT)],
+		"double": "Double Down: this spin's Take x2.",
+		"second": "Second Chance: if this ball misses every bet, it's thrown again."}.get(id, "")
+	refresh()
+	_status(msg, true)
+	return true
+
+
+## The top bar's buttons: MENU, speed and i share the plaque's height and centre line, with 4px
+## gaps, right-aligned to the screen's margin.
+func _place_hud_btns() -> void:
+	var bh: float = _bar_h()
+	var x: float = P.W - P.MARGIN
+	for pair in [[menu_btn, 40.0, "MENU"], [speed_btn, 26.0, ">>>"], [info_btn, 20.0, "i"], [odds_btn, 20.0, "%"]]:
+		var b: Button = pair[0]
+		var w: float = maxf(pair[1], P.font().get_string_size(pair[2], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0)
+		b.custom_minimum_size = Vector2(w, bh)
+		x -= w
+		P.place(b, Vector2(x, 3), Vector2(w, bh))
+		x -= 4.0
+
+
+## Landscape: the Take meter runs from the plaque to the cash, which sits right-aligned before
+## the buttons (room kept for a four-digit sum).
+func _meter_rect() -> Rect2:
+	var bh: float = _bar_h()
+	if portrait:
+		return Rect2(P.MARGIN, 5 + bh, P.W - 2.0 * P.MARGIN, bh)
+	var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	return Rect2(MID_X, 3, maxf(120.0, _hud_left() - 8.0 - cash_room - 8.0 - MID_X), bh).grow_individual(0, 2, 0, 2)
+
+
+## The left edge of the top bar's buttons (the cash sits just before them).
+func _hud_left() -> float:
+	return odds_btn.position.x
+
+
+## Portrait: the night plaque runs from the margin to the cash (room kept for a four-digit sum).
+func _plaque_w_portrait() -> float:
+	var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	return maxf(120.0, _hud_left() - 8.0 - cash_room - 8.0 - P.MARGIN)
 
 
 ## How much taller a row of small text is than at 8px (0, 4 or 8: Options > Text size, phones).
@@ -575,6 +922,82 @@ func _place_tray_btns(at: Vector2, w: float, h0: float) -> void:
 	P.place(rebet_btn, at + Vector2(0, h + 2), Vector2(w, h))
 
 
+## The 1 2 3 layout slots, right-aligned to `top_right` on the BET heading's row.
+func _place_layout_btns(top_right: Vector2) -> void:
+	var h: float = 10.0 + _dy()
+	var w: float = 14.0 + _dy()
+	for i in range(layout_btns.size()):
+		var b = layout_btns[layout_btns.size() - 1 - i]
+		b.add_theme_font_size_override("font_size", P.label_size())
+		P.place(b, Vector2(top_right.x - (i + 1) * w - i * 2.0, top_right.y), Vector2(w, h))
+	_style_layouts()
+
+
+## Filled slots read gold, empty ones dim.
+func _style_layouts() -> void:
+	if main == null or main.run == null:
+		return
+	for i in range(layout_btns.size()):
+		var full: bool = not main.profile.layout(main.run.wheel_id, i).is_empty()
+		layout_btns[i].add_theme_color_override("font_color", P.GOLD if full else P.DIM)
+
+
+func _layout_hint(i: int) -> void:
+	var l: Dictionary = main.profile.layout(main.run.wheel_id, i)
+	if l.is_empty():
+		_status("Layout %d is empty: lay some bets, then click it (or press Ctrl+%d) to save them here." % [i + 1, i + 1])
+	else:
+		var n := 0
+		for k in l:
+			n += int(l[k])
+		_status("Layout %d: %d chip%s on %d spot%s. Click (or %d) to lay it; right-click (Ctrl+%d) saves over it." % [i + 1, n, "" if n == 1 else "s", l.size(), "" if l.size() == 1 else "s", i + 1, i + 1])
+
+
+## Right-click, or a long press on a touch screen, saves.
+var _layout_press := -1.0
+func _layout_input(e: InputEvent, i: int) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		_layout_slot(i, true)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventScreenTouch:
+		if e.pressed:
+			_layout_press = Time.get_ticks_msec() / 1000.0
+		elif _layout_press > 0.0 and Time.get_ticks_msec() / 1000.0 - _layout_press > 0.5:
+			_layout_press = -1.0
+			_layout_slot(i, true)
+			get_viewport().set_input_as_handled()
+
+
+## A layout slot: `save` stores the bets on the felt; otherwise an empty slot saves (when there
+## are bets to save) and a full one is laid down.
+func _layout_slot(i: int, save: bool) -> void:
+	var run = main.run
+	if run == null or spinning or run.phase != RunState.Phase.TABLE or main.dialogue.is_open():
+		return
+	var mine: Dictionary = run.current_layout()
+	var have: Dictionary = main.profile.layout(run.wheel_id, i)
+	if save or have.is_empty():
+		if mine.is_empty():
+			_status("Lay some bets first, then save them to layout %d." % (i + 1), true)
+			Sfx.play("click")
+			return
+		main.profile.save_layout(run.wheel_id, i, mine)
+		main.save_profile()
+		_style_layouts()
+		layout_btns[i].call("punch")
+		Sfx.play("chip_place", 1.3)
+		_status("Saved to layout %d. Click it on any spin of this wheel to lay it again." % (i + 1), true)
+		return
+	if run.is_called_spin():
+		return
+	var got: Dictionary = run.apply_layout(have)
+	bet_history.clear()
+	Sfx.play("chip_place")
+	_status("Layout %d down: %d chip%s.%s" % [i + 1, got.placed, "" if got.placed == 1 else "s",
+		(" %d didn't fit your hand or this table." % got.short) if got.short > 0 else ""], true)
+	refresh()
+
+
 func _auto_rebet() -> bool:
 	return main != null and main.profile != null and bool(main.profile.settings.get("auto_rebet", true))
 
@@ -605,14 +1028,12 @@ func _btn_rows_h(h0: float) -> float:
 var _tray_top := 506.0   ## where the tray starts (relayout), for the free-chip box over it
 
 
-## Rack and rule chip sizes in the tray: bigger at Large text and on a phone, capped so three
-## still fit across a bay.
+## Rack chip size in the tray: bigger at Large text and on a phone, capped so three still fit
+## across a bay beside the Tricks.
 func _rack_ts() -> float:
+	if not _tricks_shown() and main.run != null and main.run.inventory.size() <= (3 if portrait else 6):
+		return 34.0 if portrait else 46.0   # the bay to themselves: big enough to read and grab
 	return minf((30.0 if portrait else 25.0) * P.ui_k(), 36.0 if portrait else 34.0)
-
-
-func _rule_ts() -> float:
-	return minf((24.0 if portrait else 22.0) * P.ui_k(), 32.0 if portrait else 30.0)
 
 
 ## Where betting chips fly from and back to: the stack.
@@ -833,8 +1254,9 @@ func coach_target(name: String):
 		"rebet":
 			return rebet_btn
 		"cash":   # the $ figure in the HUD (drawn there, so a rect round it)
-			var at := Vector2(212, 0) if portrait else Vector2(RIGHT_X + _ex() + 2, 0)
-			return hud.get_global_transform() * Rect2(at + Vector2(-3, 2), Vector2(36, 18))
+			var cash_room: float = P.title_font().get_string_size("$8,888", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+			var at := Vector2(_hud_left() - 8.0 - cash_room, 0)
+			return hud.get_global_transform() * Rect2(at + Vector2(-3, 2), Vector2(cash_room + 6.0, _bar_h()))
 	return null
 
 
@@ -844,6 +1266,7 @@ func _run_analysis(budget_usec: int) -> void:
 	if spinning or run.phase != RunState.Phase.TABLE or run.table.is_empty():
 		_analysis_dirty = false
 		_analysis_stage = 0
+		_odds_job = null
 		return
 	# In steps, one per frame, so a crowded late-game felt never stalls a frame: the pockets a
 	# few at a time (one budget for the felt and its plain-ball copy together), then the odds,
@@ -864,17 +1287,35 @@ func _run_analysis(budget_usec: int) -> void:
 	if _analysis_stage == 1:
 		var t: Dictionary = run.table
 		take_per_spin = run.expected_value().take
-		chance = Odds.hit_chance(run.felt, t.target - t.take, t.spins_left, run.upcoming_balls())
+		var need: float = run.press_need() if run.is_paid() else float(t.target - t.take)
+		var throws: int = 1 if run.is_paid() else int(t.spins_left)
+		if run.nudges_left() > 0 and need > 0.0 and throws > 0 and not run.felt.board.def.get("twin", false) and not main.in_demo():
+			if _odds_job == null:   # the best use of the nudges counts too: a few ms a frame
+				_odds_job = Odds.Nudged.new()
+				_odds_job.begin(run.felt, need, throws, run.upcoming_balls(), run.nudges_left())
+				return
+			if not _odds_job.step(budget_usec):
+				return
+			chance = _odds_job.result
+			_odds_job = null
+		else:
+			chance = Odds.hit_chance(run.felt, need, throws, run.upcoming_balls())
+		if run.is_paid():
+			_status(_press_text())
+			gauge_view.queue_redraw()
 		_analysis_stage = 2
 		hud.queue_redraw()
 		return
 	_analysis_dirty = false
 	_analysis_stage = 0
+	_odds_job = null
 	_mark_clearing()
 	hud.queue_redraw()
 	felt_view.queue_redraw()
 
 
+var _click_frame := -1     ## the frame a click was answered in: it repaints the felt, so the odds wait for the next
+var _odds_job = null       ## the pay-off chance being worked out
 var _analysis_stage := 0   ## 0 pockets, 1 odds, 2 rings
 var _plain_felt = null     ## the felt with a plain ball, while its pockets are worked out
 
@@ -889,7 +1330,7 @@ func _mark_clearing() -> void:
 	felt_view.pinned = pinned
 	if spinning or run.phase != RunState.Phase.TABLE or run.table.is_empty():
 		return
-	var need: float = run.table.target - run.table.take
+	var need: float = run.press_need() if run.is_paid() else run.table.target - run.table.take
 	var ps := Preview.clearing_pockets(run.felt, need)
 	if ps.is_empty():
 		return
@@ -928,6 +1369,19 @@ func _status(s: String, force: bool = false) -> void:
 		return
 	status_lbl.text = s if s != "" else _hint()
 	_fit_status()
+
+
+## The Enforcer / side-job strip: the twist starts right after the name, and long lines shrink
+## to fit rather than lose their end (the card has the full text either way).
+func _fit_strip() -> void:
+	var f: Font = boss_name.get_theme_font("font")
+	var x: float = 32.0 + f.get_string_size(boss_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	boss_lbl.position.x = x
+	boss_lbl.size.x = boss_panel.size.x - x - 4.0
+	if f.get_string_size(job_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > job_lbl.size.x - 2.0 and boss_card.has("short"):
+		job_lbl.text = boss_card.short   # a condition and a side job at once: just their names
+	for l in [boss_lbl, job_lbl]:
+		l.add_theme_font_size_override("font_size", Art.fit_size(f, [l.text], P.label_size(), l.size.x - 2.0))
 
 
 ## One line under the felt: long hover lines shrink to fit its width instead of running off.
@@ -999,8 +1453,11 @@ func _process(delta: float) -> void:
 		if need > 0.0 and need <= tb.target * 0.3:
 			lvl = maxf(lvl, 0.5)
 		Sfx.set_tension(lvl)
+		# The band builds as the counted Take climbs toward the payment; a miss sends it back to the chords.
+		Sfx.set_build(Sfx.build_for(shown_take, float(tb.target), int(tb.get("cold", 0)) > 0) if main.profile.settings.get("music_builds", true) else 3)
 	else:
 		Sfx.set_tension(0.0)
+		Sfx.set_build(3)
 	# The SPIN button breathes while it's ready and bets are down.
 	# The SPIN button glows hot (chasing bulbs, a hop now and then) while it's ready and bets are down.
 	spin_btn.set("hot_ready", not spin_btn.disabled and _has_bets())
@@ -1010,24 +1467,35 @@ func _process(delta: float) -> void:
 		hud.queue_redraw()
 		stack_view.queue_redraw()
 		balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
-	# The HUD's odds and rings for a new layout, a few milliseconds a frame.
-	if _analysis_dirty:
-		_run_analysis(Preview.frame_budget())
+	# Background sums, all out of one slice of the frame (Preview.frame_left), what you're pointing at first.
 	# A rack chip held over a square: where it would pay, a few pockets a frame.
 	if not _pay_job.is_empty():
 		if felt_view.hover_key != _pay_job.key or spinning or selected_item < 0:
 			_pay_job = {}
-		elif Preview.pays_on_try(main.run.felt, _pay_job.kind, _pay_job.key, _pay_job.value, _pay_job.flaw, Preview.frame_budget()) != null:
-			var hk: String = _pay_job.key
-			_pay_job = {}
-			_on_hover(hk)
+		else:
+			var pt := Time.get_ticks_usec()
+			var pays = Preview.pays_on_try(main.run.felt, _pay_job.kind, _pay_job.key, _pay_job.value, _pay_job.flaw, Preview.frame_left())
+			Preview.spend(pt)
+			if pays != null:
+				var hk: String = _pay_job.key
+				_pay_job = {}
+				_on_hover(hk)
 	# The hovered square's chips: where they pay, a few pockets a frame; then the card fills in.
 	if not _jobs.is_empty():
 		if felt_view.hover_key != _jobs_key or spinning:
 			_jobs = []
-		elif Preview.step_jobs(_jobs, Preview.frame_budget()):
-			_jobs = []
-			_on_hover(_jobs_key)
+		elif Preview.frame_left() > 0:
+			var jt := Time.get_ticks_usec()
+			var ready: bool = Preview.step_jobs(_jobs, Preview.frame_left())
+			Preview.spend(jt)
+			if ready:
+				_jobs = []
+				_on_hover(_jobs_key)
+	# The HUD's odds and rings for a new layout, a few milliseconds a frame.
+	if _analysis_dirty and Preview.frame_left() > 0 and Engine.get_process_frames() != _click_frame:
+		var at := Time.get_ticks_usec()
+		_run_analysis(Preview.frame_left())
+		Preview.spend(at)
 	# Streaks warm the room; a cold run cools it.
 	if main.run.phase == RunState.Phase.TABLE and not tb.is_empty() and main.backdrop != null and main.big_fx():
 		main.backdrop.tint(clampf(int(tb.get("streak", 0)) / 5.0, 0.0, 1.0), clampf((int(tb.get("cold", 0)) - 1) / 4.0, 0.0, 1.0))
@@ -1066,6 +1534,22 @@ func refresh() -> void:
 	if run.phase != RunState.Phase.TABLE and not spinning:
 		return
 	felt_view.marks = main.profile.settings.cb_marks
+	room.crowd_on = bool(main.profile.settings.get("crowd", true))
+	room.still = int(main.profile.settings.get("motion", 0)) == 2
+	if run.phase == RunState.Phase.TABLE and int(run.table.get("spins_used", 0)) == 0 and not spinning:
+		room.reset()   # a new table: the lamp comes back up
+	var odds_on: bool = bool(main.profile.settings.get("odds_view", false))
+	if felt_view.odds_on != odds_on:
+		felt_view.set_odds(odds_on)
+	odds_btn.add_theme_color_override("font_color", P.GOLD if odds_on else P.CREAM)
+	_fit_bays()
+	felt_view.tell = run.tell_pockets()
+	felt_view.hot = run.hot_square()
+	if _aim_trick >= run.tricks.size() or run.phase != RunState.Phase.TABLE:
+		_aim_trick = -1
+	for lb in layout_btns:   # saved layouts wait until the guided night is over
+		lb.visible = not main.tutorial_on() and not main.in_demo() and run.puzzle == ""
+	_style_layouts()
 	var bid: String = run.wheel_id
 	if board_id != bid or felt_view.run != run:
 		felt_view.run = run
@@ -1120,8 +1604,13 @@ func refresh() -> void:
 		# out a few milliseconds a frame (in _process) so a crowded felt never stalls a click.
 		_analysis_dirty = true
 		_analysis_stage = 0
+		_odds_job = null
 		_plain_felt = null
-		_run_analysis(Preview.frame_budget())
+		_click_frame = Engine.get_process_frames()
+		if Preview.frame_left() > 0:   # (a short start only: this frame also repaints for the click)
+			var at := Time.get_ticks_usec()
+			_run_analysis(mini(2000, Preview.frame_left()))
+			Preview.spend(at)
 	if run.phase == RunState.Phase.TABLE:
 		await_continue = false
 	spin_btn.disabled = spinning or (run.phase != RunState.Phase.TABLE and not await_continue)
@@ -1131,6 +1620,10 @@ func refresh() -> void:
 	_style_rebet()
 	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
+	if spin_btn.text == "PLACE CHIPS" and spin_btn.size.x < 100.0:   # SKIP and AUTO share the row
+		spin_btn.text = "PLACE"
+	if run.is_paid():
+		spin_btn.text = "CASH OUT"
 	if await_continue:
 		spin_btn.text = "CONTINUE"
 	_refresh_tokens()
@@ -1154,9 +1647,13 @@ func refresh() -> void:
 		var key := "%d-%d" % [run.night, run.table_idx]
 		if announced != key and t.spins_used == 0:
 			announced = key
-			main.quip(e.name, e.intro, 0.6)
+			if main.wants_comic(t.enforcer):
+				main.comic.open(t.enforcer)
+			else:
+				main.quip(e.name, e.intro, 0.6)
 			if "met_" + t.enforcer not in main.profile.seen_beats:   # for the Casebook's Faces
 				main.profile.seen_beats.append("met_" + t.enforcer)
+			main.meet(t.enforcer)
 	else:
 		boss_panel.visible = false
 		var lines := []
@@ -1178,7 +1675,12 @@ func refresh() -> void:
 		job_panel.visible = not lines.is_empty()
 		job_lbl.text = "   ".join(lines.map(func(l): return l.replace("\n", ": ")))
 		boss_card = InfoCard.for_text("THIS TABLE", "", "\n".join(lines), "", "") if not lines.is_empty() else {}
-	if portrait and _dy() > 0.0 and _panel_room != (boss_panel.visible or job_panel.visible):
+		if not lines.is_empty():
+			boss_card.short = "   +   ".join(lines.map(func(l):
+				var ps: PackedStringArray = l.split("\n")
+				return ps[0] + (": " + ps[1].get_slice(":", 0) if ps.size() > 1 and ps[0].begins_with("SIDE JOB") else "")))
+	_fit_strip()
+	if (not portrait or _dy() > 0.0) and not spinning and _panel_room != (boss_panel.visible or job_panel.visible):
 		relayout(portrait)   # a twist panel came or went: give the felt its room back (or take it)
 	if status_lbl.text == "":
 		_status("")
@@ -1235,14 +1737,13 @@ func _refresh_tokens() -> void:
 			main.hide_card()
 			felt_view.preview = {}
 			felt_view.queue_redraw()
+		tok.no_ribbon = true   # the tag would cover the RACK heading above the row
 		tok.pressed.connect(_select_item.bind(i))
 		rack_grid.add_child(tok)
 	Placing.mark(felt_view, run, selected_item)
 	_tutorial_light(run)
-	if inv.is_empty():
-		var e := P.label(rack_grid, "", P.FONT_SMALL, P.DIM)
-		e.text = "empty"
-	var rs: float = _rule_ts()
+	_fit_bays()   # what's owned or waiting decides the bays, and so the slot size
+	var rs: float = _rule_px
 	# Your House Rule slots, filled and empty, as in the Cage (the wheel's own rules lead the row).
 	for tok in RulesRow.fill(rules_flow, main, run, rs, true):
 		if tok is Token:
@@ -1261,6 +1762,7 @@ func _refresh_tokens() -> void:
 		rules_flow.add_child(vt)
 	rack_lbl.text = "RACK"
 	rules_lbl.text = "HOUSE RULES %d/%d  +" % [run.felt.house_rules.size(), run.relic_slots()]
+	rules_names.queue_redraw()
 
 
 ## Back to betting: the spin result over the tray gives way to the tray.
@@ -1309,7 +1811,7 @@ func _place_selected(key: String) -> void:
 	if run.place_chip(selected_item, key):
 		main.tutorial_did("place", key)
 		selected_item = 0 if not run.inventory.is_empty() else -1
-		felt_view.pop(key)
+		felt_view.drop(key)
 		main.fx.burst(main.fx.local(felt_view.key_global(key)), 8, [P.GOLD, P.CREAM], 60.0)
 		main.fx.clatter(main.fx.local(felt_view.key_global(key)), P.GOLD, 10)
 		main.fx.glint(main.fx.local(felt_view.key_global(key)), 6)
@@ -1344,11 +1846,18 @@ func _draw_hud(c: Control) -> void:
 	var font := P.title_font()
 	# Portrait: the night plaque and cash on one row, the payment bar full width under them.
 	var bh: float = _bar_h()
-	var plaque := Rect2(4, 3, 200, bh) if portrait else Rect2(4, 3, 176, bh)
+	var plaque := Rect2(P.MARGIN, 3, _plaque_w_portrait(), bh) if portrait else Rect2(P.MARGIN, 3, MID_X - 8.0 - P.MARGIN, bh)
 	Art.plaque(c, plaque)
-	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), ("PUZZLE  " + str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()) if run.puzzle != "" else "NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], 8, P.CREAM, true)
+	var where: Array = ["NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], "N%d  %s" % [run.night + 1, run.table_name().to_upper()]]
+	if run.puzzle != "":
+		var pname: String = str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()
+		where = ["PUZZLE  " + pname, pname]
+	var wt: String = where[0]
+	if font.get_string_size(wt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > plaque.size.x - 12.0:
+		wt = where[1]   # a long room name on a late night: the short form stays inside the plaque
+	Art.text(c, font, Vector2(plaque.get_center().x, _base(3, bh)), wt, 8, P.CREAM, true)
 	# Take meter.
-	var mr := Rect2(4, 5 + bh, 352, bh) if portrait else Rect2(MID_X, 3, 330 + _ex(), bh)
+	var mr := _meter_rect()
 	meter_rect = mr
 	Art.plaque(c, mr, true)
 	var inner := Rect2(mr.position + Vector2(3, 3), mr.size - Vector2(6, 6))
@@ -1400,7 +1909,13 @@ func _draw_hud(c: Control) -> void:
 		var g := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
 		c.draw_rect(mr.grow(1), Color(P.GOLD, 0.5 + 0.5 * g), false, 2.0)
 		c.draw_rect(mr.grow(3), Color(P.GOLD, 0.25 * g), false, 1.0)
-	var mtxt: String = _meter_text(font, shown_take, t.target, mr.size.x - 6.0)
+	# The number that matters most, as big as the bar takes.
+	var ms: int = _meter_size()
+	var mtxt: String = _meter_text(font, shown_take, t.target, mr.size.x - 14.0, ms)
+	var open_paid: bool = run.is_paid() and not spinning
+	if open_paid:   # what a press puts at risk is the number that matters now
+		mtxt = "PAID!  +%s" % P.num_fit(run.press_over(), mr.size.x * 0.4)
+	var mbase: float = Art.baseline_for(font, ms, mr.get_center().y)
 	# Past the payment: the spare Take spills into a little jar at the meter's end.
 	var spare: float = shown_take - t.target
 	if spare > 0.0:
@@ -1411,21 +1926,28 @@ func _draw_hud(c: Control) -> void:
 		c.draw_rect(Rect2(jar.position.x, jar.end.y - jar.size.y * jk, jar.size.x, jar.size.y * jk), Color(P.VIOLET.lightened(0.2), 0.95))
 		c.draw_rect(Rect2(jar.position.x - 1, jar.position.y - 2, jar.size.x + 2, 2), P.GOLD)
 		c.draw_rect(Rect2(jar.position.x + 1, jar.position.y + 1, 1, jar.size.y - 2), Color(1, 1, 1, 0.5))
-		var sp_txt: String = P.num_fit(spare, mr.size.x * 0.3, -1, "+")
+		var sp_txt: String = "" if open_paid else P.num_fit(spare, mr.size.x * 0.3, -1, "+")
 		Art.text(c, P.font(), Vector2(jar.position.x - 2 - P.font().get_string_size(sp_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x, jar.end.y - 1), sp_txt, P.FONT_SMALL, P.VIOLET.lightened(0.4))
 	var mcol: Color = P.K_CREAM if k < 0.55 else P.K_WOOD_DARK
 	if mtxt.begins_with("TAKE "):   # the Take's own mark stands in for the word, like a $ for cash
-		Art.take_amount(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt.substr(5), P.label_size(), mcol, true, P.VIOLET.lightened(0.15))
+		Art.take_amount(c, font, Vector2(mr.get_center().x, mbase), mtxt.substr(5), ms, mcol, true, P.VIOLET.lightened(0.15))
 	else:
-		Art.text(c, font, Vector2(mr.get_center().x, _base(mr.position.y, bh)), mtxt, 8, mcol, true)
+		Art.text8(c, font, Vector2(mr.get_center().x, mbase), mtxt, ms, mcol, true)
 	# Cash.
-	Art.text(c, font, Vector2(212, _base(3, bh)) if portrait else Vector2(RIGHT_X + _ex() + 2, _base(3, bh)), "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash)), 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
+	var cash_s: String = "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash))
+	var cash_x: float = _hud_left() - 8.0 - font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+	Art.text(c, font, Vector2(cash_x, _base(3, bh)), cash_s, 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
+
+
+## The payment line's type size: bigger than everything else in the top bar.
+func _meter_size() -> int:
+	return 14 if P.label_size() <= 10 else 16
 
 
 ## The meter line in full digits (TAKE 1,250 / 8,000   NEED 6,750), dropping NEED and then
 ## going to the short form (1.25M) only when it won't fit the meter.
-func _meter_text(font: Font, take: float, target: float, w: float) -> String:
-	var fits := func(s: String) -> bool: return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= w
+func _meter_text(font: Font, take: float, target: float, w: float, size: int) -> String:
+	var fits := func(s: String) -> bool: return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= w
 	for f in [P.num, P.num_short]:
 		if take >= target:
 			var paid := "PAID!  %s / %s" % [f.call(take), f.call(target)]
@@ -1510,7 +2032,12 @@ func _draw_balls(c: Control) -> void:
 		var head := "NEXT "
 		Art.text(c, font, Vector2(4, 21 + 2.0 * dy), head, P.FONT_SMALL, P.GOLD)
 		var x: float = 4.0 + font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-		var line: String = _fit(font, (name + ": " + what).to_upper(), c.size.x - x - 2.0)
+		var nw := 0.0
+		if run.table_nudges() > 0:   # the nudges in hand, at the end of the row
+			var ns := "NUDGE %d" % run.nudges_left()
+			nw = font.get_string_size(ns, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 6.0
+			Art.text(c, font, Vector2(c.size.x - nw + 4.0, 21 + 2.0 * dy), ns, P.FONT_SMALL, P.GOLD if run.nudges_left() > 0 else P.K_DIM)
+		var line: String = _fit(font, (name + ": " + what).to_upper(), c.size.x - x - 2.0 - nw)
 		Art.text(c, font, Vector2(x, 21 + 2.0 * dy), line, P.FONT_SMALL, P.CREAM)
 
 
@@ -1613,7 +2140,8 @@ func _draw_gauges(c: Control) -> void:
 	var pct: String = "%d%%" % int(round(chance * 100))
 	var fits := func(a: String, b: String) -> bool:
 		return font.get_string_size(a + "  " + b, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x <= bw
-	Art.text(c, font, Vector2(4, b1), "PAY-OFF CHANCE" if fits.call("PAY-OFF CHANCE", pct) else "CHANCE", 8, P.DIM)
+	var what: String = "PRESS WINS" if run.is_paid() else "PAY-OFF CHANCE"
+	Art.text(c, font, Vector2(4, b1), what if fits.call(what, pct) else "CHANCE", 8, P.DIM)
 	var col := P.GOOD if chance >= 0.66 else (P.GOLD if chance >= 0.33 else P.DANGER)
 	c.draw_rect(Rect2(4, b1 + 4, bw, 8), P.BLACK)
 	c.draw_rect(Rect2(5, b1 + 5, floor((bw - 2) * chance), 6), col)
@@ -1660,7 +2188,25 @@ func _draw_history(c: Control) -> void:
 	var run = main.run
 	var font := P.font()
 	var dy: float = _dy()
-	Art.text(c, font, Vector2(4, 9 + dy), "LAST NUMBERS" if not history.is_empty() else "", 8, P.DIM)
+	var hc: Dictionary = run.hot_cold() if bool(main.profile.settings.get("hot_cold", true)) else {}
+	var has_hc: bool = not hc.is_empty() and not (hc.hot.is_empty() and hc.cold.is_empty())
+	if not history.is_empty() or has_hc:
+		Art.text(c, font, Vector2(4, 9 + dy), "LAST" if has_hc else "LAST NUMBERS", 8, P.DIM)
+	if has_hc:   # HOT 17 23  COLD 4 9, right-aligned on the label row (for show: the tooltip says so)
+		var bits: Array = []   # [text, colour]
+		if not hc.hot.is_empty():
+			bits.append(["HOT ", P.DIM])
+			bits.append([" ".join(hc.hot.map(func(h): return run.felt.board.label(h[0]))), P.DANGER.lightened(0.2)])
+		if not hc.cold.is_empty():
+			bits.append(["  COLD " if not hc.hot.is_empty() else "COLD ", P.DIM])
+			bits.append([" ".join(hc.cold.map(func(h): return run.felt.board.label(h[0]))), P.CYAN])
+		var tw := 0.0
+		for b in bits:
+			tw += font.get_string_size(b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
+		var hx: float = c.size.x - 4.0 - tw
+		for b in bits:
+			Art.text(c, font, Vector2(hx, 9 + dy), b[0], 8, b[1])
+			hx += font.get_string_size(b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 	var x := 4.0
 	var y := 13.0 + dy
 	var pw: float = 20.0 + dy * 1.5
@@ -1683,21 +2229,28 @@ func _draw_history(c: Control) -> void:
 func _draw_tray(c: Control) -> void:
 	var r := Rect2(Vector2.ZERO, c.size)
 	# Dark leather with a brass lip along the top.
-	Art.rbox(c, r, P.PANEL.darkened(0.05), P.shade(0.9), 4)
-	c.draw_rect(Rect2(4, 0, r.size.x - 8, 2), P.BRASS.lerp(P.GOLD, 0.35))
-	c.draw_rect(Rect2(4, 2, r.size.x - 8, 1), P.shade(0.6))
+	P.Chunk.block(c.get_canvas_item(), r, P.PANEL, P.PANEL.darkened(0.4), Color("#120b20"), 3.0, 6)
 	# Bays: sunk oxblood baize pockets in the wood (the felt itself stays green).
-	var bays: Array = [Rect2(4, 6, 116, r.size.y - 10), Rect2(122, 6, 120, r.size.y - 10), Rect2(246, 6, 110, r.size.y - 10)] if portrait \
-		else [Rect2(4, 6, 118, r.size.y - 10), Rect2(126, 6, 162 + floor(_ex() / 2.0), r.size.y - 10), Rect2(292 + floor(_ex() / 2.0), 6, 154 + _ex() - floor(_ex() / 2.0), r.size.y - 10)]
+	var bays: Array = [Rect2(4, 6, 118, r.size.y - 10)]
+	if _mid_bay.size != Vector2.ZERO:
+		bays.append(Rect2(_mid_bay.position - tray_view.position, _mid_bay.size))
+	bays.append(Rect2(_rules_bay.position - tray_view.position, _rules_bay.size))
 	for i in range(bays.size()):
 		var b: Rect2 = bays[i]
-		var lit: bool = i == 1 and main.run != null and not main.run.inventory.is_empty()
-		Art.rbox(c, b, P.PANEL_HI, Color(0, 0, 0, 0), 3)
-		c.draw_rect(Rect2(b.position + Vector2(3, 0), Vector2(b.size.x - 6, 1)), P.shade(0.6))
-		var edge: Color = P.LINE.darkened(0.55) if not P.LIGHT else P.LINE.lightened(0.35)
+		var lit: bool = i == 1 and bays.size() == 3 and main.run != null and not main.run.inventory.is_empty()
+		Art.rbox(c, b, P.PANEL.darkened(0.32) if not P.LIGHT else P.PANEL_HI, Color(0, 0, 0, 0), 5)   # sunk into the tray
+		var edge := Color(0, 0, 0, 0)
 		if lit:   # chips waiting in the rack: the bay glows until they're placed
 			edge = P.GOLD.lerp(P.CREAM, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0))
 		Art.rbox(c, b, Color(0, 0, 0, 0), edge, 3)
+	if _rule_names:   # each rule you own is a card: its picture above, its name on the card's foot
+		var pitch: float = (rules_names.size.x + 4.0) / rules_flow.columns
+		var o: Vector2 = rules_names.position - tray_view.position
+		var n: int = main.run.felt.wheel_rules.size() + main.run.felt.house_rules.size()
+		for i in range(n + maxi(0, main.run.relic_slots() - main.run.felt.house_rules.size()) + main.run.vouchers.size()):
+			var cr := Rect2(o + Vector2(i * pitch - 1.0, -_rule_px - 5.0), Vector2(pitch - 2.0, _rule_px + 2.0 * P.label_size() + 11.0))
+			if i < n or i >= n + main.run.relic_slots() - main.run.felt.house_rules.size():
+				P.Chunk.block(c.get_canvas_item(), cr, P.LINE.darkened(0.42), P.LINE.darkened(0.7), Color("#120b20"), 2.0, 5)
 
 
 ## As the counter climbs into big numbers: every new digit slams in (a flash, a clack, a shake),
@@ -1734,7 +2287,11 @@ func score_num_at() -> Vector2:
 ##   6+ (MASSIVE)     sparks pour off it, the shake grows
 ## Returns its width.
 ## The header's sum: [TAKE] x [MULT], then = TOTAL. Boxes pop as they change; the words shake.
+var _sum_end := 0.0   ## where the header's sum stops: the note on its right keeps clear
+
+
 func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: float) -> void:
+	_sum_end = x0
 	var tnum: String = _fmt(snappedf(spin_base, 0.1)) if spin_base < 100.0 else P.num(round(spin_base))
 	var mnum: String = "x" + _fmt(snappedf(spin_mult, 0.1))
 	var total: String = P.num(round(shown_score))
@@ -1765,7 +2322,7 @@ func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: flo
 	var jit := func(seed: float, amt: float) -> Vector2:
 		return Vector2(sin(t * 47.0 + seed), cos(t * 53.0 + seed * 1.3)) * amt
 	var lsz: float = float(P.label_size())
-	var bh: float = float(nsz) + (lsz + 4.0 if labels else 6.0)
+	var bh: float = Art.digit_h(tfont, nsz) + (lsz + 6.0 if labels else 6.0)
 	var by: float = 24.0 - bh / 2.0
 	# TAKE: blue box.
 	var bw1: float = maxf(tfont.get_string_size(tnum, HORIZONTAL_ALIGNMENT_LEFT, -1, nsz).x, 22.0) + 10.0
@@ -1793,6 +2350,7 @@ func _draw_take_x_mult(c: Control, font: Font, tfont: Font, x0: float, room: flo
 	# = TOTAL
 	Art.text8(c, tfont, Vector2(x + 6.0, 24.0 + nsz * 0.35), "=", nsz, P.CREAM, true)
 	x += 14.0
+	_sum_end = x + tfont.get_string_size(total, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz).x + 6.0
 	var ty: float = 33.0 if tsz == 24 else 24.0 + tsz * 0.35
 	var tp: Vector2 = Vector2(x, ty) + jit.call(9.0, score_jitter * 1.2)
 	if tier >= 1:
@@ -1917,6 +2475,10 @@ func _draw_score(c: Control) -> void:
 		if not spinning:
 			var hidden: int = score_rows.size() - int(view_h / rh)
 			var tag := "%d LINES  -  SCROLL  -  ALL >" % score_rows.size()
+			for short in ["%d LINES  -  ALL >" % score_rows.size(), "%d LINES >" % score_rows.size(), "ALL >"]:
+				if c.size.x - 8.0 - font.get_string_size(Lang.tr_text(tag), HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x >= _sum_end:
+					break
+				tag = short   # a long total: say less
 			var gw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
 			Art.text(c, font, Vector2(c.size.x - gw - 8, 12), tag, 8, P.DIM if hidden <= 0 else P.GOLD)
 
@@ -2019,6 +2581,12 @@ func _on_bet_clicked(key: String, button: int) -> void:
 	if button == MOUSE_BUTTON_LEFT and not zoomed and _zoom_enabled():
 		_zoom()
 		return
+	if _aim_trick >= 0:   # Hot Square: this click picks the spot
+		if button == MOUSE_BUTTON_LEFT:
+			play_trick(_aim_trick, key)
+		else:
+			_cancel_aim()
+		return
 	# Quick layout edits: Shift-click takes back one chip size, Ctrl-click an outside box (or a
 	# street/line) clears every bet inside that region, Alt-click pins a bet so Clear keeps it.
 	# On touch screens a long press opens the same edits as a menu (_on_bet_held).
@@ -2055,7 +2623,7 @@ func _on_bet_clicked(key: String, button: int) -> void:
 		main.tutorial_did("bet", key)
 		bet_history.append({"key": key, "amount": amt})
 		undo_btn.disabled = false   # placing the bet refreshed the screen before it was in the history
-		felt_view.pop(key)
+		felt_view.drop(key, true)
 		main.fx.fly(stack_at(), main.fx.local(felt_view.key_global(key)), HAND_COL[run.bet_type(key)], 1)
 		# Each chip on a pile clinks a little higher.
 		Sfx.play("chip_place", 1.0 + 0.06 * mini(10, run.felt.bet_value_on(key) / maxi(1, amt) - 1))
@@ -2069,20 +2637,31 @@ func _on_bet_clicked(key: String, button: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or main.dialogue.is_open():
+	if not visible or main.dialogue.is_open() or nudge_bar != null:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_SPACE:
+	if _aim_trick >= 0 and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_cancel_aim()
+		get_viewport().set_input_as_handled()
+		return
+	match Controls.action_of(event):   # Options > Controls remaps these
+		"spin":
 			_on_spin()
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_C:
+		"press":
+			_on_press()
+		"clear":
 			_on_clear()
-		elif event.keycode == KEY_R:
+		"rebet":
 			_on_rebet()
-		elif event.keycode == KEY_Z or event.keycode == KEY_BACKSPACE:
+		"undo":
 			_on_undo()
-		elif event.keycode == KEY_L:
+		"log":
 			log_box.visible = not log_box.visible
+		"odds":
+			_toggle_odds()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_layout_slot(event.keycode - KEY_1, event.ctrl_pressed or event.meta_pressed)
 
 
 # --- The spin and the count ------------------------------------------------------------
@@ -2106,6 +2685,85 @@ func _spin_pop(run) -> void:
 			main.fx.ring(gp, P.K_GOLD)
 
 
+## PRESS: throw again on a paid table. A win adds its Take; a miss gives back everything over the
+## payment and ends the table. The payment itself is always safe.
+func _on_press() -> void:
+	if spinning or await_continue or not main.run.is_paid() or main.dialogue.is_open():
+		return
+	_pressing = true
+	_on_spin()
+	_pressing = false
+
+
+var _pressing := false
+
+
+func _press_text() -> String:
+	var over: float = main.run.press_over()
+	var left: int = int(main.run.table.get("spins_left", 0))
+	var balls := "%d ball%s" % [left, "" if left == 1 else "s"]
+	return "PRESS: score %s+ to win (%d%%). A miss loses %s. The payment is safe." % [P.num_short(main.run.press_need()), int(round(chance * 100)),
+		("+%s and %s" % [P.num_short(over), balls]) if over > 0.0 else balls]
+
+
+## CASH OUT: leave a paid table with all of it.
+func _cash_out() -> void:
+	var run = main.run
+	if not run.cash_out():
+		return
+	main.save_run()
+	bet_history.clear()
+	felt_view.queue_redraw()
+	_finale("paid", "CASHED OUT", 1.0)
+	main.fx.coin_rain(60)
+	Sfx.play("clear")
+	_spare_saved()
+	_offer_continue(run)
+	if main.fx.finale.kind != "":
+		await get_tree().create_timer(main.fx.finale.clear_after()).timeout
+	if await_continue and main.current == "table":   # (they may have pressed on already)
+		count.show_tally()
+
+
+## How a table ends (scenes/ui/finale.gd): the big one, or with Big moments REDUCED (or Room motion
+## OFF) the plain stamp. A beaten Enforcer takes it badly, in person.
+func _finale(kind: String, word: String, power: float = 1.0) -> void:
+	if not main.big_fx() or int(main.profile.settings.get("motion", 0)) == 2 or (main.fast_ui and not stage_test):
+		main.fx.stamp(word, P.GOLD if kind == "paid" else P.DANGER, 1.2)
+		return
+	var tb: Dictionary = main.run.table
+	var who := ""
+	if kind == "paid" and tb.get("boss", false) and Content.ENFORCERS.has(tb.get("enforcer", "")):
+		who = Content.ENFORCERS[tb.enforcer].name
+	main.fx.callouts_done(0.0)   # the win's words make way
+	main.fx.clear_callouts()   # the last word goes up on a clear screen
+	main.fx.clear_stamps()
+	main.fx.finale.play(kind, word, power, who, Color(str(main.run.room().get("lamp", "#ffd27a"))))
+
+
+## The table is over: SPIN becomes CONTINUE, and you go on when you're ready.
+func _offer_continue(run) -> void:
+	spinning = false
+	await_continue = true
+	auto_spin = false
+	_layout_auto(run)
+	spin_btn.disabled = false
+	spin_btn.text = "CONTINUE"
+	spin_btn.set("hot_ready", true)
+	spin_btn.call("punch")
+	_status("Table over. Press CONTINUE when you're ready.", true)
+
+
+## The payment's met with balls to spare: PAID, and the choice.
+func _paid_moment(run) -> void:
+	auto_spin = false
+	_finale("paid", "PAID", clampf(_land_ratio, 0.2, 2.0))
+	main.fx.coin_rain(40)
+	Sfx.play("clear")
+	main.tip("press", true)
+	_layout_auto(run)
+
+
 func _on_spin() -> void:
 	var run = main.run
 	if await_continue:
@@ -2116,6 +2774,10 @@ func _on_spin() -> void:
 		main.route()
 		return
 	if spinning or run.phase != RunState.Phase.TABLE or main.dialogue.is_open():
+		return
+	if run.is_paid() and not _pressing:   # SPIN is CASH OUT here: the safe choice is the easy one
+		_unzoom()
+		_cash_out()
 		return
 	_unzoom()
 	if not run.table_offer.is_empty():
@@ -2146,6 +2808,8 @@ func _on_spin() -> void:
 			rigged = ps[0]
 	main.tutorial_did("spin")
 	run.safety_net = main.tutorial_on() and not main.in_demo()   # the guided night can't be lost
+	run.press_offers = (not main.fast_ui or press_test) and not main.tutorial_on()
+	var was_paid: bool = run.is_paid()
 	spinning = true
 	main.hide_card(true)
 	_spin_pop(run)
@@ -2165,9 +2829,14 @@ func _on_spin() -> void:
 	score_slam = 0.0
 	spin_score_vis = false
 	receipt = ""
-	var pocket: int = rigged if rigged != -99 else (force_pocket if force_pocket != -99 else run._draw_pocket())
+	# The ball for this throw (The Tell and puzzle nights have already called it).
+	var called: int = rigged if rigged != -99 else force_pocket
 	force_pocket = -99
-	var pocket2: int = run._draw_pocket() if run.felt.board.def.get("twin", false) else -99
+	if called != -99:
+		run.table.drawn = [called, run._draw_pocket() if run.felt.board.def.get("twin", false) else -99]
+	var ball_in: Array = run.draw_ball()
+	var pocket: int = ball_in[0]
+	var pocket2: int = ball_in[1]
 	# The outcome is decided now; how it's shown can build to it. A throw that would pay the
 	# table off leans in; it and a near miss teeter on the fret before they drop.
 	var dur: float = 0.7 if fast() else 1.9
@@ -2187,10 +2856,14 @@ func _on_spin() -> void:
 	if dur >= 1.5:
 		Sfx.voice("no_more_bets")
 	# On a phone the wheel is small in its corner: while the ball runs it comes out big over the felt.
-	if portrait:
+	# With Options > Spin view on ROOM the whole screen becomes tonight's room, on any screen.
+	var staged: bool = _stage_on()
+	if staged:
+		_stage_in(run)
+	if portrait or staged:
 		_phone_zoom_in()
 	# Every throw, the wheel leans in a little (bigger, above the felt) so you can follow the ball.
-	if main.profile.settings.shake:
+	if main.profile.settings.shake and not (staged and not portrait):
 		wheel_view.z_index = 6
 		create_tween().tween_property(wheel_view, "zoom", SPIN_ZOOM, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	# Staging by what this one spin is worth: the whole target or more leans in with a heartbeat;
@@ -2206,8 +2879,13 @@ func _on_spin() -> void:
 	var held := _held
 	_held = false
 	_lean_out()
-	_spin_zoom_out()
-	Sfx.play("ball_drop")
+	if not staged:
+		_spin_zoom_out()
+	Sfx.wheel("ball_drop")
+	if staged:
+		var B0 = run.felt.board
+		stage.landed(B0.label(pocket), B0.colour_name(pocket), P.pocket_of(B0, pocket), ("angry" if run.table.boss else "surprised") if decisive else "smile",
+			2 if _land_ratio >= 0.5 or decisive else (1 if float(_hop_takes.get(pocket, 0.0)) > 0.0 else 0))
 	_call_pocket(pocket)
 	if held:   # the band lets go of its held chord: a hit on a winner, a fall on a miss
 		Sfx.duck(1.0, 0.0)
@@ -2215,6 +2893,13 @@ func _on_spin() -> void:
 	main.buzz("place")
 	main.shake(1.2, 0.1)
 	_land_punch(pocket)
+	var moved: int = 0 if called != -99 and not nudge_test else await _offer_nudge(run, staged)
+	if moved != 0:
+		pocket = run.draw_ball()[0]
+		_land_ratio = run.spin_ratio(pocket)
+		_land_punch(pocket)
+	if staged:   # the number has been seen: back to the felt for the count
+		await _stage_out()
 	main.fx.beam(main.fx.local(wheel_view.pocket_global(pocket)), main.fx.local(felt_view.key_global(Board.straight_key(pocket))))
 	var ctx := {"before": run.table.take, "target": run.table.target, "spins_before": run.table.spins_left,
 		"stakes": run.felt.bet_stakes(), "layout": run.felt.chips.filter(func(c): return c.is_bet()).map(func(c): return [c.bet, c.value])}
@@ -2227,7 +2912,7 @@ func _on_spin() -> void:
 	if lit.size() > 1:
 		wheel_view.split_to(lit.slice(1).map(func(l): return l.pocket), 0.35 if fast() else 0.6)
 		felt_view.show_lit(lit)
-		Sfx.play("ball_drop")
+		Sfx.wheel("ball_drop")
 		main.buzz("tick")
 		await get_tree().create_timer((0.25 if fast() else 0.5) + 0.12 * (lit.size() - 1)).timeout
 	if res.get("glass_broke", false):
@@ -2241,7 +2926,10 @@ func _on_spin() -> void:
 	history_view.queue_redraw()
 	last_pocket = pocket
 	last_pocket2 = pocket2
+	room.lean_in(_land_ratio >= 0.2)   # a count worth watching: the onlookers lean in
 	await count.play(res, ctx)
+	room.lean_in(false)
+	room.big_win(_land_ratio)
 	# The winning bets go home to your stack now the count is done.
 	for hc in felt_view.held_bets:
 		_chips_home(hc.bet)
@@ -2254,7 +2942,7 @@ func _on_spin() -> void:
 	# until you're done reading it (tap it, or bet).
 	score_hold = 3.5 if score_rows.size() * SCORE_ROW_H <= score_view.size.y - SCORE_LIST_Y - 3.0 else 30.0
 	var cleared: bool = run.phase == RunState.Phase.SHOP or run.phase == RunState.Phase.VICTORY
-	if cleared and ctx.spins_before <= 1:
+	if cleared and ctx.spins_before <= 1 and not was_paid:
 		log_box.append_text("[color=#f2c14e][b]*** PAID ON THE LAST BALL ***[/b][/color]\n")
 		main.pending_lines.append({"speaker": "Dealer", "text": ["Last ball. Paid in full. I've seen grown men faint for less.", "The house hates a finish like that. I love it.", "On the very last ball. Somebody upstairs just spilled his drink."][randi() % 3]})
 	if run.phase == RunState.Phase.GAME_OVER:
@@ -2263,35 +2951,41 @@ func _on_spin() -> void:
 		main.pending_lines.append({"speaker": "Uncle Wei", "text": Tutorial.SPOT_LINE, "mood": "wink"})
 	if run.phase != RunState.Phase.TABLE:
 		if run.phase == RunState.Phase.GAME_OVER:
-			main.fx.stamp("BUSTED", P.DANGER, 1.6)
+			_finale("bust", "BUSTED")
 			main.shake(5.0, 0.5)
+			room.bust()
 			Sfx.play("bust")
 			Sfx.play("groan")
 		else:
-			main.fx.stamp("PAID", P.GOLD, 1.2)
-			main.fx.coin_rain(90)
-			Sfx.play("clear")
-			_spare_saved()
+			if res.has("press_lost"):
+				_finale("bust", "PUSHED IT")
+				if res.press_lost > 0.0:
+					main.fx.callout("-%s SPARE TAKE" % P.num_short(res.press_lost), P.DANGER, 8)
+				main.shake(3.0, 0.3)
+				Sfx.play("groan")
+			else:
+				_finale("paid", "PAID", clampf(_land_ratio, 0.2, 2.0))
+				main.fx.coin_rain(90)
+				Sfx.play("clear")
+				_spare_saved()
 			if not main.fast_ui:
-				await get_tree().create_timer(0.9).timeout
+				await get_tree().create_timer(main.fx.finale.clear_after() if main.fx.finale.kind != "" else 0.9).timeout
 				count.show_tally()
 		if main.fast_ui:   # test runs: straight on
 			await get_tree().create_timer(1.5).timeout
 			spinning = false
 			main.route()
 			return
-		# The table is over: SPIN becomes CONTINUE, and you go on when you're ready.
-		await get_tree().create_timer(0.6).timeout
-		spinning = false
-		await_continue = true
-		auto_spin = false
-		_layout_auto(run)
-		spin_btn.disabled = false
-		spin_btn.text = "CONTINUE"
-		spin_btn.set("hot_ready", true)
-		spin_btn.call("punch")
-		_status("Table over. Press CONTINUE when you're ready.", true)
+		await get_tree().create_timer(0.3).timeout
+		_offer_continue(run)
 	else:
+		if run.is_paid():
+			if was_paid:
+				main.fx.callout("PRESS %d WON" % int(run.table.get("presses", 0)), P.GOOD, 8)
+			else:
+				_paid_moment(run)
+			if not main.fast_ui:   # a double tap on SPIN mustn't cash you out
+				await get_tree().create_timer(0.5).timeout
 		spinning = false
 		if main.in_demo():   # a demo felt: one spin each, then the guides move on
 			refresh()
@@ -2324,15 +3018,36 @@ func _spare_saved() -> void:
 	main.fx.toast("+%s SPARE TAKE SAVED" % P.num_short(spare), "Banked: %s. The Dealer takes it for favours." % P.num_short(main.run.overflow), P.VIOLET)
 
 
-## AUTO spin: from night 8 a toggle shares SPIN's spot. On, it throws again after every count
-## with the bets that went back down, and stops when you tap it, the bets are gone or the table ends.
+## The odds view: on or off (the % button, O). It stays as you left it, between tables and runs.
+func _toggle_odds() -> void:
+	var on: bool = not felt_view.odds_on
+	felt_view.set_odds(on)
+	main.profile.settings["odds_view"] = on
+	odds_btn.add_theme_color_override("font_color", P.GOLD if on else P.CREAM)
+	Sfx.play("click")
+	_status("Odds view on: each bet shows its chance of hitting this spin, then what it pays." if on else "Odds view off.", true)
+
+
+## AUTO spin: a toggle beside SPIN (once the guided night is over). On, it throws again after
+## every count with the same bets, and stops when you tap it, the bets are gone or the table ends.
 func _auto_available(run) -> bool:
-	return run.phase == RunState.Phase.TABLE and run.night >= Content.AUTOSPIN_NIGHT
+	return run.phase == RunState.Phase.TABLE and run.night >= Content.AUTOSPIN_NIGHT and not main.tutorial_on() \
+		and not main.in_demo() and run.puzzle == ""
 
 
 func _layout_auto(run) -> void:
 	if _spin_full.size == Vector2.ZERO:
 		_spin_full = Rect2(spin_btn.position, spin_btn.size)
+	press_btn.visible = run.is_paid()
+	if run.is_paid():   # two buttons only: CASH OUT and PRESS
+		auto_btn.visible = false
+		skip_btn.visible = false
+		var pw: float = floor(_spin_full.size.x * 0.4)
+		P.place(spin_btn, _spin_full.position, Vector2(_spin_full.size.x - pw - 4.0, _spin_full.size.y))
+		P.place(press_btn, _spin_full.position + Vector2(_spin_full.size.x - pw, 0), Vector2(pw, _spin_full.size.y))
+		press_btn.disabled = spinning
+		press_btn.text = "%s\n%s+" % [Lang.tr_text("PRESS"), P.num_short(run.press_need())]
+		return
 	var on: bool = _auto_available(run)
 	var skip: bool = run.can_skip() and not spinning and not main.tutorial_on()
 	auto_btn.visible = on
@@ -2384,7 +3099,7 @@ func _on_fret(speed: float) -> void:
 	if now - _tick_at < 38:
 		return
 	_tick_at = now
-	Sfx.play("tick", 0.75 + 0.6 * speed)
+	Sfx.wheel("tick", 0.75 + 0.6 * speed)
 
 
 var _hop_takes := {}   ## this spin: what each pocket would pay (for the hops and the landing)
@@ -2453,7 +3168,7 @@ func _land_punch(pocket: int) -> void:
 
 ## The ball bouncing into the pockets: a clatter that climbs, and a tap on phones.
 func _on_bounce(n: int) -> void:
-	Sfx.play("tick", 1.3 + 0.2 * n)
+	Sfx.wheel("tick", 1.3 + 0.2 * n)
 	Sfx.play("chip_place", 0.7 + 0.1 * n)
 	main.buzz("tick")
 
@@ -2515,7 +3230,9 @@ func _moment_at(kind: String, after: float) -> void:
 			main.fx.edge_pulse(P.DANGER if kind == "spotlight_red" else P.GOLD, 0.7)
 		"cutin":
 			# The felt joins the wheel above the dimmed room; the squares that would pay it all off pulse.
-			felt_view.z_index = 6
+			# (On the full-screen spin the wheel's gold ticks say it instead: the felt stays away.)
+			if stage.k <= 0.0:
+				felt_view.z_index = 6
 			tw.tween_property(lean_dim, "color:a", 0.5, 0.35)
 			tw.tween_property(wheel_view, "zoom", 1.06, 0.4)
 			var winners: Array = main.run.felt.board.pockets.filter(func(p): return main.run.would_clear(p))
@@ -2587,7 +3304,7 @@ var phone_dim: ColorRect
 ## positions (global transform) stay true.
 func _phone_zoom_in() -> void:
 	if _phone_zoomed:
-		return
+		_phone_zoom_reset(false)   # still on its way home from the last ball
 	_phone_zoomed = true
 	_phone_home = Rect2(wheel_view.position, wheel_view.size)
 	if phone_dim == null:
@@ -2600,6 +3317,13 @@ func _phone_zoom_in() -> void:
 	var k: float = minf(PHONE_SPIN_SCALE, 344.0 / maxf(1.0, wheel_view.size.x))
 	var half: Vector2 = wheel_view.size / 2.0
 	var at := Vector2(180.0, maxf(half.y * k + 40.0, 300.0 + _ey() * 0.5))
+	var staged: bool = stage.k > 0.0
+	if not portrait:   # twice the pixels on a 720p screen: the wheel's art stays crisp
+		k = STAGE_SCALE
+		at = Vector2(P.W / 2.0, P.H - half.y * k - 14.0)
+	if staged:
+		stage.wheel_at = at
+		stage.wheel_r = half.x * k
 	wheel_view.pivot_offset = half
 	wheel_view.z_index = 6
 	var t: float = 0.2 if fast() else 0.35
@@ -2608,18 +3332,19 @@ func _phone_zoom_in() -> void:
 	_phone_tw = create_tween().set_parallel(true)
 	_phone_tw.tween_property(wheel_view, "scale", Vector2(k, k), t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_phone_tw.tween_property(wheel_view, "position", at - half, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_phone_tw.tween_property(phone_dim, "color:a", 0.6, t)
+	if not staged:
+		_phone_tw.tween_property(phone_dim, "color:a", 0.6, t)
 
 
 ## Back to its corner once the landing has been seen.
-func _phone_zoom_out() -> void:
+func _phone_zoom_out(hold: float = -1.0) -> void:
 	if not _phone_zoomed:
 		return
 	var t: float = 0.2 if fast() else 0.35
 	if _phone_tw != null:
 		_phone_tw.kill()
 	_phone_tw = create_tween()
-	_phone_tw.tween_interval(0.3 if fast() else 0.8)
+	_phone_tw.tween_interval(hold if hold >= 0.0 else (0.3 if fast() else 0.8))
 	_phone_tw.tween_property(wheel_view, "scale", Vector2.ONE, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_phone_tw.parallel().tween_property(wheel_view, "position", _phone_home.position, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_phone_tw.parallel().tween_property(phone_dim, "color:a", 0.0, t)
@@ -2630,7 +3355,12 @@ func _phone_zoom_out() -> void:
 
 
 ## Snap the phone zoom off at once (a relayout, leaving the table).
-func _phone_zoom_reset() -> void:
+func _phone_zoom_reset(stage_too: bool = true) -> void:
+	if stage_too and stage != null:
+		if _stage_tw != null:
+			_stage_tw.kill()
+		stage.k = 0.0
+		wheel_view.marks = {}
 	if _phone_tw != null:
 		_phone_tw.kill()
 	if _phone_zoomed:
@@ -2639,6 +3369,113 @@ func _phone_zoom_reset() -> void:
 	_phone_zoomed = false
 	if phone_dim != null:
 		phone_dim.color.a = 0.0
+
+
+## Options > Spin view: ROOM (the default) gives every throw the whole screen. The quick speeds
+## and INSTANT counts stay at the table.
+func _stage_on() -> bool:
+	return bool(main.profile.settings.get("spin_stage", true)) and not fast() and (not main.fast_ui or stage_test)
+
+
+const STAGE_SCALE := 1.5   ## how big the wheel comes out on a wide screen
+var _stage_tw: Tween
+
+
+func _stage_in(run) -> void:
+	var boss: bool = run.table.boss
+	var who: String = Content.ENFORCERS[run.table.enforcer].name if boss and Content.ENFORCERS.has(run.table.get("enforcer", "")) else "Dealer"
+	var left: float = maxf(0.0, ceil(run.table.target - run.table.take))
+	if run.is_paid():
+		stage.open(run.room(), who, boss, P.num(run.press_need()), "TO WIN THE PRESS")
+	else:
+		stage.open(run.room(), who, boss, P.num(left))
+	stage.level = 0.0 if int(main.profile.settings.get("motion", 0)) == 2 else 1.0
+	# The pockets that score are ticked in gold; the ones that would pay the table off shine.
+	var marks := {}
+	for q in _hop_takes:
+		if _hop_takes[q] > 0.0:
+			marks[q] = 2 if run.would_clear(q) else 1
+	wheel_view.marks = marks
+	if _stage_tw != null:
+		_stage_tw.kill()
+	stage.k = 0.01
+	_stage_tw = create_tween()
+	_stage_tw.tween_property(stage, "k", 1.0, 0.28).set_trans(Tween.TRANS_SINE)
+
+
+func _stage_out() -> void:
+	await get_tree().create_timer(0.7).timeout
+	_phone_zoom_out(0.0)
+	if _stage_tw != null:
+		_stage_tw.kill()
+	_stage_tw = create_tween()
+	_stage_tw.tween_property(stage, "k", 0.0, 0.3).set_trans(Tween.TRANS_SINE)
+	_stage_tw.tween_callback(func(): wheel_view.marks = {})
+	await get_tree().create_timer(0.36).timeout
+
+
+## The ball has landed. If a nudge or two would do better, ask (auto-spin decides for itself), and
+## move it. Returns how many pockets it moved (minus is anticlockwise).
+var nudge_bar = null
+var nudge_test := false   ## scripted runs (fast_ui) are only asked when they test it
+
+
+func _offer_nudge(run, staged: bool) -> int:
+	if run.nudges_left() <= 0 or main.in_demo() or (main.tutorial_on() and not nudge_test) or (main.fast_ui and not nudge_test):
+		return 0
+	var opts: Array = run.nudge_options()
+	if not run.nudge_worth(opts):
+		return 0
+	var d := 0
+	if auto_spin:
+		d = run.best_nudge(opts)
+	else:
+		if not fast():
+			await get_tree().create_timer(0.35).timeout   # the number first, then the question
+		main.lesson("nudges")
+		while main.dialogue.is_open():
+			await get_tree().process_frame
+		nudge_bar = NudgeBar.new()
+		var bar = nudge_bar
+		bar.on_show = func(q: int):
+			wheel_view.highlight = [q]
+			wheel_view.queue_redraw()
+			felt_view.flash(Board.straight_key(q), 0.5)
+		var rise: float = 34.0 if staged and not portrait else 0.0   # the bar covers the wheel's foot: slide it up into view
+		if rise > 0.0:
+			var up := create_tween().set_parallel(true)
+			up.tween_property(wheel_view, "position:y", wheel_view.position.y - rise, 0.2).set_trans(Tween.TRANS_SINE)
+			up.tween_property(stage, "wheel_at:y", stage.wheel_at.y - rise, 0.2).set_trans(Tween.TRANS_SINE)
+		add_child(bar)
+		bar.open(main, run.felt.board, opts, run.nudges_left(), _nudge_rect(staged))
+		Sfx.play("ooh", 1.0)
+		main.buzz("tick")
+		d = await bar.picked
+		nudge_bar = null
+		bar.queue_free()
+		wheel_view.highlight = []
+	if d == 0 or not run.nudge(d):
+		return 0
+	balls_view.queue_redraw()
+	main.buzz("place")
+	await wheel_view.nudge_to(d, fast() or main.fast_ui or int(main.profile.settings.get("motion", 0)) == 2)
+	var B = run.felt.board
+	var q: int = run.draw_ball()[0]
+	if staged:
+		var got: Dictionary = opts.filter(func(o): return o.pocket == q and o.d == d)[0]
+		stage.landed(B.label(q), B.colour_name(q), P.pocket_of(B, q), "surprised" if got.pays else "smile", 2 if got.pays else (1 if got.take > 0.0 else 0))
+	_call_pocket(q)
+	return d
+
+
+## Where the choice opens: along the foot of the room, or over the tray with the felt in view.
+func _nudge_rect(staged: bool) -> Rect2:
+	var h: float = 66.0 + 3.0 * _dy()
+	if portrait:
+		return Rect2(4, tray_view.position.y - 2.0, 352, h + 6.0) if not staged else Rect2(4, minf(size.y, 640.0) - h - 90.0, 352, h + 6.0)
+	if staged:
+		return Rect2(floor((P.W + _ex()) / 2.0 - 200.0), 354.0 - h, 400, h)
+	return Rect2(tray_view.position + Vector2(8, 4), Vector2(minf(tray_view.size.x - 16.0, 470.0), h))
 
 
 func _lean_out() -> void:

@@ -16,6 +16,9 @@ const LESSONS := {
 	"jobs": {"covers": ["job", "condition"], "lines": [
 		["A side job: an optional goal that pays cash if you clear the table doing it. Cash is next Cage's chips.", "job", "M"],
 		["From night 2 a condition can twist the table too. Don't abandon your build for it, just bend around it.", "job", "W"]]},
+	"nudges": {"covers": [], "lines": [
+		["The ball's landed, but the wheel's still in reach. A nudge moves it one pocket along, and there's a better one close by.", "", "W"],
+		["You get 3 at each table. Each box here is a pocket and what it would score. Tap the one you want, or leave the ball where it is.", "", "M"]]},
 	"house_rules": {"covers": [], "lines": [
 		["A House Rule! The Pit Boss sells them. They change how every spin scores, all run.", "rules", "M"],
 		["Only a few slots, so take the ones your build feeds. A rule that multiplies your area is gold.", "rules", "W"]]},

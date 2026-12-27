@@ -2,7 +2,7 @@ extends Node
 ## Bakes the Steam store art into docs/store/art/: every capsule, the library hero and logo, and
 ## the page background. Each one is the home screen's live table (scenes/ui/table_scene.gd) caught
 ## just after the ball lands, rendered at one scene pixel per `px` screen pixels so it stays crisp
-## pixel art, with the ROULETTER neon from the home screen over it where Steam wants a logo.
+## pixel art, with the home screen's logo over it where Steam wants a logo.
 ## Needs a real renderer:
 ##   xvfb-run -a godot --path . -- capsules profile=user://capsules.json
 ## Steam's rules (partner.steamgames.com/doc/store/assets): the small capsule is mostly logo, the
@@ -26,7 +26,7 @@ const SPECS := [
 	{"name": "library_capsule", "size": Vector2i(600, 900), "px": 3, "logo": Vector2(0.5, 0.8), "w": 0.86, "tag": true, "tall": true},
 	{"name": "library_hero", "size": Vector2i(3840, 1240), "px": 6, "logo": null},
 	{"name": "page_background", "size": Vector2i(1438, 810), "px": 3, "logo": null, "dim": 0.55},
-	{"name": "library_logo", "size": Vector2i(1280, 720), "px": 4, "logo": Vector2(0.5, 0.45), "w": 0.92, "tag": true, "bare": true},
+	{"name": "library_logo", "size": Vector2i(1280, 720), "px": 4, "logo": Vector2(0.5, 0.45), "w": 0.98, "tag": true, "bare": true},
 ]
 
 var at := 0
@@ -79,18 +79,11 @@ func _draw_over(c: Control, s: Dictionary) -> void:
 		c.draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, dim))
 	if s.logo == null:
 		return
-	var font := P.title_font()
-	var w1: float = font.get_string_size("ROULETTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	var size := maxi(8, int(W * s.w / w1 * 10.0) / 8 * 8)   # multiples of 8 keep Jersey 10 pixel-exact
+	var u: float = maxf(1.0, floorf(W * s.w / 306.0 * 3.0 + 0.2)) / 3.0   # thirds keep Jersey 10 pixel-exact
 	var centre := Vector2(W * s.logo.x, H * s.logo.y)
-	var tag_size := maxi(8, size / 3 / 8 * 8)
-	if not s.get("bare", false):   # a soft shade behind the words so they read over the felt
-		for i in range(6):
-			var g := Vector2(W * s.w * (0.62 + i * 0.06), size * (0.75 + i * 0.16) + (tag_size if s.tag else 0))
-			Art.rbox(c, Rect2(centre - g + Vector2(0, tag_size * 0.4 if s.tag else 0.0), g * 2), Color(0, 0, 0, 0.12), Color(0, 0, 0, 0), int(size * 0.3))
-	Art.neon(c, centre, "ROULETTER", size, P.GOLD)
+	Art.logo(c, centre, u, func(i: int): return roundf(sin(1.2 - i * 0.55) * 2.0 * u))
 	if s.tag:
-		Art.neon(c, centre + Vector2(0, size * 0.62 + tag_size * 1.1), "A ROULETTE ROGUELITE", tag_size, P.DANGER)
+		Art.text(c, P.title_font(), centre + Vector2(0, 20.0 * u + (30.0 if s.get("bare", false) else 18.0)), "A ROULETTE ROGUELITE", 16, Color("#ff6b78"), true)
 
 
 func _process(_delta: float) -> void:

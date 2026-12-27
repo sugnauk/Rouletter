@@ -21,6 +21,7 @@ var red_streak: int = 0
 var hit_streak: int = 0                ## scoring spins in a row (Momentum)
 var struck: Array = []                 ## Lightning Rod: the numbers struck for the next spin
 var final_spin := false                ## this spin is the table's last (Last Call)
+var hot_square := ""                  ## Hot Square (a Trick): the bet spot paying x3 this spin
 var spin_no := 0                       ## which spin of the table this is, 1-based (Double Down, Late Bloomer)
 var last_pocket: int = -99
 var next_id: int = 1
@@ -33,6 +34,8 @@ var purse: int = 0                     ## the run's cash as the ball is thrown (
 var hoard: int = 0                     ## the run's betting-chip stack as the ball is thrown (Chip Leader, Whale)
 var bought: int = 0                    ## items bought in the Cage this run (Shopaholic)
 var flat_scale := 1.0                  ## flat Take bonuses scale with the night's payments (1.0 on night 1)
+var nudged: int = 0                    ## pockets the ball was nudged this spin (Thumb on the Rail)
+var nudges_left: int = 0               ## nudges still in hand as the spin scores (Cool Head)
 var ball: Dictionary = {}              ## the ball about to be thrown (run.next_ball()); {} = a plain ball
 
 
@@ -43,8 +46,12 @@ func _init(wheel_id: String = "european", shared_board = null) -> void:
 
 func copy():
 	var f = get_script().new(board.wheel_id, board)  # geometry is immutable, safe to share
-	for c in chips:
-		f.chips.append(c.copy())
+	for c: Chip in chips:   # (chip.copy(), written out: every spin worked out starts here)
+		var o := Chip.new(c.id, c.kind, c.bet, c.value)
+		o.flaw = c.flaw
+		o.mod = c.mod
+		o.copies = c.copies
+		f.chips.append(o)
 	f.square_upgrades = square_upgrades.duplicate()
 	f.bet_upgrades = bet_upgrades.duplicate()
 	f.upgrade_levels = upgrade_levels.duplicate()
@@ -59,6 +66,7 @@ func copy():
 	f.hit_streak = hit_streak
 	f.final_spin = final_spin
 	f.spin_no = spin_no
+	f.hot_square = hot_square
 	f.last_pocket = last_pocket
 	f.next_id = next_id
 	f.weights = weights.duplicate()
@@ -71,6 +79,8 @@ func copy():
 	f.hoard = hoard
 	f.bought = bought
 	f.flat_scale = flat_scale
+	f.nudged = nudged
+	f.nudges_left = nudges_left
 	f.sets = sets
 	return f
 
@@ -130,6 +140,8 @@ func weight(p: int) -> int:
 
 
 func total_weight() -> int:
+	if weights.is_empty():
+		return board.pockets.size()
 	var t := 0
 	for p in board.pockets:
 		t += weight(p)
@@ -220,12 +232,14 @@ func remove(id: int) -> void:
 	for i in range(chips.size()):
 		if chips[i].id == id:
 			chips.remove_at(i)
+			if _perms != null:
+				_perms = _list_perms()   # (a new list: someone may be walking the old one)
 			return
 
 
 func chips_on(key: String) -> Array:
 	var out := []
-	for c in chips:
+	for c: Chip in chips:
 		if c.bet == key:
 			out.append(c)
 	return out
@@ -241,7 +255,7 @@ func set_size(kind: String) -> int:
 	if not sets or kind == "bet":
 		return 0
 	var n := 0
-	for c in chips:
+	for c: Chip in chips:
 		if c.kind == kind:
 			n += 1
 	return n
@@ -255,11 +269,24 @@ func bet_chips() -> Array:
 	return chips.filter(func(c): return c.is_bet())
 
 
+## The permanent chips. While a spin is being resolved (hold_perms) it's one list kept ready: the
+## resolver asks for it hundreds of times on a crowded felt.
 func perm_chips() -> Array:
-	# A plain loop: the resolver asks for this dozens of times a spin on a crowded felt.
+	return _perms if _perms != null else _list_perms()
+
+
+var _perms = null
+
+
+## Only the resolver's own working copy may do this, and only while chips leave by remove().
+func hold_perms(on: bool) -> void:
+	_perms = _list_perms() if on else null
+
+
+func _list_perms() -> Array:
 	var out: Array = []
-	for c in chips:
-		if not c.is_bet():
+	for c: Chip in chips:
+		if c.kind != "bet":
 			out.append(c)
 	return out
 

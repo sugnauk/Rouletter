@@ -18,6 +18,13 @@ static func base() -> Vector2:
 ## The game itself (felt, wheel, chips, balls, portraits, the count and the loading cards) keeps
 ## its own fixed colours: those files use the K_ constants below, which never change.
 const THEMES := {
+	"showtime": {"name": "SHOWTIME", "room_top": "#171030", "room_low": "#2b1238", "lamp": "#ffd9a0",
+		"panel": "#2a2048", "panel_hi": "#372b5e", "line": "#8c7bc4", "text": "#fff7e6", "dim": "#ab9fd0",
+		"gold": "#ffc93c", "good": "#62e07f", "cyan": "#3fc1ff", "danger": "#ff5468", "violet": "#b87bff",
+		"wood": "#4a3a7a", "wood_dark": "#1c1433", "btn": "#50428a", "btn_hover": "#6654a8",
+		"btn_pressed": "#40346f", "btn_off": "#2a2245", "btn_off_line": "#352b57", "brass": "#6a5aa6",
+		"card": "#231a3eFA", "menu_bg": "#191230", "menu_panel": "#2a2048", "menu_hi": "#372b5e",
+		"menu_line": "#5b4c94", "menu_dim": "#ab9fd0", "accent": "#e8364f", "dress": "plain", "light": false},
 	"noir": {"name": "NOIR", "room_top": "#09090b", "room_low": "#141013", "lamp": "#fff0d8",
 		"panel": "#121214", "panel_hi": "#1d1d21", "line": "#d9d0b8", "text": "#f1ebdc", "dim": "#8f8b84",
 		"gold": "#e8c063", "good": "#7ee081", "cyan": "#4cc9f0", "danger": "#ff5d5d", "violet": "#a061e8",
@@ -54,8 +61,8 @@ const THEMES := {
 		"card": "#f7f1e4F7", "menu_bg": "#efe8d8", "menu_panel": "#f7f1e4", "menu_hi": "#ebe2cf",
 		"menu_line": "#c4b49a", "menu_dim": "#7a6a56", "accent": "#b8262d", "dress": "plain", "light": true},
 }
-const THEME_ORDER := ["noir", "baize", "velvet", "mahogany", "ivory"]
-const DEFAULT_THEME := "noir"
+const THEME_ORDER := ["showtime", "noir", "baize", "velvet", "mahogany", "ivory"]
+const DEFAULT_THEME := "showtime"
 
 ## The house colours the game world is drawn in, whatever the theme.
 const K_CREAM := Color("#f4ead5")
@@ -71,13 +78,14 @@ const K_CYAN := Color("#4cc9f0")
 const K_DANGER := Color("#ff5d5d")
 const K_VIOLET := Color("#a061e8")
 
+const Chunk := preload("res://scenes/ui/chunk_box.gd")
 const FELT := Color("#0f5233")
 const FELT_DARK := Color("#0a3a24")
-const RED := Color("#b8262d")
-const BLACK := Color("#1a1a22")
+const RED := Color("#e0303f")
+const BLACK := Color("#1d1a2b")
 ## The hand's betting chips, in the tray and on the felt: inside red, outside blue, wild gold.
 const HAND_COL := {"inside": Color("#c0392b"), "outside": Color("#3f6fd1"), "wild": Color("#e8b33e")}
-const GREEN := Color("#1e8a46")
+const GREEN := Color("#22a35a")
 const POCKET_BLUE := Color("#2b59c3")
 const POCKET_GOLD := Color("#c9a227")
 
@@ -242,7 +250,7 @@ static func shade(a: float) -> Color:
 	return Color(0.35, 0.27, 0.18, a * 0.5) if LIGHT else Color(0, 0, 0, a)
 
 const CHIP_COLORS := {
-	"bet": Color("#ece6d6"), "perm": K_GOLD, "magnet": Color("#e63946"), "compounding": Color("#80ed99"),
+	"bet": Color("#ece6d6"), "perm": K_GOLD, "magnet": Color("#b3123c"), "compounding": Color("#80ed99"),
 	"croupier": Color("#adb5bd"), "wildcard_zero": Color("#2ec4b6"), "mint": Color("#57cc99"),
 	"respin": K_CYAN, "ledger": Color("#f4a261"), "collector": K_VIOLET,
 	"bridge": Color("#cdb4db"), "kingmaker": Color("#ffd166"),
@@ -270,7 +278,7 @@ const CHIP_COLORS := {
 	"deep_pockets": Color("#8d6e63"), "chip_leader": Color("#e07a5f"), "whale": Color("#3d5a80"), "full_felt": Color("#40916c"),
 	"gallery": Color("#bc6c25"), "shopaholic": Color("#f28482"),
 	"lightning_rod": Color("#ffe14d"), "gravity_well": Color("#3d2b8c"), "philosophers_stone": Color("#d81159"),
-	"hall_of_mirrors": Color("#bde0fe"), "doppelganger": Color("#6c757d"), "open_house": Color("#ffb4a2"),
+	"hall_of_mirrors": Color("#bde0fe"), "doppelganger": Color("#6c757d"), "open_house": Color("#ffb4a2"), "grand_collection": Color("#e9c46a"),
 }
 
 ## Felt upgrades: the strip along a square's top edge, one colour each (the badge shows its picture).
@@ -288,7 +296,23 @@ const UPGRADE_COLORS := {
 ##                re-gridded (unitsPerEm 600) so a font pixel is a screen pixel at 8, 16 and 24px
 const FONT_PATH := "res://fonts/Silkscreen-Regular.ttf"
 const TITLE_FONT_PATH := "res://fonts/Jersey10Rouletter-Regular.ttf"
+## Options > Readable font: Atkinson Hyperlegible (Braille Institute, SIL OFL) for the reading
+## text, with letters drawn to be hard to mix up (b d p q, I l 1, O 0). Titles keep Jersey 10.
+const READABLE_FONT_PATH := "res://fonts/AtkinsonHyperlegible-Regular.ttf"
 const FONT_SMALL := 8
+const MARGIN := 8.0   ## the screen's outer margin (panels and buttons stop this far from the edge)
+const GUTTER := 8.0   ## the gap between neighbouring panels
+
+
+## The top bar shared by the Cage and the table: the line its plaque, money, track and buttons
+## are centred on, and the height of its buttons. `dy`: how much taller small text is than 8px.
+static func header_mid(dy: float) -> float:
+	return 13.0 + dy / 2.0
+
+
+static func header_btn_h(dy: float) -> float:
+	return 16.0 + dy
+
 const FONT := 8
 const FONT_BIG := 16
 const FONT_HUGE := 24
@@ -302,6 +326,7 @@ static var chip_skin: Dictionary = {}   ## Content.CHIP_SKINS entry: betting chi
 static var trail: Dictionary = {}       ## Content.TRAILS entry: the plain ball's trail
 static var lamp: Dictionary = {}        ## Content.LAMPS entry: the home table's lamp
 static var ball_skin: Dictionary = {}   ## Content.BALL_SKINS entry: the plain ball's look
+static var lounge: Array = []           ## Content.LOUNGE ids furnishing the home room
 static var decor: Array = []            ## Content.DECOR ids out on the home table (up to DECOR_MAX)
 
 
@@ -399,17 +424,38 @@ static func label_dy() -> float:
 static func text_k() -> float:
 	return clampi(text_level, 0, 2) / 2.0
 
-static var _font: Font
+static var _font: FontVariation
 static var _title_font: FontFile
+static var _readable_font: FontFile
+static var readable := false   ## Options > Readable font is on
 
 
 static func font() -> Font:
 	if _font == null:
-		var v := FontVariation.new()
-		v.base_font = _pixel(FONT_PATH)
-		v.spacing_glyph = -1   # Silkscreen's own spacing is airy: a pixel less reads more refined
-		_font = v
+		_font = FontVariation.new()
+		_set_face()
 	return _font
+
+
+## Swap the reading text's face in place: every label, button and theme holds this one
+## FontVariation, so changing its base font changes them all at once.
+static func set_readable(on: bool) -> void:
+	readable = on
+	if _font != null:
+		_set_face()
+
+
+static func _set_face() -> void:
+	if readable:
+		if _readable_font == null:
+			_readable_font = load(READABLE_FONT_PATH)
+			_readable_font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			_readable_font.hinting = TextServer.HINTING_LIGHT
+		_font.base_font = _readable_font
+		_font.spacing_glyph = 0
+	else:
+		_font.base_font = _pixel(FONT_PATH)
+		_font.spacing_glyph = -1   # Silkscreen's own spacing is airy: a pixel less reads more refined
 
 
 static func title_font() -> Font:
@@ -473,6 +519,8 @@ static func box(bg: Color, border: Color, width: int = 1, margin: int = 3, radiu
 	s.border_color = border
 	s.set_border_width_all(width)
 	s.set_corner_radius_all(radius)
+	if width > 0 and border.a > 0.0:   # a thicker foot: panels stand on the table
+		s.border_width_bottom = width + 1
 	s.corner_detail = 3
 	s.content_margin_left = margin + 1
 	s.content_margin_right = margin + 1
@@ -480,6 +528,16 @@ static func box(bg: Color, border: Color, width: int = 1, margin: int = 3, radiu
 	s.content_margin_bottom = margin
 	s.anti_aliasing = false
 	return s
+
+
+## The four faces of an everyday button (chunk_box.gd): raised, lit, pushed in, and flat when off.
+static func _blocks(t: Theme, normal: Color, hover: Color, pressed: Color, off: Color) -> void:
+	t.set_stylebox("normal", "Button", Chunk.make(normal, 2.0, 3))
+	t.set_stylebox("hover", "Button", Chunk.make(hover, 2.0, 3))
+	t.set_stylebox("pressed", "Button", Chunk.make(pressed, 2.0, 3, 4, true))
+	var o = Chunk.make(off, 0.0, 3)
+	o.shine = 0.0
+	t.set_stylebox("disabled", "Button", o)
 
 
 static func make_theme() -> Theme:
@@ -490,10 +548,7 @@ static func make_theme() -> Theme:
 	t.set_font("bold_font", "RichTextLabel", font())
 	# Buttons (scenes/ui/marquee_button.gd draws the trim, or a hero's bulbs, on top): warm
 	# lacquer that glows a little on hover and dips into dark mahogany when pressed.
-	t.set_stylebox("normal", "Button", box(BTN.normal, BTN.normal, 1, 4))
-	t.set_stylebox("hover", "Button", box(BTN.hover, BTN.hover, 1, 4))
-	t.set_stylebox("pressed", "Button", box(BTN.pressed, BTN.pressed, 1, 4))
-	t.set_stylebox("disabled", "Button", box(BTN.off, BTN.off_line, 1, 4))
+	_blocks(t, BTN.normal, BTN.hover, BTN.pressed, BTN.off)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", CREAM)
 	t.set_color("font_hover_color", "Button", GOLD)
@@ -522,10 +577,7 @@ static func mono_theme() -> Theme:
 	if _mono != null:
 		return _mono
 	var t := Theme.new()
-	t.set_stylebox("normal", "Button", box(MONO_PANEL_HI, MONO_LINE, 1, 4))
-	t.set_stylebox("hover", "Button", box(MONO_PANEL_HI.lerp(MONO_LINE, 0.25), GOLD.darkened(0.25), 1, 4))
-	t.set_stylebox("pressed", "Button", box(MONO_PANEL_HI.lerp(MONO_LINE, 0.4), GOLD, 1, 4))
-	t.set_stylebox("disabled", "Button", box(MONO_BG, MONO_LINE.lerp(MONO_BG, 0.5), 1, 4))
+	_blocks(t, BTN.normal, BTN.hover, BTN.pressed, BTN.off)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", MONO_TEXT)
 	t.set_color("font_hover_color", "Button", GOLD)
@@ -547,7 +599,7 @@ static func mono_theme() -> Theme:
 ## The menu screens' background: near-black, a faint lift at the top and a soft vignette. It
 ## covers the room behind (sized past the 640x360 frame for wide and tall windows).
 static func mono_bg(ci: CanvasItem) -> void:
-	ci.draw_rect(Rect2(-4000, -4000, 8640, 8360), MONO_BG)
+	ci.draw_rect(Rect2(-4000, -4000, 8640, 8360), Color(MONO_BG, 1.0 if LIGHT else 0.62))   # (the room turns behind)
 	for i in range(6):
 		ci.draw_rect(Rect2(-4000, i * 10.0, 8640, 10), Color(1, 1, 1, 0.012 * (6 - i)) if not LIGHT else Color(1, 1, 1, 0.08 * (6 - i) / 6.0))
 	for i in range(5):
@@ -602,6 +654,63 @@ static func button(parent: Node, text: String, cb: Callable, size: Vector2 = Vec
 	if parent != null:
 		parent.add_child(b)
 	return b
+
+
+## The four gold faces of a "go" button (SPIN, NEXT TABLE, NEW RUN): the brightest thing on screen.
+static func gold_faces(b: Button) -> void:
+	for st in ["normal", "hover", "pressed"]:
+		var c = Chunk.make(Color({"normal": "#ffb52e", "hover": "#ffc95c", "pressed": "#e89a1c"}[st]), 4.0, 5, 4, st == "pressed")
+		c.shine = 0.55
+		b.add_theme_stylebox_override(st, c)
+	var o = Chunk.make(BTN.off, 0.0, 5)
+	o.shine = 0.0
+	b.add_theme_stylebox_override("disabled", o)
+	b.add_theme_color_override("font_disabled_color", DIM.darkened(0.25))
+
+
+## A tab: the open one is a solid gold block, the others plain.
+static func tab(b: Button, on: bool) -> void:
+	b.set("pulse", false)
+	b.set("accent", GOLD)
+	for st in ["normal", "hover", "pressed"]:
+		if on:
+			b.add_theme_stylebox_override(st, Chunk.make(Color("#ffb52e"), 2.0, 3))
+		else:
+			b.remove_theme_stylebox_override(st)
+	for col in ["font_color", "font_hover_color", "font_pressed_color"]:
+		if on:
+			b.add_theme_color_override(col, K_WOOD_DARK)
+		else:
+			b.remove_theme_color_override(col)
+
+
+## Paint a button by what it does: "red" to clear or sell, "blue" to look, "green" to go on.
+static func role(b: Button, name: String) -> void:
+	var c := Color({"red": "#d63a4c", "blue": "#2f7fe0", "green": "#2fa860", "gold": "#e89a1c"}[name])
+	if LIGHT:
+		c = c.lightened(0.25)
+	b.add_theme_stylebox_override("normal", Chunk.make(c, 2.0, 3))
+	b.add_theme_stylebox_override("hover", Chunk.make(c.lightened(0.15), 2.0, 3))
+	b.add_theme_stylebox_override("pressed", Chunk.make(c.darkened(0.12), 2.0, 3, 4, true))
+	for col in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(col, Color.WHITE)
+
+
+## The one gold "go" button on a screen (or back to a plain one).
+static func gold_button(b: Button, on: bool) -> void:
+	b.set("hero", on)
+	b.set("marquee", not on)
+	if on:
+		gold_faces(b)
+	else:
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			b.remove_theme_stylebox_override(st)
+	for col in ["font_color", "font_hover_color", "font_pressed_color"]:
+		if on:
+			b.add_theme_color_override(col, K_WOOD_DARK)
+		else:
+			b.remove_theme_color_override(col)
+	b.queue_redraw()
 
 
 ## A text link (the home menu): cream text that turns gold, with a chip and an underline on hover.

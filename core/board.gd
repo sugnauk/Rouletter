@@ -187,7 +187,7 @@ static func straight_key(p: int) -> String:
 
 
 static func is_straight(key: String) -> bool:
-	return key.begins_with("S") and not key.begins_with("SP") and not key.begins_with("ST")
+	return key.length() > 1 and key.unicode_at(0) == 83 and key.unicode_at(1) != 80 and key.unicode_at(1) != 84   # S, not SP or ST
 
 
 static func straight_number(key: String) -> int:
@@ -207,7 +207,21 @@ func dozen_of(n: int) -> int:
 
 
 ## Orthogonal grid neighbours. Every zero borders the first street (1, 2, 3).
+## (Worked out once per number: the resolver asks thousands of times a layout. Don't change it.)
+var _near := {}
+var _at := {}       ## pocket -> its place in the wheel order
+var _areas := {}    ## see area()
+
+
 func neighbours(n: int) -> Array:
+	var nb = _near.get(n)
+	if nb == null:
+		nb = _neighbours(n)
+		_near[n] = nb
+	return nb
+
+
+func _neighbours(n: int) -> Array:
 	if n <= 0:
 		return [1, 2, 3]
 	var out := []
@@ -226,7 +240,22 @@ func neighbours(n: int) -> Array:
 
 ## Distance between two pockets around the wheel.
 func wheel_distance(a: int, b: int) -> int:
-	var i := order.find(a)
-	var j := order.find(b)
-	var d := absi(i - j)
+	if _at.is_empty():
+		for i in range(order.size()):
+			_at[order[i]] = i
+	var d := absi(int(_at.get(a, -1)) - int(_at.get(b, -1)))
 	return mini(d, order.size() - d)
+
+
+## The numbers in a named area, worked out once: "red", "black", ... (a colour), or "row<n>" (the
+## grid row of number n). Read only.
+func area(id: String) -> Array:
+	var out = _areas.get(id)
+	if out == null:
+		out = []
+		var row: int = grid_row(int(id.substr(3))) if id.begins_with("row") else -1
+		for n in range(1, numbers + 1):
+			if (row >= 0 and grid_row(n) == row) or (row < 0 and colour_of(n) == id):
+				out.append(n)
+		_areas[id] = out
+	return out

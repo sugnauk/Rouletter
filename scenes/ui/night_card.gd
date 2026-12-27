@@ -8,8 +8,10 @@ extends Control
 ## table you could skip, and from the Cage's night track (to look). `done` runs when you PLAY.
 
 const P := preload("res://scenes/ui/palette.gd")
+const Controls := preload("res://core/controls.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const Content := preload("res://core/content.gd")
+const RoomArt := preload("res://scenes/ui/room_art.gd")
 const Guides := preload("res://scenes/ui/guides.gd")
 
 var main
@@ -108,6 +110,10 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if visible and Controls.action_of(e) in ["spin", "pause"]:
+		close()
+		get_viewport().set_input_as_handled()
+		return
 	if not visible or not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	if e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE, KEY_KP_ENTER]:
@@ -240,6 +246,11 @@ func _draw() -> void:
 	var k: float = clampf(t / 0.2, 0.0, 1.0)
 	var bg: Color = P.BG.lerp(Color(room.get("low", "#000000")), 0.35)
 	draw_rect(Rect2(Vector2(-4000, -4000), Vector2(8640, 8360)), Color(bg, 0.97 * k))
+	if RoomArt.has(room):   # the room itself, dimmed behind the booths
+		var inv: Transform2D = get_global_transform_with_canvas().affine_inverse()
+		var win: Rect2 = inv * Rect2(Vector2.ZERO, get_viewport_rect().size)
+		RoomArt.draw(self, room, win.size, t, k, 1.0, win.position)
+		draw_rect(win, Color(bg, (0.9 if P.LIGHT else 0.5) * k))
 	var font := P.font()
 	var tf := P.title_font()
 	_marquee(font, tf, k)

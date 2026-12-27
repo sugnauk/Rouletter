@@ -8,6 +8,10 @@ extends RefCounted
 ##   "victory"  - bright major key, brisk, with a rising horn line
 ## Each has a "<track>_tension" layer (heartbeat and clock) of the same length.
 ## A file at res://audio/music_<track>.ogg (or .wav) replaces the synthesised version.
+##
+## Table tunes (STEMMED) also come apart as stems, "<track>@base" (the chords), "@drums", "@bass"
+## and "@lead": the table plays all four in time and brings the band in layer by layer as the
+## Take nears the payment (Sfx.set_build). Each stem is the same length as the whole tune.
 
 const RATE := 11025          ## music is mellow; half rate keeps synthesis quick, even on the web
 
@@ -48,6 +52,17 @@ const VICTORY_MELODY := [72, 76, 79, 0, 84, 0, 79, 76, 77, 81, 84, 0, 83, 0, 79,
 	76, 79, 84, 0, 88, 0, 84, 81, 81, 84, 89, 0, 86, 0, 0, 0]
 const ENFORCER_MELODY := [69, 0, 72, 0, 76, 75, 0, 0, 69, 0, 72, 0, 71, 0, 68, 0,
 	69, 0, 72, 0, 76, 79, 0, 77, 76, 0, 72, 0, 68, 0, 0, 0]
+
+## The table's tunes, which play as stems, and the band's parts in each stem.
+const STEMMED := ["lounge", "act2", "enforcer"]
+const STEMS := {"base": ["comp"], "drums": ["drums"], "bass": ["bass"], "lead": ["lead"]}
+const STEM_ORDER := ["base", "drums", "bass", "lead"]
+
+
+## Does this tune play as stems? (Not when a recorded file replaces it.)
+static func stemmed(track: String) -> bool:
+	return track in STEMMED and load_file(track) == null
+
 
 ## Each track: tempo, how the band plays ("walk", "pedal", "sparse") and its sections in order,
 ## each [bars, melody]. A section that repeats is synthesised once.
@@ -113,6 +128,10 @@ static func synth(track: String) -> AudioStreamWAV:
 static func job(track: String) -> Dictionary:
 	if track.ends_with("_tension"):
 		return _tension_job(track.trim_suffix("_tension"))
+	var parts: Array = ["bass", "comp", "drums", "lead"]
+	if "@" in track:   # one stem: only its parts
+		parts = STEMS.get(track.get_slice("@", 1), parts)
+		track = track.get_slice("@", 0)
 	var spec := _spec(track)
 	var beat := 60.0 / float(spec.bpm)
 	var secs: Array = spec.sections
@@ -137,7 +156,7 @@ static func job(track: String) -> Dictionary:
 			buf.resize(int((bars.size() * 4 + 3) * beat * RATE))
 			cache[key] = buf
 			for bi in range(bars.size()):
-				for part in ["bass", "comp", "drums", "lead"]:
+				for part in parts:
 					steps.append(_bar.bind(spec, beat, bars, melody, nxt, buf, bi, part))
 		steps.append_array(_lay_steps(s, cache[key], int(bar_at * 4 * beat * RATE)))
 		bar_at += bars.size()

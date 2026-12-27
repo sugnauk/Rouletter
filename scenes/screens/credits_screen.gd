@@ -7,18 +7,18 @@ const Version := preload("res://core/version.gd")
 const LINES := [
 	["ROULETTER", "A roulette roguelite. The wheel is always fair; the felt is what you build."],
 	["BUILT WITH", "Godot Engine (godotengine.org), MIT licence"],
-	["FONTS", "Silkscreen by Jason Kottke  -  Jersey 10 by the Soft Type Project  -  SIL Open Font License"],
+	["FONTS", "Silkscreen by Jason Kottke  -  Jersey 10 by the Soft Type Project  -  Atkinson Hyperlegible by the Braille Institute  -  SIL Open Font License"],
 	["MUSIC & SOUND", "Synthesised in code at runtime: the lounge band, its Enforcer cousin, every chip and coin"],
 	["ART", "Every sprite, portrait and wheel is drawn procedurally in pixels"],
 	["THANKS", "To everyone who has ever been almost even with the house"],
 ]
 
 ## Your name for the credits (left blank until you fill it in).
-const CREATOR := ""   # TODO(launch): your credit name, e.g. "Your Name"
+const CREATOR := "sugnauk"
 ## The studio or seller name shown on Steam (left blank until you fill it in).
 const STUDIO := ""    # TODO(launch): studio / seller name
 const YEAR := "2026"
-const OFL := ["res://fonts/Silkscreen-OFL.txt", "res://fonts/Jersey10-OFL.txt"]
+const OFL := ["res://fonts/Silkscreen-OFL.txt", "res://fonts/Jersey10-OFL.txt", "res://fonts/AtkinsonHyperlegible-OFL.txt"]
 
 var main
 var rows := []     ## [heading label, body label]
@@ -62,6 +62,7 @@ func setup() -> void:
 	lic_box.add_theme_color_override("default_color", P.MONO_TEXT)
 	add_child(lic_box)
 	P.place(lic_box, Vector2(16, 40), Vector2(608, 280))
+	relayout(P.portrait)
 
 
 func _back() -> void:
@@ -122,12 +123,17 @@ static func licence_text() -> String:
 
 ## Portrait: the same lines, narrower and taller.
 func relayout(tall: bool) -> void:
-	var y := 50.0
+	var y := 40.0
 	for r in rows:
 		P.place(r[0], Vector2(16 if tall else 32, y))
 		P.place(r[1], Vector2(16 if tall else 32, y + 13), Vector2(328 if tall else 576, 40 if tall else 20))
 		y += 60.0 if tall else 36.0
-	P.place(ver_lbl, Vector2(16 if tall else 32, y + 4))
+		if tall and P.font().get_string_size(r[1].text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > 600.0:
+			y += 14.0   # a third line
+		if not tall and P.font().get_string_size(r[1].text, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > 560.0:
+			y += P.label_size() + 2.0   # a line that wraps pushes the next heading down
+	ver_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	P.place(ver_lbl, Vector2(16 if tall else 32, y + 4), Vector2(328 if tall else 576, 28 if tall else 12))
 	P.place(back_btn, Vector2(16, 606 if tall else 326))
 	P.place(lic_btn, Vector2(104, 606 if tall else 326))
 	P.place(lic_box, Vector2(16, 40), Vector2(328 if tall else 608, 556 if tall else 280))

@@ -14,7 +14,8 @@ Written 14 December 2026; price and demo decided 16 December 2026.
 | Capsules and library art | placeholder | baked from the home-screen table; a commissioned capsule is worth it |
 | Trailer | draft | 38 s auto-cut (`tools/cut_trailer.sh`, see `docs/store/README.md`); re-cut from real runs for launch |
 | Privacy policy | text ready | needs a home once the repo is private (see below) |
-| Credit / studio name, support email or URL | **missing** | `TODO(launch)` in the repo |
+| Credit name | done: **sugnauk** | credits, copyright and `LICENSE` |
+| Studio / seller name, support email or URL | **missing** | `TODO(launch)` in the repo (the seller name falls back to the credit name) |
 | Free builds hidden | **not yet** | checklist below |
 
 ## What only you can do
@@ -23,14 +24,14 @@ These need a person, money or an identity, so the repo can't do them:
 | Step | Cost | Lead time |
 |---|---|---|
 | Open a Steamworks partner account (identity, bank and tax forms) | free | a few days to clear |
-| Pay the Steam Direct fee for the app | $100 per app (recouped after $1,000 in sales) | instant, then the App ID appears |
+| Pay the Steam Direct fee for the app (**paid**, 17 Dec 2026) | $100 per app (recouped after $1,000 in sales) | instant, then the App ID appears |
 | Fill in the store page, upload capsules and screenshots, answer the content survey | | store page review: a few working days |
 | Put the page up as **Coming Soon** | | **at least 2 weeks** before release (longer is better: wishlists) |
 | Upload a build and request a build review | | a few working days |
 | Set the price (**£2.99**: US base $3.99, set GBP to £2.99 by hand, accept Steam's suggestions elsewhere) and press Release | | |
 
 Things the game still needs from you (search the repo for `TODO(launch)` once they are wired in):
-- **Your credit name** and **studio / seller name** (credits screen, store page).
+- **Studio / seller name**, if different from **sugnauk** (credits screen, store page).
 - **A support email or URL** for the Options "Feedback" link and the store page. Keep it out of git until you're happy for it to be public.
 - **The price: decided, £2.99** (US $3.99). Steam keeps 30%, so the $100 fee is paid back after roughly 330 sales at $3.99 (gross). An optional 10–20% launch discount is allowed under Steam's discount rules; check them in Steamworks before setting one.
 - **Where the privacy policy lives** (`docs/privacy.md` is served by GitHub Pages as `https://sugnauk.github.io/Rouletter/privacy.html` once `main` deploys).

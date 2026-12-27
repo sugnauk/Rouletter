@@ -9,6 +9,7 @@ const Portraits := preload("res://scenes/ui/portraits.gd")
 
 ## Particles live in packed arrays, updated in place (swap-remove, no per-frame allocation) and
 ## drawn in one batch through a MultiMesh: thousands cost about what a few hundred used to.
+var quiet := false   ## trailer clips and store shots: no notices in the corner
 var _pp := PackedVector2Array()      ## position
 var _pv := PackedVector2Array()      ## velocity
 var _pl := PackedFloat32Array()      ## life left (s)
@@ -33,7 +34,7 @@ var _call_end := -1.0      ## once set: seconds the stack holds after the last w
 var _call_fade := 0.0      ## 0..1 as the whole stack fades out
 var _call_life := 0.0      ## since the last word was added (a safety: it never hangs about)
 const CALL_Y := 100.0      ## where the top word sits (in 360-high screen units)
-const CALL_KEEP := 6       ## words visible in the stack (a title climb stacks a tower)
+const CALL_KEEP := 4       ## words visible in the stack: the newest big, the ones it beat small beneath it
 var stamps: Array = []    ## {text, col, t, dur}
 var flyers: Array = []    ## {from, to, mid, col, t, dur, size} chips arcing into a target
 var texts: Array = []     ## {text, pos, col, t, dur} small floating labels anywhere
@@ -48,12 +49,15 @@ var rings: Array = []     ## {p, col, t, dur} a ring of sparks (level-ups)
 var rolls: Array = []     ## {from, to, kind, t, dur} a ball rolling somewhere (into the bag)
 var edge_a := 0.0         ## a pulse round the screen edge (the last ball)
 var edge_col := Color(0.9, 0.2, 0.2)
+var finale                ## how a table ends: PAID and BUSTED, full screen (scenes/ui/finale.gd)
 var corner_k := 0.0       ## someone watching from the bottom-left corner (0 hidden .. 1 shown)
 var corner_who := "Uncle Wei"
 var corner_text := "Fingers crossed."
 
 
 func _ready() -> void:
+	finale = preload("res://scenes/ui/finale.gd").new()
+	add_child(finale)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_parts_mm = _batch(_square_mesh(), null)
@@ -193,6 +197,10 @@ func wait_callouts(cap: float = 1.5) -> void:
 		waited += get_process_delta_time() / maxf(0.01, Engine.time_scale)
 
 
+func clear_stamps() -> void:
+	stamps.clear()
+
+
 func clear_callouts() -> void:
 	callq.clear()
 	callouts.clear()
@@ -230,37 +238,45 @@ func _step_callouts(delta: float) -> void:
 					clear_callouts()
 
 
-## The callout stack: oldest drawn first, so the newest is always on top.
+## The callout stack: the newest word is big and lands hard; the ones before it drop beneath as
+## small lines, each clear of the next, so the climb reads as a ladder and never as a pile.
 func _draw_callouts(font: Font) -> void:
 	var n := callouts.size()
 	var base_y: float = CALL_Y * P.H / 360.0
+	# Each word's line, from the newest down, by how deep it's shown.
 	for i in range(n):
 		var c: Dictionary = callouts[i]
 		var d: float = c.vd
 		if d > CALL_KEEP - 0.5:
 			continue
-		var a: float = clampf(1.0 - 0.16 * d, 0.0, 1.0) * (1.0 - _call_fade)
-		var sc: float = pow(0.84, d)
-		if i == n - 1 and c.t < 0.14:   # the slam: in big, settling with a little overshoot
-			var k: float = c.t / 0.14
-			sc *= lerpf(1.7, 1.0, 1.0 - pow(1.0 - k, 3.0)) - 0.06 * sin(k * PI)
-		var size: int = _fit({"text": c.text, "size": c.size})
-		var y: float = base_y + d * (size * 0.52 + 5.0)
-		var w: float = font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		var cx: float = P.W / 2.0
-		draw_set_transform(Vector2(cx, y - size * 0.4), 0.0, Vector2(sc, sc))
-		var pos := Vector2(-w / 2.0, size * 0.4)
-		if c.style != "" and d < 0.5:   # the top title keeps its wave / legendary dress
+		var a: float = clampf(1.0 - 0.2 * d, 0.0, 1.0) * (1.0 - _call_fade)
+		var big: int = _fit({"text": c.text, "size": c.size})
+		var step: float = clampf(d, 0.0, 1.0)
+		var y: float = base_y + (d * 13.0 + 3.0 * step if d >= 1.0 else 16.0 * step)
+		var top: bool = i == n - 1
+		if c.style != "" and top:   # the top title keeps its wave / legendary dress
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_draw_fancy({"text": c.text, "col": c.col, "size": c.size, "style": c.style, "y": y * 360.0 / P.H,
 				"t": minf(c.t, 0.5) if _call_fade <= 0.0 else 0.8 + 0.2 * _call_fade, "dur": 100.0 if _call_fade <= 0.0 else 1.0}, font)
 			continue
-		var plate := Rect2(pos + Vector2(-8, -size - 4), Vector2(w + 16, size + 12))
-		draw_rect(plate, Color(0, 0, 0, 0.62 * a))
-		draw_rect(Rect2(plate.position, Vector2(plate.size.x, 1)), Color(c.col, 0.6 * a))
-		draw_string(font, pos + Vector2(2, 2), c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
+		var size: int = big if top else 8
+		var sc := 1.0
+		if top and c.t < 0.18:   # the slam: in big, squashing as it lands
+			var k: float = c.t / 0.18
+			sc = lerpf(2.0, 1.0, 1.0 - pow(1.0 - k, 3.0)) - 0.08 * sin(k * PI)
+		elif not top:   # beaten: it shrinks into its line
+			sc = lerpf(maxf(1.0, big / 8.0), 1.0, step)
+		var w: float = font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		draw_set_transform(Vector2(P.W / 2.0, y - size * 0.4), 0.0, Vector2(sc, sc))
+		var pos := Vector2(-w / 2.0, size * 0.4)
+		var plate := Rect2(pos + Vector2(-8, -size - 4), Vector2(w + 16, size + 12)) if top else Rect2(pos + Vector2(-6, -size - 1), Vector2(w + 12, size + 4))
+		draw_rect(plate, Color(0, 0, 0, 0.7 * a))
+		if top:
+			draw_rect(Rect2(plate.position, Vector2(plate.size.x, 1)), Color(c.col, 0.6 * a))
+			draw_rect(Rect2(plate.position + Vector2(0, plate.size.y - 1), Vector2(plate.size.x, 1)), Color(c.col, 0.6 * a))
+		draw_string(font, pos + Vector2(2, 2) * (1.0 if top else 0.5), c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, a))
 		var col: Color = c.col
-		if i == n - 1 and c.t < 0.06:
+		if top and c.t < 0.06:
 			col = Color.WHITE   # a flash on the letters as it lands
 		draw_string(font, pos, c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(col, a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -290,6 +306,8 @@ func pop_text(pos: Vector2, text: String, col: Color = P.K_GOLD, dur: float = 0.
 
 ## A notification card at the top of the screen (Feats).
 func toast(title: String, sub: String, col = null) -> void:
+	if quiet:
+		return
 	toasts.append({"title": title, "sub": sub, "t": -0.6 * toasts.size(), "dur": 2.6 if col == null else 3.4, "col": col})
 	Sfx.play("feat")
 
@@ -365,18 +383,23 @@ func busy() -> bool:
 func quip(who: String, text: String) -> void:
 	if quips.size() >= 3:
 		return
-	var font := P.font()
+	quips.append({"who": who, "text": text, "t": 0.0, "dur": 2.4 + 0.035 * text.length()})
+
+
+## Break `text` into lines at most `w` wide; the first starts `indent` in.
+static func wrap_lines(font: Font, text: String, w: float, size: int, indent: float = 0.0) -> Array:
 	var lines: Array = []
 	var cur := ""
-	for w in text.split(" "):
-		var trial: String = w if cur == "" else cur + " " + w
-		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x > QUIP_W:
+	for word in text.split(" "):
+		var trial: String = word if cur == "" else cur + " " + word
+		var room: float = w - (indent if lines.is_empty() else 0.0)
+		if cur != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
 			lines.append(cur)
-			cur = w
+			cur = word
 		else:
 			cur = trial
 	lines.append(cur)
-	quips.append({"who": who, "lines": lines.slice(0, 3 if P.label_size() <= 10 else 5), "t": 0.0, "dur": 2.4 + 0.035 * text.length()})
+	return lines
 
 
 func skip_quip() -> void:
@@ -385,6 +408,7 @@ func skip_quip() -> void:
 
 
 const QUIP_W := 200.0
+var quip_fit: Callable   ## the screen on show says where a bubble may go: {w, inline}, or {} for the usual
 
 
 func _process(delta: float) -> void:
@@ -459,7 +483,7 @@ var _was_busy := true
 
 
 func busy_any() -> bool:
-	return not (banners.is_empty() and callouts.is_empty() and callq.is_empty() and stamps.is_empty() and flyers.is_empty() and texts.is_empty() and tally.is_empty()
+	return finale.kind != "" or not (banners.is_empty() and callouts.is_empty() and callq.is_empty() and stamps.is_empty() and flyers.is_empty() and texts.is_empty() and tally.is_empty()
 		and toasts.is_empty() and quips.is_empty() and beams.is_empty() and drops.is_empty() and rakes.is_empty()
 		and rings.is_empty() and rolls.is_empty()) or flash_a > 0.0 or edge_a > 0.0 or corner_k > 0.01
 
@@ -660,9 +684,8 @@ func _draw() -> void:
 		var bh: float = 2.0 * tsz + 10.0
 		var box := Rect2(P.W - 8.0 - bw, ty - (bh - 2.0) * (1.0 - slide), bw, bh).abs()
 		box.position = box.position.round()
-		draw_rect(box, Color(0.05, 0.03, 0.08, 0.92 * slide))
 		var tc: Color = P.K_VIOLET if x.get("col") == null else x.col
-		draw_rect(box, Color(tc, slide), false, 2.0)
+		P.Chunk.block(get_canvas_item(), box, Color(tc.darkened(0.72), slide), Color(tc.darkened(0.3), slide), Color(0.07, 0.04, 0.12, slide), 2.0, 4, false, 0.3 * slide)
 		draw_string(small, box.position + Vector2(24, tsz + 3), x.title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_GOLD if x.get("col") == null else tc.lightened(0.45), slide))
 		draw_string(small, box.position + Vector2(24, 2 * tsz + 5), x.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, tsz, Color(P.K_CREAM, slide))
 		if x.get("col") == null:
@@ -737,6 +760,11 @@ func _draw_fancy(b: Dictionary, font: Font) -> void:
 		x += cw
 
 
+## Where the figure in the bottom-left corner stands.
+static func corner_foot() -> Vector2:
+	return Vector2(30.0, P.H + 14.0)
+
+
 ## Someone standing in at the bottom-left corner: their full-body sprite slides up from the edge,
 ## waist-up, breathing and (while `talking`) mouthing the words. Returns the head-and-shoulders box
 ## a speech bubble sits beside.
@@ -756,20 +784,32 @@ func _draw_quip(q: Dictionary, small: Font) -> void:
 	var k: float = q.t
 	var e: float = clampf(k / 0.25, 0.0, 1.0) * clampf((q.dur - k) / 0.25, 0.0, 1.0)
 	e = 1.0 - pow(1.0 - e, 3.0)
-	var lift: float = 58.0 if corner_k > 0.01 else 0.0   # sit above the guide watching the last ball
+	var fit: Dictionary = quip_fit.call() if quip_fit.is_valid() else {}
+	var lift: float = 58.0 if corner_k > 0.01 else fit.get("lift", 0.0)   # sit above the guide watching the last ball
 	var pr: Rect2 = _corner_figure(q.who, e, lift, "talk" if k < 1.1 else "smile", k < 1.1, k)
-	var w := 0.0
-	for ln in q.lines:
-		w = maxf(w, small.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x)
+	# The bubble stays clear of the screen's buttons: narrow and tall in the table's left column,
+	# wide and low (the name on the first line) along the Cage's hint line.
 	var ls: int = P.label_size()
-	var step: float = ls + 2.0
-	var h: float = ls + 6.0 + step * q.lines.size()
-	var bub := Rect2(pr.end.x + 6, pr.end.y - h, w + 12, h)
-	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.92 * e), Color(P.K_GOLD, e), 3)
+	var name_s: String = q.who.to_upper()
+	var inline: bool = fit.get("inline", false)
+	var name_w: float = small.get_string_size(name_s + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
+	var lines: Array = wrap_lines(small, q.text, fit.get("w", QUIP_W), ls, name_w if inline else 0.0)
+	if inline and lines.size() > 2:   # a long one: smaller type, so it stays under the buttons
+		ls = P.FONT_SMALL
+		name_w = small.get_string_size(name_s + "  ", HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
+		lines = wrap_lines(small, q.text, fit.get("w", QUIP_W), ls, name_w)
+	var w: float = name_w if not inline else 0.0
+	for i in range(lines.size()):
+		w = maxf(w, small.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x + (name_w if inline and i == 0 else 0.0))
+	var step: float = ls + (1.0 if inline else 2.0)
+	var h: float = 6.0 + step * (lines.size() + (0 if inline else 1))
+	var bub := Rect2(pr.end.x + 6, (P.H - 2.0 if inline else pr.end.y) - h, w + 12, h)
+	Art.rbox(self, bub, Color(0.05, 0.03, 0.02, 0.96 * e), Color(P.K_GOLD, e), 3)
 	draw_colored_polygon(PackedVector2Array([Vector2(bub.position.x, bub.end.y - 10), Vector2(bub.position.x - 6, bub.end.y - 4), Vector2(bub.position.x, bub.end.y - 4)]), Color(P.K_GOLD, e))
-	draw_string(small, bub.position + Vector2(6, ls + 2), q.who.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_GOLD, e))
-	for i in range(q.lines.size()):
-		draw_string(small, bub.position + Vector2(6, ls + 2 + step * (i + 1)), q.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_CREAM, e))
+	draw_string(small, bub.position + Vector2(6, ls + 2), name_s, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_GOLD, e))
+	for i in range(lines.size()):
+		var at := Vector2(6.0 + (name_w if inline and i == 0 else 0.0), ls + 2 + step * (i if inline else i + 1))
+		draw_string(small, bub.position + at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(P.K_CREAM, e))
 
 
 func _draw_tally(font: Font, small: Font) -> void:

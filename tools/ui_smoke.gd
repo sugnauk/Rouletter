@@ -3,6 +3,7 @@
 const Content := preload("res://core/content.gd")
 const P := preload("res://scenes/ui/palette.gd")
 const Pal := P
+const Guides := preload("res://scenes/ui/guides.gd")
 const InfoCard := preload("res://scenes/ui/info_card.gd")
 const Art := preload("res://scenes/ui/art.gd")
 const RunState := preload("res://core/run_state.gd")
@@ -46,7 +47,148 @@ var wait_idle := false   ## the plan's clock holds while a spin is counting (set
 var _busy := false   ## a scripted step is still working (the plan's clock holds)
 
 
+## Trailer clips (tools/trailer.sh): only the seconds a clip needs are drawn, the rest of the tour
+## runs undrawn and fast. `film=4.2-14,19.3-25.7` gives the windows on the tour's clock; the reel
+## tour calls _film itself. Each window goes to the log as "FILM <from> <to>" in movie seconds.
+var _film_on := true
+var _film_from := 0.0
+var _film_windows: Array = []
+
+
+func _film(on: bool) -> void:
+	if on == _film_on:
+		return
+	_film_on = on
+	RenderingServer.render_loop_enabled = on
+	var at: float = Engine.get_process_frames() / 60.0
+	if on:
+		_film_from = at + 0.1   # the first drawn frames settle
+	else:
+		if _film_from > 0.0:
+			print("FILM %.3f %.3f" % [_film_from, at])
+
+
+func _film_tick() -> void:
+	if _film_windows.is_empty():
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("film="):
+				for w in a.substr(5).split(","):
+					_film_windows.append([float(w.get_slice("-", 0)), float(w.get_slice("-", 1))])
+		if _film_windows.is_empty():
+			_film_windows = [[]]
+	if _film_windows[0].is_empty():
+		return
+	_film(_film_windows.any(func(w): return t >= w[0] and t < w[1]))
+	if t >= _film_windows[-1][1]:
+		get_tree().quit()
+
+
+## `-- reel part=nudge|cage|boss`: staged for the trailer.
+func _reel_plan() -> Array:
+	return [[0.6, func():
+		_busy = true
+		_film(false)
+		var part := "nudge"
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("part="):
+				part = a.substr(5)
+		main.profile.seen_beats.append("tutorial_done")
+		main.profile.settings.speed = 0
+		main.start_run("european", 1, 0, {"seed": 777})
+		await _hold_frames(20)
+		_close_dialogue()
+		var r = main.run
+		var tb = main.screens.table
+		r.skip_table_offer()
+		r.inventory.clear()
+		r.night = 2
+		for c in [["ace", "S17"], ["box_office", "DOZ2"], ["magnet", "S14"], ["porch_light", "S20"], ["hinge", "SP17_20"], ["crown", "S26"], ["keystone", "S5"], ["landlord", "S32"], ["perm", "BLACK"]]:
+			if r.can_place_chip(c[0], c[1]):
+				r.felt.add_chip(c[0], c[1], 2)
+		r.felt.house_rules.append_array(["satin_gloves", "crowd_pleaser", "black_tie", "high_society"])
+		match part:
+			"nudge":   # two pockets short, nudged home, counted and paid
+				r.table.target = 300.0
+				r.table.spins_left = 4
+				for k in ["S17", "BLACK", "DOZ2", "SP17_20"]:
+					r.place_bet(k, 1)
+				main.show_screen("table")
+				tb.stage_test = true
+				tb.nudge_test = true
+				var order: Array = r.felt.board.order
+				var at: int = order.find(17)
+				tb.force_pocket = order[posmod(at - 2, order.size())]
+				tb.refresh()
+				await _wait(0.8)
+				_film(true)
+				await _wait(1.2)
+				tb._on_spin()
+				for n in 3000:
+					if tb.nudge_bar != null:
+						break
+					await get_tree().process_frame
+				await _wait(1.1)
+				var ev := InputEventKey.new()
+				ev.pressed = true
+				ev.keycode = KEY_RIGHT
+				if tb.nudge_bar != null:
+					tb.nudge_bar._input(ev)
+					await _wait(0.35)
+					tb.nudge_bar._input(ev)
+					await _wait(0.7)
+					shot("reel_nudge")
+					ev.keycode = KEY_ENTER
+					tb.nudge_bar._input(ev)
+				while tb.spinning and not (tb.score_totalled and tb.climb_dur > 0.0 and not tb.climbing()):
+					await get_tree().process_frame
+				await _wait(1.9)   # the white flash is over
+				shot("reel_total")
+				while tb.spinning and not (main.fx.finale.kind != "" and main.fx.finale.t > 0.9):
+					await get_tree().process_frame
+				shot("reel_paid")
+				await _spin_over(tb)
+				await _wait(0.4)
+			"cage":   # the shutters open, a chip is bought, the counter is turned over
+				var shop = main.screens.shop
+				shop.play.test = true
+				r.cash = 60
+				_finish_table()
+				r.shop.vendors = ["cashier", "pit_boss", "tailor"]
+				r.shop.offer = []
+				r._restock()
+				shop.play._visit = ""
+				_film(true)
+				shop.refresh()
+				if shop.free_box != null:
+					shop._close_free_pick()
+				_close_dialogue()
+				while shop.play.mode != "":
+					await get_tree().process_frame
+				await _wait(0.6)
+				shot("reel_cage")
+				for i in r.shop.stock.size():
+					if r.shop.stock[i].type == "chip" and r.shop.stock[i].vendor == "cashier" and r.buy_block(i) == "":
+						shop._buy(i)
+						break
+				await _wait(1.1)
+				_close_dialogue()
+				r.shop.free_rerolls = 1
+				shop.refresh()
+				await _hold_frames(3)
+				shop.reroll_tok.pressed.emit()
+				await _wait(1.8)
+			"boss":   # an Enforcer walks in, then their table
+				_film(true)
+				main.transition.play("NIGHT 3", "Big Sal  -  Every 3rd spin is called.", func(): pass, Color("#e05252"), "Big Sal", Content.NIGHT_ROOMS[2])
+				await _wait(1.4)
+				shot("reel_boss")
+				await _wait(1.6)
+		_film(false)
+		get_tree().quit()]]
+
+
 func _process(delta: float) -> void:
+	_film_tick()
 	if _measure and _late:   # the late-game run counts every frame, spins included
 		_frames.append(delta)
 		_proc.append(Performance.get_monitor(Performance.TIME_PROCESS))
@@ -61,10 +203,17 @@ func _process(delta: float) -> void:
 		_lessons_done = true
 		if not coach:
 			_lessons_seen()   # The guides' lessons would stop the scripted tours (the coach plan shows them)
+		if "clean" in OS.get_cmdline_user_args():
+			main.fx.quiet = true
 		if "nomusic" in OS.get_cmdline_user_args():   # trailer clips: sound effects only, music is laid under later
 			main.profile.settings.music = 0.0
 			Sfx.set_volumes(0.0, main.profile.settings.sfx)
+	if "stage" in OS.get_cmdline_user_args():   # any tour with the full-screen spin on (fast UI skips it)
+		main.screens.table.stage_test = true
 	var run = main.run
+	if "reel" in OS.get_cmdline_user_args():
+		_run_plan(_reel_plan())
+		return
 	if "themeswitch" in OS.get_cmdline_user_args():
 		_run_plan(_themeswitch_plan())
 		return
@@ -73,6 +222,15 @@ func _process(delta: float) -> void:
 		return
 	if "nights" in OS.get_cmdline_user_args():   # `-- nights`: the night map, a skip and its reward
 		_run_plan(_nights_plan())
+		return
+	if "rooms" in OS.get_cmdline_user_args():   # `-- rooms`: every painted room, the full-screen spin, the vendors' counters
+		_run_plan(_rooms_plan())
+		return
+	if "motion" in OS.get_cmdline_user_args():   # `-- motion`: the endings, reactions, falling chips and the wipe, in frames
+		_run_plan(_motion_plan())
+		return
+	if "tools" in OS.get_cmdline_user_args():   # `-- tools`: hot/cold, odds, layouts, shortcuts, mastery
+		_run_plan(_tools_plan())
 		return
 	if portrait or "tour" in OS.get_cmdline_user_args():   # `-- tour`: the same short tour, any window
 		_run_plan(_portrait_plan())
@@ -115,6 +273,15 @@ func _process(delta: float) -> void:
 		return
 	if menus:
 		_run_plan(_menus_plan())
+		return
+	if "layout" in OS.get_cmdline_user_args():   # `-- layout`: the Cage in its busy states, then every screen
+		_run_plan(_layout_plan())
+		return
+	if "nudge" in OS.get_cmdline_user_args():   # `-- nudge`: the ball goes where the game said, and where you nudge it
+		_run_plan(_nudge_plan())
+		return
+	if "lag" in OS.get_cmdline_user_args():   # `-- lag chips=40`: what each part of play costs with a crowded felt
+		_run_plan(_lag_plan())
 		return
 	if perf:
 		if _storm:
@@ -536,6 +703,8 @@ func _process(delta: float) -> void:
 		[33.6, func(): shot("09_game_over")],
 		[33.7, func(): main.screens.end.tab_btn.emit_signal("pressed")],
 		[33.85, func(): shot("09b_money")],
+		[33.9, func(): main.screens.end.tab_btn.emit_signal("pressed")],
+		[33.97, func(): shot("09c_graph")],
 		[34, func(): main.show_screen("pawn")],
 		[34.3, func(): shot("10_pawn")],
 		[34.5, func():
@@ -1355,6 +1524,7 @@ func _pad_plan() -> Array:
 		[0.6, func():
 			if "tutorial_done" not in main.profile.seen_beats:
 				main.profile.seen_beats.append("tutorial_done")
+			main.profile.settings.auto_rebet = true   # Y toggles REBET: start from ON (this profile is reused between runs)
 			main.start_run("european")],
 		[2.4, func():
 			_close_dialogue()
@@ -1577,6 +1747,222 @@ func _turn_plan() -> Array:
 			main.screens.options.show_touch = false
 			get_tree().quit()],
 	]
+
+
+## Milliseconds of work a frame while playing on a felt with `chips=N` chips down (default 40): one
+## line per phase. Run it with --headless to time the scripts alone, without a slow renderer.
+var _nudge_bad := false
+
+
+func _nudge_check(ok: bool, what: String) -> void:
+	print("NUDGE %s %s" % ["ok" if ok else "FAIL", what])
+	_nudge_bad = _nudge_bad or not ok
+
+
+func _spin_over(tb) -> void:
+	for n in 4000:
+		if not tb.spinning and not tb.wheel_view.animating:
+			return
+		await get_tree().process_frame
+
+
+func _nudge_plan() -> Array:
+	return [[0.6, func():
+		_busy = true
+		main.profile.seen_beats.append("tutorial_done")
+		_lessons_seen()
+		main.profile.settings.speed = 3
+		var told := 0
+		for i in 6:   # The Tell's word is good on the real table screen
+			main.start_run("european", 1, 0, {"seed": 700 + i})
+			await _hold_frames(6)
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.inventory.clear()
+			r.table.target = 1.0e9
+			r.tricks = ["tell"]
+			r.play_trick(0)
+			var lit: Array = r.tell_pockets()
+			r.place_bet("RED", 1)
+			main.screens.table.refresh()
+			main.screens.table._on_spin()
+			await _spin_over(main.screens.table)
+			told += 1 if main.screens.table.last_pocket in lit else 0
+		_nudge_check(told == 6, "The Tell was right %d times in 6" % told)
+		var tb = main.screens.table
+		tb.nudge_test = true
+		for look in [[1, true, "stage"], [3, false, "fast"]]:   # the choice itself: in the room, and at the table
+			main.profile.settings.speed = look[0]
+			main.start_run("european", 1, 0, {"seed": 4300})
+			await _hold_frames(6)
+			_close_dialogue()
+			var r = main.run
+			r.skip_table_offer()
+			r.inventory.clear()
+			r.table.target = 1.0e9
+			var order: Array = r.felt.board.order
+			r.place_bet("S%d" % order[6], 1)
+			tb.stage_test = look[1]
+			tb.force_pocket = order[4]
+			tb.refresh()
+			tb._on_spin()
+			for n in 3000:
+				if tb.nudge_bar != null:
+					break
+				await get_tree().process_frame
+			_nudge_check(tb.nudge_bar != null, "%s: a scoring pocket two along is offered" % look[2])
+			if tb.nudge_bar == null:
+				continue
+			await get_tree().create_timer(0.6).timeout
+			shot("nudge_%s_%s" % [look[2], "tall" if P.portrait else "wide"])
+			var ev := InputEventKey.new()
+			ev.pressed = true
+			ev.keycode = KEY_RIGHT
+			tb.nudge_bar._input(ev)
+			tb.nudge_bar._input(ev)
+			ev.keycode = KEY_ENTER
+			tb.nudge_bar._input(ev)
+			await _spin_over(tb)
+			_nudge_check(tb.last_pocket == order[6] and r.table.take > 0.0 and r.nudges_left() == Content.NUDGES - 2, "%s: two nudges put it on %d and it scored" % [look[2], order[6]])
+			_nudge_check(tb.wheel_view.result == order[6], "%s: the ball sits there on the wheel" % look[2])
+		tb.nudge_test = false
+		# A puzzle night's called balls land as called, with no nudges.
+		main.profile.settings.speed = 3
+		var pz: Dictionary = load("res://core/puzzles.gd").PUZZLES[0]
+		main.start_run("european", 1, 0, {"puzzle": pz.id})
+		await _hold_frames(6)
+		_close_dialogue()
+		var pr = main.run
+		var landed := []
+		_nudge_check(pr.nudges_left() == 0, "a puzzle night has no nudges")
+		for i in pz.pockets.size():
+			if pr.phase != pr.Phase.TABLE or pr.is_paid():
+				break
+			pr.inventory.clear()
+			pr.place_bet("RED", 1)
+			tb.refresh()
+			tb._on_spin()
+			await _spin_over(tb)
+			landed.append(tb.last_pocket)
+		_nudge_check(landed.size() > 0 and landed == pz.pockets.slice(0, landed.size()), "a puzzle night's balls land as called: %s" % str(landed))
+		get_tree().quit(1 if _nudge_bad else 0)]]
+
+
+func _lag_plan() -> Array:
+	return [[0.6, func():
+		_busy = true
+		var want := 40
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("chips="):
+				want = int(arg.substr(6))
+		main.profile.seen_beats.append("tutorial_done")
+		_lessons_seen()
+		main.profile.settings.speed = 1
+		main.start_run("european", 1, 0, {"seed": 4242})
+		await _hold_frames(10)
+		_close_dialogue()
+		var r = main.run
+		r.skip_table_offer()
+		r.night = 7
+		r.table_idx = 0
+		r.inventory.clear()
+		var kinds: Array = Content.CHIPS.keys()
+		var placed := 0
+		var i := 0
+		while placed < want and i < 3000:
+			var k: String = kinds[(i * 7) % kinds.size()]
+			var key: String = "S%d" % (i % 37) if i % 5 != 0 else ["COL1", "COL2", "DOZ3", "BLACK", "SP17_20", "CO16", "ST16", "LN16"][i % 8]
+			if r.can_place_chip(k, key):
+				r.felt.add_chip(k, key, 2)
+				placed += 1
+			i += 1
+		r.felt.house_rules.append_array(["satin_gloves", "crowd_pleaser", "black_tie", "high_society"])
+		for sq in [17, 5, 20, 32]:
+			r.felt.square_upgrades[sq] = "gilded"
+		r._start_table()
+		r.skip_table_offer()
+		r.table.hand_base = {"inside": 8, "outside": 8, "wild": 0}
+		r.deal_hand()
+		r.table.target = 1.0e12
+		main.show_screen("table")
+		await _hold_frames(10)
+		_close_dialogue()
+		var tb = main.screens.table
+		print("LAG chips down: %d" % r.felt.perm_chips().size())
+		for spec in [["felt redraw, cloth", func(): tb.felt_view._draw_felt()], ["refresh", func(): tb.refresh()], ["analysis step", func(): tb._run_analysis(4000)]]:
+			if spec[0] == "felt redraw, cloth":
+				continue   # (drawing outside a draw call isn't allowed)
+			var t0 := Time.get_ticks_usec()
+			for n in 10:
+				spec[1].call()
+			print("LAG call %-16s %.2f ms" % [spec[0], (Time.get_ticks_usec() - t0) / 10000.0])
+		await _lag_phase("idle, first second", 1.0)
+		await _lag_phase("idle", 1.5)
+		if DisplayServer.get_name() != "headless":
+			shot("lag_felt")
+		await _lag_phase("felt redrawn", 1.5, func(_n): tb.felt_view.queue_redraw())
+		var keys: Array = tb.felt_view.rects.keys()
+		await _lag_phase("hover over squares", 2.0, func(n):
+			if n % 6 == 0:
+				tb.felt_view.hover_key = keys[(n / 6) % keys.size()]
+				tb._on_hover(tb.felt_view.hover_key))
+		tb.felt_view.hover_key = ""
+		tb._on_hover("")
+		await _lag_phase("placing bets", 2.0, func(n):
+			if n % 10 == 0:
+				var bk: String = keys[(n / 10) % keys.size()]
+				r.place_bet(bk, 1)
+				tb.refresh())
+		r.inventory.append({"kind": "ace", "value": 1})
+		tb.selected_item = 0
+		tb.refresh()
+		await _lag_phase("holding a chip", 2.0, func(n):
+			if n % 6 == 0:
+				tb.felt_view.hover_key = keys[(n / 6) % keys.size()]
+				tb._on_hover(tb.felt_view.hover_key))
+		if DisplayServer.get_name() != "headless":
+			shot("lag_held")
+		r.inventory.clear()
+		tb.selected_item = -1
+		tb.felt_view.hover_key = ""
+		tb.refresh()
+		tb.force_pocket = 17
+		_close_dialogue()
+		r.table_offer = []
+		var t1 := Time.get_ticks_usec()
+		tb._on_spin()
+		print("LAG call %-16s %.2f ms" % ["spin press", (Time.get_ticks_usec() - t1) / 1000.0])
+		if not tb.spinning:
+			print("LAG FAIL no spin: phase %s, paid %s, wait %s, rack %s, dialogue %s, tutorial %s" % [r.phase, r.is_paid(), tb.await_continue, r.inventory.size(), main.dialogue.is_open(), main.tutorial_on()])
+		var st := Time.get_ticks_msec()
+		while tb.spinning and Time.get_ticks_msec() - st < 25000:
+			await _lag_phase("spin and count", 3.0)
+		await _lag_phase("after the spin", 1.5)
+		get_tree().quit()]]
+
+
+func _lag_phase(label: String, secs: float, each := Callable()) -> void:
+	var out: Array = []
+	var sum := 0.0
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	var n := 0
+	while Time.get_ticks_usec() - t0 < secs * 1.0e6:
+		if each.is_valid():
+			each.call(n)
+		n += 1
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		out.append((now - last) / 1000.0)
+		sum += (now - last) / 1000.0
+		if now - last > 25000 and DisplayServer.get_name() == "headless":
+			var tb = main.screens.table
+			print("LAG   slow frame %.0f ms at %.2f s: count %s, balls left %s, paid %s" % [(now - last) / 1000.0, (now - t0) / 1.0e6, tb.score_rows.size(), main.run.table.get("spins_left", -1), main.run.is_paid()])
+		last = now
+	out.sort()
+	print("LAG %-20s avg %6.2f  p95 %6.2f  p99 %6.2f  worst %6.2f ms  (%d frames)  %d draw calls, %d primitives" % [label, sum / out.size(), out[int(out.size() * 0.95)], out[int(out.size() * 0.99)], out[-1], out.size(),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 
 
 func _perf_plan() -> Array:
@@ -1836,6 +2222,7 @@ func _features_plan() -> Array:
 			main.run.place_bet("RED", 1)
 			t.refresh()
 			_auto_from = int(main.run.table.spins_used)
+			main.profile.settings.speed = 1   # FAST: a slow-motion landing alone can outlast this check
 			print("AUTO SHOWN: ", "OK" if t.auto_btn.visible else "FAIL")
 			t._toggle_auto()],
 		[31.2, func(): shot("f18_autospin")],
@@ -1844,9 +2231,11 @@ func _features_plan() -> Array:
 			var thrown: int = int(main.run.table.spins_used) - _auto_from
 			print("AUTO SPIN: ", "OK (%d spins)" % thrown if thrown >= 2 else "FAIL (%d)" % thrown)
 			t._toggle_auto()
+			main.profile.settings.speed = 0
 			# Table decor: buy three and set them on the home table.
 			var pr = main.profile
 			pr.markers += 20
+			pr.settings.decor = []   # (a reused smoke profile may have them out already: equipping toggles)
 			for id in ["fern", "lucky_cat", "panda"]:
 				pr.buy_unlock(id)
 				pr.equip_style("decor", id)
@@ -1854,6 +2243,9 @@ func _features_plan() -> Array:
 			main.quit_to_title()],
 		[41.1, func():
 			print("DECOR: ", "OK" if main.profile.decor() == ["fern", "lucky_cat", "panda"] else "FAIL %s" % [main.profile.decor()])
+			main.fx.clear_callouts()
+			await get_tree().process_frame
+			await get_tree().process_frame
 			shot("f19_home_decor")
 			main.screens.pawn.tab = "styles"
 			main.show_screen("pawn")],
@@ -1962,7 +2354,7 @@ func _themeswitch_plan() -> Array:
 		[0.6, func():
 			shot("ts1_title_note")
 			main.open_options()],
-		[0.9, func(): main.screens.options._choose("theme", 4)],
+		[0.9, func(): main.screens.options._choose("theme", 5)],
 		[1.6, func():
 			main = get_tree().current_scene
 			var ok: bool = Pal.theme_id == "ivory" and main.current == "options" and main.profile.settings.theme_note
@@ -1975,7 +2367,7 @@ func _themeswitch_plan() -> Array:
 		[2.6, func():
 			_close_dialogue()
 			main.open_options(true)
-			main.screens.options._choose("theme", 2)],
+			main.screens.options._choose("theme", 3)],
 		[2.9, func():
 			print("THEME WAITS MID-RUN: ", "OK" if Pal.theme_id == "ivory" and main.profile.settings.theme == "velvet" else "FAIL %s" % Pal.theme_id)
 			main.close_options()
@@ -2315,8 +2707,164 @@ func _menus_plan() -> Array:
 			print("SMOKE CHECK replay tutorial: ", "PASS" if main.tutorial_on() and main.current == "table" and fresh else "FAIL tut=%s cur=%s fresh=%s" % [main.tutorial_on(), main.current, fresh])
 			shot("m6_replayed")],
 		[3.35, func(): shot("m5_credits")],
-		[5.2, func(): get_tree().quit()],
+		# Options > Controls: rebind a key and a pad button, then reset; then the readable font.
+		[5.3, func():
+			_close_dialogue()
+			main.open_options()],
+		[5.4, func(): main.screens.options.open_controls()],
+		[5.8, func(): shot("m7_controls")],
+		[5.9, func():
+			main.screens.options.controls_page._start("spin", false)
+			var e := InputEventKey.new()
+			e.keycode = KEY_K
+			e.physical_keycode = KEY_K
+			e.pressed = true
+			Input.parse_input_event(e)],
+		[6.1, func():
+			var C = main.screens.options.Controls
+			var saved: Dictionary = main.profile.settings.get("controls", {})
+			var card: String = main.shortcuts.text_for("table", false)
+			print("SMOKE CHECK REMAP KEY: ", "PASS" if C.keys.spin == [KEY_K] and saved.get("keys", {}).get("spin", []) == [KEY_K] and "]K[/color]" in card else "FAIL %s %s" % [C.keys.spin, saved])
+			main.screens.options.controls_page._start("undo", true)
+			_joy_button(JOY_BUTTON_Y, true)
+			_joy_button(JOY_BUTTON_Y, false)],
+		[6.3, func():
+			var C = main.screens.options.Controls
+			print("SMOKE CHECK REMAP PAD: ", "PASS" if C.pad.undo == ["y"] and C.pad.rebet == ["lb"] and not C.capturing else "FAIL %s %s" % [C.pad.undo, C.pad.rebet])
+			shot("m8_controls_rebound")],
+		[6.4, func():
+			main.screens.options.controls_page._reset()
+			var C = main.screens.options.Controls
+			print("SMOKE CHECK REMAP RESET: ", "PASS" if C.keys.spin == [KEY_SPACE] and C.pad.undo == ["lb", "lt"] and main.profile.settings.controls == {} else "FAIL")
+			main.screens.options.controls_page.close()
+			main.set_option("readable_font", true)],
+		[6.8, func(): shot("m9_readable_options")],
+		[6.9, func():
+			main.close_options()
+			main.screens.casebook.tab = "collection"
+			main.show_screen("casebook")
+			main.screens.casebook.refresh()],
+		[7.4, func():
+			print("SMOKE CHECK READABLE FONT: ", "PASS" if Pal.readable and Pal.font().base_font.resource_path == Pal.READABLE_FONT_PATH else "FAIL")
+			shot("m10_readable_casebook")
+			main.set_option("readable_font", false)],
+		[7.6, func(): get_tree().quit()],
 	]
+
+
+## The Cage with a rare chip in the rack, Spare Take, the Enforcer next; then the other screens.
+## Prints "SMOKE CHECK CAGE LAYOUT" (edges line up, nothing spills its box).
+func _layout_plan() -> Array:
+	var cage = func(tidx: int, spare: int):
+		main.profile.seen_beats.append("tutorial_done")
+		main.start_run("european", 1, 0, {"seed": 20261})
+		_close_dialogue()
+		var r = main.run
+		for k in range(tidx + 1):   # clear tables up to the one before `tidx + 1` (1: the Enforcer is next)
+			_close_dialogue()
+			_finish_table()
+			if k < tidx:
+				r.shop.offer = []
+				r.shop.bonus = []
+				r.leave_shop()
+				main.route()
+		_close_dialogue()
+		r.shop.offer = []
+		r.shop.bonus = []
+		r.overflow = spare
+		var rare := ""
+		for k in Content.CHIPS:
+			if Content.rarity_of(k) == "rare":
+				rare = k
+				break
+		r.inventory = [{"kind": rare, "value": 2}]
+		main.screens.shop._close_free_pick()
+		main.screens.shop.refresh()
+	return [
+		[0.6, func(): cage.call(1, 16)],
+		[1.4, func():
+			_close_dialogue()
+			shot("L1_cage")
+			_cage_layout_check()],
+		[1.5, func(): cage.call(0, 0)],
+		[2.3, func():
+			_close_dialogue()
+			main.run.inventory = []
+			main.screens.shop.refresh()],
+		[2.6, func():
+			shot("L2_cage_empty")
+			_cage_layout_check()],
+		[2.7, func():
+			main.set_option("text_size", 2)
+			main.rebuild_ui("shop") if main.has_method("rebuild_ui") else null],
+		[3.4, func(): cage.call(1, 1234)],
+		[4.2, func():
+			_close_dialogue()
+			shot("L3_cage_large")
+			_cage_layout_check()
+			main.set_option("text_size", 1)
+			main.rebuild_ui("shop") if main.has_method("rebuild_ui") else null],
+		[4.8, func():
+			main.start_run("european", 1, 0, {"seed": 20262})
+			_close_dialogue()],
+		[5.2, func(): _close_dialogue()],
+		[5.4, func(): shot("L4_table")],
+		[5.5, func(): main.show_screen("title")],
+		[6.2, func(): shot("L5_title")],
+		[6.3, func(): main.show_screen("select")],
+		[6.9, func(): shot("L6_select")],
+		[7.0, func(): main.show_screen("pawn")],
+		[7.6, func(): shot("L7_pawn")],
+		[7.7, func(): main.open_options()],
+		[8.2, func(): shot("L8_options")],
+		[8.3, func():
+			main.screens.casebook.tab = "collection"
+			main.show_screen("casebook")
+			main.screens.casebook.refresh()],
+		[8.9, func(): shot("L9_casebook")],
+		[9.0, func(): main.open_pause() if main.has_method("open_pause") else null],
+		[9.5, func(): shot("L10_pause")],
+		[9.6, func(): get_tree().quit()],
+	]
+
+
+## The Cage's grid: the service row, bag and rack share the column's edges, the rack ends with the
+## counter, every token sits inside its counter, the header buttons match.
+func _cage_layout_check() -> void:
+	var sh = main.screens.shop
+	var bad := []
+	var col_l: float = sh.bag_box.position.x
+	var col_r: float = sh.bag_box.position.x + sh.bag_box.size.x
+	var sb: Rect2 = Rect2(sh.service_box.position, sh.service_box.size)
+	if absf(sb.position.x - col_l) > 0.5 or absf(sb.end.x - col_r) > 1.5:
+		bad.append("service %s vs column %.1f-%.1f" % [sb, col_l, col_r])
+	var rb: Rect2 = Rect2(sh.rack_box.position, sh.rack_box.size)
+	if absf(rb.position.x - col_l) > 0.5 or absf(rb.end.x - col_r) > 0.5:
+		bad.append("rack x %s" % rb)
+	if absf(rb.end.y - sh.CAGE.end.y) > 0.5 or absf(sb.position.y - sh.CAGE.position.y) > 0.5:
+		bad.append("column y %.1f-%.1f vs cage %.1f-%.1f" % [sb.position.y, rb.end.y, sh.CAGE.position.y, sh.CAGE.end.y])
+	for w in sh.windows:
+		var cr: Rect2 = sh._counter_rect(w.rect)
+		for pair in sh.stock_toks:
+			var tok = pair[1]
+			if tok == null or not is_instance_valid(tok) or not tok.is_inside_tree():
+				continue
+			var g: Rect2 = Rect2(tok.global_position, tok.size)
+			if g.intersects(w.rect) and not cr.grow(0.5).encloses(g):
+				bad.append("token %s outside counter %s" % [g, cr])
+	for t in sh.rack.get_children():
+		var g: Rect2 = Rect2(t.global_position, t.size)
+		if not rb.encloses(g):
+			bad.append("rack token %s outside %s" % [g, rb])
+	var btns := [sh.undo_btn, sh.speed_btn, sh.mb]
+	for b in btns:
+		if absf(b.size.y - sh.mb.size.y) > 0.5 or absf(b.position.y + b.size.y / 2.0 - (sh.mb.position.y + sh.mb.size.y / 2.0)) > 0.5:
+			bad.append("button %s %s" % [b.text, Rect2(b.position, b.size)])
+	if sh.mb.position.x + sh.mb.size.x > P.W - 8.0 + 0.5:
+		bad.append("MENU past the margin")
+	if sh.next_lbl.position.x + sh.next_lbl.size.x > sh.undo_btn.position.x:
+		bad.append("NEXT runs into UNDO")
+	print("SMOKE CHECK CAGE LAYOUT: ", "PASS" if bad.is_empty() else "FAIL " + "; ".join(bad))
 
 
 func _items_plan() -> Array:
@@ -2718,7 +3266,12 @@ func _portrait_plan() -> Array:
 		[14.5, func():
 			main.screens.options.show_touch = true
 			main.open_options()],
-		[14.8, func(): shot("p12_options")],
+		[14.8, func():
+			shot("p12_options")
+			main.screens.options.open_controls()],
+		[14.86, func():
+			shot("p12b_controls")
+			main.screens.options.controls_page.close()],
 		[14.9, func(): main.show_screen("credits")],
 		[15.2, func(): shot("p13_credits")],
 		[15.3, func():
@@ -2809,8 +3362,23 @@ func _portrait_plan() -> Array:
 		[20.3, func(): _touch(Vector2.ZERO, false)],
 		[20.45, func():
 			var after: int = main.run.felt.chips_on("S11").size()
-			print("PLACE AFTER RULE: ", "OK" if after == _dbg_before + 1 else "FAIL %d -> %d" % [_dbg_before, after])],
-		[20.6, func(): get_tree().quit()],
+			print("PLACE AFTER RULE: ", "OK" if after == _dbg_before + 1 else "FAIL %d -> %d" % [_dbg_before, after])
+			# rc15: the lounge, upright.
+			var pr = main.profile
+			for id in Content.LOUNGE:
+				if id not in pr.unlocked:
+					pr.unlocked.append(id)
+				if id not in pr.lounge():
+					pr.equip_style("lounge", id)
+			main.apply_styles()
+			main.screens.pawn.tab = "styles"
+			main.screens.pawn.style_kind = "lounge"
+			main.show_screen("pawn")],
+		[21.0, func():
+			shot("p30_pawn_lounge")
+			main.quit_to_title()],
+		[22.0, func(): shot("p31_title_lounge")],
+		[22.2, func(): get_tree().quit()],
 	]
 
 
@@ -2930,6 +3498,554 @@ func _gallery() -> void:
 	for kind in ["magnet", "keystone", "echo", "compounding"]:
 		r.felt.add_chip(kind, "S5", 2)
 	main.screens.table.refresh()
+
+
+func _hold_frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+## Seconds of real time, however the game's own clock runs.
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec, true, false, true).timeout
+
+
+## The animations, as strips of frames: `-- motion part=paid|bust|boss|rig|chips|wipe|spin`.
+func _motion_plan() -> Array:
+	return [[0.6, func():
+		_busy = true
+		if "tutorial_done" not in main.profile.seen_beats:
+			main.profile.seen_beats.append("tutorial_done")
+		main.profile.settings.speed = 0
+		var part := "all"
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("part="):
+				part = arg.substr(5)
+			elif arg == "still":   # Options > Room motion OFF: the same tour, holding still
+				main.profile.settings.motion = 2
+				main._apply_motion()
+		main.start_run("european", 1, 0, {"seed": 777})
+		await _hold_frames(20)
+		_close_dialogue()
+		main.run.skip_table_offer()
+		main.run.inventory.clear()
+		var tb = main.screens.table
+		tb.stage_test = true
+		tb.refresh()
+		var fin = main.fx.finale
+		var fin_ok := true
+		for spec in [["paid", "PAID", 0.6, ""], ["bust", "BUSTED", 1.0, ""], ["boss", "PAID", 1.6, "Big Sal"]]:
+			if part in ["all", spec[0]]:
+				fin.play("bust" if spec[0] == "bust" else "paid", spec[1], spec[2], spec[3])
+				for i in 8:
+					while fin.kind != "" and fin.t < 0.1 + 0.25 * i:
+						await get_tree().process_frame
+					shot("m_%s_%d" % [spec[0], i])
+				for i in 40:   # (a slow machine's clock runs behind)
+					if fin.kind != "":
+						await _wait(0.1)
+				fin_ok = fin_ok and fin.kind == "" and not fin.visible
+				print("SMOKE CHECK FINALE CLEARS (%s): " % spec[0], "PASS" if fin_ok else "FAIL")
+		if part in ["all", "chips"]:
+			tb.felt_view.falls.clear()
+			main.run.place_bet("S17", 1)
+			main.run.place_bet("DOZ2", 1)
+			for i in 6:
+				tb.felt_view.falls["S17"] = tb.felt_view.FALL * (1.0 - i * 0.17)
+				tb.felt_view.fall_bet["S17"] = true
+				tb.felt_view.queue_redraw()
+				await _hold_frames(1)
+				shot("m_chips_%d" % i)
+			await _wait(0.6)
+			print("SMOKE CHECK CHIPS SETTLE: ", "PASS" if tb.felt_view.falls.is_empty() else "FAIL")
+			var fx = main.fx
+			fx.clear_callouts()
+			for w in [["GOOD!", P.GOOD, 16], ["GREAT!", P.GOLD, 16], ["HOT!", P.DANGER, 24], ["x4  (PRISM)", P.VIOLET, 16], ["ON FIRE!!", P.GOLD, 32]]:
+				fx.callout(w[0], w[1], w[2])
+			await _wait(0.75)
+			shot("m_words_0")
+			await _wait(0.5)
+			shot("m_words_1")
+		if part in ["all", "wipe"]:
+			main.transition.play("NIGHT 2", "Floor table  -  Pay 28", func(): pass, Color("#e05252"), "", Content.NIGHT_ROOMS[1], true)
+			for i in 5:
+				while main.transition.stage == 1 and main.transition.alpha < 0.15 + 0.2 * i:
+					await get_tree().process_frame
+				shot("m_wipe_%d" % i)
+				await get_tree().process_frame
+			while main.transition.stage == 2:
+				await get_tree().process_frame
+			for i in 4:
+				while main.transition.stage == 3 and main.transition.alpha > 0.8 - 0.2 * i:
+					await get_tree().process_frame
+				shot("m_wipe_out_%d" % i)
+				await get_tree().process_frame
+			while main.transition.busy():
+				await get_tree().process_frame
+			print("SMOKE CHECK WIPE ENDS CLEAR: ", "PASS" if main.transition.self_modulate.a == 0.0 else "FAIL")
+		if part in ["all", "rig"]:   # every reaction, at its height, on five of the cast
+			var board := Control.new()
+			board.set_anchors_preset(Control.PRESET_FULL_RECT)
+			main.fx.add_child(board)
+			board.draw.connect(func():
+				board.draw_rect(Rect2(0, 0, 640, 360), Color("#33363f"))
+				var acts := ["", "jolt", "shake", "nod", "lean", "slump", "cheer"]
+				for r in 3:
+					for a in acts.size():
+						var who: String = [["Uncle Wei", "Auntie Mei", "Dealer"], ["Big Sal", "Madame Oro", "The Twins"]][a % 2][r]
+						var ps: Dictionary = Guides.pose(acts[a], 0.22)
+						Guides._figure(board, Guides.texture(who, "smile", false, false), Vector2(50 + a * 90, 118 + r * 118), 1.55, a % 2 == 1, ps.head, ps.body, ps.squash))
+			board.queue_redraw()
+			await _hold_frames(3)
+			shot("m_rig")
+			board.queue_free()
+		if part in ["all", "cage"]:   # opening up, a purchase, one you can't afford, a reroll, closing
+			var shop = main.screens.shop
+			shop.play.test = true
+			main.run.night = 1
+			main.run.cash = 60
+			_finish_table()
+			main.run.shop.vendors = ["cashier", "pit_boss", "tailor"]
+			main.run.shop.offer = []
+			main.run._restock()
+			shop.play._visit = ""
+			shop.refresh()
+			if shop.free_box != null:
+				shop._close_free_pick()
+			_close_dialogue()
+			for i in 7:
+				while shop.play.mode == "open" and shop.play.clock < 0.06 + 0.13 * i:
+					await get_tree().process_frame
+				shot("m_cage_a%d" % i)
+			while shop.play.mode != "":
+				await get_tree().process_frame
+			await _hold_frames(3)
+			shot("m_cage_a9")
+			var rest := true
+			for e in shop.stock_toks:
+				rest = rest and not e[1].offset_transform_enabled and e[1].modulate.a == 1.0
+			print("SMOKE CHECK COUNTER LAID AND STILL: ", "PASS" if rest else "FAIL")
+			var had: int = main.run.inventory.size()
+			for i in main.run.shop.stock.size():
+				if main.run.shop.stock[i].type == "chip" and main.run.shop.stock[i].vendor == "cashier" and main.run.buy_block(i) == "":
+					shop._buy(i)
+					break
+			for i in 6:
+				while not shop.play.hands.is_empty() and shop.play.hands[0].t < 0.06 + 0.1 * i:
+					await get_tree().process_frame
+				shot("m_cage_b%d" % i)
+			await _wait(0.5)
+			var landed: bool = main.run.inventory.size() == had + 1 and shop.play.hands.is_empty() and shop.rack.get_children().all(func(c): return c.modulate.a == 1.0)
+			print("SMOKE CHECK BOUGHT AND IN THE RACK: ", "PASS" if landed else "FAIL")
+			_close_dialogue()
+			main.run.shop.free_rerolls = 1
+			shop.refresh()
+			await _hold_frames(3)
+			shop.reroll_tok.pressed.emit()
+			for i in 6:
+				while shop.play.mode == "flip" and shop.play.clock < 0.08 + 0.1 * i:
+					await get_tree().process_frame
+				shot("m_cage_c%d" % i)
+			while shop.play.mode != "":
+				await get_tree().process_frame
+			await _hold_frames(3)
+			shot("m_cage_c9")
+			print("SMOKE CHECK CARDS TURNED: ", "PASS" if shop.play.old_faces.is_empty() and shop.stock_toks.all(func(e): return not e[1].offset_transform_enabled and e[1].modulate.a == 1.0) else "FAIL")
+			shop.play.close()
+			for i in 3:
+				while shop.play.mode == "close" and shop.play.clock < 0.1 + 0.12 * i:
+					await get_tree().process_frame
+				shot("m_cage_d%d" % i)
+			shop.refresh()
+			while shop.play.mode != "":
+				await get_tree().process_frame
+			print("SMOKE CHECK SHUTTERS UP AGAIN: ", "PASS" if shop.play.clock > 0.0 or not shop.play.on() else "FAIL")
+		if part in ["all", "spin"]:
+			for pk in [3, 14]:   # a miss, then one that pays the table
+				main.run.table.take = 0.0
+				main.run.table.target = 30.0
+				main.run.table.spins_left = 5
+				main.run.clear_bets()
+				main.run.place_bet("S14", 2)
+				tb.refresh()
+				tb.force_pocket = pk
+				tb._on_spin()
+				for i in 5:
+					await _wait(0.45)
+					shot("m_spin%02d_%d" % [pk, i])
+				while tb.wheel_view.animating:
+					await get_tree().process_frame
+				for i in 3:
+					await _wait(0.14)
+					shot("m_spin%02d_z%d" % [pk, i])
+				var fi := 0
+				while tb.spinning and fi < 400:
+					await _hold_frames(3)
+					if main.fx.finale.kind != "" and fi < 12:
+						shot("m_spin%02d_zz%02d" % [pk, fi])
+						fi += 1
+				await _wait(0.6)
+				shot("m_spin%02d_zzz" % pk)
+				_close_dialogue()
+				if main.run.phase != RunState.Phase.TABLE:
+					break
+		_busy = false],
+		[0.9, func(): get_tree().quit()]]
+
+
+## Every painted room: arriving in it, the full-screen spin in it (and the wheel safely home
+## after), an Enforcer's entrance, the night map, and the vendors behind their counters.
+func _rooms_plan() -> Array:
+	return [
+		[0.6, func():
+			_busy = true
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			main.profile.settings.speed = 0
+			var part := "all"   # `-- rooms part=0,3` or `part=cage`: so the parts can run side by side
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("part="):
+					part = arg.substr(5)
+				elif arg.begins_with("theme="):   # the same tour in another colour theme
+					main.profile.settings.theme = arg.substr(6)
+					main.rebuild_ui("")   # (the whole interface is made again)
+					await _hold_frames(20)
+					main = get_tree().current_scene
+					main.profile.settings.speed = 0
+			main.start_run("european", 1, 0, {"seed": 777})
+			await _hold_frames(20)
+			_close_dialogue()
+			var run = main.run
+			run.skip_table_offer()
+			var t = main.screens.table
+			t.stage_test = true
+			run.felt.house_rules = ["momentum", "sevens", "rainy_day"]
+			for pair in [["magnet", "S17"], ["golden_goose", "S14"], ["perm", "S20"], ["heart_of_gold", "S23"], ["even_stevens", "RED"]]:
+				run.felt.add_chip(pair[0], pair[1], 2)
+			for n in Content.NIGHT_ROOMS.size():
+				if part != "all" and not str(n) in part.split(","):
+					continue
+				run.night = n
+				main.show_screen("table")
+				var rm: Dictionary = run.room()
+				main.transition.play("NIGHT %d" % (n + 1), "Floor table  -  Pay 28", func(): pass, Color(str(rm.accent)), "", rm, true)
+				await _wait(1.0)
+				shot("r%d_a_arrive" % (n + 1))
+				while main.transition.busy():
+					await get_tree().process_frame
+				run.inventory.clear()
+				t.refresh()
+				await _hold_frames(10)
+				shot("r%d_b_table" % (n + 1))
+				run.table.take = 0.0
+				run.table.target = 30.0
+				run.table.spins_left = 5
+				run.clear_bets()
+				run.place_bet("S17", 2)
+				run.place_bet("DOZ2", 1)
+				if n == 7:
+					run.table.boss = true
+					run.table.enforcer = "vance" if Content.ENFORCERS.has("vance") else Content.ENFORCERS.keys()[0]
+				t.refresh()
+				await _wait(0.4)
+				t.force_pocket = 17 if n == 7 else 14
+				var home := Rect2(t.wheel_view.position, t.wheel_view.size)
+				t._on_spin()
+				await _wait(1.1)
+				shot("r%d_c_spin" % (n + 1))
+				while t.wheel_view.animating:
+					await get_tree().process_frame
+				await _wait(0.35)
+				shot("r%d_d_landed" % (n + 1))
+				while t.spinning:
+					await get_tree().process_frame
+				await _wait(0.5)
+				var back: bool = t.wheel_view.position.is_equal_approx(home.position) and t.wheel_view.scale == Vector2.ONE and not t.stage.visible and t.wheel_view.marks.is_empty()
+				print("SMOKE CHECK WHEEL HOME AFTER THE STAGE %d: " % (n + 1), "PASS" if back else "FAIL at %s want %s scale %s k %s" % [t.wheel_view.position, home.position, t.wheel_view.scale, t.stage.k])
+				_close_dialogue()
+				if run.phase != RunState.Phase.TABLE:
+					break
+			if part != "all" and part != "cage":
+				_busy = false
+				return
+			main.transition.play("NIGHT 3", "Big Sal  -  Every 3rd spin is called.", func(): pass, Color("#e05252"), "Big Sal", Content.NIGHT_ROOMS[2])
+			await _wait(1.0)
+			shot("r9_enforcer")
+			await _wait(1.6)
+			main.start_run("european", 1, 0, {"seed": 778})
+			await _hold_frames(20)
+			_close_dialogue()
+			main.run.skip_table_offer()
+			main.run.cash = 60
+			main.run.night = 1
+			main.night_card.open()
+			await _wait(0.8)
+			shot("r9_night_map")
+			main.night_card.close()
+			_finish_table()
+			await _hold_frames(20)
+			_close_dialogue()
+			var shop = main.screens.shop
+			for vs in [["cashier", "ballmaker", "tailor"], ["cashier", "pit_boss", "tailor"], ["cashier", "fence", "tailor"], ["cashier", "dealer", "tailor"], ["cashier"]]:
+				main.run.shop.vendors = vs
+				main.run.shop.offer = []
+				main.run._restock()
+				shop.refresh()
+				await _wait(0.3)
+				if shop.free_box != null:
+					shop._close_free_pick()
+				await _wait(0.2)
+				var ok := true
+				for st in shop.stock_toks:
+					if is_instance_valid(st[1]):
+						var tr: Rect2 = st[1].get_global_rect()
+						var inside := false
+						for w in shop.windows:
+							if (shop.cage_view.get_global_transform() * shop._counter_rect(w.rect)).grow(2.0).encloses(tr):
+								inside = true
+						ok = ok and inside
+				print("SMOKE CHECK STOCK ON ITS COUNTER (%s): " % ", ".join(vs), "PASS" if ok else "FAIL")
+				shot("r9_cage_%s" % "_".join(vs))
+			_busy = false],
+		[0.7, func(): get_tree().quit()],
+	]
+
+
+## rc12 table tools: hot/cold strip, odds pills, a saved layout, the shortcuts card, mastery stars.
+func _tools_plan() -> Array:
+	return [
+		[0.6, func():
+			if "tutorial_done" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tutorial_done")
+			main.profile.note_wheel_win("european", 3)
+			main.profile.settings.odds_view = false
+			main.profile.layouts = {}
+			main.profile.note_wheel_win("french", 0)
+			main.start_run("european", 1, 0, {"seed": 777})],
+		[1.2, func():
+			_close_dialogue()
+			var run = main.run
+			run.skip_table_offer()
+			for p in [17, 17, 32, 17, 5, 32, 8, 11, 0, 26, 3, 15, 4, 21]:
+				run._note_landing(p)
+			run.place_bet("S17", 2)
+			run.place_bet("RED", 1)
+			run.place_bet("DOZ2", 1)
+			main.screens.table.refresh()],
+		[1.4, func(): shot("t01_hot_cold")],
+		[1.5, func(): main.screens.table._toggle_odds()],
+		[1.7, func(): shot("t02_odds")],
+		[1.8, func():
+			main.screens.table._layout_slot(0, true)
+			main.run.clear_bets()
+			main.screens.table.refresh()],
+		[1.9, func(): shot("t03_odds_no_bets")],
+		[2.0, func():
+			main.screens.table._toggle_odds()
+			main.screens.table._layout_slot(0, false)],
+		[2.2, func(): shot("t04_layout_laid")],
+		[2.21, func():
+			main.run.tricks = ["tell", "double"]
+			main.screens.table.refresh()],
+		[2.24, func():
+			var tv = main.screens.table.trick_view
+			print("SMOKE CHECK TRICKS IN RACK BAY: ", "PASS" if tv.visible and tv.size.y >= 40.0 and main.screens.table._trick_s() >= 3.0 else "FAIL vis=%s size=%s" % [tv.visible, tv.size])
+			shot("t08_tricks_held")],
+		[2.25, func():
+			main.screens.table.play_trick(0)
+			main.screens.table.play_trick(0)],
+		[2.4, func(): shot("t09_tell_and_double")],
+		[2.3, func(): main.open_shortcuts()],
+		[2.5, func(): shot("t05_shortcuts")],
+		[2.6, func():
+			main.shortcuts.close()
+			main.shortcuts.open("", true)],
+		[2.8, func(): shot("t06_shortcuts_pad")],
+		[2.81, func():   # an empty rack: the Tricks fill its bay
+			_busy = true
+			main.shortcuts.close()
+			var t = main.screens.table
+			main.run.tricks = ["sleeve", "second"]
+			var keep: Array = main.run.inventory.duplicate(true)
+			main.run.inventory.clear()
+			t.refresh()
+			for i in 4:
+				await get_tree().process_frame
+			print("SMOKE CHECK TRICKS FILL EMPTY RACK: ", "PASS" if not t.rack_grid.visible and t._trick_s() >= 4.0 else "FAIL s=%s" % t._trick_s())
+			# The bays share the tray without overlapping, and the rules' slots stay inside theirs.
+			var rb: Rect2 = t._rules_bay
+			var fit_ok: bool = not rb.intersects(t._mid_bay) and rb.end.x <= t.tray_view.position.x + t.tray_view.size.x and rb.encloses(Rect2(t.rules_flow.position, t.rules_flow.get_combined_minimum_size()))
+			print("SMOKE CHECK TRAY BAYS FIT: ", "PASS" if fit_ok and t._rule_px >= 34.0 else "FAIL bay=%s px=%s" % [rb, t._rule_px])
+			shot("t09b_tricks_big")
+			# Hot Square through the UI: the card waits, then a click on the felt heats the spot.
+			main.run.tricks = ["hot"]
+			t.refresh()
+			var waits: bool = not t.play_trick(0) and t._aim_trick == 0
+			t._on_bet_clicked("S17", MOUSE_BUTTON_LEFT)
+			for i in 4:
+				await get_tree().process_frame
+			print("SMOKE CHECK HOT SQUARE: ", "PASS" if waits and main.run.hot_square() == "S17" and t.felt_view.hot == "S17" and main.run.tricks.is_empty() and t._aim_trick == -1 else "FAIL waits=%s hot=%s" % [waits, main.run.hot_square()])
+			shot("t09c_hot_square")
+			main.run.table.hot = ""
+			main.run.felt.hot_square = ""
+			main.run.inventory.assign(keep)
+			main.run.tricks = []
+			t.refresh()
+			_busy = false],
+		[2.85, func():   # press your luck: PAID with balls left, a press won, then a miss
+			_busy = true
+			var t = main.screens.table
+			if "tip_press" not in main.profile.seen_beats:
+				main.profile.seen_beats.append("tip_press")
+			t.press_test = true
+			main.run.inventory.clear()
+			main.run.clear_bets()
+			main.run.table.take = main.run.table.target - 1.0
+			main.run.place_bet("S17", 2)
+			main.run.place_bet("RED", 2)
+			t.refresh()
+			t.force_pocket = 17
+			t._on_spin()
+			while t.spinning:
+				await get_tree().process_frame
+			for i in 40:
+				await get_tree().process_frame
+			var ok: bool = main.run.is_paid() and t.spin_btn.text == "CASH OUT" and t.press_btn.visible and not t.auto_btn.visible
+			print("SMOKE CHECK PAID OFFERS PRESS: ", "PASS" if ok else "FAIL paid=%s txt=%s" % [main.run.is_paid(), t.spin_btn.text])
+			shot("t18_paid_press")
+			var was: float = main.run.press_over()
+			main.run.clear_bets()
+			main.run.place_bet("S17", 2)
+			t.force_pocket = 17
+			t._on_press()
+			while t.spinning:
+				await get_tree().process_frame
+			print("SMOKE CHECK PRESS WON ADDS: ", "PASS" if main.run.is_paid() and main.run.press_over() > was else "FAIL")
+			for i in 60:
+				await get_tree().process_frame
+			shot("t19_press_won")
+			t._on_spin()
+			for i in 30:
+				await get_tree().process_frame
+			print("SMOKE CHECK CASH OUT CLEARS: ", "PASS" if t.await_continue and t.spin_btn.text == "CONTINUE" and not t.press_btn.visible and main.run.overflow > 0.0 else "FAIL txt=%s over=%s" % [t.spin_btn.text, main.run.overflow])
+			shot("t20_cashed_out")
+			t.await_continue = false
+			main.start_run("european", 1, 0, {"seed": 777})
+			for i in 30:
+				await get_tree().process_frame
+			main.run.skip_table_offer()   # and a press that misses: the spare goes, the payment stays
+			main.run.inventory.clear()
+			main.run.table.take = main.run.table.target + 40.0
+			main.run.table.paid = true
+			var goes_to: float = main.run.table.target
+			main.run.place_bet("S17", 1)
+			t.refresh()
+			t.force_pocket = 3
+			t._on_press()
+			while t.spinning and main.current == "table":
+				await get_tree().process_frame
+			print("SMOKE CHECK PRESS MISSED KEEPS PAYMENT: ", "PASS" if main.run.phase == main.run.Phase.SHOP and main.run.overflow == 0.0 and main.run.total_take == goes_to else "FAIL over=%s total=%s" % [main.run.overflow, main.run.total_take])
+			t.press_test = false
+			main.start_run("european", 1, 0, {"seed": 777})
+			for i in 30:
+				await get_tree().process_frame
+			main.run.skip_table_offer()
+			_busy = false],
+		[2.9, func():   # a Cage on Night 3: the Cashier deals a Trick
+			main.shortcuts.close()
+			var r = main.run
+			r.tricks = ["hot"]
+			r.night = Content.TRICKS_FROM_NIGHT
+			r.cash = 40
+			_finish_table()],
+		[3.0, func():
+			_close_dialogue()
+			main.run.shop.offer = []
+			main.run.shop.bonus = []
+			main.screens.shop._close_free_pick()
+			main.screens.shop.refresh()],
+		[3.1, func():
+			for i in range(main.run.shop.stock.size()):
+				if main.run.shop.stock[i].type == "trick":
+					main.screens.shop._describe_stock(i)],
+		[3.2, func(): shot("t10_cage_trick")],
+		[3.3, func(): main.quit_to_title()],
+		[3.8, func(): main.begin_flow()],
+		[4.6, func(): _close_dialogue()],
+		[5.0, func(): shot("t07_mastery")],
+		[5.1, func(): main.comic.open("vic")],     # rc14: the Enforcer comic, first page then all three
+		[5.4, func(): shot("t11_comic_1")],
+		[5.5, func():
+			main.comic.advance()
+			main.comic.advance()],
+		[5.9, func(): shot("t12_comic_3")],
+		[6.0, func():
+			main.comic.close()
+			main.profile.met = {"wei": 30, "mei": 16, "cashier": 5, "vic": 1, "sal": 15, "twins": 2}
+			main.screens.casebook.tab = "faces"
+			main.show_screen("casebook")],
+		[6.5, func():
+			shot("t13_faces_lore")
+			# rc15: the hall of fame, the collection filters, the lounge in the shop and the title room.
+			var pr = main.profile
+			for v in [[48210.0, "european", true], [9120.0, "french", false], [2240.0, "american", false]]:
+				pr.add_history({"take": v[0], "wheel": v[1], "won": v[2], "nights": 4 if v[2] else 2, "date": "2026-12-17", "build_name": "THE GALLERY"})
+			main.screens.casebook.tab = "runs"
+			main.show_screen("casebook")],
+		[7.0, func():
+			shot("t14_hall_of_fame")
+			var cb = main.screens.casebook
+			cb.tab = "collection"
+			cb.coll_rarity = "rare"
+			cb.coll_search = "s"
+			main.show_screen("casebook")],
+		[7.5, func():
+			shot("t15_collection_filters")
+			var pr = main.profile
+			for id in Content.LOUNGE:
+				if id not in pr.unlocked:
+					pr.unlocked.append(id)
+				if id not in pr.lounge():
+					pr.equip_style("lounge", id)
+			main.apply_styles()
+			main.screens.pawn.tab = "styles"
+			main.screens.pawn.style_kind = "lounge"
+			main.show_screen("pawn")],
+		[8.0, func():
+			main.screens.pawn._style_hover("lounge", "piano")
+			main.screens.pawn.queue_redraw()],
+		[8.4, func():
+			shot("t16_pawn_lounge")
+			print("LOUNGE: ", "OK" if main.profile.lounge().size() == Content.LOUNGE.size() else "FAIL")
+			main.quit_to_title()],
+		[9.4, func():
+			shot("t17_title_lounge")
+			# rc16: chips that grow, the crowd and the lamp.
+			main.start_run("european", 1, 0, {"seed": 778})],
+		[10.2, func():
+			_close_dialogue()
+			var run = main.run
+			run.skip_table_offer()
+			for kd in [["magnet", "S17", 1], ["perm", "S5", 2], ["magnet", "S20", 4], ["perm", "S11", 6], ["magnet", "S32", 8], ["perm", "S26", 12]]:
+				run.felt.add_chip(kd[0], kd[1], kd[2])
+			main.screens.table.refresh()
+			main.screens.table.felt_view.queue_redraw()
+			var rm = main.screens.table.room
+			rm.lean_in(true)],
+		[10.9, func():
+			shot("t18_crowd_lean")
+			print("CROWD: ", "OK" if main.screens.table.room.lean > 0.9 else "FAIL %.2f" % main.screens.table.room.lean)
+			print("BUILD: ", "OK" if Sfx.build <= 1 else "FAIL %d" % Sfx.build)
+			var rm = main.screens.table.room
+			rm.lean_in(false)
+			rm.big_win(1.5)],
+		[11.15, func(): shot("t19_crowd_jump")],
+		[11.3, func(): main.screens.table.room.bust()],
+		[13.2, func():
+			shot("t20_table_bust")
+			print("LAMP DIM: ", "OK" if main.screens.table.room.dim > 0.9 else "FAIL")],
+		[13.4, func(): get_tree().quit()],
+	]
 
 
 func shot(n: String) -> void:
