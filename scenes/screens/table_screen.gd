@@ -1084,8 +1084,8 @@ func _tutorial_light(run) -> void:
 
 
 func _hint() -> String:
-	if main.tutorial_on() and main.tutorial.screen() == "table" and main.tutorial.status(main.run.felt.board) != "":
-		return main.tutorial.status(main.run.felt.board)
+	if main.tutorial_on() and main.tutorial.is_action():
+		return ""   # (the card says it)
 	if selected_item >= 0 and selected_item < main.run.inventory.size():
 		var kind: String = main.run.inventory[selected_item].kind
 		return "Holding %s. %s" % [Content.CHIPS[kind].name, Content.place_hint(kind)]
@@ -1235,8 +1235,23 @@ func _on_hover(k: String) -> void:
 
 
 ## The guides' coach (core/lessons.gd) points at these by name.
+## Where the coach's card goes: over the House Rules bay (over the room, up top, for the nudge).
+func coach_dock() -> Dictionary:
+	if nudge_bar != null:
+		if portrait:
+			return {"rect": Rect2(4, 24, P.W - 8.0, 80), "top": true}
+		return {"rect": Rect2(P.W + _ex() - 236.0, 26, 230, 80), "top": true}
+	var tr := Rect2(tray_view.position, tray_view.size)
+	var x: float = tr.position.x + 126.0
+	if score_view.visible:   # under the total just counted, over its lines
+		x = tr.position.x + 4.0
+	return {"rect": Rect2(x, tr.position.y + 4.0, tr.end.x - 4.0 - x, tr.size.y - 6.0)}
+
+
 func coach_target(name: String):
 	match name:
+		"nudge":
+			return nudge_bar.best_cell() if nudge_bar != null else null
 		"wheel":
 			return wheel_view
 		"hud":
@@ -1601,8 +1616,8 @@ func refresh() -> void:
 		log_box.append_text("[color=#f2c14e]%s[/color]\n" % run.message)
 	felt_view.targets = []
 	# Guided run: a spin that needs a bet goes back to the betting step if they all came off.
-	if main.tutorial_on() and main.tutorial.want() == "spin" and not spinning and main.tutorial.step().has("back") and not _has_bets():
-		main.tutorial.back_to(str(main.tutorial.step().back))
+	if main.tutorial_on() and not spinning and main.tutorial.check_bets(run.felt):
+		pass
 	# Guided run: the chip this step wants placed is already in your hand.
 	if main.tutorial_on() and main.tutorial.want() in ["place_even", "place_perm"] and not spinning:
 		var want_kind: String = "even_stevens" if main.tutorial.want() == "place_even" else "perm"
@@ -1635,7 +1650,7 @@ func refresh() -> void:
 	rebet_btn.disabled = spinning or run.phase != RunState.Phase.TABLE or run.is_called_spin()
 	_style_rebet()
 	_layout_auto(run)
-	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not (main.tutorial_on() and main.tutorial.want() == "spin") else "SPIN"))
+	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not main.tutorial_on() else "SPIN"))
 	if spin_btn.text == "PLACE CHIPS" and spin_btn.size.x < 100.0:   # SKIP and AUTO share the row
 		spin_btn.text = "PLACE"
 	if run.is_paid():
@@ -1821,8 +1836,8 @@ func _place_selected(key: String) -> void:
 		return
 	var kind: String = run.inventory[selected_item].kind
 	if main.tutorial_on() and not main.tutorial.allows("place", key, kind, run.felt.board):
-		_refuse(key, main.tutorial.status(run.felt.board))
-		main.tutorial_says(main.tutorial.refusal("place", key, run.felt.board))
+		_refuse(key, "")
+		main.tutorial_refuse()
 		return
 	if run.place_chip(selected_item, key):
 		main.tutorial_did("place", key)
@@ -1843,6 +1858,8 @@ func _place_selected(key: String) -> void:
 ## moment (hovering would otherwise replace it straight away).
 func _refuse(key: String, why: String) -> void:
 	Sfx.play("click")
+	if why == "":   # (the coach's card says why)
+		return
 	_status(why, true)
 	status_pin = 2.5
 	var short: String = why if why.length() <= 34 else why.substr(0, 32) + "..."
@@ -2634,8 +2651,8 @@ func _on_bet_clicked(key: String, button: int) -> void:
 		_place_selected(key)
 		return
 	if main.tutorial_on() and not main.tutorial.allows("bet", key, "", main.run.felt.board):
-		_refuse(key, main.tutorial.refusal("bet", key, main.run.felt.board))
-		main.tutorial_says(main.tutorial.refusal("bet", key, main.run.felt.board))
+		_refuse(key, "")
+		main.tutorial_refuse()
 		return
 	var amt: int = mini(1, run.hand_for(key))
 	if run.place_bet(key, amt):
@@ -2779,7 +2796,7 @@ func _paid_moment(run) -> void:
 	_finale("paid", "PAID", clampf(_land_ratio, 0.2, 2.0))
 	main.fx.coin_rain(40)
 	Sfx.play("clear")
-	main.tip("press", true)
+	main.tip("press")
 	_layout_auto(run)
 
 
@@ -2810,8 +2827,11 @@ func _on_spin() -> void:
 			selected_item = 0
 			_refresh_tokens()
 		return
+	if main.tutorial_on() and main.tutorial.want() == "talk":   # SPIN answers the card too
+		main._coach_ok()
+		return
 	if main.tutorial_on() and not main.tutorial.allows("spin"):
-		_status(main.tutorial.status(run.felt.board))
+		main.tutorial_refuse()
 		Sfx.play("click")
 		return
 	var rigged := -99
@@ -2825,6 +2845,7 @@ func _on_spin() -> void:
 				break
 		if rigged == -99 and not ps.is_empty():
 			rigged = ps[0]
+	main.note_done()
 	main.tutorial_did("spin")
 	run.safety_net = main.tutorial_on() and not main.in_demo()   # the guided night can't be lost
 	run.press_offers = (not main.fast_ui or press_test) and not main.tutorial_on()
@@ -2972,7 +2993,7 @@ func _on_spin() -> void:
 	if run.phase == RunState.Phase.GAME_OVER:
 		main.last_layout = {"layout": ctx.layout, "short": maxf(0.0, ceil(run.table.target - run.table.take)), "target": run.table.target, "take": run.table.take}
 	if res.get("spotted", false):
-		main.pending_lines.append({"speaker": "Uncle Wei", "text": Tutorial.SPOT_LINE, "mood": "wink"})
+		main.fx.quip("Uncle Wei", Tutorial.SPOT_LINE)
 	if run.phase != RunState.Phase.TABLE:
 		if run.phase == RunState.Phase.GAME_OVER:
 			_finale("bust", "BUSTED")
@@ -3018,10 +3039,10 @@ func _on_spin() -> void:
 		# A fresh hand every spin: the felt starts clear. AUTO lays the same layout again, and the
 		# guided night's first spins put the winning chip back for you (REBET is taught later).
 		var again: Array = []
-		var guided: bool = main.tutorial_on() and main.tutorial.idx < Tutorial.spread_idx()
+		var guided: bool = main.tutorial_on() and main.tutorial.want() != "spin_free"
 		if auto_spin or (_auto_rebet() and not guided):
 			again = run.last_bets.keys()
-		elif guided and main.tutorial.want() in ["talk", "place_even", "place_perm", "spin"]:
+		elif guided and main.tutorial.want() == "place_even":
 			again = run.last_won
 		if not again.is_empty() and run.rebet(again) > 0:
 			Sfx.play("chip_place")
@@ -3445,10 +3466,14 @@ var nudge_test := false   ## scripted runs (fast_ui) are only asked when they te
 
 
 func _offer_nudge(run, staged: bool) -> int:
-	if run.nudges_left() <= 0 or main.in_demo() or (main.tutorial_on() and not nudge_test) or (main.fast_ui and not nudge_test):
+	if run.nudges_left() <= 0 or main.in_demo() or (main.tutorial_on() and not main.tutorial.nudges_known()) or (main.fast_ui and not nudge_test):
+		if main.tutorial_on() and main.tutorial.want() == "nudge":
+			main.tutorial_did("nudge")
 		return 0
 	var opts: Array = run.nudge_options()
 	if not run.nudge_worth(opts):
+		if main.tutorial_on() and main.tutorial.want() == "nudge":
+			main.tutorial_did("nudge")
 		return 0
 	var d := 0
 	if auto_spin:
@@ -3457,8 +3482,6 @@ func _offer_nudge(run, staged: bool) -> int:
 		if not fast():
 			await get_tree().create_timer(0.35).timeout   # the number first, then the question
 		main.lesson("nudges")
-		while main.dialogue.is_open():
-			await get_tree().process_frame
 		nudge_bar = NudgeBar.new()
 		var bar = nudge_bar
 		bar.on_show = func(q: int):
@@ -3472,9 +3495,13 @@ func _offer_nudge(run, staged: bool) -> int:
 			up.tween_property(stage, "wheel_at:y", stage.wheel_at.y - rise, 0.2).set_trans(Tween.TRANS_SINE)
 		add_child(bar)
 		bar.open(main, run.felt.board, opts, run.nudges_left(), _nudge_rect(staged))
+		main.tutorial_prompt()   # the guided night's lesson on this very moment
 		Sfx.play("ooh", 1.0)
 		main.buzz("tick")
 		d = await bar.picked
+		main.note_done("nudges")
+		if main.tutorial_on() and main.tutorial.want() == "nudge":
+			main.tutorial_did("nudge")
 		nudge_bar = null
 		bar.queue_free()
 		wheel_view.highlight = []

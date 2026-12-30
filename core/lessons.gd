@@ -1,45 +1,31 @@
 extends RefCounted
-## The guides' lessons (Uncle Wei and Auntie Mei): short coached explanations the first time you meet each part of the game.
-## Each line is [text, target, who]: who is "W" (Uncle Wei), "M" (Auntie Mei) or "B" (both).
-## Each line points at something on screen (a target name the screen resolves with
-## coach_target(), or "felt:KEY" for a spot on the felt; "" for nothing). Seen lessons are kept
-## in profile.seen_beats as "lesson_<id>"; `covers` names the older one-time tips (Story.TIPS)
-## a lesson replaces, so nothing is told twice.
+## The guides' lessons after the guided night: one short note the first time you meet each part of
+## the game, on the same card that taught you (scenes/ui/coach_card.gd). It never stops the game.
+## `who`, `title`, `text`, and `target`, a spot on the screen for the pointer (coach_target(); "" for
+## none). Seen lessons are kept in profile.seen_beats as "lesson_<id>"; `covers` names the older
+## one-time tips (Story.TIPS) a lesson replaces, so nothing is told twice.
 
 const LESSONS := {
-	"free_chip": {"covers": ["free_chip"], "lines": [
-		["On the house! Every night, after the first table, the Cage gives you a free felt chip. Pick one of three.", "", "W"],
-		["Tap one to read it, then drag it out of the box to take it. Pick the one that fits your build.", "", "M"]]},
-	"enforcer": {"covers": [], "lines": [
-		["The third table of every night belongs to an Enforcer. Each one bends a rule against you.", "boss", "W"],
-		["Read this panel and play around it. Beat them and you raid their stash: a trophy no one else sells.", "boss", "M"]]},
-	"jobs": {"covers": ["job", "condition"], "lines": [
-		["A side job: an optional goal that pays cash if you clear the table doing it. Cash is next Cage's chips.", "job", "M"],
-		["From night 2 a condition can twist the table too. Don't abandon your build for it, just bend around it.", "job", "W"]]},
-	"nudges": {"covers": [], "lines": [
-		["The ball's landed, but the wheel's still in reach. A nudge moves it one pocket along, and there's a better one close by.", "", "W"],
-		["You get 3 at each table. Each box here is a pocket and what it would score. Tap the one you want, or leave the ball where it is.", "", "M"]]},
-	"house_rules": {"covers": [], "lines": [
-		["A House Rule! The Pit Boss sells them. They change how every spin scores, all run.", "rules", "M"],
-		["Only a few slots, so take the ones your build feeds. A rule that multiplies your area is gold.", "rules", "W"]]},
-	"levels": {"covers": ["level"], "lines": [
-		["Another one of those! Twins can't share a spot: put this one on a different square and both pay.", "rack", "W"],
-		["Levels come from Chip Polish, chips that grow and SETS (copies on other spots). Level 3 pays three times level 1.", "", "M"]]},
-	"clusters": {"covers": [], "lines": [
-		["These chips pay for your other chips nearby. That's why we keep saying: one area, piled high.", "", "W"],
-		["Cluster chips sit on the lines between numbers and multiply the chips under them. Overlap them.", "", "M"]]},
-	"ball_bag": {"covers": [], "lines": [
-		["The Ballmaker! Your bag holds one ball for each throw, shown up there beside your rack.", "balls", "W"],
-		["Drag a new ball onto the ball it should replace. Swap out a plain Ivory first.", "balls", "M"]]},
-	"paid_off": {"covers": [], "lines": [
-		["You made it: the run's Take goal is reached. You've won, and every table from here asks more.", "hud", "W"],
-		["Play on as long as your build keeps up: more levels, more multipliers. It still counts as a win.", "hud", "M"]]},
+	"free_chip": {"title": "ON THE HOUSE", "who": "Uncle Wei", "target": "", "covers": ["free_chip"],
+		"text": "A free felt chip after the first table of every night. Take the one that fits what you've got."},
+	"enforcer": {"title": "THE ENFORCER", "who": "Auntie Mei", "target": "boss", "covers": [],
+		"text": "The third table of every night bends a rule against you. Read it, play round it, and you raid their stash."},
+	"jobs": {"title": "SIDE JOBS", "who": "Auntie Mei", "target": "job", "covers": ["job", "condition"],
+		"text": "A side job pays extra cash if you clear the table doing it. Nice to have, never worth losing for."},
+	"nudges": {"title": "THE NUDGE", "who": "Uncle Wei", "target": "", "covers": [],
+		"text": "3 nudges a table: each moves the ball one pocket. Tap the pocket you want, or leave it where it is."},
+	"house_rules": {"title": "HOUSE RULES", "who": "Auntie Mei", "target": "rules", "covers": [],
+		"text": "A House Rule changes how every spin scores, all run. You've only a few slots: pick ones your chips feed."},
+	"levels": {"title": "LEVELS", "who": "Uncle Wei", "target": "rack", "covers": ["level"],
+		"text": "A second one goes on a different spot and makes a SET. Chip Polish levels up too: level 3 pays triple."},
+	"clusters": {"title": "CLUSTERS", "who": "Uncle Wei", "target": "", "covers": [],
+		"text": "Some chips pay for the chips near them. Pick one area of the felt and pile it high."},
+	"ball_bag": {"title": "THE BALL BAG", "who": "Uncle Wei", "target": "balls", "covers": [],
+		"text": "Your bag holds a ball for each throw. Drag a new one onto the ball it replaces: a plain Ivory first."},
+	"paid_off": {"title": "YOU'VE WON", "who": "Auntie Mei", "target": "hud", "covers": [],
+		"text": "The run's goal is reached, and that counts. Play on for as long as your felt keeps up."},
 }
+
 
 static func id_of(lesson: String) -> String:
 	return "lesson_" + lesson
-
-
-## A lesson line's speaker.
-static func speaker(code: String) -> String:
-	return {"W": "Uncle Wei", "M": "Auntie Mei", "B": "Wei & Mei"}.get(code, "Auntie Mei")

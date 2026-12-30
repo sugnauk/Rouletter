@@ -1082,7 +1082,7 @@ func _on_stock_dropped(i: int, key: String) -> void:
 			mode = "place"
 			if owned_twin:
 				if not main.lesson("levels"):
-					main.tip("level", true)
+					main.tip("level")
 		elif item.type == "rule":
 			main.fx.banner(Content.HOUSE_RULES[item.id].name.to_upper(), P.GOLD, 1.0, 120, 8)
 	refresh()
@@ -1380,8 +1380,8 @@ func _hint() -> String:
 			if not "cashier" in main.run.shop.get("vendors", []):
 				return "The Cashier handles trade-ins, and the Cashier isn't on."
 			return "Click one of your chips: the Cashier swaps it for a related chip ($%d), same square, same level." % Content.CONVERT_PRICE
-	if main.tutorial_on() and main.tutorial.screen() == "shop" and main.tutorial.status(main.run.felt.board) != "":
-		return main.tutorial.status(main.run.felt.board)
+	if main.tutorial_on() and main.tutorial.is_action():
+		return ""   # (the card says it)
 	if main.run.inventory.is_empty():
 		return "Drag an item into your RACK to buy it, or onto a lit spot on the felt. Balls go on a ball in your BAG."
 	return "Click a chip in your rack, then a lit spot on the felt (or drag it there). Right-click puts it down."
@@ -1439,7 +1439,7 @@ func _leave_pop() -> void:
 
 func _next_try() -> void:
 	if main.tutorial_on() and not main.tutorial.allows("leave"):
-		status_lbl.text = main.tutorial.status(main.run.felt.board) if main.tutorial.status(main.run.felt.board) != "" else "Hear Wei and Mei out first."
+		main.tutorial_refuse()
 		Sfx.play("click")
 		return
 	if main.run.has_unplaced_chips():
@@ -1582,6 +1582,9 @@ func refresh() -> void:
 			play.forget()
 			refresh()
 		else:
+			if main.tutorial_on() and main.tutorial.want() == "reroll":
+				run.guide_stock("perm")   # a second Keeper, for the lesson on SETS
+				main.tutorial_did("reroll")
 			for v in run.shop.vendors:
 				play.act(v, "nod")
 			for it in run.shop.stock:
@@ -1730,7 +1733,7 @@ func _first_time_tips(run) -> void:
 	var timed: bool = run.balls.any(func(b): return b.get("kind", "") == "avalanche" or b.get("eng", "") in ["kiss", "fever", "on_fire"])
 	for pair in [["event", run.shop.get("event", "") != ""], ["bag_order", timed]]:
 		if pair[1] and Story.TIPS[pair[0]].id not in main.profile.seen_beats:
-			main.tip(pair[0], true)
+			main.tip(pair[0])
 			return
 
 
@@ -2139,8 +2142,21 @@ func _swap_boss() -> void:
 	_describe("SWAP THE BOSS", _swap_text())
 
 
+## Where the coach's card goes: along the foot, over the outside boxes' far end (upright: between
+## the felt and NEXT TABLE). It fades while you drag.
+func coach_dock() -> Dictionary:
+	if P.portrait:
+		return {"rect": Rect2(4, P.H - 152.0, P.W - 8.0, 90)}
+	return {"rect": Rect2(3, P.H - 90.0, 300, 88)}
+
+
 func coach_target(name: String):
 	match name:
+		"twin":   # a second Keeper chip on the counter
+			for e in stock_toks:
+				if is_instance_valid(e[1]) and not e[1].disabled and main.run.shop.stock[e[0]].id == "perm":
+					return e[1]
+			return _guide_token(true)
 		"counter":
 			return cage_view
 		"rack":
@@ -2529,7 +2545,7 @@ func _buy(i: int) -> void:
 		main.tutorial_did("buy")
 		if owned_twin:
 			if not main.lesson("levels"):
-				main.tip("level", true)
+				main.tip("level")
 		Sfx.play("buy")
 		Sfx.play("drawer")
 		main.buzz("place")

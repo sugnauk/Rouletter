@@ -181,7 +181,7 @@ CI: `.github/workflows/test-branch.yml` runs the tests and the smoke screenshots
 - The run's answer to Balatro's discards. `Content.NUDGES` (3) a table; one moves the landed ball a pocket along the wheel.
 - A throw is `draw_ball()` (stored in `table.drawn`; The Tell and puzzle nights are honoured here), then `nudge(d)` as often as wanted, then `spin()`. `nudge_options()` scores every pocket in reach with the real spin (`_resolve_throw`), so what's shown is what's paid.
 - The screen asks (`scenes/ui/nudge_bar.gd`) only when a pocket in reach scores more (`nudge_worth`). Auto-spin and the sim bot use `best_nudge`.
-- None at puzzle nights, demo felts and the guided night. PAY-OFF CHANCE is `Odds.Nudged`: exact, with every nudge used as well as it can be (Twin Ball leaves nudges out).
+- None at puzzle nights and demo felts, or on the guided night before it teaches them (its second spin). PAY-OFF CHANCE is `Odds.Nudged`: exact, with every nudge used as well as it can be (Twin Ball leaves nudges out).
 - "Near" chips (`Content.NEAR` and the `near` / `by_zero` triggers) act with the ball on their number or one touching it.
 
 ## Known gaps and next steps

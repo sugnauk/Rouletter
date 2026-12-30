@@ -3,6 +3,16 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc27
+A new tutorial: you learn it by playing it.
+- **Nothing stops the game any more.** Uncle Wei and Auntie Mei used to dim the screen and talk, about thirty lines of it. Now they sit in a small card in the corner that says why, then what to do. Do it and it moves on.
+- **Nine lessons, ticked off as you go:** first bet, felt chips, the nudge, the Cage, lines, loading up, sets, the Enforcer and the big one.
+- **Your nudge pays the first table.** The ball stops one pocket short of your number, and you move it.
+- **Lines between numbers** and **the reroll** are taught too, each by doing it. The reroll is on the house, and brings what you need to make your first set.
+- **Wrong moves** get a short reason on the card, where you're already looking.
+- It ends on a card of everything you learned, then the run is yours.
+- **Later lessons and tips use the same card,** so they never interrupt a table. SKIP and TIPS OFF are always on it.
+
 ## 1.0.0-rc26
 The count tells you, not the top bar.
 - **The payment up top waits for the count.** It used to fill line by line while the spin was still being added up, so it read PAID before the total had landed. Now everything gathers in the TAKE box, the multipliers slam in, and then the payment rises with the total, number for number. PAID comes up as the total passes it.
