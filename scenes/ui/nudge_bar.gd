@@ -94,6 +94,15 @@ func _gui_input(e: InputEvent) -> void:
 	accept_event()
 
 
+## The cell that scores most, for the coach's pointer.
+func best_cell() -> Rect2:
+	var b := 0
+	for i in options.size():
+		if options[i].take > options[b].take:
+			b = i
+	return get_global_transform() * _cells[b]
+
+
 ## Not this time: the ball stays where it fell.
 func leave() -> void:
 	for i in options.size():

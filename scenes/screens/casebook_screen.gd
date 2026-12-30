@@ -540,7 +540,7 @@ func _guide() -> void:
 	var rb := P.button(list, "PLAY THE GUIDED FIRST RUN AGAIN", func():
 		Sfx.play("click")
 		if main.has_saved_run():   # don't throw away a run in progress without asking
-			_show("GUIDED FIRST RUN", "Wei and Mei walk you through the whole first night again on the European wheel: all three tables and the Cage after each, with every lesson and tip from the start. This ends the run you have in progress.", "Start the guided run", func(): main.replay_tutorial())
+			_show("GUIDED FIRST RUN", "Play the guided first night again on the French wheel: nine short lessons, learned by doing. Every later lesson comes back too. This ends the run you have in progress.", "Start the guided run", func(): main.replay_tutorial())
 		else:
 			main.replay_tutorial(),
 		Vector2(list_w - 12, 20), P.FONT_SMALL)

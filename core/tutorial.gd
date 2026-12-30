@@ -1,137 +1,119 @@
 extends RefCounted
-## The guided first night: Uncle Wei and Auntie Mei (scenes/ui/guides.gd), a pair of high rollers who
-## always bet against each other, walk a new player through all three tables of night 1 and the
-## Cage after each. Pure logic (no UI): the table and Cage screens ask `allows()` before acting,
-## report actions with `did()`, and read `step()` / `lines()` for what to light up and say.
+## The guided first night. You learn by playing it: Uncle Wei and Auntie Mei sit in a corner of the
+## screen (scenes/ui/coach_card.gd) and never stop the game. Every step is one thing to do, with a
+## line of why and a line of what; doing it moves on. Nine lessons (GOALS), ticked off as you go.
 ##
-## One new idea at a time, each when you can see it, never more than two lines before you act:
-##   Table 1   spin 1: one chip on RED or BLACK, a rigged win, the Take. The HUD: target, balls,
-##             chips. Spin 2: the two felt chips on your colour, rigged to hit. Spin 3: four or
-##             more bets, a fair spin; losers go, winners stay, REBET. Then cash, and play it out.
-##   Cage 1    the shop in three lines, then a buy (never a dead end: nothing affordable moves on).
-##   Table 2   a few numbers of your colour, so one ball pays them all.
-##   Cage 2    copies go on their own spots; Chip Polish levels.
+##   Table 1   one chip on a colour (rigged to win); your two felt chips on it; then a number of that
+##             colour, and the ball stops one pocket short of it: your own nudge pays the table.
+##   Cage 1    buy something; keep a little cash back.
+##   Table 2   a chip on a line; load up four spots; a fair spin; finish it yourself.
+##   Cage 2    a reroll on the house, which brings a second Keeper chip: a SET.
 ##   Table 3   the Enforcer.
-##   The end   one rigged late-game felt (core/showcase.gd) to show where it's heading, then four
-##             rules. Steps with a "board" keep that demo felt on the table.
-## Every action step says what to do ("DO THIS"); main adds the idle hint and SKIP TUTORIAL, and a
-## guided table can't be lost (RunState.safety_net). Lines fill in {stack} {inside} {outside} {colour} {area} {build}.
+##   The end   a late-game felt to spin (core/showcase.gd), then what you've learned on one card.
+##
+## Pure logic (no UI): the table and Cage ask `allows()` before acting, report actions with `did()`
+## and read `step()`. A guided table can't be lost (RunState.safety_net). Texts fill in from the run:
+## {colour} {number} {target} {need} {left} {inside} {outside} {cash} ... (see fill()).
 
 const Board := preload("res://core/board.gd")
 const Content := preload("res://core/content.gd")
 const Num := preload("res://core/num.gd")
-const Builds := preload("res://core/builds.gd")
-const Coach := preload("res://core/coach.gd")
 const Showcase := preload("res://core/showcase.gd")
 
 const DONE_ID := "tutorial_done"
 
-## Outside bets (the coach and older callers use this list).
-const BOXES := ["RED", "BLACK", "ODD", "EVEN", "LOW", "HIGH", "DOZ1", "DOZ2", "DOZ3", "COL1", "COL2", "COL3"]
-
-## How many different spots spin 3 wants bets on.
-const SPREAD := 4
-
-## The build's area in words (after "some of").
-const AREA_TEXT := {"columns": "the middle column", "dozens": "the middle dozen", "all_red": "the red numbers",
-	"all_black": "the black numbers", "straights": "the middle column", "even_money": "the odd numbers",
-	"areas": "the numbers in the middle", "zero": "the zero and its neighbours", "wheel_sector": "one slice of the wheel"}
-
-## Each step: which screen it happens on, what finishes it, the "DO THIS" line while it waits, where
-## the pointer sits, and the guides' lines ({who, text, target, mood, other: the listener's mood}).
-##   want: talk | demo | bet_one | place_even | place_perm | spin | bet_spread | spin_open
-##         | spin_free | buy | leave | bet_area
-##   board: a demo felt (Showcase.DEMO index) kept on the table for this step
-##   back: a spin step that needs bets goes back to this step if they all came off
-const STEPS := [
-	# --- Table 1, spin 1: one chip, one win ---------------------------------------------------------
-	{"screen": "table", "want": "bet_one", "point": "felt:RED", "status": "Tap RED or BLACK to bet one chip.", "say": [
-		{"who": "Uncle Wei", "text": "Welcome to the Gilded Ace! I'm Uncle Wei. Let's play one spin.", "target": "wheel", "mood": "smile"},
-		{"who": "Auntie Mei", "text": "I'm Auntie Mei. Pick a colour: if the ball lands on it, your chip wins.", "target": "felt:RED", "mood": "point", "key": true}]},
-	{"screen": "table", "want": "spin", "back": "bet_one", "point": "spin", "status": "Press SPIN.", "say": []},
-	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Uncle Wei", "text": "{colour}! Your chip won. What it won goes in your TAKE: your score.", "target": "hud", "mood": "surprised", "key": true}]},
-	# --- The HUD, one thing each --------------------------------------------------------------------
-	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Get your Take up to this TARGET before your balls run out. One ball is one spin.", "target": "hud", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Every table's Take adds up to the GOAL. Reach {goal} to win the run.", "target": "gauges", "mood": "talk", "key": true},
-		{"who": "Uncle Wei", "text": "Each spin: {inside} inside chips for numbers, {outside} outside for boxes. Use them or lose them.", "target": "stack", "mood": "talk", "key": true}]},
-	# --- Spin 2: the felt chips ---------------------------------------------------------------------
-	{"screen": "table", "want": "place_even", "point": "felt:{colour}", "status": "Put Even Stevens on {colour}.", "say": [
-		{"who": "Uncle Wei", "text": "Felt chips, like Even Stevens, aren't bets. They stay all run and pay for free.", "target": "rack", "mood": "point", "key": true}]},
-	{"screen": "table", "want": "place_perm", "point": "felt:{colour}", "status": "Stack your Keeper chip on {colour} too.", "say": []},
-	{"screen": "table", "want": "spin", "point": "spin", "status": "Press SPIN.", "say": []},
-	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Your bet and both felt chips paid at once. Stack things that pay together!", "target": "felt:{colour}", "mood": "smile", "key": true}]},
-	# --- Spin 3: spread out, a fair spin --------------------------------------------------------------
-	{"screen": "table", "want": "bet_spread", "point": "felt", "status": "Bet on 4 or more different spots.", "say": [
-		{"who": "Uncle Wei", "text": "No more help from us. Bet on four or more spots, any mix.", "target": "felt", "mood": "wink", "key": true}]},
-	{"screen": "table", "want": "spin_open", "point": "spin", "status": "Press SPIN.", "say": []},
-	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Each chip that loses takes 1 off that spin's Take. A spin never goes below 0.", "target": "hud", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "Fresh hand each spin. REBET is ON, so your bets went back down. Tap it to stop.", "target": "rebet", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "That's CASH, for the Cage, and you keep it. Your Take starts at 0 each table.", "target": "cash", "mood": "talk", "key": true}]},
-	{"screen": "table", "want": "spin_free", "point": "", "say": []},
-	# --- Cage 1: the shop ---------------------------------------------------------------------------
-	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Table paid! Clearing pays cash: base pay, +${per} a ball left, and interest.", "target": "cash", "mood": "smile", "key": true},
-		{"who": "Uncle Wei", "text": "This is the Cage. The seller's goods are up top, each with its price.", "target": "vendor", "mood": "point", "key": true},
-		{"who": "Auntie Mei", "text": "Green PICK suits your colour. Tap any item to read what it does.", "target": "pick", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Nothing good? REROLL swaps the goods for new ones, for a little cash.", "target": "reroll", "mood": "talk"}]},
-	{"screen": "shop", "want": "buy", "point": "pick", "status": "Drag an item onto a lit felt spot, or into your RACK.", "say": []},
-	{"screen": "shop", "want": "leave", "point": "next", "status": "Press NEXT TABLE.", "say": [
-		{"who": "Uncle Wei", "text": "Chips in the RACK wait there. Drag one onto the felt whenever you like.", "target": "rack", "mood": "talk"},
-		{"who": "Uncle Wei", "text": "Interest: +$1 per ${comps_per} you hold when you clear, up to +${comps_max}. Save some!", "target": "cash", "mood": "wink", "key": true}]},
-	# --- Table 2: numbers of your colour -----------------------------------------------------------
-	{"screen": "table", "want": "talk", "point": "", "say": [
-		{"who": "Uncle Wei", "text": "Bigger target now. Single numbers pay 35 to 1.", "target": "hud", "mood": "talk", "key": true}]},
-	{"screen": "table", "want": "bet_area", "point": "felt", "status": "Bet on some of {area} (lit).", "say": [
-		{"who": "Auntie Mei", "text": "Bet on some of {area}: one ball pays them and your felt chips together.", "target": "felt", "mood": "point", "key": true}]},
-	{"screen": "table", "want": "spin_free", "point": "", "say": []},
-	# --- Cage 2: making chips stronger --------------------------------------------------------------
-	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "A second copy goes on a spot of its own and makes a SET: both play a level up.", "target": "rack", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Chip Polish adds a level, and level 2 pays double. Same spot, more money.", "target": "rack", "mood": "talk"},
-		{"who": "Auntie Mei", "text": "+1 IN or +1 OUT puts one more chip in every hand, all run.", "target": "hand", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "SPARE is Take past the target. The Dealer trades favours for it.", "target": "cash", "mood": "talk", "key": true}]},
-	{"screen": "shop", "want": "buy", "point": "pick", "status": "Buy something for your build.", "say": []},
-	{"screen": "shop", "want": "leave", "point": "next", "status": "Press NEXT TABLE.", "say": [
-		{"who": "Auntie Mei", "text": "Clear with {early}+ balls left and you pick a bonus instead of ball cash.", "target": "next", "mood": "wink"},
-		{"who": "Uncle Wei", "text": "Next is the Enforcer's table. Don't look at me like that.", "target": "next", "mood": "surprised"}]},
-	# --- Table 3: the Enforcer ---------------------------------------------------------------------
-	{"screen": "table", "want": "talk", "point": "boss", "say": [
-		{"who": "Auntie Mei", "text": "Every third table has an Enforcer, who bends a rule against you. Play round it.", "target": "boss", "mood": "point", "key": true}]},
-	{"screen": "table", "want": "spin_free", "point": "", "say": []},
-	# --- The end of the night: where it's heading, then four rules ---------------------------------
-	{"screen": "table", "want": "demo", "point": "spin", "board": 0, "status": "Press SPIN.", "say": [
-		{"who": "Uncle Wei", "text": "Night one, done! Here's where you're heading: a felt from late in a run.", "target": "felt", "mood": "smile", "key": true},
-		{"who": "Auntie Mei", "text": "Rigged, just to show you. SPIN!", "target": "spin", "mood": "wink"}]},
-	{"screen": "table", "want": "talk", "point": "", "board": 0, "say": [
-		{"who": "Auntie Mei", "text": "Red came up, and every chip on red joined in. Build toward that.", "target": "felt", "mood": "surprised", "key": true}]},
-	{"screen": "shop", "want": "talk", "point": "", "say": [
-		{"who": "Auntie Mei", "text": "Four rules. One: buy felt chips and put them down.", "target": "rack", "mood": "point", "key": true},
-		{"who": "Uncle Wei", "text": "Two: keep them together, so one ball pays them all.", "target": "", "mood": "talk", "key": true},
-		{"who": "Auntie Mei", "text": "Three: level them up, then find x2 chips.", "target": "counter", "mood": "smile", "key": true},
-		{"who": "Uncle Wei", "text": "Four: keep a little cash back. It grows. Go win!", "target": "cash", "mood": "wink", "key": true}]},
+## The nine lessons: the card's title, and the line for each on the closing card.
+const GOALS := [
+	["FIRST BET", "Land on your chip and you win Take"],
+	["FELT CHIPS", "They stay all run and pay for free"],
+	["THE NUDGE", "3 a table: move the ball along"],
+	["THE CAGE", "Spend some cash, keep some to grow"],
+	["LINES", "One chip across two numbers or more"],
+	["LOAD UP", "One ball can pay everything together"],
+	["SETS", "Copies on other spots level each other up"],
+	["THE ENFORCER", "Every third table bends a rule"],
+	["THE BIG ONE", "Stack things that win together"],
 ]
 
-const REFUSE_ONE := "Just one chip on RED or BLACK for now."
-const REFUSE_EVEN := "Even Stevens goes on {colour}, with your bet."
-const REFUSE_PERM := "Stack the Keeper chip on {colour}, with Even Stevens."
-const REFUSE_SPIN := "Press SPIN first."
-const REFUSE_AREA := "Not there! Bet on some of {area}, the lit spots."
-const NUDGE_WHO := "Auntie Mei"
+## How many different spots "load up" wants bets on.
+const SPREAD := 4
+
+## Each step: the screen it happens on, its lesson (GOALS), what finishes it (`want`), who says it,
+## `text` (why), `do` (what; empty when there's nothing to do but play) and where the pointer sits.
+##   want: bet_one | place_even | place_perm | bet_number | spin | nudge | bet_line | bet_spread
+##         | spin_open | spin_free | buy | reroll | leave | demo | talk | diploma
+##   back: a spin step goes back to this one if its bet came off
+##   board: a demo felt (Showcase.DEMO index) kept on the table for this step
+const STEPS := [
+	# --- Table 1 --------------------------------------------------------------------------------
+	{"screen": "table", "goal": 0, "want": "bet_one", "point": "felt:RED", "who": "Uncle Wei", "mood": "smile",
+		"text": "Welcome to the Gilded Ace! Pick a colour. If the ball lands on it, you win.", "do": "Tap RED or BLACK"},
+	{"screen": "table", "goal": 0, "want": "spin", "back": "bet_one", "point": "spin", "who": "Auntie Mei", "mood": "point",
+		"text": "One chip on {colour}. Now throw the ball.", "do": "Press SPIN"},
+	{"screen": "table", "goal": 1, "want": "place_even", "point": "felt:{colour}", "who": "Uncle Wei", "mood": "surprised",
+		"text": "You won! That fills your TAKE, up top. Now a FELT CHIP: it stays all run, for free.", "do": "Tap {colour} to put Even Stevens there"},
+	{"screen": "table", "goal": 1, "want": "place_perm", "point": "felt:{colour}", "who": "Auntie Mei", "mood": "point",
+		"text": "One more. Chips that win together belong together.", "do": "Put the Keeper chip on {colour} too"},
+	{"screen": "table", "goal": 2, "want": "bet_number", "point": "felt:{pick}", "who": "Uncle Wei", "mood": "talk",
+		"text": "This table wants {target} Take. A colour pays 1 to 1. A single number pays 35!", "do": "Tap any {colour} number"},
+	{"screen": "table", "goal": 2, "want": "spin", "back": "bet_number", "point": "spin", "who": "Auntie Mei", "mood": "wink",
+		"text": "If {number} comes up, the number, the colour and both felt chips all pay.", "do": "Press SPIN"},
+	{"screen": "table", "goal": 2, "want": "nudge", "point": "nudge", "who": "Uncle Wei", "mood": "surprised",
+		"text": "One pocket short! You get 3 nudges a table to move the ball along.", "do": "Tap {number} to nudge it there"},
+	{"screen": "table", "goal": 2, "want": "spin_free", "point": "", "who": "Auntie Mei", "mood": "talk",
+		"text": "{need} more Take pays the table, and you have {left}. Bet how you like.", "do": ""},
+	# --- Cage 1 ---------------------------------------------------------------------------------
+	{"screen": "shop", "goal": 3, "want": "buy", "point": "pick", "who": "Auntie Mei", "mood": "smile",
+		"text": "Table paid! This is the Cage. You have ${cash}, and what you buy works on every spin from now on.", "do": "Drag an item down onto the felt"},
+	{"screen": "shop", "goal": 3, "want": "leave", "point": "next", "who": "Uncle Wei", "mood": "wink",
+		"text": "Keep a little back: every ${comps_per} you hold earns $1 a table, up to ${comps_max}.", "do": "Press NEXT TABLE"},
+	# --- Table 2 --------------------------------------------------------------------------------
+	{"screen": "table", "goal": 4, "want": "bet_line", "point": "felt:{line}", "who": "Uncle Wei", "mood": "point",
+		"text": "Fresh chips every spin: {inside} for numbers, {outside} for boxes. On a line, one chip covers both numbers.", "do": "Tap the line between two numbers"},
+	{"screen": "table", "goal": 5, "want": "bet_spread", "point": "", "who": "Auntie Mei", "mood": "smile",
+		"text": "Now load up round your {colour} chips, so one ball pays the lot.", "do": "Bet on {more} more spots"},
+	{"screen": "table", "goal": 5, "want": "spin_open", "point": "spin", "who": "Uncle Wei", "mood": "talk",
+		"text": "No help from us this time. Each chip that misses takes 1 off the spin, but never below 0.", "do": "Press SPIN"},
+	{"screen": "table", "goal": 5, "want": "spin_free", "point": "", "who": "Auntie Mei", "mood": "wink",
+		"text": "{need} more Take, {left}. REBET puts your last bets back for you.", "do": ""},
+	# --- Cage 2 ---------------------------------------------------------------------------------
+	{"screen": "shop", "goal": 6, "want": "reroll", "point": "reroll", "who": "Uncle Wei", "mood": "wink",
+		"text": "Nothing you fancy? REROLL swaps the goods for new ones. This one's on me.", "do": "Press REROLL"},
+	{"screen": "shop", "goal": 6, "want": "buy", "point": "twin", "who": "Auntie Mei", "mood": "surprised",
+		"text": "Another Keeper! On a spot of its own it makes a SET, and both play a level up.", "do": "Drag it onto a number"},
+	{"screen": "shop", "goal": 6, "want": "leave", "point": "next", "who": "Uncle Wei", "mood": "surprised",
+		"text": "Next is an Enforcer's table. Don't look at me like that.", "do": "Press NEXT TABLE"},
+	# --- Table 3 --------------------------------------------------------------------------------
+	{"screen": "table", "goal": 7, "want": "spin_free", "point": "boss", "who": "Auntie Mei", "mood": "point",
+		"text": "Enforcers bend one rule against you. Read it up there, then play round it. {need} Take to go.", "do": ""},
+	# --- Where it's heading ---------------------------------------------------------------------
+	{"screen": "table", "goal": 8, "want": "demo", "point": "spin", "board": 0, "who": "Uncle Wei", "mood": "smile",
+		"text": "Night one, paid! {goal} Take wins the run. Here's a late felt of ours, to show you how.", "do": "Press SPIN"},
+	{"screen": "table", "goal": 8, "want": "talk", "point": "", "board": 0, "who": "Auntie Mei", "mood": "surprised",
+		"text": "Every chip on red paid at once. That's the whole game: stack things that win together.", "do": "", "button": "GOT IT"},
+	{"screen": "shop", "goal": 8, "want": "diploma", "point": "", "who": "Uncle Wei", "mood": "wink", "text": "", "do": ""},
+]
+
+## What the card says instead while the Cage's bonus pick is up.
+const BONUS_LINE := "Balls to spare! Pay a table with {early} or more left and you pick a bonus."
+
 const SPOT_LINE := "Short? Not on our first night. Uncle Wei spots you the rest. Just this once!"
+
+const REFUSE := {
+	"bet_one": "Just RED or BLACK for now.",
+	"place_even": "Not there: on {colour}, with your bet.",
+	"place_perm": "Not there: on {colour}, with the other one.",
+	"bet_number": "A {colour} number this time: the lit ones.",
+	"spin": "All set: press SPIN.",
+}
 
 var idx := 0
 var active := true
 var run_seed := -1       ## the run this tutorial guides (main.tutorial_on checks it still matches)
 var wheel_id := ""
-var aim := "all_red"     ## follows the colour Even Stevens went on (lines and the lit area follow it)
-var colour_key := ""     ## RED / BLACK: where Even Stevens (and the Keeper chip) went
-var box_key := ""        ## the column, dozen or other outside box bet on (the first spin lands in it)
-var bet_keys: Array = [] ## the outside boxes bet on at the bet_outside step
-var nudged := false      ## the low-stack nudge has been given (once per table)
+var aim := "all_red"     ## the build the guided run leans on: follows the colour you picked
+var colour_key := ""     ## RED / BLACK
+var number_key := ""     ## the number bet on at table 1 (S<n>)
 
 
 func step() -> Dictionary:
@@ -140,6 +122,10 @@ func step() -> Dictionary:
 
 func want() -> String:
 	return step().get("want", "")
+
+
+func goal() -> int:
+	return int(step().get("goal", 0))
 
 
 ## Which screen the current step happens on ("table" or "shop").
@@ -156,81 +142,106 @@ func finish() -> void:
 	active = false
 
 
-## Step back to the first step that wants `w` (a bet came off before the first spin).
-func back_to(w: String) -> void:
-	for i in range(STEPS.size()):
-		if STEPS[i].want == w:
-			idx = i
-			return
-
-
-## The colour the felt chips went on (RED until one is placed).
 func colour() -> String:
 	return colour_key if colour_key != "" else "RED"
 
 
-## The hedge: the column holding the most numbers of the other colour.
-func hedge(board) -> String:
-	if board == null:
-		return "COL2"
-	var want_red: bool = colour() == "BLACK"
-	var best := "COL2"
-	var most := -1
-	for c in range(3):
-		var n := 0
-		for x in range(1, board.numbers + 1):
-			if Board.grid_row(x) == c and board.is_red(x) == want_red:
-				n += 1
-		if n > most:
-			most = n
-			best = "COL%d" % (c + 1)
-	return best
+## Has the nudge been taught? (Till then the table doesn't offer one.)
+func nudges_known() -> bool:
+	return not active or idx >= index_of("nudge")
 
 
-## Kept for the coach and older callers: the box the build leans on.
-func box(board) -> String:
-	return hedge(board)
+static func index_of(w: String) -> int:
+	for i in range(STEPS.size()):
+		if STEPS[i].want == w:
+			return i
+	return STEPS.size()
 
 
-static func box_name(key: String) -> String:
-	if key.begins_with("COL"):
-		return ["the bottom column", "the middle column", "the top column"][clampi(int(key.substr(3)) - 1, 0, 2)]
-	if key.begins_with("DOZ"):
-		return ["the first dozen", "the second dozen", "the third dozen"][clampi(int(key.substr(3)) - 1, 0, 2)]
-	return key.to_lower()
+## A spin step whose bet came off goes back to placing it. True if it did.
+func check_bets(felt) -> bool:
+	var b: String = step().get("back", "")
+	if b == "" or felt.bet_value_on(colour() if b == "bet_one" else number_key) > 0:
+		return false
+	idx = index_of(b)
+	return true
 
 
-## Fill a line's placeholders.
-func fill(text: String, board, stack: int = 6, left: int = 6, hand: Dictionary = Content.HAND_START) -> String:
-	var hk: String = hedge(board)
-	return text.format({"stack": stack, "left": left, "inside": hand.get("inside", 3), "outside": hand.get("outside", 3),
-		"build": Builds.name_of(aim), "colour": colour(), "hedge": hk, "hedge_name": box_name(hk), "box": hk,
-		"box_name": box_name(hk), "area": AREA_TEXT.get(aim, "your numbers"), "goal": Num.num(Content.GOAL_ACT1),
-		"per": Content.CASH_PER_SPIN_LEFT, "comps_per": Content.COMPS_PER, "comps_max": Content.COMPS_MAX, "early": Content.EARLY_CLEAR_SPINS})
+## A number of your colour near the middle of the felt, for the pointer.
+func _pick(board) -> String:
+	for n in range(board.numbers / 2, board.numbers + 1):
+		if n > 0 and board.is_red(n) == (colour() == "RED"):
+			return "S%d" % n
+	return "S1"
 
 
-## The guides' lines for this step, with the run's numbers and build filled in.
-func lines(stack: int, left: int, board = null, hand: Dictionary = Content.HAND_START) -> Array:
-	var out := []
-	for l in step().get("say", []):
-		var d: Dictionary = l.duplicate()
-		d.text = fill(str(l.text), board, stack, left, hand)
-		d.target = fill(str(l.get("target", "")), board, stack, left, hand)
-		out.append(d)
-	return out
+## The line the pointer shows: between the number you won with and the one beside it.
+func _line(board) -> String:
+	var n: int = int(number_key.substr(1)) if number_key != "" else 17
+	for k in ["SP%d_%d" % [n, n + 3], "SP%d_%d" % [n - 3, n]]:
+		if board.has_bet(k):
+			return k
+	return "SP17_20"
 
 
-## The step's status line and pointer, filled in.
-func status(board) -> String:
-	return fill(str(step().get("status", "")), board)
+static func _balls(n: int) -> String:
+	return "%d ball%s" % [n, "" if n == 1 else "s"]
 
 
-func point(board) -> String:
-	return fill(str(step().get("point", "")), board)
+## Fill a text's placeholders from the run (null: sample numbers, for the tests).
+func fill(text: String, run) -> String:
+	if not text.contains("{"):
+		return text
+	var t: Dictionary = run.table if run != null else {}
+	var hand: Dictionary = run.hand_size if run != null else Content.HAND_START
+	var spots := 0
+	var board = null
+	if run != null:
+		board = run.felt.board
+		spots = bet_spots(run.felt)
+	return text.format({"colour": colour(), "number": number_key.substr(1) if number_key != "" else "it",
+		"pick": _pick(board) if board != null else "S17", "line": _line(board) if board != null else "SP17_20",
+		"target": Num.num(float(t.get("target", 24))), "need": Num.num(maxf(0.0, ceilf(float(t.get("target", 24)) - float(t.get("take", 0))))),
+		"left": _balls(int(t.get("spins_left", 6))), "inside": int(hand.get("inside", 4)), "outside": int(hand.get("outside", 4)),
+		"more": maxi(1, SPREAD - spots), "cash": int(run.cash) if run != null else 7, "goal": Num.num(Content.GOAL_ACT1),
+		"comps_per": Content.COMPS_PER, "comps_max": Content.COMPS_MAX, "early": Content.EARLY_CLEAR_SPINS})
 
 
-static func is_box(key: String) -> bool:
-	return key in BOXES
+func text(run) -> String:
+	if screen() == "shop" and run != null and not run.shop.get("bonus", []).is_empty():
+		return fill(BONUS_LINE, run)
+	return fill(str(step().get("text", "")), run)
+
+
+## What to do now, in a few words ("" when it's just play).
+func todo(run) -> String:
+	if screen() == "shop" and run != null and not run.shop.get("bonus", []).is_empty():
+		return "Pick a bonus"
+	return fill(str(step().get("do", "")), run)
+
+
+func point(run) -> String:
+	if screen() == "shop" and run != null and not run.shop.get("bonus", []).is_empty():
+		return ""
+	return fill(str(step().get("point", "")), run)
+
+
+## How many different spots hold a bet.
+static func bet_spots(felt) -> int:
+	var spots := {}
+	for c in felt.chips:
+		if c.is_bet():
+			spots[c.bet] = true
+	return spots.size()
+
+
+static func _is_line(key: String) -> bool:
+	return key.begins_with("SP") or key.begins_with("ST") or key.begins_with("CO") or key.begins_with("LN")
+
+
+func _your_number(key: String, board) -> bool:
+	return key.begins_with("S") and key.substr(1).is_valid_int() and board != null and int(key.substr(1)) > 0 \
+			and board.is_red(int(key.substr(1))) == (colour() == "RED")
 
 
 ## May the player do this now? (Everything goes once the tutorial is over.)
@@ -241,116 +252,92 @@ func allows(action: String, key: String = "", kind: String = "", board = null) -
 	if action == "buy":
 		return true
 	match want():
-		"":
-			return true
-		"talk":
-			return false
-		"demo":
-			return action == "spin"
 		"bet_one":
 			return action == "take_back" or (action == "bet" and key in ["RED", "BLACK"])
 		"place_even":
 			return action == "place" and kind == "even_stevens" and key == colour()
 		"place_perm":
 			return action == "place" and kind == "perm" and key == colour()
+		"bet_number":
+			return action == "take_back" or (action == "bet" and _your_number(key, board))
 		"spin":
 			return action in ["spin", "take_back"]
-		"bet_area":
-			return action == "take_back" or action == "place" or (action == "bet" and board != null and (Coach.in_area(aim, board, key) or is_box(key)))
-		"bet_spread", "spin_open", "spin_free", "buy", "leave":
-			return action in ["place", "bet", "spin", "take_back"] and not (action == "spin" and want() == "bet_spread")
+		"nudge", "talk", "diploma":
+			return false
+		"demo":
+			return action == "spin"
+		"bet_line", "bet_spread":
+			return action != "spin"
 	return true
 
 
-## Why a move was refused (Auntie Mei says it).
-func refusal(action: String, key: String = "", board = null) -> String:
-	match want():
-		"bet_one":
-			return REFUSE_ONE
-		"place_even":
-			return fill(REFUSE_EVEN, board)
-		"place_perm":
-			return fill(REFUSE_PERM, board)
-		"spin":
-			return REFUSE_SPIN
-		"bet_area":
-			if action == "bet":
-				return fill(REFUSE_AREA, board)
-	return status(board)
+## Why a move was refused, in a few words.
+func refusal(run) -> String:
+	return fill(str(REFUSE.get(want(), step().get("do", ""))), run)
 
 
-## Does this step wait for the player to do something (rather than talk)?
+## Does this step wait for the player to do something in particular (rather than just play)?
 func is_action() -> bool:
-	return want() not in ["", "talk", "spin_free"]
+	return want() not in ["", "talk", "spin_free", "diploma"]
 
 
 ## The player did something: move on if it was what this step wanted. Returns true on a new step.
-##   action: talk | demo | bet | spin | place | shop | buy | leave
+##   action: bet | place | spin | nudge | shop | buy | reroll | leave | demo | talk | diploma
 ##   spots: how many different spots hold a bet now (for bet_spread)
 func did(action: String, key: String = "", board = null, spots: int = 0) -> bool:
 	var hit := false
 	match want():
-		"talk":
-			hit = action == "talk"
-		"demo":
-			hit = action == "demo"
 		"bet_one":
 			hit = action == "bet" and key in ["RED", "BLACK"]
 			if hit:
 				colour_key = key
 				aim = "all_red" if key == "RED" else "all_black"
-		"place_even":
+		"place_even", "place_perm":
 			hit = action == "place" and key == colour()
-		"place_perm":
-			hit = action == "place" and key == colour()
+		"bet_number":
+			hit = action == "bet" and _your_number(key, board)
+			if hit:
+				number_key = key
 		"spin", "spin_open":
 			hit = action == "spin"
+		"bet_line":
+			hit = action == "bet" and _is_line(key)
 		"bet_spread":
 			hit = action == "bet" and spots >= SPREAD
-		"bet_area":
-			hit = action == "bet" and board != null and Coach.in_area(aim, board, key) and not is_box(key)
 		"spin_free":
 			hit = action == "shop"   # reaching the Cage ends the table part
-		"buy":
-			hit = action == "buy"
-		"leave":
-			hit = action == "leave"
-	if not hit and action == "shop" and screen() == "table" and want() != "demo":
-		# The table paid off early (a big spin): skip what's left of it, on to the Cage.
+		var w:
+			hit = action == w
+	if not hit and action == "shop" and screen() == "table" and want() != "" and demo_board() < 0:
+		# The table paid off early (your nudge, or a big spin): on to the Cage's step.
 		while idx < STEPS.size() and STEPS[idx].screen == "table" and int(STEPS[idx].get("board", -1)) < 0:
 			idx += 1
-		if idx >= STEPS.size():
-			active = false
-		return true
-	if not hit:
-		return false
-	idx += 1
-	nudged = false if action == "leave" else nudged
+		hit = true
+	elif hit:
+		idx += 1
 	if idx >= STEPS.size():
 		active = false
-	return true
+	return hit
 
 
-## The rigged spins (1 and 2): a number of your colour, so everything on it pays. -99 if there's
-## none (then the wheel spins fair). On a demo step: the demo felt's big pocket.
-func rigged_pocket(board) -> int:
-	var ps: Array = rigged_pockets(board)
-	return ps[0] if not ps.is_empty() else -99
-
-
-## Every pocket the rigged spin may use. (The table picks the first that doesn't pay the whole
-## table off in one go.)
+## Every pocket the rigged ball may land in (none: the wheel spins fair). Spin 1: your colour.
+## Spin 2: right beside your number, where the other colour is, so nothing pays until you nudge it.
+## The demo felt: its big pocket.
 func rigged_pockets(board) -> Array:
-	if want() == "demo" and demo_board() >= 0:
+	if want() == "demo":
 		return [int(Showcase.reel(Showcase.DEMO[demo_board()]).pocket)]
 	if want() != "spin" or board == null:
 		return []
-	var want_red: bool = colour() != "BLACK"
-	var out := []
-	for n in range(1, board.numbers + 1):
-		if board.is_red(n) == want_red:
-			out.append(n)
-	return out
+	var red: bool = colour() == "RED"
+	if step().get("back", "") == "bet_number" and number_key != "":
+		var at: int = board.order.find(int(number_key.substr(1)))
+		var out := []
+		for d in [1, -1]:
+			var q: int = board.order[posmod(at + d, board.order.size())]
+			if q <= 0 or board.is_red(q) != red:
+				out.append(q)
+		return out
+	return range(1, board.numbers + 1).filter(func(n): return board.is_red(n) == red)
 
 
 ## Felt spots to light for this step (the same lit/dim look as placing a chip).
@@ -360,15 +347,6 @@ func lit_keys(board) -> Array:
 			return ["RED", "BLACK"]
 		"place_even", "place_perm":
 			return [colour()]
-		"bet_area":
-			return Coach.area_keys(aim, board) if board != null else []
+		"bet_number":
+			return range(1, board.numbers + 1).map(func(n): return "S%d" % n).filter(func(k): return _your_number(k, board)) if board != null else []
 	return []
-
-
-## Where the guided night stops putting your winning chip back for you (the spread-out spin,
-## where REBET is taught).
-static func spread_idx() -> int:
-	for i in range(STEPS.size()):
-		if STEPS[i].want == "bet_spread":
-			return i
-	return STEPS.size()

@@ -5,10 +5,8 @@ extends Control
 ## relayouts), or an invalid Callable for none.
 
 const P := preload("res://scenes/ui/palette.gd")
-const Art := preload("res://scenes/ui/art.gd")
 
 var target: Callable
-var hint := ""          ## the step's one-line status, docked by Auntie Mei while it waits for you
 var dialogue: Control   ## hidden while the guides are talking
 var urge := 0.0        ## seconds of a bigger bounce (the step has waited on you a while)
 var t := 0.0
@@ -46,13 +44,3 @@ func _draw() -> void:
 	var d := Vector2(0, 1 if up else -1)
 	draw_colored_polygon(PackedVector2Array([tip, tip - d * 8.0 + Vector2(6, 0), tip - d * 8.0 - Vector2(6, 0)]), P.GOLD)
 	draw_line(tip - d * 8.0, tip - d * 16.0, P.GOLD, 3.0)
-	if hint != "":   # the step, in a word, off the end of the arrow: Auntie Mei's note
-		var font := P.font()
-		var txt := "DO THIS: " + hint
-		var w: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0
-		var hx: float = clampf(tip.x - w / 2.0, 4.0, P.W - w - 4.0)
-		var ls: int = P.label_size()
-		var hy: float = (tip.y - 16.0 - ls - 6.0) if up else (tip.y + 18.0)
-		var box := Rect2(hx, hy, w, ls + 4.0)
-		Art.rbox(self, box, Color("#0c2a1c", 0.92), Color("#4fbf8f"), 3, 1)
-		draw_string(font, box.position + Vector2(5, ls + 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color("#d8f5e8"))

@@ -1075,6 +1075,20 @@ func reroll() -> bool:
 	return true
 
 
+## The guided night puts a chip on the counter, if there isn't one already: in the first chip's
+## place, or the first item's.
+func guide_stock(kind: String) -> void:
+	var open: Array = shop.stock.filter(func(it): return not it.sold)
+	var chips: Array = open.filter(func(it): return it.type == "chip")
+	if open.is_empty() or chips.any(func(it): return it.id == kind):
+		return
+	var at: Dictionary = chips[0] if not chips.is_empty() else open[0]
+	var vendor: String = at.vendor
+	at.clear()
+	at.merge({"type": "chip", "id": kind, "price": int(Content.CHIPS[kind].price), "vendor": vendor, "currency": "cash", "sold": false})
+	changed.emit()
+
+
 ## Move the ball in bag slot `from` to slot `to` (the rest shift along): the bag is the throw
 ## order, slot 1 first. Free, in the Cage, with nothing waiting to be placed.
 func move_ball(from: int, to: int) -> bool:

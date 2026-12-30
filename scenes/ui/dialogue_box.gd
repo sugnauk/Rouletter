@@ -17,11 +17,6 @@ var portrait: Control
 var name_lbl: Label
 var text_lbl: Label
 var hint: Label
-var skip_btn: Button      ## shown while the guided first run is talking (main.tutorial)
-var on_skip: Callable
-## SKIP AHEAD (the guided night): the skip button jumps past the chatter to the next key line
-## (lines flagged "key": the ones a new player must take in), never past one. Off once it closes.
-var skip_ahead := false
 var read_t := 0.0     ## seconds the current page has been fully shown (the reading pause)
 var page := 0             ## which page of a long line is showing
 var pages: Array = [""]   ## the line, split to fit the box
@@ -78,22 +73,6 @@ func _ready() -> void:
 	hint = P.label(panel, "click / space", P.FONT_SMALL, P.DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	P.place(hint, Vector2(456, 68), Vector2(152, 10))
-	skip_btn = Button.new()
-	skip_btn.text = "SKIP TUTORIAL"
-	skip_btn.focus_mode = Control.FOCUS_NONE
-	skip_btn.add_theme_font_size_override("font_size", P.FONT_SMALL)
-	skip_btn.visible = false
-	skip_btn.pressed.connect(func():
-		if skip_ahead:
-			_skip_ahead()
-			return
-		var cb := on_skip
-		on_skip = Callable()
-		visible = false
-		on_done = Callable()
-		if cb.is_valid():
-			cb.call())
-	add_child(skip_btn)
 	relayout()
 
 
@@ -115,7 +94,6 @@ func relayout() -> void:
 	var lh: float = P.read_font().get_height(fs) + text_lbl.get_theme_constant("line_spacing")
 	page_lines = maxi(1, int(th / lh))
 	P.place(hint, Vector2(panel.size.x - 160, ph - 14), Vector2(152, 10))
-	P.place(skip_btn, panel.position + Vector2(panel.size.x - 96, 4), Vector2(88, 14))
 	if visible and not lines.is_empty():
 		_paginate()
 
@@ -129,19 +107,15 @@ func say(new_lines: Array, done: Callable = Callable()) -> void:
 	idx = 0
 	say_t = 0.0
 	on_done = done
-	skip_btn.visible = on_skip.is_valid() or skip_ahead
-	skip_btn.text = "SKIP AHEAD" if skip_ahead else "SKIP TUTORIAL"
 	_show_line()
 	visible = true
 
 
-## Shut the box without running its done callback (SKIP TUTORIAL).
+## Shut the box without running its done callback .
 func close() -> void:
 	visible = false
 	guide_mode = false
-	skip_ahead = false
 	on_done = Callable()
-	on_skip = Callable()
 	spot = Rect2()
 	if panel_top:
 		panel_top = false
@@ -230,7 +204,6 @@ func _paginate_bubble() -> void:
 		b_rect.position.y = 12.0   # pointing low: the bubble goes up top
 		if b_rect.intersects(spot.grow(6.0)):
 			b_rect.position.y = P.H - bh - 8.0
-	P.place(skip_btn, b_rect.position + Vector2(b_rect.size.x - 92, -16), Vector2(88, 14))
 
 
 ## Word-wrap `text` at `width` and group the wrapped lines `per` to a page.
@@ -291,11 +264,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Is this line one a new player must take in (flagged "key")?
-func is_key() -> bool:
-	return not lines.is_empty() and idx < lines.size() and bool(lines[idx].get("key", false))
-
-
 ## How long a page must stay up, once fully shown, before a tap moves on: 0.8 s for every line.
 ## (One tap shows the whole line at once; the next, after that beat, goes on.)
 const READ_PAUSE := 0.8
@@ -317,22 +285,6 @@ func _tap_advance() -> void:
 	advance()
 
 
-## SKIP AHEAD: past this step's chatter to its next key line (that line still gets its pause).
-## On an unread key line it does nothing; with no key line left, the talk ends.
-func _skip_ahead() -> void:
-	if is_key() and (shown < text_lbl.text.length() or read_t < read_need()):
-		return
-	for j in range(idx + 1, lines.size()):
-		if bool(lines[j].get("key", false)):
-			idx = j
-			_show_line()
-			return
-	idx = lines.size() - 1
-	page = pages.size() - 1
-	shown = 9999.0
-	advance()
-
-
 func advance() -> void:
 	if shown < text_lbl.text.length():
 		shown = 9999.0
@@ -346,7 +298,6 @@ func advance() -> void:
 	if idx >= lines.size():
 		visible = false
 		guide_mode = false
-		skip_ahead = false
 		spot = Rect2()
 		if panel_top:
 			panel_top = false
@@ -441,11 +392,6 @@ func _draw_bubble() -> void:
 		Art.rbox(ci, tag, Guides.tag_col(nm), ink, 3, 1)
 		ci.draw_string(P.font(), tag.position + Vector2(6, ls + 1), label, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, ink)
 		tx += tw + 4.0
-	if is_key():   # a line that matters: a gold KEY tag beside the names
-		var kw: float = P.font().get_string_size("KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x + 10.0
-		var kt := Rect2(Vector2(tx, b_rect.position.y - th + 5.0), Vector2(kw, th))
-		Art.rbox(ci, kt, P.GOLD, ink, 3, 1)
-		ci.draw_string(P.font(), kt.position + Vector2(5, ls + 1), "KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, ls, ink)
 	# The words, typing out.
 	var left: int = int(shown)
 	var lh: float = font.get_height(fs) + 3.0
@@ -455,11 +401,8 @@ func _draw_bubble() -> void:
 		ci.draw_string(font, Vector2(b_rect.position.x + 12.0, y).round(), part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 		left -= str(ln).length() + 1
 		y += lh
-	# Where you are in this talk ("2/3"), in plain text so it never looks like buttons; a
-	# "DO THIS" line says so instead.
-	if bool(lines[idx].get("todo", false)):
-		ci.draw_string(P.font(), b_rect.position + Vector2(12.0, b_rect.size.y - 4.0), "TAP, THEN DO IT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(ink, 0.45))
-	elif lines.size() > 1:
+	# Where you are in this talk ("2/3"), in plain text so it never looks like buttons.
+	if lines.size() > 1:
 		ci.draw_string(P.font(), b_rect.position + Vector2(12.0, b_rect.size.y - 4.0), "%d/%d  TAP" % [idx + 1, lines.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(ink, 0.45))
 	if not talking and read_t < read_need():   # the reading pause: a small bar fills, then the arrow
 		var bp := b_rect.end - Vector2(30, 9)
