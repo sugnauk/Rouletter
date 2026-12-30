@@ -1823,7 +1823,16 @@ func _nudge_plan() -> Array:
 			tb.nudge_bar._input(ev)
 			ev.keycode = KEY_ENTER
 			tb.nudge_bar._input(ev)
-			await _spin_over(tb)
+			var early := 0.0   # the payment meter never runs ahead of the total being counted
+			var early_name := false
+			for n in 4000:
+				if not tb.spinning and not tb.wheel_view.animating:
+					break
+				if tb.spinning and tb.spin_score_vis and not tb._counting.is_empty():
+					early = maxf(early, tb.shown_take - tb._counting.take - (tb.shown_score if tb.score_totalled else 0.0))
+					early_name = early_name or tb._counting.name != "FLOOR"
+				await get_tree().process_frame
+			_nudge_check(early < 0.5 and not early_name, "%s: the meter up top waits for the count (%.1f ahead)" % [look[2], early])
 			_nudge_check(tb.last_pocket == order[6] and r.table.take > 0.0 and r.nudges_left() == Content.NUDGES - 2, "%s: two nudges put it on %d and it scored" % [look[2], order[6]])
 			_nudge_check(tb.wheel_view.result == order[6], "%s: the ball sits there on the wheel" % look[2])
 		tb.nudge_test = false

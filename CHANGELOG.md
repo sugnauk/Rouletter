@@ -3,6 +3,11 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc26
+The count tells you, not the top bar.
+- **The payment up top waits for the count.** It used to fill line by line while the spin was still being added up, so it read PAID before the total had landed. Now everything gathers in the TAKE box, the multipliers slam in, and then the payment rises with the total, number for number. PAID comes up as the total passes it.
+- **Nothing else gives it away either:** your cash, the goal and the table's name stay put until the count gets there.
+
 ## 1.0.0-rc25
 A whole new look.
 - **SHOWTIME is the new theme:** deep violet with slow light swirling behind everything in the colour of the room you're in, brighter reds and greens, and solid chunky buttons that sink when you press them. NOIR and the other themes are still in Options; a game set to NOIR moves to the new look once, and picking NOIR again sticks.
