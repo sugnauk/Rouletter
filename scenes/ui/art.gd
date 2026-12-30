@@ -104,7 +104,7 @@ static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind:
 	# Painted at whole-pixel sizes up to 12 (a chip popping bigger just stretches the 12).
 	var tr: float = clampf(round(rad), 5.0, 12.0)
 	var sd: float = ChipArt.side(tr) * rad / tr
-	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, hd_texture(kind), level)
+	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, level)
 	if shadow:
 		disc(ci, c + Vector2(0, 1), rad, Color(0, 0, 0, 0.45))
 	ci.draw_texture_rect(tex, Rect2(c - Vector2(sd, sd) / 2.0, Vector2(sd, sd)), false)
@@ -472,6 +472,9 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 	var o := c - Vector2(6, 6) * s
 	# The detailed 24x24 version, drawn at the 12x12 size: twice the detail on any window 2x or
 	# more (which is every window bigger than the 640x360 canvas).
+	if Content.CHIPS.has(id) and SPRITES.has(id) and SPRITES[id].size() == 12:   # a chip's picture, as sharp as the chip itself
+		ci.draw_texture_rect(ChipArt.picture(SPRITES[id], SPRITE_COLOURS, s * ChipArt.px()), Rect2(o, Vector2(12, 12) * s), false)
+		return
 	var hd: Texture2D = hd_texture(id)
 	if hd != null:
 		ci.draw_texture_rect(hd, Rect2(o, Vector2(12, 12) * s), false)

@@ -5066,8 +5066,8 @@ func test_hd_pictures() -> void:
 	check(shapes.size() == ids.size() or shapes.size() >= ids.size() - 2, "HD pictures are all different (%d of %d)" % [shapes.size(), ids.size()])
 	var pats := {}
 	for id in Content.CHIPS:
-		var ct: Texture2D = ChipArt.texture(id, 9.0, P.chip_color(id), Art.SPRITES[id], Art.SPRITE_COLOURS, Art.hd_texture(id))
-		check(ct.get_width() == ChipArt.side(9.0) * 2, "%s chip texture is painted at 2x" % id)
+		var ct: Texture2D = ChipArt.texture(id, 9.0, P.chip_color(id), Art.SPRITES[id], Art.SPRITE_COLOURS)
+		check(ct.get_width() == ChipArt.side(9.0) * ChipArt.px(), "%s chip texture is painted at the window's scale" % id)
 		pats[ChipArt.pattern_of(id)] = true
 	check(pats.size() >= 7, "chips wear at least 7 rim patterns (%d)" % pats.size())
 	check(ChipArt.pattern_of("mint") == "cash" and ChipArt.pattern_of("perm") == "numbers", "rim patterns follow tags")
@@ -5667,10 +5667,13 @@ func test_presentation() -> void:
 	var col: Color = preload("res://scenes/ui/palette.gd").chip_color(kind)
 	var imgs := {}
 	for lv in [1, 2, 5, ChipA.ENGRAVE_AT, ChipA.GOLD_AT]:
-		imgs[lv] = ChipA.paint(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, ArtS.hd_texture(kind), lv).get_data()
+		imgs[lv] = ChipA.paint(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, lv).get_data()
 	check(imgs[1] != imgs[2] and imgs[2] != imgs[5] and imgs[5] != imgs[ChipA.ENGRAVE_AT] and imgs[ChipA.ENGRAVE_AT] != imgs[ChipA.GOLD_AT], "every growth step looks different")
-	var t12: Texture2D = ChipA.texture(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, ArtS.hd_texture(kind), 12)
-	var t50: Texture2D = ChipA.texture(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, ArtS.hd_texture(kind), 50)
+	for u in range(ChipA.PX_MIN, ChipA.PX_MAX + 1):   # sharp at every window size
+		var im: Image = ChipA.paint(kind, 7.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, 3, u)
+		check(im.get_width() == ChipA.side(7.0) * u and im.get_pixel(im.get_width() / 2, im.get_width() / 2).a == 1.0 and im.get_pixel(0, 0).a == 0.0, "a round chip at %d px a unit" % u)
+	var t12: Texture2D = ChipA.texture(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, 12)
+	var t50: Texture2D = ChipA.texture(kind, 10.0, col, ArtS.SPRITES[kind], ArtS.SPRITE_COLOURS, 50)
 	check(t12 == t50, "past the last step a chip reuses its cached picture (no new texture per level)")
 	# The lamp and crowd.
 	var rm = Room.new()

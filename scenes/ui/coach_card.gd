@@ -124,16 +124,18 @@ func _layout() -> void:
 	_do_lines = wrap_words(todo, f, fs, tw - 12.0)
 	ok_btn.visible = str(said.get("button", "")) != ""
 	ok_btn.text = str(said.get("button", ""))
-	P.place(ok_btn, Vector2.ZERO, Vector2(72, 17))   # (a button can be taller than asked)
+	P.place(ok_btn, Vector2.ZERO, Vector2(72, 17).max(ok_btn.get_combined_minimum_size()))   # (a button can be taller than asked)
 	skip_btn.visible = bool(said.get("skip", true))
 	skip_btn.text = "SURE?" if _sure > 0.0 else str(said.get("skip_text", "SKIP"))
 	var h: float = _head() + _lines.size() * _lh() + 6.0
 	if not _do_lines.is_empty():
 		h += _do_lines.size() * _lh() + 7.0
 	if ok_btn.visible:
-		# Beside the last line if there's room, else under it.
-		var end: float = f.get_string_size(str(_lines[-1]) if not _lines.is_empty() else "", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		h += 8.0 if end < tw - ok_btn.size.x - 8.0 else ok_btn.size.y + 4.0
+		# Bottom right, clear of every line long enough to reach it (it's taller than a line).
+		h += 8.0
+		for i in _lines.size():
+			if f.get_string_size(str(_lines[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > tw - ok_btn.size.x - 4.0:
+				h = maxf(h, _head() + (i + 1) * _lh() + ok_btn.size.y + 10.0)
 	h = maxf(h, 54.0)
 	box = Rect2(_dock.position.x, _dock.position.y if _top else _dock.end.y - h, w, h).abs()
 	box.position = box.position.round()

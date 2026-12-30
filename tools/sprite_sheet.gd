@@ -68,7 +68,7 @@ func _chips(out: String, only: Array, sc: int) -> void:
 		var o := Vector2i((i % per_row) * cell.x, (i / per_row) * cell.y) + Vector2i(sc, sc)
 		var x := 0
 		for rad in [11.0, 8.0, 6.0]:
-			var t: Texture2D = ChipArt.texture(id, rad, P.chip_color(id), Art.SPRITES[id], Art.SPRITE_COLOURS, Art.hd_texture(id))
+			var t: Texture2D = ChipArt.texture(id, rad, P.chip_color(id), Art.SPRITES[id], Art.SPRITE_COLOURS)
 			var im: Image = t.get_image()
 			var px: int = ChipArt.side(rad) * sc
 			im.resize(px, px, Image.INTERPOLATE_NEAREST)

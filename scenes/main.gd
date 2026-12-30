@@ -1136,6 +1136,8 @@ func drop_notes(all: bool = true) -> void:
 func _coach_free(during_nudge: bool) -> bool:
 	if dialogue.is_open() or reel != null or pause.visible or info_panel.visible or diploma != null or current not in ["table", "shop"] or not screens[current].visible:
 		return false
+	if current == "shop" and screens.shop.free_box != null and is_instance_valid(screens.shop.free_box):
+		return tutorial_on()   # a free pick is up: a tip can wait (the guided night has no picks)
 	if current == "table" and (screens.table.spinning or screens.table.await_continue):
 		return during_nudge and screens.table.nudge_bar != null
 	return true

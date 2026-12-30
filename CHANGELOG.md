@@ -3,6 +3,14 @@
 The version is shown bottom-right on the title screen (`core/version.gd`). Every update bumps
 the last number; a bigger change of direction bumps the middle one.
 
+## 1.0.0-rc28
+The same chips, made again properly.
+- **All 93 chips are repainted at your screen's own sharpness:** up to four times the detail on a big window.
+- **The picture is much bigger,** on a slimmer rim, so you can tell chips apart on a crowded felt. Rim patterns, rarity rings and level pips mean what they always did, only crisper.
+- **Eight chips changed colour,** so gold pictures no longer sit on gold chips: Kingmaker is red, Column Crown blue, Jackpot Bell magenta, Lightning Rod indigo, and so on. The Black Cat can be seen in the dark.
+- **Fixed:** the NEXT button on a tip card covered the end of its text, and tips no longer open on top of a free pick. Auntie Mei's line about your best earner showed Take as dollars; the STILL TO PAY sign ran off its edges on huge payments.
+- **A new trailer** (`tools/trailer.sh`): bigger spins, and four items shown up close.
+
 ## 1.0.0-rc27
 A new tutorial: you learn it by playing it.
 - **Nothing stops the game any more.** Uncle Wei and Auntie Mei used to dim the screen and talk, about thirty lines of it. Now they sit in a small card in the corner that says why, then what to do. Do it and it moves on.
