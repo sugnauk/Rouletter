@@ -59,13 +59,98 @@ func _film(on: bool) -> void:
 	if on == _film_on:
 		return
 	_film_on = on
-	RenderingServer.render_loop_enabled = on
+	RenderingServer.render_loop_enabled = on   # (needs --fixed-fps; the game has no GPU particles)
 	var at: float = Engine.get_process_frames() / 60.0
 	if on:
 		_film_from = at + 0.1   # the first drawn frames settle
 	else:
 		if _film_from > 0.0:
 			print("FILM %.3f %.3f" % [_film_from, at])
+			_film_done += at - _film_from
+
+
+## Name this moment of the clip ("MARK land 7.250": seconds into the finished clip), so
+## tools/cut_trailer.sh can cut to it whatever the timings do.
+var _film_done := 0.0
+
+
+func _mark(what: String) -> void:
+	print("MARK %s %.3f" % [what, _film_done + maxf(0.0, Engine.get_process_frames() / 60.0 - _film_from)])
+
+
+## A felt from tools/trailer_felts.gd: the item's close-up if it has one, then its spin,
+## from the throw to the title it climbs to (and PAID).
+func _reel_felt(id: String) -> void:
+	var Show = load("res://core/showcase.gd")
+	var fd: Dictionary = load("res://tools/trailer_felts.gd").FELTS[id]
+	var r = main.run
+	var tb = main.screens.table
+	r.night = fd.night
+	r.felt = Show.build(fd)
+	r.skip_table_offer()
+	r.inventory.clear()
+	r.table.target = ceil(float(Show.score(fd).take) * float(fd.get("ball_x", 1.0)) / float(fd.share))
+	r.table.spins_left = 5
+	r.table.base_spins = 5
+	r.table.intro_seen = true
+	if fd.has("ball"):
+		r.balls = []
+		for i in 6:
+			r.balls.append(load("res://core/balls.gd").make(fd.ball))
+	main.show_screen("table")
+	tb.table_key = ""
+	tb.stage_test = true
+	tb.force_pocket = fd.pocket
+	tb.refresh()
+	await _wait(1.0)
+	_close_dialogue()
+	if fd.has("item"):
+		var spot = load("res://tools/trailer_spot.gd").new()
+		_film(true)
+		spot.show_item(fd.item)
+		main.add_child(spot)
+		await _hold_frames(7)
+		_mark("spot")
+		for beat in [[0.16, "click"], [0.27, "mult"]]:
+			await _wait(beat[0])
+			Sfx.play(beat[1])
+		await _wait(3.4)
+		shot("reel_spot_" + id)
+		spot.queue_free()
+	else:
+		_film(true)
+		await _hold_frames(7)
+	_mark("felt")
+	print("TAKE %s %.0f" % [id, float(Show.score(fd).take) * float(fd.get("ball_x", 1.0))])
+	await _wait(1.0)
+	shot("reel_felt_" + id)
+	_mark("throw")
+	tb._on_spin()
+	while not tb.wheel_view.animating:
+		await get_tree().process_frame
+	while tb.wheel_view.animating:
+		await get_tree().process_frame
+	_mark("land")
+	while not tb.spin_score_vis:
+		await get_tree().process_frame
+	_mark("count")
+	while tb.spinning and not tb.score_totalled:
+		await get_tree().process_frame
+	_mark("total")
+	shot("reel_total_" + id)
+	while tb.spinning and tb.climbing():
+		await get_tree().process_frame
+	_mark("top")
+	await _wait(1.2)
+	shot("reel_top_" + id)
+	for n in 600:
+		if not tb.spinning or main.fx.finale.kind != "":
+			break
+		await get_tree().process_frame
+	_mark("paid")
+	await _wait(2.6)
+	shot("reel_paid_" + id)
+	_mark("end")
 
 
 func _film_tick() -> void:
@@ -83,7 +168,7 @@ func _film_tick() -> void:
 		get_tree().quit()
 
 
-## `-- reel part=nudge|cage|boss`: staged for the trailer.
+## `-- reel part=nudge|cage|boss`, or a felt from tools/trailer_felts.gd: staged for the trailer.
 func _reel_plan() -> Array:
 	return [[0.6, func():
 		_busy = true
@@ -94,9 +179,16 @@ func _reel_plan() -> Array:
 				part = a.substr(5)
 		main.profile.seen_beats.append("tutorial_done")
 		main.profile.settings.speed = 0
+		main.profile.settings.tutorial = false   # no tip cards in shot
 		main.start_run("european", 1, 0, {"seed": 777})
 		await _hold_frames(20)
+		main.drop_notes()
 		_close_dialogue()
+		if load("res://tools/trailer_felts.gd").FELTS.has(part):
+			await _reel_felt(part)
+			_film(false)
+			get_tree().quit()
+			return
 		var r = main.run
 		var tb = main.screens.table
 		r.skip_table_offer()

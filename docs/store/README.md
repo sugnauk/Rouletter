@@ -30,7 +30,7 @@ Steam, or your OS's capture). Steam needs at least 5; show the felt, the count, 
 
 ## Trailer
 
-A draft trailer is cut automatically (about 38 s, 1920×1080, 60 fps):
+A draft trailer is cut automatically (about a minute, 1920×1080, 60 fps):
 
 ```bash
 GODOT=godot tools/trailer.sh
@@ -41,18 +41,20 @@ GODOT=godot tools/cut_trailer.sh
 the seconds the trailer uses, into `.avi` clips in `docs/store/trailer/` (sound effects, no music).
 `tools/cut_trailer.sh` then cuts `docs/store/trailer/rouletter_trailer.mp4`:
 
-1. a near miss nudged home, counted to LEGENDARY!!!! and PAID;
-2. "The wheel is always fair.";
-3. the Cage opening, a buy and a reroll;
-4. "The felt is what you build.";
-5. TAKE × MULT counting up;
-6. an Enforcer walking in, then a packed night-14 felt;
-7. "Pay off a $1,000,000 marker.";
-8. the logo and "Wishlist on Steam".
+1. straight in: a spin that pays 1.9 million, LEGENDARY!!!!;
+2. "The wheel is always fair. The felt is what you build.", and the Cage opening;
+3. four items, each with a close-up and then a spin on a felt built around it, each bigger than the
+   last: Ace of Spades, Glass Ball, Lightning Rod, Hall of Mirrors;
+4. an Enforcer walking in;
+5. "Now all of them at once.": the finale, 372 trillion in one spin;
+6. the logo and "Wishlist on Steam".
 
-The game's victory theme plays under the whole trailer. Everything in that folder is git-ignored
+The felts are in `tools/trailer_felts.gd` and are scored by the game's own rules, like any spin; the
+close-ups are drawn by `tools/trailer_spot.gd`. If you change the finale's felt, change its card too.
+
+The game's victory theme plays under the whole trailer, and every cut lands on its beat. Everything in that folder is git-ignored
 (the clips are large).
 
 It's a draft: the clips are staged by the smoke tours, and the shot list in `cut_trailer.sh`
-is timed to them. For launch, re-cut it in an editor with footage from your own best runs and
+cuts to the moments they name. For launch, re-cut it in an editor with footage from your own best runs and
 keep it under a minute.
