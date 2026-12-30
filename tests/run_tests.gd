@@ -5070,6 +5070,17 @@ func test_hd_pictures() -> void:
 		check(ct.get_width() == ChipArt.side(9.0) * ChipArt.px(), "%s chip texture is painted at the window's scale" % id)
 		pats[ChipArt.pattern_of(id)] = true
 	check(pats.size() >= 7, "chips wear at least 7 rim patterns (%d)" % pats.size())
+	var Pics = load("res://scenes/ui/chip_pictures.gd")   # every chip has its own picture, baked at every size
+	for id in Content.CHIPS:
+		check(Pics.ORDER.count(id) == 1, "%s is in tools/chip_pictures.py" % id)
+	for n in Pics.SIZES:
+		var seen := {}
+		for id in Pics.ORDER:
+			var im: Image = ChipArt.picture(id, n)[0]
+			check(im.get_width() == n and not im.is_invisible(), "%s has a %d px picture" % [id, n])
+			seen[hash(im.get_data())] = true
+		check(seen.size() == Pics.ORDER.size(), "no two pictures alike at %d px" % n)
+	check(ChipArt.picture("clover", 300)[0].get_width() == 288, "past the biggest size, pictures grow by whole pixels")
 	check(ChipArt.pattern_of("mint") == "cash" and ChipArt.pattern_of("perm") == "numbers", "rim patterns follow tags")
 
 

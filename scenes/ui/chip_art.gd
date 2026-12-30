@@ -22,11 +22,11 @@ const Content := preload("res://core/content.gd")
 const PX_MIN := 2   ## image pixels per canvas pixel: 2 on a 720p window...
 const PX_MAX := 4   ## ...3 at 1080p, 4 from 1440p up
 
-const DOT := 46    ## "." and "k" in a sprite: clear, and its ink
-const INK := 107
+const Pictures := preload("res://scenes/ui/chip_pictures.gd")
 
 static var _cache := {}
-static var _small := {}    ## pictures, by sprite and size
+static var _small := {}    ## pictures, by item and size: [image, shadow, texture]
+static var _sheets := {}   ## the baked sheets, by size
 static var _plates := {}
 
 
@@ -133,7 +133,7 @@ static func paint(kind: String, rad: float, body: Color, rows: Array, cols: Dict
 	var plate: PackedByteArray = _plate(n, R, rimw, ri, u, pattern_of(kind), rar)
 	body.s = minf(1.0, body.s * 1.12)
 	var acc: Array = accents(rows, cols, body)
-	var lut: Array = _ramp(body) + _ramp(acc[0]) + _ramp(acc[1]) + _ramp(Color("#e8b33e")) + _ramp(Color("#c9d6e3")) + _dish(rows, cols, body)
+	var lut: Array = _ramp(body) + _ramp(acc[0]) + _ramp(acc[1]) + _ramp(Color("#e8b33e")) + _ramp(Color("#c9d6e3")) + _dish(body)
 	lut.append_array([Color("#1a1410").lerp(lut[0], 0.3), lut[0].darkened(0.3), lut[0].darkened(0.45)])
 	var bytes := PackedByteArray()
 	bytes.resize(n * n * 4)
@@ -144,20 +144,13 @@ static func paint(kind: String, rad: float, body: Color, rows: Array, cols: Dict
 		if plate[i] != CLEAR:
 			bytes.encode_u32(i * 4, words[plate[i]])
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, bytes)
-	# The picture: as big as fits, sat in the middle by its own outline, with a shadow on the dish.
-	if rows.size() == 12:
-		var box: Array = _extent(rows)
-		var k := 1
-		for t in [6, 4, 3, 2]:
-			if t * float(box[1]) <= ri * (1.12 if t > 2 or u == PX_MIN else 1.4):   # (on a small chip it may lap the ring)
-				k = t
-				break
-		var pic: Array = face(rows, cols, k)
-		var at := Vector2i((Vector2(n, n) / 2.0 - box[0] * k).round())
-		var all := Rect2i(0, 0, 12 * k, 12 * k)
-		if k > 1:
-			img.blend_rect(pic[1], all, at + Vector2i(1, 1) * maxi(1, k / 2))
-		img.blend_rect(pic[0], all, at)
+	# The picture: baked to fill a circle, so the biggest that fits the dish (it may touch the ring).
+	if Pictures.ORDER.has(kind):
+		var pic: Array = picture(kind, int(2.0 * ri + ring))
+		var w: int = pic[0].get_width()
+		var at := Vector2i((Vector2(n - w, n - w) / 2.0).round())
+		img.blend_rect(pic[1], Rect2i(0, 0, w, w), at + Vector2i.ONE * maxi(1, u / 2))
+		img.blend_rect(pic[0], Rect2i(0, 0, w, w), at)
 	_grow(img, Vector2(n, n) / 2.0, R, rimw, R - rimw / 2.0, level, u)
 	# A glint on the rim, top left.
 	var g := Vector2i((Vector2(n, n) / 2.0 + Vector2(-0.7071, -0.7071) * (R - rimw * 0.5)).floor())
@@ -167,40 +160,10 @@ static func paint(kind: String, rad: float, body: Color, rows: Array, cols: Dict
 	return img
 
 
-## The dish's five tones: deep behind a bright picture, pale behind a dark one.
-static func _dish(rows: Array, cols: Dictionary, body: Color) -> Array:
-	var lum := 0.0
-	var cnt := 0
-	for y in range(1, 11):
-		for x in range(1, 11):
-			var ch: String = rows[y][x]
-			if ch == "." or (ch == "k" and "." in [rows[y - 1][x], rows[y + 1][x], rows[y][x - 1], rows[y][x + 1]]):   # (its outline doesn't count)
-				continue
-			lum += Color(cols.get(ch, "#f4ead5")).get_luminance()
-			cnt += 1
-	if lum / maxi(1, cnt) < 0.12:
-		var pale: Color = body.lerp(Color("#f4ead5"), 0.55)
-		return [pale.darkened(0.3), pale.darkened(0.16), pale.darkened(0.05), pale, pale.lightened(0.25)]
+## The dish's five tones: deep, so the picture stands out.
+static func _dish(body: Color) -> Array:
 	var deep := Color.from_hsv(body.h, minf(1.0, body.s * 1.15), clampf(body.v * 0.36, 0.13, 0.34))
 	return [deep.darkened(0.55), deep.darkened(0.28), deep, deep.lightened(0.1), deep.lightened(0.22)]
-
-
-## Where a sprite's own middle is, and how far it reaches from there (in sprite pixels).
-static func _extent(rows: Array) -> Array:
-	var lo := Vector2(12, 12)
-	var hi := Vector2.ZERO
-	for y in 12:
-		for x in 12:
-			if rows[y][x] != ".":
-				lo = lo.min(Vector2(x, y))
-				hi = hi.max(Vector2(x + 1, y + 1))
-	var mid: Vector2 = (lo + hi) / 2.0
-	var reach := 0.0
-	for y in 12:
-		for x in 12:
-			if rows[y][x] != ".":
-				reach = maxf(reach, (Vector2(x + 0.5, y + 0.5) - mid).length() + 0.35)
-	return [mid, reach]
 
 
 ## A blank chip of this size, pattern and rarity: which colour slot each pixel takes.
@@ -357,105 +320,28 @@ static func _insert(pat: String, v: Vector2, d: float, rad: float, rimw: float, 
 	return 0
 
 
-## An item's picture at `k` times its sprite, and its shadow: the outline smoothed, each colour lit
-## along its top left and shaded along its bottom right. Solid black areas get a sheen.
-static func face(rows: Array, cols: Dictionary, k: int) -> Array:
-	var key: String = "%d|%d" % [rows.hash(), k]
+## An item's picture no more than `side` pixels wide (exactly that where it was baked), as
+## [image, shadow, texture]. Drawn by tools/chip_pictures.py at each size, so it is never stretched
+## except past the biggest one, and then by whole pixels.
+static func picture(kind: String, side_px: int) -> Array:
+	var by: int = ceili(side_px / float(Pictures.SIZES[-1]))
+	var size: int = Pictures.SIZES[0]
+	for s in Pictures.SIZES:
+		if s * by <= side_px:
+			size = s
+	var key := "%s|%d|%d" % [kind, size, by]
 	if _small.has(key):
 		return _small[key]
-	var g := PackedByteArray()
-	for r in rows:
-		g.append_array(str(r).to_ascii_buffer())
-	var n := 12
-	var left := k
-	while left > 1:
-		var by: int = 3 if left % 3 == 0 else 2
-		g = _grow_edges(g, n, by)
-		n *= by
-		left /= by
-	var pic := PackedByteArray()
-	pic.resize(n * n * 4)
-	var dark := PackedByteArray()
-	dark.resize(n * n * 4)
+	if not _sheets.has(size):
+		_sheets[size] = load("res://assets/chips/%d.png" % size)
+	var i: int = Pictures.ORDER.find(kind)
+	var img: Image = (_sheets[size] as Image).get_region(Rect2i(i % 16 * size, i / 16 * size, size, size))
+	if by > 1:
+		img.resize(size * by, size * by, Image.INTERPOLATE_NEAREST)
+	var data: PackedByteArray = img.get_data()
 	var shade: int = Color(0.03, 0.01, 0.05, 0.5).to_abgr32()
-	var ramps := {}
-	var w: int = maxi(1, k / 2)
-	for y in n:
-		for x in n:
-			var i: int = y * n + x
-			var ch: int = g[i]
-			if ch == DOT:
-				continue
-			dark.encode_u32(i * 4, shade)
-			if not ramps.has(ch):
-				var base := Color(cols.get(String.chr(ch), "#ff00ff"))
-				var tones: Array = [base, base.lightened(0.05), base.lightened(0.1), base.lightened(0.2), base.lightened(0.34)] if ch == INK else _ramp(base)
-				ramps[ch] = PackedInt32Array(tones.map(func(c): return c.to_abgr32()))
-			if ch == INK and (x < k or y < k or x + k >= n or y + k >= n or g[i - k] != ch or g[i + k] != ch or g[i - k * n] != ch or g[i + k * n] != ch):
-				pic.encode_u32(i * 4, ramps[ch][0])
-				continue
-			var lt: float = -((x - n * 0.5) + (y - n * 0.5)) / n * 0.5
-			if x < w or y < w or g[i - w] != ch or g[i - w * n] != ch:
-				lt += 0.5
-			if x + w >= n or y + w >= n or g[i + w] != ch or g[i + w * n] != ch:
-				lt -= 0.5
-			pic.encode_u32(i * 4, ramps[ch][clampi(int((lt + 1.25) * 2.0), 0, 4)])
-	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, pic)
-	var shadow := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, dark)
-	_small[key] = [img, shadow]
+	for p in range(0, data.size(), 4):
+		if data[p + 3] > 0:
+			data.encode_u32(p, shade)
+	_small[key] = [img, Image.create_from_data(size * by, size * by, false, Image.FORMAT_RGBA8, data), ImageTexture.create_from_image(img)]
 	return _small[key]
-
-
-## The same picture on its own, for the Cage's counters and the item cards.
-static func picture(rows: Array, cols: Dictionary, k: int) -> Texture2D:
-	var pair: Array = face(rows, cols, k)
-	if pair.size() < 3:
-		pair.append(ImageTexture.create_from_image(pair[0]))
-	return pair[2]
-
-
-## A sprite `by` times bigger with its stair-steps smoothed (Scale2x and Scale3x).
-static func _grow_edges(g: PackedByteArray, n: int, by: int) -> PackedByteArray:
-	var m: int = n * by
-	var out := PackedByteArray()
-	out.resize(m * m)
-	for y in n:
-		for x in n:
-			var e: int = g[y * n + x]
-			var up: int = maxi(0, y - 1) * n
-			var dn: int = mini(n - 1, y + 1) * n
-			var lf: int = maxi(0, x - 1)
-			var rt: int = mini(n - 1, x + 1)
-			var row: int = y * n
-			var b: int = g[up + x] if y > 0 else DOT      # the eight round it, off the edge counting as clear
-			var h: int = g[dn + x] if y < n - 1 else DOT
-			var d: int = g[row + lf] if x > 0 else DOT
-			var f: int = g[row + rt] if x < n - 1 else DOT
-			var o: int = (y * by) * m + x * by
-			if b == h or d == f:   # nothing to smooth here
-				for yy in by:
-					for xx in by:
-						out[o + yy * m + xx] = e
-				continue
-			var a: int = g[up + lf] if x > 0 and y > 0 else DOT
-			var c: int = g[up + rt] if x < n - 1 and y > 0 else DOT
-			var gg: int = g[dn + lf] if x > 0 and y < n - 1 else DOT
-			var i: int = g[dn + rt] if x < n - 1 and y < n - 1 else DOT
-			var q := []
-			if by == 2:
-				q = [d if d == b and b != f and d != h else e, f if b == f and b != d and f != h else e,
-					d if d == h and d != b and h != f else e, f if h == f and d != h and b != f else e]
-			else:
-				q = [e, e, e, e, e, e, e, e, e]
-				q[0] = d if d == b else e
-				q[1] = b if (d == b and e != c) or (b == f and e != a) else e
-				q[2] = f if b == f else e
-				q[3] = d if (d == b and e != gg) or (d == h and e != a) else e
-				q[5] = f if (b == f and e != i) or (h == f and e != c) else e
-				q[6] = d if d == h else e
-				q[7] = h if (d == h and e != i) or (h == f and e != gg) else e
-				q[8] = f if h == f else e
-			for yy in by:
-				for xx in by:
-					out[o + yy * m + xx] = q[yy * by + xx]
-	return out

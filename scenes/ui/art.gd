@@ -472,8 +472,9 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 	var o := c - Vector2(6, 6) * s
 	# The detailed 24x24 version, drawn at the 12x12 size: twice the detail on any window 2x or
 	# more (which is every window bigger than the 640x360 canvas).
-	if Content.CHIPS.has(id) and SPRITES.has(id) and SPRITES[id].size() == 12:   # a chip's picture, as sharp as the chip itself
-		ci.draw_texture_rect(ChipArt.picture(SPRITES[id], SPRITE_COLOURS, s * ChipArt.px()), Rect2(o, Vector2(12, 12) * s), false)
+	if Content.CHIPS.has(id):   # a chip's picture, as sharp as the chip itself
+		var side := Vector2(14, 14) * s   # (it fills a circle, so it can be a little bigger than the square ones)
+		ci.draw_texture_rect(ChipArt.picture(id, int(side.x) * ChipArt.px())[2], Rect2(c - side / 2.0, side), false)
 		return
 	var hd: Texture2D = hd_texture(id)
 	if hd != null:
