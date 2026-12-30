@@ -222,7 +222,7 @@ static func debrief(run, info: Dictionary) -> Array:
 			top = k
 	if top != "":
 		var who: String = "your betting chips" if top == "bet" else "your " + name_of(top)
-		lines.append({"who": "Auntie Mei", "text": "Most of that came from %s: $%d of the $%d." % [who, int(top_amt), int(take)], "target": "hud"})
+		lines.append({"who": "Auntie Mei", "text": "Your best earner was %s: %s Take, before multipliers." % [who, preload("res://core/num.gd").num(top_amt)], "target": "hud"})
 	# Dead weight: a felt chip that never paid at this table.
 	for c in run.felt.perm_chips():
 		if not scored.has(c.kind) and c.kind != "perm":

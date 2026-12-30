@@ -91,6 +91,7 @@ func _next() -> void:
 	idx += 1
 	_token += 1
 	main.fx.clear_callouts()
+	main.fx.away = false   # (the reel may play over the title)
 	if idx >= Showcase.REELS.size():
 		_show_pick()
 		return

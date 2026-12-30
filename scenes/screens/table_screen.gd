@@ -1651,7 +1651,7 @@ func refresh() -> void:
 	_style_rebet()
 	_layout_auto(run)
 	spin_btn.text = "PICK A CHIP" if not run.table_offer.is_empty() else ("CALLED SPIN" if run.is_called_spin() else ("PLACE CHIPS" if run.has_unplaced_chips() and not main.tutorial_on() else "SPIN"))
-	if spin_btn.text == "PLACE CHIPS" and spin_btn.size.x < 100.0:   # SKIP and AUTO share the row
+	if spin_btn.text == "PLACE CHIPS" and spin_btn.size.x < 160.0:   # SKIP and AUTO share the row
 		spin_btn.text = "PLACE"
 	if run.is_paid():
 		spin_btn.text = "CASH OUT"
@@ -2764,6 +2764,8 @@ func _cash_out() -> void:
 ## How a table ends (scenes/ui/finale.gd): the big one, or with Big moments REDUCED (or Room motion
 ## OFF) the plain stamp. A beaten Enforcer takes it badly, in person.
 func _finale(kind: String, word: String, power: float = 1.0) -> void:
+	if not visible:   # you've left for the menu
+		return
 	if not main.big_fx() or int(main.profile.settings.get("motion", 0)) == 2 or (main.fast_ui and not stage_test):
 		main.fx.stamp(word, P.GOLD if kind == "paid" else P.DANGER, 1.2)
 		return
@@ -2959,7 +2961,8 @@ func _on_spin() -> void:
 		main.buzz("tick")
 		await get_tree().create_timer((0.25 if fast() else 0.5) + 0.12 * (lit.size() - 1)).timeout
 	if res.get("glass_broke", false):
-		main.fx.stamp("SHATTERED!", P.CYAN, 0.9)
+		if visible:
+			main.fx.stamp("SHATTERED!", P.CYAN, 0.9)
 		main.shake(2.0, 0.2)
 	main.check_feats("spin", {"res": res, "staked": ctx.stakes, "target": ctx.target, "before": ctx.before,
 		"spins_before": ctx.spins_before, "cleared": run.phase == RunState.Phase.SHOP or run.phase == RunState.Phase.VICTORY})
@@ -3433,7 +3436,7 @@ func _stage_in(run) -> void:
 	if run.is_paid():
 		stage.open(run.room(), who, boss, P.num(run.press_need()), "TO WIN THE PRESS")
 	else:
-		stage.open(run.room(), who, boss, P.num(left))
+		stage.open(run.room(), who, boss, P.num(left) if left < 1e10 else P.num_short(left))   # (the sign is small)
 	stage.level = 0.0 if int(main.profile.settings.get("motion", 0)) == 2 else 1.0
 	# The pockets that score are ticked in gold; the ones that would pay the table off shine.
 	var marks := {}

@@ -104,7 +104,7 @@ static func _item_chip(ci: CanvasItem, c: Vector2, rad: float, col: Color, kind:
 	# Painted at whole-pixel sizes up to 12 (a chip popping bigger just stretches the 12).
 	var tr: float = clampf(round(rad), 5.0, 12.0)
 	var sd: float = ChipArt.side(tr) * rad / tr
-	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, hd_texture(kind), level)
+	var tex: Texture2D = ChipArt.texture(kind, tr, col, SPRITES[kind], SPRITE_COLOURS, level)
 	if shadow:
 		disc(ci, c + Vector2(0, 1), rad, Color(0, 0, 0, 0.45))
 	ci.draw_texture_rect(tex, Rect2(c - Vector2(sd, sd) / 2.0, Vector2(sd, sd)), false)
@@ -134,11 +134,11 @@ static func denom_color(v: int) -> Color:
 
 ## Pixel sprites for items that used to be lettered tiles: 12 rows of 12 characters.
 ## Colours: see SPRITE_COLOURS ('.' is transparent).
-const HdIcons := preload("res://scenes/ui/hd_icons.gd")
+const Pictures := preload("res://scenes/ui/item_pictures.gd")
+
+## Each chip's colours, as a 12x12 sketch: the rim takes its inserts from them. The pictures
+## themselves come from tools/item_pictures.py.
 const SPRITES := {
-	"cash": ["...kkkkkk...", "..kYyyyyyk..", ".kYyykkyyyk.", "kYyykyyyyygk", "kyyyykkyyygk", "kyyyyyykyygk", "kyyyykkyyygk", "kyyyyykyyygk", ".kyyyyyyygk.", "..kgyyyyggk.", "...kkkkkk...", "............"],
-	"reroll": ["....kkkk.k..", "..kkwwwwkwk.", ".kwwkkkkwwk.", ".kwk...kwwwk", "kwk.....kkk.", "kwk.........", "kwk.....kwk.", "kwk.....kwk.", ".kwk...kwk..", ".kwwkkkkwk..", "..kkwwwwk...", "....kkkk...."],
-	"stack": ["............", "..kkkkkkkk..", ".krrrrrrrrk.", ".kkkkkkkkkk.", ".krwrrwrrwk.", ".kkkkkkkkkk.", ".kwrrwrrwrk.", ".kkkkkkkkkk.", ".krwrrwrrwk.", ".kkkkkkkkkk.", "............", "............"],
 	"perm": ["...kkkkkk...", ".kkwyyyywkk.", ".kyyyyyyyyk.", "kwyyOOOOyywk", "kyyOOYYOOyyk", "kyyOYYYYOyyk", "kyyOYYYYOyyk", "kyyOOYYOOyyk", "kwyyOOOOyywk", ".kgyyyyyygk.", ".kkwggggwkk.", "...kkkkkk..."],
 	"magnet": [".c........c.", ".kkkk..kkkk.", ".kwwk..kwwk.", ".kwwk..kwwk.", ".krrk..krrk.", ".krrk..krrk.", ".krrk..krrk.", ".krrkkkkrrk.", ".krrrrrrrrk.", ".kRrrrrrrRk.", "..kRRRRRRk..", "...kkkkkk..."],
 	"compounding": [".....kk.....", "....kGGk....", "...kGGGGk...", "..kGGGGGGk..", ".kkkGGGGkkk.", "...kGffGk...", "...kGffGk...", "..kkkkkkkk..", ".kyyyyyyyyk.", ".kggggggggk.", ".kyyyyyyyyk.", ".kkkkkkkkkk."],
@@ -167,40 +167,6 @@ const SPRITES := {
 	"sentinel": ["....kkkk....", "...kllllk...", "..klDlDllk..", "..kllllllk..", "..kkkkkkkk..", ".kGGGGGGGGk.", "kGGkkGGkkGGk", "kGkwwkkwwkGk", "kGkwkGGkwkGk", "kGGkwwwwkGGk", ".kGGkkkkGGk.", "..kkkkkkkk.."],
 	"crown": ["............", "k....k....k.", "kk..kyk..kk.", "kyk.kyk.kyk.", "kyykyyykyyk.", "kyyyyyyyyyk.", "kyyryyBYyyk.", "kyyyyyyyyyk.", "kggggggggk..", "kwkwkwkwkwk.", "kwkwkwkwkwk.", "kkkkkkkkkkk."],
 	"kingmaker": ["............", ".y...y...y..", "kyk.kyk.kyk.", "kyykyyykyyk.", "kyyyyyyyyyk.", "kyyYyyyYyyk.", "kyrYyBYyryk.", "kyyyyyyyyyk.", "kgggggggggk.", "kyYyYyYyYyk.", "kgggggggggk.", "kkkkkkkkkkk."],
-	"gilded": ["kkkkkkkkkkkk", "kyyyyyyyyyyk", "kyGGGGGGGGyk", "kyGGkkkkGGyk", "kyGGkYYkGGyk", "kyGGGkYkGGyk", "kyGGGkYkGGyk", "kyGGGkYkGGyk", "kyGGkYYYkGyk", "kyGGGGGGGGyk", "kgggggggggk.", "kkkkkkkkkkk."],
-	"hot": [".....k......", "....kok.....", "...koork..k.", "..korrok.kok", "..korrrokork", ".korryrrorrk", ".korryyrrrok", "korryYYyrrok", "koryYWWYyrok", "korryYYyyrok", ".korryyyrok.", "..kkkkkkkk.."],
-	"link": ["............", "............", ".kkkk..kkkk.", "kccCCk.kccCk", "kck.kkkkk.ck", "kck.kcckk.ck", "kck.kcck.kck", "kck.kkkk.kck", "kcCCk..kCCck", ".kkkk..kkkk.", "............", "............"],
-	"double_felt": ["kkkkkkk.....", "kGGGGGk.....", "kGfffGk.....", "kGfffGkkkkkk", "kGfffGkGGGGk", "kGGGGGkGfffk", "kkkkkkkGfffk", ".....kGfffGk", ".....kGGyGGk", ".....kGGGGGk", ".....kkkkkkk", "............"],
-	"pinned": ["....kkkk....", "...kvvvvk...", "..kvWvvvVk..", "..kvvvvvVk..", "..kVvvvVVk..", "...kVVVVk...", "....kkkk....", ".....kk.....", ".....kd.....", ".....kd.....", "......d.....", "......d....."],
-	"diamond": ["............", "...kkkkkk...", "..kWlcclck..", ".kWllcclcck.", "kkkkkkkkkkkk", ".kcWlcclcck.", "..kcWlclck..", "...kclcck...", "....kcck....", ".....kk.....", "............", "............"],
-	"magnetized": ["kkkkkkkkkkkk", "kGGGGGGGGGGk", "kGkkkGGkkkGk", "kGkwkGGkwkGk", "kGkrkGGkrkGk", "kGkrkkkkrkGk", "kGkrrrrrrkGk", "kGGkkkkkkGGk", "kGcGGGGGGcGk", "kGGcGGGGcGGk", "kGGGGGGGGGGk", "kkkkkkkkkkkk"],
-	"twin_square": ["kkkkk..kkkkk", "kGGGk..kGGGk", "kGyGk..kGyGk", "kGGGk..kGGGk", "kkkkk..kkkkk", "..c......c..", "...c....c...", "....c..c....", ".....cc.....", "....c..c....", "...c....c...", "..c......c.."],
-	"spoke": ["kkkkkkkkkkkk", "kGGGGGGGGGGk", "kGGkkkkkkGGk", "kGkwwkkwwkGk", "kGkwkyykwkGk", "kGkkyyyykkGk", "kGkkyyyykkGk", "kGkwkyykwkGk", "kGkwwkkwwkGk", "kGGkkkkkkGGk", "kGGGGGGGGGGk", "kkkkkkkkkkkk"],
-	"gold_trim": ["kkkkkkkkkkkk", "kyYyyyyyyYyk", "kyGGGGGGGGyk", "kyGfffffGGyk", "kyGfGGGfGGyk", "kyGfGGGfGGyk", "kyGfffffGGyk", "kyGGGGGGGGyk", "kyYyyyyyyYyk", "kgggggggggk.", "kkkkkkkkkkk.", "............"],
-	"fat_box": ["............", "kkkkkkkkkkkk", "kGGGGGGGGGGk", "kGGkkkkkkGGk", "kGkyyyyyykGk", "kGkggggggkGk", "kGkyyyyyykGk", "kGkggggggkGk", "kGkyyyyyykGk", "kGGkkkkkkGGk", "kGGGGGGGGGGk", "kkkkkkkkkkkk"],
-	"repeat_box": ["kkkkkkkkkkkk", "kGGGGGGGGGGk", "kGkkkkkkGGGk", "kGkwwwwwkGGk", "kGkwkkkwwkGk", "kGkwk.kkwkGk", "kGkwk..kwkGk", "kGkwwkkwwkGk", "kGkkwwwwkkGk", "kGGkkkkkkGGk", "kGGGGGGGGGGk", "kkkkkkkkkkkk"],
-	"lucky_colour": ["kkkkkkkkkkkk", "krrrrrknnnnk", "krRrrrknnnnk", "krrrrrknnnnk", "krrrrrknnnnk", "kkkkkkkkkkkk", "....kyyk....", "...kyGGyk...", "..kyGyGGyk..", "..kyGGGGyk..", "...kyGGyk...", "....kkkk...."],
-	"lamp": ["......Y.....", "....Y.Y.Y...", ".....YYY....", "......y.....", ".....kyk....", "....kgyyk...", ".kkkgyyyykk.", "kyyyyyyyyyyk", "kgyyyyyyyyk.", ".kggggggggk.", "...kkggkk...", "..kkkkkkkk.."],
-	"silk": ["kkkkkkkkkkkk", "kpppppppppPk", "kpWpppppppPk", "kppWpppppPPk", "kpppWpppPPPk", "kppppppPPPPk", "kpppppPPPPPk", "kppppPPPPPPk", "kpppPPPPPPPk", "kPPPPPPPPPPk", "kyyyyyyyyyyk", "kkkkkkkkkkkk"],
-	"sweet_spot": ["...kkkkkk...", "..krrrrrrk..", ".krrwwwwrrk.", "krrwrrrrwrrk", "krwrrwwrrwrk", "krwrwyywrwrk", "krwrwyywrwrk", "krwrrwwrrwrk", "krrwrrrrwrrk", ".krrwwwwrrk.", "..krrrrrrk..", "...kkkkkk..."],
-	"polish": ["......W.....", ".....WYW....", "...kkkWkk...", ".kkrrrrrrkk.", "krrwrrrrwrrk", "krwwYYYYwwrk", "krrwYrrYwrrk", "kRrrwwwwrrRk", ".kRRRRRRRRk.", "..kkkkkkkk..", "...cccccc...", "..cCCCCCCc.."],
-	"cornerstone": ["yyk......kyy", "yykkkkkkkkyy", "kkGGGGGGGGkk", ".kGGGGGGGGk.", ".kGGkkkkGGk.", ".kGGkwwkGGk.", ".kGGkwwkGGk.", ".kGGkkkkGGk.", ".kGGGGGGGGk.", "kkGGGGGGGGkk", "yykkkkkkkkyy", "yyk......kyy"],
-	"la_partage": ["...kkkkk.d..", ".kkwwwwk....", ".kwwwwwk..d.", "kwwwwwwk....", "kwwwwGGk...d", "kwwwGwGk....", "kwwwGwGk...d", "kwwwwGGk....", "kwwwwwwk..d.", ".kwwwwwk....", ".kkwwwwk.d..", "...kkkkk...."],
-	"red_streak": ["............", ".........kk.", "........krk.", "......kkrrk.", ".....krrrRk.", "....kkrrRk..", "...krrrRk...", "..kkrrRk....", ".krrrRk.....", "krrRRk......", "kRRkk.......", "kkk........."],
-	"rent_control": [".....kk.....", "....kbbk....", "...kbbbbk...", "..kbbbbbbk..", ".kbbbbbbbbk.", "kkkkkkkkkkkk", ".kwwwwwwwwk.", ".kwkkwwkkwk.", ".kwkkwwkkwk.", ".kwwwOOwwwk.", ".kwwwOOwwwk.", ".kkkkkkkkkk."],
-	"thirteen": ["...kkkkkk...", ".kknnnnnnkk.", ".knnnnnnnnk.", "knnynnyyynnk", "knyynnnnynnk", "knnynnyyynnk", "knnynnnnynnk", "knnynnnnynnk", "knyyynyyynnk", ".knnnnnnnnk.", ".kknnnnnnkk.", "...kkkkkk..."],
-	"en_prison": ["kkkkkkkkkkkk", "kDkDkDkDkDkk", "kDkDkDkDkDkk", "kDkDkrrkkDkk", "kDkDkrrkkDkk", "kDkDkwwkkDkk", "kDkDkwwkkDkk", "kDkDkDkDkDkk", "kDkDkDkDkDkk", "kDkDkDkDkDkk", "kkkkkkkkkkkk", "............"],
-	"hot_hand": ["..k.k.k.....", ".kskskskk...", ".kskskskk...", ".ksksksksk..", ".kssssssksk.", ".kssssssssk.", ".kssssssssk.", "..kssssssk..", "..kssssssk..", "...kkkkkk...", "..korrrrok..", "..kkkkkkkk.."],
-	"dealer_signature": ["kkkkkkkkkk..", "kwwwwwwwwk..", "kwwwwwwwwk..", "kwBwwwwwwk..", "kwBBwBwBwk..", "kwBwBBwBBk..", "kwwwwwwBwk..", "kwDDDDDDwk..", "kwwwwwwwwk..", "kkkkkkkkkk.k", "..........kg", ".........kgk"],
-	"split_decision": ["kkkkkkkkkkkk", "krrrrkknnnnk", "krRrrkknnnnk", "krrrrkknnnnk", "krrrkyykknnk", "krrrkyyyknnk", "krrrkyyyknnk", "krrrkyykknnk", "krrrrkknnnnk", "krrrrkknnnnk", "kkkkkkkkkkkk", "............"],
-	"sevens": ["............", "kkkkkkkkkk..", "kyyyyyyyyk..", "kyYYYYYyyk..", "kkkkkkyyk...", ".....kyyk...", "....kyyk....", "....kyyk....", "...kyyk.....", "...kyyk.....", "...kggk.....", "...kkkk....."],
-	"satin_gloves": ["..k.k.k.....", ".kwkwkwk....", ".kwkwkwk.k..", ".kwkwkwkkwk.", ".kwwwwwwkwk.", ".kwwwwwwwwk.", ".kwwwwwwwk..", ".kwwwwwwwk..", "..kwwwwwk...", "..kpppppk...", "..kPPPPPk...", "..kkkkkkk..."],
-	"last_call": ["............", "kkkkkkkkkkk.", "kccccccccck.", ".kccccccck..", "..kcrccck...", "...kccck....", "....kck.....", ".....k......", ".....k......", ".....k......", "...kkkkk....", "..kkkkkkk..."],
-	"comped": ["...........y", "..........y.", ".kkkkkkkkky.", ".kWccccccck.", ".kcWcccccck.", "..kcccccck..", "..kcccoock..", "...kccook...", "....kcck....", "....kcck....", "...kcccck...", "..kkkkkkkk.."],
-	"insurance": [".....kk.....", "...kkBBkk...", "..kBBBBBBk..", ".kBBlBBBBBk.", "kBBlBBBBBBBk", "kkkkkkkkkkkk", ".....kk.....", ".....kk.....", ".....kk.....", ".....kk..k..", ".....kk.kk..", "......kkk..."],
-	"high_society": ["....kkkk....", "...knnnnk...", "...knnnnk...", "...knnnnk...", "...knnnnk...", "..kkrrrrkk..", "kkkkkkkkkkkk", ".kkkkkkkkkk.", "............", "..kyk..kyk..", ".kyYyk.kyYk.", "..kyk..kyk.."],
-	"black_tie": ["............", "kk........kk", "knkk....kknk", "knnnk..knnnk", "knnnnkknnnnk", "knnnnkknnnnk", "knnnk..knnnk", "knkk....kknk", "kk........kk", "............", "............", "............"],
-	"momentum": ["............", "kk...kk...kk", "kck..kck..kc", "kcck.kcck.kc", ".kcck.kcck.k", "..kcck.kcck.", "..kcck.kcck.", ".kcck.kcck.k", "kcck.kcck.kc", "kck..kck..kc", "kk...kk...kk", "............"],
 	"deep_pockets": ["............", "..bbbbbbbb..", ".bbbbbbbbbb.", ".bbgggggbbb.", ".bbg...gbbb.", ".bbgyyygbbb.", ".bbgyyygbbb.", ".bbgggggbbb.", ".bbbbbbbbbb.", ".bbbbbbbbbb.", "..bbbbbbbb..", "............"],
 	"chip_leader": ["............", "....yyyy....", "...yrrrry...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...wwwwww...", "...rrrrrr...", "...dddddd...", "............"],
 	"whale": ["............", "..........B.", "........BB.B", "..BBBBBBBBB.", ".BBBBBBBBBB.", "BBwkBBBBBBBB", "BBBBBBBBBBB.", "BwwwwwwwwBB.", ".BwwwwwwwB..", "..BBBBBBB...", "............", "............"],
@@ -224,15 +190,6 @@ const SPRITES := {
 	"night_owl": ["........w.w.", "........www.", "........wyw.", "........www.", "..bbbbbb.w..", "..bbbbbb.w..", "...bbbb.www.", "....dd......", "....dd......", "...dddd.....", "...d..d.....", "..dd..dd...."],
 	"spare_key": ["...GGGGG....", "..GG...GG...", "..G.....G...", "..G.....G...", "..G.....G...", "..GG...GG...", "...GGGGG....", "............", "yy..........", "yyyyyyyyyy..", "yy......y.y.", "............"],
 	"fuse": ["............", ".pp.p...r.rr", "ppppp...rrrr", ".ppppp.rrrrr", "pppp.p.r.rrr", ".pppp...rrr.", "..pp.....rr.", "...b.....b..", "...b.....b..", "...b.....b..", "...b.....b..", "............"],
-	"perk_comp_card": ["............", "wwwwwwwwwwww", "wGGGGGGGGGGw", "wGyyGGGGGGGw", "wGyyGGGGGGGw", "wGGGGGGGGGGw", "wGGGGGyyyyGw", "wGGGGGGGGGGw", "wwwwwwwwwwww", "............", "............", "............"],
-	"perk_house_credit": ["..wwwwwwww..", "..wkkkkkkw..", "..wwwwwwww..", "..wkkkkkww..", "..wwwwwwww..", "..wkkkwwww..", "..wwwwwwww..", "..wwwwwyyw..", "..wwwwyrry..", "..wwwwwyyw..", "..wwwwwwww..", "............"],
-	"perk_wild_card": ["..kkkkkkkk..", ".kwwwwwwwwk.", ".kwvvwwvvwk.", ".kwvVvvVvwk.", ".kwwvVVvwwk.", ".kwwwvvwwwk.", ".kwwvVVvwwk.", ".kwvVvvVvwk.", ".kwvvwwvvwk.", ".kwwwwwwwwk.", "..kkkkkkkk..", "............"],
-	"perk_vip_rack": ["............", "..r.r.B.B.w.", "..r.r.B.B.w.", "..r.r.B.B.w.", "bbbbbbbbbbbb", "byyyyyyyyyyb", "bykykyyykkyb", "byyyyyyyyyyb", "bbbbbbbbbbbb", "............", "............", "............"],
-	"perk_patience": ["gggggggggggg", ".wwwwwwwwww.", "..wyyyyyyw..", "...wyyyyw...", "....wyyw....", ".....yy.....", ".....ww.....", "....w..w....", "...w.yy.w...", "..wyyyyyyw..", ".wwwwwwwwww.", "gggggggggggg"],
-	"perk_loyalty_card": ["............", "pppppppppppp", "pkpkpkpkpppp", "pppppppppppp", "pwwwwwwwwwwp", "pwkkkkkkkkwp", "pwwwwwwwwwwp", "pppppppppppp", "............", "............", "............", "............"],
-	"perk_high_roller_pass": ["...v....v...", "....v..v....", ".....vv.....", "....wwww....", "..yyyyyyyy..", "..ywwwwwwy..", "..ywkkkkwy..", "..ywwwwwwy..", "..ywkkwwwy..", "..ywwwwwwy..", "..yyyyyyyy..", "............"],
-	"perk_night_cap": ["............", "..w......w..", "..w......w..", "..w......w..", "..woooooow..", "..woooooow..", "...woooow...", "....wwww....", ".....ww.....", ".....ww.....", "...wwwwww...", "............"],
-	"perk_back_room": ["rrrrrrrrrrrr", "r..........r", "r.bbbbyyyy.r", "r.bbbbyyyy.r", "r.bbbbyyyy.r", "r.bbbbyyyy.r", "r.bbybyyyy.r", "r.bbbbyyyy.r", "r.bbbbyyyy.r", "r.bbbbyyyy.r", "r.bbbbyyyy.r", "yyyyyyyyyyyy"],
 	"tower": ["....rrrr....", "....wwww....", "....BBBB....", "....rrrr....", "....wwww....", "....BBBB....", "....rrrr....", "....wwww....", "....BBBB....", "....rrrr....", "...dddddd...", "............"],
 	"lightning_rod": [".......yy...", "......yy....", ".....yy.....", "....yyyyy...", ".......yy...", "......yy....", ".....yw.....", "....yy......", "...yy.......", "..yy........", "..y.........", "............"],
 	"gravity_well": ["....vvvv....", "..vv....vv..", ".v..BBBB..v.", ".v.B....B.v.", "v.B..kk..B.v", "v.B.kkkk.B.v", "v.B.kkkk.B.v", "v.B..kk..B.v", ".v.B....B.v.", ".v..BBBB..v.", "..vv....vv..", "....vvvv...."],
@@ -242,23 +199,13 @@ const SPRITES := {
 	"grand_collection": ["kkkkkkkkkkkk", "kbbbbbbbbbbk", "kblllllllllk", "kbyYkrRkcCbk", "kblllllllllk", "kbbbbbbbbbbk", "kblllllllllk", "kbvVkyYkGGbk", "kblllllllllk", "kbbbbbbbbbbk", "kOOOOOOOOOOk", "kk........kk"],
 	"open_house": [".....rr.....", "....rrrr....", "...rrrrrr...", "..rrrrrrrr..", ".rrrrrrrrrr.", "..bbbbbbbb..", "..bwwbbyyb..", "..bwwbbyyb..", "..bbbbbyyb..", "..bbbbbyyb..", "..bbbbbyyb..", "yyyyyyyyyyyy"],
 	"ivory_tower": [".....ww.....", "....wwww....", "....wkkw....", "....wwww....", "...wwwwww...", "...wwkkww...", "...wwwwww...", "...wwkkww...", "..wwwwwwww..", "..wwwkkwww..", "..wwwwwwww..", "dddddddddddd"],
-	"standing_ovation": ["............", ".y...y...y..", "yyy.yyy.yyy.", ".y...y...y..", "............", "..pp.pp.pp..", ".pppppppppp.", ".pppppppppp.", "..pppppppp..", "..pp.pp.pp..", "..pp.pp.pp..", "............"],
-	"house_odds": ["............", "GGGGGGGGGGGG", "GwwGGyyGGwwG", "GwwGGyyGGwwG", "GGGGGGGGGGGG", "GrrGGkkGGrrG", "GrrGGkkGGrrG", "GGGGGGGGGGGG", "....yyyy....", "...y....y...", "...y.yy.y...", "....yyyy...."],
 	"odds_maker": ["............", "..yyyyyyyy..", ".yykkkkkkyy.", ".yk.rrrr.ky.", ".yk.r..r.ky.", ".yk.rrrr.ky.", ".yk.r..r.ky.", ".yk.r..r.ky.", ".yykkkkkkyy.", "..yyyyyyyy..", "....G..G....", "...GGGGGG..."],
 	"keystone": ["....yyyy....", "...yggggy...", "..yggggggy..", "..ywwwwwwy..", "..yggggggy..", "..ywwwwwwy..", "..yggggggy..", "..ywwwwwwy..", "..yggggggy..", "..yyyyyyyy..", "............", "............"],
 	"wind_up": ["..kkk..kkk..", ".kdlldkdlldk", ".kldDdkdDdlk", ".kdlldkdlldk", "..kkkdddkkk.", ".....kdk....", ".....kdk....", "....kdddk...", ".....kdk....", "....kdddk...", ".....kyk....", "......k....."],
-	"high_rise": [".....kk.....", "....kyyk....", "....kddk....", "...kdddDk...", "...kdydDk...", "...kdddDk...", "..kddydyDk..", "..kdddddDk..", "..kdydydDk..", "..kdddddDk..", "..kdyddyDk..", "kkkkkkkkkkkk"],
-	"encore": ["............", "..y......y..", "...y....y...", "....yyyy....", "...yGGGGy...", "..yGwwwwGy..", "..yGwwwwGy..", "...yGGGGy...", "....yyyy....", "...y....y...", "..y......y..", "............"],
-	"second_wind": ["............", "..cccc......", ".c....c.....", "......c.....", "..ccccc.....", "...........c", "..cccccccccc", "...........c", "..cccccc....", ".c......c...", "..cccccc....", "............"],
 	"even_stevens": ["....kkkk....", "..kkrrkkkk..", ".krrrrkkkkk.", ".krrrrkkkkk.", "krrrrrkkkkkk", "krrrrrkwkkkk", "krrrrwkkkkkk", "krrrrrkkkkkk", ".krrrrkkkkk.", ".krrrrkkkkk.", "..kkrrkkkk..", "....kkkk...."],
 	"box_office": ["............", "yyyyyyyyyyyy", "yggggggggggy", "yg.kk.kk..gy", ".ygkk.kk.gy.", "..ygggggggy.", "..ygggggggy.", ".yg.yyyy.gy.", "yg..yyyy..gy", "yggggggggggy", "yyyyyyyyyyyy", "............"],
 	"coin_purse": ["....bbbb....", "...b....b...", "..bbbbbbbb..", ".bbbbbbbbbb.", ".bbbyyyybbb.", "bbbyykkyybbb", "bbbyykyyybbb", "bbbyykkyybbb", "bbbbyyyybbbb", ".bbbbbbbbbb.", "..bbbbbbbb..", "............"],
 	"streak_rider": ["............", "rr..kk..rr..", ".rr..kk..rr.", "..rr..kk..rr", "...rr..kk..r", "....rr..kk..", "....rr..kk..", "...rr..kk..r", "..rr..kk..rr", ".rr..kk..rr.", "rr..kk..rr..", "............"],
-	"sals_whistle": ["............", "............", ".......dd...", "..ddddddwd..", ".dwwwwwwwd..", "dwwwwwwwwd..", "dwwkkwwwwd..", "dwwkkwwwwd..", ".dwwwwwwd...", "..dddddd....", "...r........", "..r........."],
-	"oros_coin": ["....GGGG....", "..GGyyyyGG..", ".GyyGGGGyyG.", ".GyG....GyG.", "GyG..GG..GyG", "GyG.G..G.GyG", "GyG.G..G.GyG", "GyG..GG..GyG", ".GyG....GyG.", ".GyyGGGGyyG.", "..GGyyyyGG..", "....GGGG...."],
-	"accountants_book": ["............", ".bbbbbbbbbb.", ".bwwwwwwwwkb", ".bwkkkkkkwkb", ".bwwwwwwwwkb", ".bwkkkkwwwkb", ".bwwwwwwwwkb", ".bwkkkkkkwkb", ".bwwwwwwyywb", ".bwwwwwwyywb", ".bbbbbbbbbbb", "............"],
-	"velvet_rope": ["............", ".y........y.", "yyy......yyy", ".y........y.", ".yvv....vvy.", ".y.vvvvvv.y.", ".y........y.", ".y........y.", ".y........y.", ".y........y.", "yyy......yyy", "yyy......yyy"],
-	"klines_watch": ["....dddd....", "...d....d...", "..dddddddd..", ".dkkkkkkkkd.", "dkkkwwwwkkkd", "dkkwwkwwwkkd", "dkkwwkkkwkkd", "dkkwwwwwwkkd", "dkkkwwwwkkkd", ".dkkkkkkkkd.", "..dddddddd..", "............"],
 	"conductor": ["..........w.", ".........w..", "........w...", ".......w....", "......w.....", "..gg.w......", ".gyygg......", ".gyyyg......", ".gyyyg......", "..ggg.......", ".....rr.....", "....rrrr...."],
 	"relay": ["............", ".cc.........", "cccc........", ".cc..c......", ".....cc.....", "cccccccc....", ".....cc.....", ".....c..cc..", ".......cccc.", "........cc..", "............", "............"],
 	"spotlight": ["..kkkk......", ".kddddk.....", ".kdwwdk.....", "..kkkky.....", "......yy....", ".....yyyy...", "....yyyyyy..", "...yyyyyyyy.", "..yyyyyyyyyy", "..wwwwwwwwww", "..gggggggggg", "............"],
@@ -266,9 +213,6 @@ const SPRITES := {
 	"block_party": ["..r..y..B...", ".rrr.yy.BB..", "..r..y..B...", "..k..k..k...", "..k..k..k...", "............", "gggggggggggg", "gwgwgwgwgwgw", "gggggggggggg", "............", "oooooooooooo", "............"],
 	"true_colours": ["............", ".rrrrr.kkkk.", ".rrrrr.kkkk.", ".rrrrr.kkkk.", ".rrrrr.kkkk.", "............", "..rrrrrrrr..", "..rwwwwwwr..", "..rrrrrrrr..", "...r....r...", "...r....r...", "............"],
 	"amplifier": ["kkkkkkkkkkkk", "kddddddddddk", "kd.kkkk...dk", "kd.kwwk.y.dk", "kd.kwwk..ydk", "kd.kkkk.y.dk", "kd........dk", "kdGGGGGGGGdk", "kd.G.G.G..dk", "kddddddddddk", "kkkkkkkkkkkk", "..k......k.."],
-	"crowd_pleaser": ["............", ".w..w..w..w.", "www.www.www.", ".w..w..w..w.", "............", ".y.y.y.y.y.y", "............", "rrrrrrrrrrrr", "r..........r", "r.yyyyyyyy.r", "r..........r", "rrrrrrrrrrrr"],
-	"purist": ["....wwww....", "..wwwwwwww..", ".wwkkkkkkww.", ".wwk....kww.", "wwk..rr..kww", "wwk.rrrr.kww", "wwk.rrrr.kww", "wwk..rr..kww", ".wwk....kww.", ".wwkkkkkkww.", "..wwwwwwww..", "....wwww...."],
-	"high_stakes": ["............", "....rrrr....", "...rwrrwr...", "....rrrr....", "...bbbbbb...", "..bwbbbbwb..", "...bbbbbb...", "..gggggggg..", ".gywggggwyg.", "..gggggggg..", ".rrrrrrrrrr.", "............"],
 	"odd_fellow": ["............", ".kkkkkkkkkk.", ".kwwwwwwwwk.", ".kwkkwwwwwk.", ".kwkkwwwwwk.", ".kwwwwkkwwk.", ".kwwwwkkwwk.", ".kwwwwwwkkk.", ".kwwwwwwkkk.", ".kwwwwwwwwk.", ".kkkkkkkkkk.", "............"],
 	"even_keel": ["......k.....", "......kw....", "......kww...", "......kwww..", "......kwwww.", "......kwwwww", "......k.....", "bbbbbbbbbbbb", ".bbbbbbbbbb.", "..bbbbbbbb..", ".BBB.BBB.BBB", "BBBBBBBBBBBB"],
 	"low_roller": ["....GGGG....", "....GGGG....", "....GGGG....", "....GGGG....", ".GGGGGGGGGG.", "..GGGGGGGG..", "...GGGGGG...", "....GGGG....", ".....GG.....", "............", "wwwwwwwwwwww", "dddddddddddd"],
@@ -288,22 +232,6 @@ const SPRITES := {
 	"seedling": ["............", "...GG..GG...", "..GGGG.GGGG.", "..GGGGGGGG..", "...GGGGGG...", ".....GG.....", ".....GG.....", ".....GG.....", "...bbbbbb...", "..bbbbbbbb..", "..bbbbbbbb..", "...bbbbbb..."],
 	"golden_goose": ["....yyyy....", "...yyyyyy...", "..yyyywyyy..", "..yyywwyyy..", ".yyyyywyyyy.", ".yyyyyyyyyy.", ".yyyyyyyyyy.", ".gyyyyyyyyg.", "..gyyyyyyg..", "..ggyyyygg..", "...gggggg...", "............"],
 	"heart_of_gold": ["............", ".ggg....ggg.", "gyyyg..gyyyg", "gywyyggyyyyg", "gywyyyyyyyyg", "gyyyyyyyyyyg", ".gyyyyyyyyg.", "..gyyyyyyg..", "...gyyyyg...", "....gyyg....", ".....gg.....", "............"],
-	"zero_tolerance": ["...GGGGGG...", "..GG....GG..", ".GG......GG.", ".G....rr..G.", "GG...rr...GG", "GG..rr....GG", "GG.rr.....GG", "G.rr.......G", ".rr......GG.", "rr......GG..", "..GGGGGGG...", "............"],
-	"bankroll": ["............", "..GGGGGGGG..", ".GwwwwwwwwG.", "GGGGGGGGGGGG", "GGGGrrrGGGGG", "GGGGrrrGGGGG", "GGGGGGGGGGGG", ".GwwwwwwwwG.", "..GGGGGGGG..", "............", "............", "............"],
-	"compound_interest": ["...........y", "..........yy", ".........y.y", "..........y.", ".........G..", ".......G.G..", ".....G.G.G..", ".....G.G.G..", "...G.G.G.G..", ".G.G.G.G.G..", ".G.G.G.G.G..", "dddddddddddd"],
-	"double_down": ["..rrrrrrrr..", ".rrwrrrrwrr.", ".rrrwwwwrrr.", "..rrrrrrrr..", "..wwwwwwww..", "..rrrrrrrr..", ".rrwrrrrwrr.", ".rrrwwwwrrr.", "..rrrrrrrr..", "..wwwwwwww..", "............", "............"],
-	"corner_office": ["GGGGG.GGGGG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GGGGGyGGGGG.", ".....yy.....", "GGGGGyGGGGG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GwwwG.GwwwG.", "GGGGG.GGGGG.", "............"],
-	"big_spender": ["....bbbb....", ".....bb.....", "....bbbb....", "...bbbbbb...", "..bbbyybbb..", ".bbbyybbbbb.", ".bbbbyybbbb.", ".bbbbbyybbb.", ".bbbbyybbbb.", "..bbbbbbbb..", "...bbbbbb...", "............"],
-	"soft_touch": ["....kk......", "...kWwk.....", "...kWwk.....", "...kWwk.....", "...kWwkkk...", "...kWwkwwkk.", ".kkkWwkwwkwk", "kwwkWwwwwwwk", "kwwwwwwwwwwk", ".kwwwwwwwwk.", "..kyyyyyyk..", "..kkkkkkkk.."],
-	"thumb_on_the_rail": ["............", "....kkk.....", "...koook....", "...koOok....", "...koookkk..", "..kooooooOk.", "..kooooooOk.", "..kkoooookk.", "kkkkkkkkkkkk", "kyyyyyyyyyyk", "kgggggggggk.", "kkkkkkkkkkkk"],
-	"cool_head": ["...kkkkkk...", "..kcccccck..", ".kkkkkkkkkk.", "..kwwwwwwk..", "..kkkwkkkk..", "..kckwkckk..", "..kwwwwwwk..", "..kwwwwwwk..", "..kwwkkwwk..", "...kwwwwk...", "....kkkk....", ".c..c...c..c"],
-	"patron": ["..kkkkkkkk..", "..knnnnnnk..", "..knNnnnnk..", "..knNnnnnk..", "..knnnnnnk..", "..kyyyyyyk..", "kkkkkkkkkkkk", "knnnnnnnnnnk", "kkkkkkkkkkkk", "....kcck....", "...kcCkck...", "....kkk....."],
-	"late_bloomer": ["....pppp....", "...pppppp...", "..ppyyyypp..", "..ppyyyypp..", "...pppppp...", "....pppp....", ".....GG.....", "..GG.GG.....", "...GGGG.....", ".....GG.....", ".....GG.....", "....bbbb...."],
-	"veterans": ["..rr....rr..", "...rr..rr...", "....rrrr....", ".....rr.....", "....gggg....", "...gyyyyg...", "..gyyyyyyg..", "..gyywwyyg..", "..gyyyyyyg..", "...gyyyyg...", "....gggg....", "............"],
-	"outside_connection": ["............", "..gggg......", ".g....g.....", ".g..gggggg..", ".g..g.g...g.", "..gggg.g..g.", ".......g..g.", ".......gggg.", "............", "............", "............", "............"],
-	"inside_track": ["rrrrrrrrrrrr", "r..........r", "r.wwwwwwww.r", "r.w......w.r", "r.w.cccc.w.r", "r.w.cccc.w.r", "r.w.cccc.w.r", "r.w......w.r", "r.wwwwwwww.r", "r..........r", "rrrrrrrrrrrr", "............"],
-	"colour_coded": ["....rrkk....", "..rrrrkkkk..", ".rrrrrkkkkk.", ".rrrrrkkkkk.", "rrrrrrkkkkkk", "rrrrrrkkkkkk", "rrrrrrkkkkkk", "rrrrrrkkkkkk", ".rrrrrkkkkk.", ".rrrrrkkkkk.", "..rrrrkkkk..", "....rrkk...."],
-	"rainy_day": [".....c......", "...BBBBBB...", "..BBBBBBBB..", ".BBBBBBBBBB.", "BBBBBBBBBBBB", ".c...dd..c..", ".....dd.....", ".c...dd..c..", ".....dd.....", ".....dd.....", "...d.dd.....", "....dd......"],
 }
 const SPRITE_COLOURS := {"k": "#1a1410", "w": "#f4ead5", "g": "#b8862b", "y": "#f2c14e", "r": "#c0392b",
 	"G": "#3fae5a", "c": "#5fd3d3", "v": "#b07ad9", "b": "#7a4e2a", "d": "#8a8a8a", "p": "#f4a3c0",
@@ -428,11 +356,8 @@ const MINI := {
 }
 
 
-## A small pixel icon (12x12 at scale 1). `tiny` = draw a 6x6 glyph for inside chips.
-## Items icon() draws by hand (the rest come from SPRITES). Every item needs one or the other.
-const DRAWN := [
-	"bet", "cash", "loan", "reroll", "spin", "stack"
-]
+## The few pictures icon() draws by hand; the rest are in assets/items.
+const DRAWN := ["bet", "loan"]
 
 
 ## An icon that animates (an enchanted ball): whatever shows it keeps redrawing.
@@ -440,20 +365,19 @@ static func is_live_icon(id: String) -> bool:
 	return id.begins_with("eng:") or (id.begins_with("ball:") and id.count(":") >= 2)
 
 
-## An item's 24x24 picture: hand-painted where there is one, else its 12x12 sprite brought up to
-## the same standard (scenes/ui/hd_icons.gd). Null for the few drawn by hand below (bet, loan, spin).
-static func hd_texture(id: String) -> Texture2D:
-	if HdIcons.has(id):
-		return HdIcons.texture(id)
-	if SPRITES.has(id) and SPRITES[id].size() == 12:
-		return HdIcons.sprite_texture(id, SPRITES[id], SPRITE_COLOURS)
-	return null
-
-
 static func has_picture(id: String) -> bool:
-	return SPRITES.has(id) or id in DRAWN
+	return Pictures.ORDER.has(id) or id in DRAWN
 
 
+## An item's picture on `c`, `side` canvas pixels wide, one image pixel to each of the window's.
+static func picture(ci: CanvasItem, id: String, c: Vector2, side: float) -> void:
+	var u: float = ChipArt.px()
+	var tex: Texture2D = ChipArt.picture(id, int(side * u))[2]
+	var d: Vector2 = tex.get_size() / u
+	ci.draw_texture_rect(tex, Rect2(((c - d / 2.0) * u).round() / u, d), false)
+
+
+## A small icon (12x12 at scale 1). `tiny` = draw a 5x5 glyph for inside chips.
 static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool = false) -> void:
 	c = c.round()
 	if id.begins_with("ball:"):   # "ball:<kind>" or, enchanted, "ball:<kind>:<enchant>"
@@ -469,21 +393,10 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 	if tiny:
 		_tiny(ci, id, c)
 		return
+	if Pictures.ORDER.has(id):   # (a chip's fills a circle, so it can be a little bigger than the square ones)
+		picture(ci, id, c, (14.0 if Content.CHIPS.has(id) else 12.0) * s)
+		return
 	var o := c - Vector2(6, 6) * s
-	# The detailed 24x24 version, drawn at the 12x12 size: twice the detail on any window 2x or
-	# more (which is every window bigger than the 640x360 canvas).
-	var hd: Texture2D = hd_texture(id)
-	if hd != null:
-		ci.draw_texture_rect(hd, Rect2(o, Vector2(12, 12) * s), false)
-		return
-	if SPRITES.has(id):
-		var rows: Array = SPRITES[id]
-		for y in range(12):
-			var row: String = rows[y]
-			for x in range(12):
-				if row[x] != ".":
-					ci.draw_rect(Rect2(o + Vector2(x, y) * s, Vector2(s, s)), Color(SPRITE_COLOURS[row[x]]))
-		return
 	var R := func(x: int, y: int, w: int, h: int, col: Color):
 		ci.draw_rect(Rect2(o + Vector2(x, y) * s, Vector2(w, h) * s), col)
 	match id:
@@ -495,31 +408,8 @@ static func icon(ci: CanvasItem, id: String, c: Vector2, s: int = 1, tiny: bool 
 			R.call(2, 4, 8, 4, P.K_GOOD.darkened(0.1))
 			R.call(4, 5, 4, 2, P.K_WOOD_DARK)
 			R.call(1, 9, 10, 1, P.K_CYAN)
-		"reroll":
-			# Refresh symbol: an open circular arrow, arrowhead at the top right.
-			ci.draw_arc(c, 4 * s, -PI * 0.1, PI * 1.5, 16, P.K_CREAM, 2.0 * s, false)
-			var e := c + Vector2(0, -4) * s
-			ci.draw_colored_polygon(PackedVector2Array([e + Vector2(0, -3) * s, e + Vector2(0, 3) * s, e + Vector2(3.5, 0) * s]), P.K_CREAM)
-		"stack":
-			for i in range(4):
-				R.call(2, 9 - i * 2, 8, 2, [P.K_CREAM, P.RED, P.K_CREAM, P.RED][i])
-		"cash":
-			ci.draw_circle(c, 5.5 * s, P.K_GOLD, true, -1.0, false)
-			R.call(5, 3, 2, 6, P.K_WOOD_DARK)
-		"spin":
-			ci.draw_circle(c, 4 * s, P.K_CREAM, true, -1.0, false)
-			ci.draw_circle(c - Vector2(1, 1) * s, 1.5 * s, Color.WHITE, true, -1.0, false)
 		_:
-			if SPRITES.has(id):
-				var rows: Array = SPRITES[id]
-				for y in range(12):
-					var row: String = rows[y]
-					for x in range(12):
-						var ch := row[x]
-						if ch != ".":
-							R.call(x, y, 1, 1, Color(SPRITE_COLOURS[ch]))
-			else:
-				ci.draw_circle(c, 5 * s, P.K_CREAM, true, -1.0, false)
+			ci.draw_circle(c, 5 * s, P.K_CREAM, true, -1.0, false)
 
 
 ## Every enchantment belongs to an element, and its ball wears that element, animated: on the
@@ -932,15 +822,14 @@ static func outline(ci: CanvasItem, r: Rect2, col: Color, width: float = 1.0) ->
 	ci.draw_rect(Rect2(o.end.x - width, o.position.y + width, width, o.size.y - 2.0 * width), col)
 
 
-## A felt upgrade's badge: its HD picture (12x12 on the canvas) on a dark tile with a coloured
+## A felt upgrade's badge: its picture (12x12 on the canvas) on a dark tile with a coloured
 ## frame, its top left at `pos`. Falls back to the 5x5 face where there's no picture.
 static func badge(ci: CanvasItem, id: String, pos: Vector2, frame: Color) -> void:
 	pos = pos.floor()
 	ci.draw_rect(Rect2(pos - Vector2(1, 1), Vector2(14, 14)), Color(P.BLACK, 0.85))
 	outline(ci, Rect2(pos - Vector2(1, 1), Vector2(14, 14)), frame)
-	var hd: Texture2D = hd_texture(id)
-	if hd != null:
-		ci.draw_texture_rect(hd, Rect2(pos, Vector2(12, 12)), false)
+	if Pictures.ORDER.has(id):
+		picture(ci, id, pos + Vector2(6, 6), 12.0)
 	else:
 		face(ci, id, pos + Vector2(6, 6))
 
@@ -1281,43 +1170,4 @@ static func decor(ci: CanvasItem, id: String, c: Vector2, s: float, t: float = 0
 
 ## A Trick: a small playing card (cream face, violet border, a corner pip) with its glyph.
 static func trick_card(ci: CanvasItem, id: String, c: Vector2, s: float = 1.0) -> void:
-	var w: float = 9.0 * s
-	var h: float = 12.0 * s
-	var r := Rect2(c - Vector2(w, h) / 2.0, Vector2(w, h))
-	ci.draw_rect(Rect2(r.position + Vector2(s, s), r.size), Color(0, 0, 0, 0.45))
-	ci.draw_rect(r, Color("#a061e8"))
-	var face := r.grow(-maxf(1.0, s))
-	ci.draw_rect(face, Color("#f4ead5"))
-	var ink := Color("#5a2a8a")
-	var red := Color("#b8262d")
-	ci.draw_rect(Rect2(face.position + Vector2(s * 0.5, s * 0.5), Vector2(s, s)), red)   # the corner pip
-	var g := face.get_center() + Vector2(0, s * 0.5)
-	var u: float = s
-	match id:
-		"tell":   # an eye
-			var pts := PackedVector2Array()
-			for i in range(16):
-				var a: float = TAU * i / 16.0
-				pts.append(g + Vector2(cos(a) * 3.2 * u, sin(a) * 1.8 * u))
-			ci.draw_colored_polygon(pts, ink)
-			ci.draw_circle(g, 1.2 * u, Color("#f4ead5"))
-			ci.draw_circle(g, 0.7 * u, red)
-		"sleeve":   # two wild chips
-			ci.draw_circle(g + Vector2(-1.3, 0.8) * u, 1.8 * u, ink)
-			ci.draw_circle(g + Vector2(1.3, -0.8) * u, 1.8 * u, red)
-			ci.draw_circle(g + Vector2(1.3, -0.8) * u, 0.7 * u, Color("#f4ead5"))
-		"hot":   # a flame over a square
-			ci.draw_rect(Rect2(g + Vector2(-3.0, 0.5) * u, Vector2(6.0, 3.0) * u), ink)
-			var fl := PackedVector2Array([g + Vector2(-2.2, 0.5) * u, g + Vector2(-1.6, -2.2) * u, g + Vector2(-0.6, -1.0) * u,
-				g + Vector2(0.2, -3.6) * u, g + Vector2(1.2, -1.2) * u, g + Vector2(1.8, -2.4) * u, g + Vector2(2.2, 0.5) * u])
-			ci.draw_colored_polygon(fl, Color("#ff7a2e"))
-			ci.draw_circle(g + Vector2(0.0, -0.2) * u, 0.9 * u, Color("#ffd166"))
-		"double":   # two stacked pips: x2
-			ci.draw_rect(Rect2(g + Vector2(-2.5, -3.0) * u, Vector2(3.0, 3.0) * u), red)
-			ci.draw_rect(Rect2(g + Vector2(-0.5, 0.0) * u, Vector2(3.0, 3.0) * u), ink)
-		"second":   # a ball and its echo
-			ci.draw_circle(g + Vector2(-1.2, 0.6) * u, 1.6 * u, Color(ink, 0.45))
-			ci.draw_circle(g + Vector2(1.0, -0.6) * u, 1.6 * u, ink)
-			ci.draw_circle(g + Vector2(0.6, -1.0) * u, 0.5 * u, Color("#f4ead5"))
-		_:
-			ci.draw_circle(g, 1.5 * u, ink)
+	picture(ci, "trick_" + id, c, 12.0 * s)

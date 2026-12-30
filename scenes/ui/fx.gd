@@ -27,6 +27,7 @@ var banners: Array = []   ## {text, col, t, dur, y, size}
 ## ones stepping down beneath it. They age in real time (slow-mo doesn't stretch them) and leave
 ## together once the count is done (callouts_done).
 var callq: Array = []      ## waiting to land: {text, col, size, style, tag}
+var away := false          ## off the table (the menus): a count still running there keeps its words and coins to itself
 var callouts: Array = []   ## landed, oldest first: {..., t, vd (shown depth)}
 var call_beat := 0.16      ## seconds between landings (the table sets it shorter at Fastest)
 var _call_gap := 0.0
@@ -148,6 +149,8 @@ func glint(pos: Vector2, n: int, col: Color = Color(1, 0.97, 0.8), spread: float
 
 ## A coin spill: a fountain of gold that tumbles out of a winning spot, bigger for bigger wins.
 func coin_spill(pos: Vector2, power: float) -> void:
+	if away:
+		return
 	var n: int = _room(int(12 + 10 * power))
 	for i in range(n):
 		var a: float = randf_range(-PI * 0.85, -PI * 0.15)
@@ -174,6 +177,8 @@ func banner(text: String, col: Color, dur: float = 1.1, y: float = 120.0, size: 
 ## opts.replace: a tag; a word with the same tag (waiting or landed) is replaced, and the new one
 ## re-slams on top (the running multiplier).
 func callout(text: String, col: Color, size: int = 16, style: String = "", opts: Dictionary = {}) -> void:
+	if away:
+		return
 	var tag: String = opts.get("replace", "")
 	if tag != "":
 		callq = callq.filter(func(c): return c.tag != tag)

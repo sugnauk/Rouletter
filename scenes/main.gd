@@ -470,8 +470,12 @@ func _on_run_changed() -> void:
 func show_screen(n: String) -> void:
 	if fx != null and fx.finale != null:
 		fx.finale.stop()
-	if not (n in ["table", "shop", "end"]) and fx != null:
+	if fx != null:
+		fx.away = not (n in ["table", "shop", "end"])
+	if fx != null and fx.away:
 		fx.quips.clear()   # table talk stays at the table
+		fx.clear_callouts()
+		fx.clear_stamps()
 	if n == "title" and P.theme_id != str(profile.settings.get("theme", P.DEFAULT_THEME)) and is_inside_tree():
 		rebuild_ui("")   # a theme picked mid-run takes over once you're home
 		return
@@ -1136,6 +1140,8 @@ func drop_notes(all: bool = true) -> void:
 func _coach_free(during_nudge: bool) -> bool:
 	if dialogue.is_open() or reel != null or pause.visible or info_panel.visible or diploma != null or current not in ["table", "shop"] or not screens[current].visible:
 		return false
+	if current == "shop" and screens.shop.free_box != null and is_instance_valid(screens.shop.free_box):
+		return tutorial_on()   # a free pick is up: a tip can wait (the guided night has no picks)
 	if current == "table" and (screens.table.spinning or screens.table.await_continue):
 		return during_nudge and screens.table.nudge_bar != null
 	return true
