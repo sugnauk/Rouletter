@@ -3433,7 +3433,7 @@ func _stage_in(run) -> void:
 	if run.is_paid():
 		stage.open(run.room(), who, boss, P.num(run.press_need()), "TO WIN THE PRESS")
 	else:
-		stage.open(run.room(), who, boss, P.num(left))
+		stage.open(run.room(), who, boss, P.num(left) if left < 1e10 else P.num_short(left))   # (the sign is small)
 	stage.level = 0.0 if int(main.profile.settings.get("motion", 0)) == 2 else 1.0
 	# The pockets that score are ticked in gold; the ones that would pay the table off shine.
 	var marks := {}
