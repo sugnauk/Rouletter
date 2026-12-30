@@ -9,7 +9,7 @@ The same chips, made again properly.
 - **174 new pictures: every chip, felt upgrade, House Rule, perk and trick.** The old ones were tiny drawings blown up. Now the Piggy Bank has a snout and a coin going in, the Four-Leaf Clover has four leaves, Cool Head is an ice cube in sunglasses, and High Stakes is a steak. They're drawn again at every size the game shows them, so nothing is stretched (`tools/item_pictures.py`).
 - **The picture is much bigger,** on a slimmer rim, so you can tell chips apart on a crowded felt. Rim patterns, rarity rings and level pips mean what they always did, only crisper.
 - **Eight chips changed colour,** so gold pictures no longer sit on gold chips: Kingmaker is red, Column Crown blue, Jackpot Bell magenta, Lightning Rod indigo, and so on.
-- **Fixed:** the NEXT button on a tip card covered the end of its text, and tips no longer open on top of a free pick. Auntie Mei's line about your best earner showed Take as dollars; the STILL TO PAY sign ran off its edges on huge payments.
+- **Fixed:** the NEXT button on a tip card covered the end of its text, and tips no longer open on top of a free pick. Auntie Mei's line about your best earner showed Take as dollars; the STILL TO PAY sign ran off its edges on huge payments. Leaving for the menu in the middle of a count no longer leaves its words floating over the home screen. "PLACE CHIPS" no longer runs under the AUTO button.
 - **A new trailer** (`tools/trailer.sh`): bigger spins, and four items shown up close.
 
 ## 1.0.0-rc27

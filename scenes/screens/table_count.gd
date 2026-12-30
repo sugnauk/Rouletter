@@ -29,7 +29,7 @@ func _init(table) -> void:
 
 
 func _wait(secs: float) -> void:
-	if t.instant():   # Options > Count: INSTANT - a frame, no pause
+	if t.instant() or not t.visible:   # Options > Count: INSTANT, or you've left for the menu: a frame, no pause
 		await t.get_tree().process_frame
 		return
 	await t.get_tree().create_timer(secs * (0.25 if t.fast() else 1.0)).timeout
@@ -416,7 +416,8 @@ func _title_banner(tier: int, final: bool) -> void:
 		fx.coin_rain(20 + 10 * (lvl - 6))
 	if legend:
 		fx.flash(1.0)
-		fx.stamp("LEGENDARY", P.GOLD, 2.8)
+		if t.visible:
+			fx.stamp("LEGENDARY", P.GOLD, 2.8)
 		fx.coin_rain(140)
 		for i in range(5):
 			fx.burst(Vector2(P.W * (0.1 + 0.2 * i), P.H * 0.3), 30, [Color.from_hsv(i / 5.0, 0.8, 1.0), P.GOLD, P.CREAM], 220.0)

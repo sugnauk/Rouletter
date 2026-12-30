@@ -470,8 +470,12 @@ func _on_run_changed() -> void:
 func show_screen(n: String) -> void:
 	if fx != null and fx.finale != null:
 		fx.finale.stop()
-	if not (n in ["table", "shop", "end"]) and fx != null:
+	if fx != null:
+		fx.away = not (n in ["table", "shop", "end"])
+	if fx != null and fx.away:
 		fx.quips.clear()   # table talk stays at the table
+		fx.clear_callouts()
+		fx.clear_stamps()
 	if n == "title" and P.theme_id != str(profile.settings.get("theme", P.DEFAULT_THEME)) and is_inside_tree():
 		rebuild_ui("")   # a theme picked mid-run takes over once you're home
 		return

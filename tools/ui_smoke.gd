@@ -233,7 +233,9 @@ func _reel_plan() -> Array:
 					tb.nudge_bar._input(ev)
 				while tb.spinning and not (tb.score_totalled and tb.climb_dur > 0.0 and not tb.climbing()):
 					await get_tree().process_frame
-				await _wait(1.9)   # the white flash is over
+				var cs = main.fx   # the big word has slammed in and settled
+				while tb.spinning and cs.finale.kind == "" and (cs.callouts.is_empty() or cs.callouts[-1].style != "legendary" or cs.callouts[-1].t < 0.45):
+					await get_tree().process_frame
 				shot("reel_total")
 				while tb.spinning and not (main.fx.finale.kind != "" and main.fx.finale.t > 0.9):
 					await get_tree().process_frame
@@ -2328,7 +2330,8 @@ func _features_plan() -> Array:
 			main.quit_to_title()],
 		[41.1, func():
 			print("DECOR: ", "OK" if main.profile.decor() == ["fern", "lucky_cat", "panda"] else "FAIL %s" % [main.profile.decor()])
-			main.fx.clear_callouts()
+			main.fx.callout("LATE", P.K_GOLD)   # what a count still running would say
+			print("QUIET MENUS: ", "OK" if main.fx.away and main.fx.callq.is_empty() and main.fx.callouts.is_empty() else "FAIL")
 			await get_tree().process_frame
 			await get_tree().process_frame
 			shot("f19_home_decor")
