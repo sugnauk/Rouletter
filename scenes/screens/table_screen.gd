@@ -126,6 +126,18 @@ var log_box: RichTextLabel
 var selected_item := -1
 var spinning := false
 var shown_take := 0.0
+## While a spin is counted the run already knows how it ends (the table paid, the next one up, the
+## cash handed over): the panels keep showing the table being counted till the count gets there.
+var _counting := {}
+var _spun_at := {}   ## the table last spun: its name stays up until you leave it
+
+
+## A cash line in the count: that much of the held cash is yours now.
+func held_cash(n: int) -> void:
+	if not _counting.is_empty():
+		_counting.cash += n
+
+
 var meter_pulse := 0.0
 var meter_paid_flash := 0.0     ## the gold flash when the meter crosses the payment line
 var board_id := ""
@@ -1419,6 +1431,7 @@ func _process(delta: float) -> void:
 		if climb_t >= climb_dur:
 			climb_t = -1.0
 			shown_score = spin_score
+		count.on_climb(shown_score)
 		_score_escalate(delta)
 		score_view.queue_redraw()
 	elif not is_equal_approx(shown_score, spin_score):
@@ -1433,7 +1446,7 @@ func _process(delta: float) -> void:
 	elif spin_score_vis and Moments.win_tier(shown_score, title_payment) >= 1:
 		score_view.queue_redraw()   # a big number keeps dancing while it's up
 	score_slam = maxf(0.0, score_slam - delta * 3.0)
-	var cash: int = main.run.cash
+	var cash: int = _counting.get("cash", main.run.cash)
 	if shown_cash < 0.0:
 		shown_cash = cash
 	elif not is_equal_approx(shown_cash, cash):
@@ -1467,6 +1480,8 @@ func _process(delta: float) -> void:
 		hud.queue_redraw()
 		stack_view.queue_redraw()
 		balls_view.queue_redraw()   # the next ball's ring breathes; special balls shimmer
+		if not _counting.is_empty():
+			gauge_view.queue_redraw()   # the goal counts down with the total
 	# Background sums, all out of one slice of the frame (Preview.frame_left), what you're pointing at first.
 	# A rack chip held over a square: where it would pay, a few pockets a frame.
 	if not _pay_job.is_empty():
@@ -1562,6 +1577,7 @@ func refresh() -> void:
 	var fresh: bool = not spinning and int(run.table.get("spins_used", 0)) == 0 and (not history.is_empty() or last_pocket != -99)
 	if tk != table_key or fresh:
 		table_key = tk
+		_counting = {}
 		history = []
 		score_rows = []
 		spin_score_vis = false
@@ -1848,7 +1864,10 @@ func _draw_hud(c: Control) -> void:
 	var bh: float = _bar_h()
 	var plaque := Rect2(P.MARGIN, 3, _plaque_w_portrait(), bh) if portrait else Rect2(P.MARGIN, 3, MID_X - 8.0 - P.MARGIN, bh)
 	Art.plaque(c, plaque)
-	var where: Array = ["NIGHT %d  %s" % [run.night + 1, run.table_name().to_upper()], "N%d  %s" % [run.night + 1, run.table_name().to_upper()]]
+	var here: Dictionary = _spun_at if spinning or run.phase != RunState.Phase.TABLE else {}
+	var night: int = here.get("night", run.night + 1)
+	var tname: String = here.get("name", run.table_name().to_upper())
+	var where: Array = ["NIGHT %d  %s" % [night, tname], "N%d  %s" % [night, tname]]
 	if run.puzzle != "":
 		var pname: String = str(preload("res://core/puzzles.gd").get_def(run.puzzle).get("name", "")).to_upper()
 		where = ["PUZZLE  " + pname, pname]
@@ -1936,7 +1955,7 @@ func _draw_hud(c: Control) -> void:
 	# Cash.
 	var cash_s: String = "$%d" % int(round(shown_cash if shown_cash >= 0.0 else run.cash))
 	var cash_x: float = _hud_left() - 8.0 - font.get_string_size(cash_s, HORIZONTAL_ALIGNMENT_LEFT, -1, P.label_size()).x
-	Art.text(c, font, Vector2(cash_x, _base(3, bh)), cash_s, 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != run.cash else P.GOLD)
+	Art.text(c, font, Vector2(cash_x, _base(3, bh)), cash_s, 8, P.CREAM if shown_cash >= 0.0 and int(shown_cash) != int(_counting.get("cash", run.cash)) else P.GOLD)
 
 
 ## The payment line's type size: bigger than everything else in the top bar.
@@ -2167,7 +2186,7 @@ func _draw_gauges(c: Control) -> void:
 			x -= 8.0
 		return
 	var mt: float = run.goal_total()
-	var mp: float = run.goal_progress()
+	var mp: float = run.goal_progress() if _counting.is_empty() else _counting.goal + maxf(0.0, shown_take - _counting.take)
 	var gk: float = clampf(log(1.0 + mp) / log(1.0 + mt), 0.0, 1.0)
 	var owed := "%s TO GO" % P.num(mt - mp) if mp < mt else ("MADE IT +%d" % run.nights_past_goal() if run.goal_reached() else "MADE IT")
 	var glabel: String = "GOAL " + P.num(mt)
@@ -2811,6 +2830,7 @@ func _on_spin() -> void:
 	run.press_offers = (not main.fast_ui or press_test) and not main.tutorial_on()
 	var was_paid: bool = run.is_paid()
 	spinning = true
+	_spun_at = {}
 	main.hide_card(true)
 	_spin_pop(run)
 	bet_history.clear()
@@ -2905,6 +2925,8 @@ func _on_spin() -> void:
 		"stakes": run.felt.bet_stakes(), "layout": run.felt.chips.filter(func(c): return c.is_bet()).map(func(c): return [c.bet, c.value])}
 	felt_view.held_bets = run.felt.bet_chips().map(func(c): return c.copy())   # they stay in view through the count
 	felt_view.win_glow = {}
+	_counting = {"night": run.night + 1, "name": run.table_name().to_upper(), "goal": run.goal_progress(), "take": run.table.take, "cash": run.cash}
+	_spun_at = _counting
 	var res: Dictionary = run.spin(pocket, pocket2)
 	main.save_run()   # the spin is decided: keep it, even if the app is closed mid-count
 	# A multi ball: extra balls split off on the wheel; every pocket it lit rings on the felt.
@@ -2928,6 +2950,8 @@ func _on_spin() -> void:
 	last_pocket2 = pocket2
 	room.lean_in(_land_ratio >= 0.2)   # a count worth watching: the onlookers lean in
 	await count.play(res, ctx)
+	_counting = {}
+	gauge_view.queue_redraw()
 	room.lean_in(false)
 	room.big_win(_land_ratio)
 	# The winning bets go home to your stack now the count is done.

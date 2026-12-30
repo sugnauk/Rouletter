@@ -14,7 +14,8 @@ const Content := preload("res://core/content.gd")
 const RunState := preload("res://core/run_state.gd")
 
 var t   ## the table screen
-var _pour_tw: Tween = null   ## the meter filling towards the running score
+var _before := 0.0      ## the table's Take when the count began: the payment meter waits there
+var _filling := false   ## the total is climbing: the meter rises with it (on_climb)
 var _target := 1.0
 var _last_tick := 0
 var _meter_at := Vector2.ZERO
@@ -92,6 +93,10 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		fx.callout("ORO TAKES 10%", P.DANGER, 8)
 		before *= 1.0 - Content.ZERO_TAX
 	t.shown_take = before
+	_before = before
+	_filling = false
+	# Everything the spin earns gathers in the TAKE box first; the meter up top only moves with the total.
+	var box_at: Vector2 = fx.local(t.score_view.get_global_transform() * Vector2(64.0, 24.0))
 	_target = maxf(1.0, target)
 	_meter_at = meter_at
 	await _wait(0.3)
@@ -138,7 +143,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				felt_view.float_text(key, "+" + P.num(e.amount), P.GOLD)
 				fx.burst(at, 6 + mini(20, int(minf(e.amount, 1e6) / 4.0)), [P.GOLD, P.CREAM])
 				fx.coin_spill(at, clampf(log(1.0 + e.amount) / log(10.0), 0.0, 8.0))   # gold tumbles out of the spot
-				fx.fly(at, meter_at, P.GOLD, 2 + mini(6, int(minf(e.amount, 1e6) / 6.0)))
+				fx.fly(at, box_at, P.GOLD, 2 + mini(6, int(minf(e.amount, 1e6) / 6.0)))
 				fx.chip_drop(at, 1 + int(minf(e.amount, 48.0) / 6.0), P.GOLD)   # the payout lands on the square
 				t.hits += 1
 				t.score_rows.append({"kind": "win", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(first), "icon": who[0]})
@@ -166,7 +171,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				felt_view.float_text(key, "+%s" % t._fmt(e.amount), P.CYAN)
 				fx.burst(at, 8, [P.CYAN, P.CREAM])
 				fx.glint(at, 8, P.CYAN.lightened(0.4))
-				fx.fly(at, meter_at, P.CYAN, 2)
+				fx.fly(at, box_at, P.CYAN, 2)
 				t.hits += 1
 				t.score_rows.append({"kind": "bonus", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+%s" % t._fmt(bparts[0][2]), "icon": who[0]})
 				Sfx.play("win", 1.0 + 0.09 * combo + streak_pitch)
@@ -222,6 +227,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 				await _wait(0.1 * mini(n_mult, 4))   # a beat between slams so each one lands
 			"cash":
 				felt_view.float_text(key, "+$%d" % int(e.amount), P.GOOD)
+				t.held_cash(int(e.amount))
 				t.score_rows.append({"kind": "cash", "text": "%s  %s" % [who[1], e.label.to_upper()], "amount": "+$%d" % int(e.amount), "icon": who[0] if who[0] != "bet" else "cash"})
 				Sfx.play("cash")
 			"push":
@@ -230,7 +236,6 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 		t.spin_score = post if post >= 0.0 else maxf(0.0, g1 + gross - maxf(0.0, lost))
 		t.score_pop = 1.0
 		t.score_view.queue_redraw()
-		_pour(before + t.spin_score, e.kind == "mult")
 		await _wait(delay)
 		delay = maxf(0.04 if events.size() > 20 else 0.08, delay * 0.82)   # a long count speeds up
 	# More than one multiplier: the whole stack lands at once.
@@ -286,6 +291,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	t.score_totalled = true
 	_climb_top = Moments.win_tier(res.take, _target)
 	t.rung_passed = _on_rung
+	_filling = true
 	t.start_climb(res.take, _target)   # the total climbs its title ladder; every rung stacks a title (_on_rung)
 	t.score_pop = 1.0
 	t.base_pop = 1.0
@@ -294,6 +300,7 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 	if res.take > 0.0:
 		var hp: Vector2 = fx.local(t.score_view.get_global_transform() * Vector2(t.score_view.size.x * 0.6, 24.0))
 		fx.burst(hp, 20, [P.GOLD, P.CREAM], 110.0)
+		fx.fly(hp, meter_at, P.GOLD, 4 + mini(10, 2 * Moments.win_tier(res.take, _target)))   # and off it goes to the payment
 		shown_tier = _climb_top   # the climb puts each title up as it passes (_on_rung)
 	if res.events.is_empty():
 		t.score_rows.append({"kind": "push", "text": "%s %s - nothing on it" % [B.label(res.pocket), B.colour_name(res.pocket).to_upper()], "amount": "0", "icon": ""})
@@ -355,16 +362,15 @@ func play(res: Dictionary, ctx: Dictionary) -> void:
 			t.main.apply_speed()
 		if not t.instant():
 			await fx.wait_callouts(1.5)   # let the last word land before the meter settles
-		# The meter has mostly filled during the build; settle it on the real Take.
-		if _pour_tw != null and _pour_tw.is_valid():
-			_pour_tw.kill()
-		var tw: Tween = t.create_tween()
-		var settle: float = 0.55 if t.fast() or absf(after - t.shown_take) > 0.25 * _target else 0.3
-		tw.tween_method(_set_take, t.shown_take, after, 0.05 if t.instant() else settle * (0.4 if t.fast() else 1.0)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		await tw.finished
+		# The meter rose with the total; if anything is left over, settle it on the real Take.
+		_filling = false
+		if not is_equal_approx(t.shown_take, after):
+			var tw: Tween = t.create_tween()
+			var settle: float = 0.55 if t.fast() or absf(after - t.shown_take) > 0.25 * _target else 0.3
+			tw.tween_method(_set_take, t.shown_take, after, 0.05 if t.instant() else settle * (0.4 if t.fast() else 1.0)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			await tw.finished
 	else:
-		if _pour_tw != null and _pour_tw.is_valid():
-			_pour_tw.kill()
+		_filling = false
 		t.shown_take = after
 		near_miss(res)
 	if res.get("tempo_cut", 0.0) > 0.0:
@@ -506,18 +512,10 @@ func _who(e: Dictionary, res: Dictionary) -> Array:
 	return [t._chip_icon(key) if key != "" else "", where]
 
 
-## Pour the payment meter towards `to` as the build lights up: each win fills a little more,
-## a multiplier surges it, a loss drains it back. Fastest speed skips this (one fill at the end).
-func _pour(to: float, surge: bool = false) -> void:
-	if t.fast() or is_equal_approx(to, t.shown_take):
-		return
-	if _pour_tw != null and _pour_tw.is_valid():
-		_pour_tw.kill()
-	var dur: float = clampf(0.22 + absf(to - t.shown_take) / _target * 0.6, 0.22, 0.45)
-	if surge:
-		dur = 0.5
-	_pour_tw = t.create_tween()
-	_pour_tw.tween_method(_set_take, t.shown_take, to, dur).set_trans(Tween.TRANS_BACK if surge else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+## The total is climbing: the payment meter rises with it, number for number.
+func on_climb(total: float) -> void:
+	if _filling:
+		_set_take(_before + total)
 
 
 ## One step of the meter: coin ticks rising in pitch as it fills, a pulse at halfway, a flash when paid.
