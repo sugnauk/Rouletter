@@ -22,7 +22,7 @@ const Content := preload("res://core/content.gd")
 const PX_MIN := 2   ## image pixels per canvas pixel: 2 on a 720p window...
 const PX_MAX := 4   ## ...3 at 1080p, 4 from 1440p up
 
-const Pictures := preload("res://scenes/ui/chip_pictures.gd")
+const Pictures := preload("res://scenes/ui/item_pictures.gd")
 
 static var _cache := {}
 static var _small := {}    ## pictures, by item and size: [image, shadow, texture]
@@ -321,7 +321,7 @@ static func _insert(pat: String, v: Vector2, d: float, rad: float, rimw: float, 
 
 
 ## An item's picture no more than `side` pixels wide (exactly that where it was baked), as
-## [image, shadow, texture]. Drawn by tools/chip_pictures.py at each size, so it is never stretched
+## [image, shadow, texture]. Drawn by tools/item_pictures.py at each size, so it is never stretched
 ## except past the biggest one, and then by whole pixels.
 static func picture(kind: String, side_px: int) -> Array:
 	var by: int = ceili(side_px / float(Pictures.SIZES[-1]))
@@ -333,7 +333,7 @@ static func picture(kind: String, side_px: int) -> Array:
 	if _small.has(key):
 		return _small[key]
 	if not _sheets.has(size):
-		_sheets[size] = load("res://assets/chips/%d.png" % size)
+		_sheets[size] = load("res://assets/items/%d.png" % size)
 	var i: int = Pictures.ORDER.find(kind)
 	var img: Image = (_sheets[size] as Image).get_region(Rect2i(i % 16 * size, i / 16 * size, size, size))
 	if by > 1:

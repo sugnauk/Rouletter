@@ -5045,34 +5045,20 @@ func test_hd_pictures() -> void:
 	var Art = load("res://scenes/ui/art.gd")
 	var ChipArt = load("res://scenes/ui/chip_art.gd")
 	var P = load("res://scenes/ui/palette.gd")
-	var ids: Array = []
-	for t in [Content.CHIPS, Content.UPGRADES, Content.HOUSE_RULES]:
-		ids += t.keys()
-	var shapes := {}
-	for id in ids:
-		var tex: Texture2D = Art.hd_texture(id)
-		check(tex != null, "%s has an HD picture" % id)
-		if tex == null:
-			continue
-		var img: Image = tex.get_image()
-		check(img.get_width() == 24 and img.get_height() == 24, "%s's HD picture is 24x24" % id)
-		var used := 0
-		for y in range(24):
-			for x in range(24):
-				if img.get_pixel(x, y).a > 0.0:
-					used += 1
-		check(used >= 40, "%s's HD picture isn't empty (%d px)" % [id, used])
-		shapes[img.get_data().hex_encode().sha256_text()] = true
-	check(shapes.size() == ids.size() or shapes.size() >= ids.size() - 2, "HD pictures are all different (%d of %d)" % [shapes.size(), ids.size()])
 	var pats := {}
 	for id in Content.CHIPS:
 		var ct: Texture2D = ChipArt.texture(id, 9.0, P.chip_color(id), Art.SPRITES[id], Art.SPRITE_COLOURS)
 		check(ct.get_width() == ChipArt.side(9.0) * ChipArt.px(), "%s chip texture is painted at the window's scale" % id)
 		pats[ChipArt.pattern_of(id)] = true
 	check(pats.size() >= 7, "chips wear at least 7 rim patterns (%d)" % pats.size())
-	var Pics = load("res://scenes/ui/chip_pictures.gd")   # every chip has its own picture, baked at every size
-	for id in Content.CHIPS:
-		check(Pics.ORDER.count(id) == 1, "%s is in tools/chip_pictures.py" % id)
+	var Pics = load("res://scenes/ui/item_pictures.gd")   # every item has its own picture, baked at every size
+	var ids: Array = Content.CHIPS.keys() + Content.UPGRADES.keys() + Content.HOUSE_RULES.keys() + Content.TRICKS.keys().map(func(k): return "trick_" + k)
+	for tab in [Content.VOUCHERS, Content.FAVOURS, Content.SKIP_REWARDS]:
+		for k in tab:
+			if not tab[k].icon in ids:
+				ids.append(tab[k].icon)
+	for id in ids:
+		check(Pics.ORDER.count(id) == 1, "%s is in tools/item_pictures.py" % id)
 	for n in Pics.SIZES:
 		var seen := {}
 		for id in Pics.ORDER:

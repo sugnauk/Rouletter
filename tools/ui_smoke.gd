@@ -2756,7 +2756,7 @@ func _late_hovers() -> void:
 func _cache_sizes() -> String:
 	var out := []
 	for pair in [["chip_art", "res://scenes/ui/chip_art.gd", "_cache"], ["chip_small", "res://scenes/ui/chip_art.gd", "_small"],
-			["hd", "res://scenes/ui/hd_icons.gd", "_cache"], ["guides", "res://scenes/ui/guides.gd", "_cache"],
+			["guides", "res://scenes/ui/guides.gd", "_cache"],
 			["wheel", "res://scenes/ui/wheel_view.gd", "_painted"], ["lamps", "res://scenes/ui/felt_view.gd", "_lamps"],
 			["cloth", "res://scenes/ui/upgrade_cloth.gd", "_tiles"], ["rbox", "res://scenes/ui/art.gd", "_rbox_cache"],
 			["preview", "res://core/preview.gd", "_cache"]]:
